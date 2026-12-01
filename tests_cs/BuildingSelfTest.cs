@@ -25,6 +25,7 @@ public static class BuildingSelfTest
         CheckMultiResourceShortage(failures);
         CheckPlaceDeductsCost(failures);
         CheckPlaceDeductsByResourceKind(failures);
+        CheckTowerAndSiegeWorkshopStats(failures);
         CheckFarmLifecycle(failures);
         CheckFarmReseed(failures);
         CheckFarmRuin(failures);
@@ -403,6 +404,42 @@ public static class BuildingSelfTest
             wallSim.Resource(0, GameSim.ResourceWood) == wallWoodBefore
                 && wallSim.Resource(0, GameSim.ResourceStone) == wallStoneBefore - wall.Stone,
             "wall cost comes from stone, not wood");
+    }
+
+    /// <summary>校对原作数值：攻城武器工厂造价 200 木材，箭塔 1×1 占地且可相邻放置。</summary>
+    private static void CheckTowerAndSiegeWorkshopStats(List<string> failures)
+    {
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.SiegeWorkshop).Wood == 200,
+            "siege workshop costs 200 wood");
+
+        var sim = new GameSim(new NavGrid(20, 20), 730);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.AddResource(0, GameSim.ResourceWood, 1000);
+        sim.AddResource(0, GameSim.ResourceStone, 1000);
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        long workshop = sim.IssuePlaceBuilding(BuildingTypes.SiegeWorkshop, 2, 2, 0);
+        Expect(failures, workshop >= 0, "siege workshop is placeable");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBefore - 200,
+            "placing a siege workshop deducts 200 wood");
+
+        Expect(failures,
+            BuildingTypes.SizeWidth(BuildingTypes.Tower) == 1
+                && BuildingTypes.SizeHeight(BuildingTypes.Tower) == 1,
+            "tower uses a 1x1 footprint");
+        long tower = sim.IssuePlaceBuilding(BuildingTypes.Tower, 12, 12, 0);
+        Expect(failures, tower >= 0, "tower is placeable");
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.SizeWidth) == 1
+                && sim.World.GetValue(tower, SimComponents.Building, SimComponents.SizeHeight) == 1,
+            "tower records its 1x1 footprint");
+        Expect(failures,
+            !sim.Grid.IsBuildingBlocked(13, 12) && !sim.Grid.IsBuildingBlocked(12, 13),
+            "tower footprint does not exceed its single cell");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.Tower, 13, 12, 0) >= 0,
+            "two towers can be placed side by side");
     }
 
     private static void CheckFarmLifecycle(List<string> failures)

@@ -27,6 +27,10 @@ public partial class SimulationBridge : Node
 
     public Godot.Collections.Array<string> BuildingSelfTest() => ToGodotArray(AOE2Framework.BuildingSelfTest.Run());
 
+    public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
+
+    public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
+
     public Godot.Collections.Array<string> ProductionSelfTest() => ToGodotArray(AOE2Framework.ProductionSelfTest.Run());
 
     public Godot.Collections.Array<string> ComputerPlayerSelfTest() =>

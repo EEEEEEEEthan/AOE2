@@ -158,15 +158,16 @@ def build_wall():
 
 def build_tower():
     v = {}
-    box(v, 0, 15, 0, 15, 0, 2, 6)    # footing
-    box(v, 2, 13, 2, 13, 3, 20, 6)   # shaft
-    box(v, 2, 13, 2, 13, 20, 21, 1)  # team-colored band
-    box(v, 0, 15, 0, 15, 22, 23, 6)  # platform
+    # 1x1 占地：基础 8 体素，upscale 后 16 体素即一格。
+    box(v, 0, 7, 0, 7, 0, 1, 6)      # footing
+    box(v, 1, 6, 1, 6, 2, 10, 6)     # shaft
+    box(v, 1, 6, 1, 6, 10, 10, 1)    # team-colored band
+    box(v, 0, 7, 0, 7, 11, 11, 6)    # platform
     for x0, x1, y0, y1 in (
-        (0, 2, 0, 2), (13, 15, 0, 2), (0, 2, 13, 15), (13, 15, 13, 15),
-        (6, 9, 0, 1), (6, 9, 14, 15), (0, 1, 6, 9), (14, 15, 6, 9),
+        (0, 1, 0, 1), (6, 7, 0, 1), (0, 1, 6, 7), (6, 7, 6, 7),
+        (3, 4, 0, 0), (3, 4, 7, 7), (0, 0, 3, 4), (7, 7, 3, 4),
     ):
-        box(v, x0, x1, y0, y1, 24, 26, 6)  # battlements
+        box(v, x0, x1, y0, y1, 12, 13, 6)  # battlements
     return v
 
 
