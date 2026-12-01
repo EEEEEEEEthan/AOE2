@@ -11,9 +11,9 @@ public partial class GameBridge
         {
             return;
         }
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
-            _multiplayer.Client?.SubmitCommands(commands);
+            _联机会话.客户端?.SubmitCommands(commands);
             return;
         }
         if (_session == null)
@@ -79,7 +79,7 @@ public partial class GameBridge
 
     public bool CanGarrisonUnit(long unit, long building)
     {
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             return true;
         }
@@ -211,7 +211,7 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> ProductionQueue(long building)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        if (_multiplayer != null || _session == null)
+        if (_联机会话.已连接 || _session == null)
         {
             return result;
         }
@@ -260,7 +260,7 @@ public partial class GameBridge
 
     public bool CanTransportUnload(long ship)
     {
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             return true;
         }
@@ -274,7 +274,7 @@ public partial class GameBridge
 
     public bool CanTransportLoad(long unit, long ship)
     {
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             return true;
         }
@@ -290,7 +290,7 @@ public partial class GameBridge
     {
         get
         {
-            if (_multiplayer != null)
+            if (_联机会话.已连接)
             {
                 AoeSim.SnapshotFrame? frame = ClientState?.Latest;
                 if (frame == null)
@@ -316,7 +316,7 @@ public partial class GameBridge
 
     public long MarketBaseRate(long resource)
     {
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
             if (player == null)
@@ -346,7 +346,7 @@ public partial class GameBridge
         {
             return false;
         }
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
             if (player == null || !HasCompletedMarket)
@@ -376,7 +376,7 @@ public partial class GameBridge
         {
             return false;
         }
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
             return player != null && HasCompletedMarket
@@ -404,7 +404,7 @@ public partial class GameBridge
         {
             return false;
         }
-        if (_multiplayer != null)
+        if (_联机会话.已连接)
         {
             AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
             return player != null && target != MyTeam
@@ -445,22 +445,22 @@ public partial class GameBridge
         && AoeSim.BuildingSystem.CanPlace(_grid, _terrain, type, (int)cellX, (int)cellY);
 
     public bool CanTrainBuilding(long building, long unitType) =>
-        _multiplayer != null || (_session != null && _session.Server.Sim.CanTrain(building, MyTeam, unitType));
+        _联机会话.已连接 || (_session != null && _session.Server.Sim.CanTrain(building, MyTeam, unitType));
 
     public void Surrender() => SubmitCommands(CommandFactory.Surrender(MyTeam));
 
     public void FastForward(int maxTicks)
     {
-        if (_multiplayer != null || _session == null)
+        if (_联机会话.已连接 || _session == null)
         {
             return;
         }
         for (int tick = 0; tick < maxTicks && !MatchEnded(); tick++)
         {
             long checksum = _session.Step();
-            if (_recorder != null)
+            if (_录像服务.有录制器)
             {
-                NoteRecordedTick(_session.Server.Sim, checksum);
+                _录像服务.记录Tick(_session.Server.Sim, checksum);
             }
         }
     }
