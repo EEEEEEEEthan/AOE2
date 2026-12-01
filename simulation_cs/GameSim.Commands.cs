@@ -81,6 +81,9 @@ public sealed partial class GameSim
     public void IssueAttack(long attacker, long target) =>
         OrderSystem.IssueAttack(World, attacker, target);
 
+    public void IssueAttackGround(long attacker, long cellX, long cellY) =>
+        OrderSystem.IssueAttackGround(World, attacker, cellX, cellY);
+
     public void IssueGather(long villager, long node, long drop) =>
         GatherSystem.IssueGather(World, villager, node, drop);
 
@@ -227,6 +230,7 @@ public sealed partial class GameSim
     private static bool IsEntityCommand(long kind) =>
         kind == LockstepCommand.KindMove
         || kind == LockstepCommand.KindAttack
+        || kind == LockstepCommand.KindAttackGround
         || kind == LockstepCommand.KindStop
         || kind == LockstepCommand.KindGather
         || kind == LockstepCommand.KindHeal
@@ -267,6 +271,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindAttack:
                 IssueAttack(command.Entity, command.TargetEntity);
+                break;
+            case LockstepCommand.KindAttackGround:
+                IssueAttackGround(command.Entity, command.CellX, command.CellY);
                 break;
             case LockstepCommand.KindStop:
                 Stop(command.Entity);

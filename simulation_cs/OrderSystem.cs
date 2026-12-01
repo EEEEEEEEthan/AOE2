@@ -101,6 +101,7 @@ public static class OrderSystem
         StopMoving(world, id);
         world.Detach(id, SimComponents.AttackTarget);
         world.Detach(id, SimComponents.Engage);
+        world.Detach(id, SimComponents.AttackGround);
         if (world.HasComponent(id, SimComponents.Combat))
         {
             world.SetValue(id, SimComponents.Combat, SimComponents.Stance, CombatStance.StandGround);
@@ -153,6 +154,7 @@ public static class OrderSystem
         }
         world.SetValue(id, SimComponents.Combat, SimComponents.Stance, stance);
         world.Detach(id, SimComponents.Order);
+        world.Detach(id, SimComponents.AttackGround);
         if (world.HasComponent(id, SimComponents.Engage))
         {
             world.Detach(id, SimComponents.Engage);
@@ -173,6 +175,7 @@ public static class OrderSystem
         world.Detach(id, SimComponents.Order);
         world.Detach(id, SimComponents.Repair);
         world.Detach(id, SimComponents.Trade);
+        world.Detach(id, SimComponents.AttackGround);
         world.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         world.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
         world.SetValue(id, SimComponents.Move, SimComponents.Active, 1);
@@ -189,6 +192,7 @@ public static class OrderSystem
         world.Detach(id, SimComponents.Order);
         world.Detach(id, SimComponents.Repair);
         world.Detach(id, SimComponents.Trade);
+        world.Detach(id, SimComponents.AttackGround);
         world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
         world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
@@ -218,8 +222,35 @@ public static class OrderSystem
         }
         world.Detach(attacker, SimComponents.Engage);
         world.Detach(attacker, SimComponents.Order);
+        world.Detach(attacker, SimComponents.AttackGround);
         world.Attach(attacker, SimComponents.AttackTarget);
         world.SetValue(attacker, SimComponents.AttackTarget, SimComponents.TargetEntity, target);
+    }
+
+    /// <summary>
+    /// 「攻击地面」：仅具溅射能力的投石车/投石机可下达，落点用格坐标保存。
+    /// 与显式攻击目标互斥，清理移动、接战和待执行队列。
+    /// </summary>
+    public static void IssueAttackGround(SimWorld world, long id, long cellX, long cellY)
+    {
+        if (!world.IsAlive(id)
+            || !world.HasComponent(id, SimComponents.Combat)
+            || !world.HasComponent(id, SimComponents.Position))
+        {
+            return;
+        }
+        long unitType = world.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+        if (UnitDefs.SplashRadiusCells(unitType) <= 0)
+        {
+            return;
+        }
+        world.Detach(id, SimComponents.AttackTarget);
+        world.Detach(id, SimComponents.Engage);
+        world.Detach(id, SimComponents.Order);
+        StopMoving(world, id);
+        world.Attach(id, SimComponents.AttackGround);
+        world.SetValue(id, SimComponents.AttackGround, SimComponents.X, cellX);
+        world.SetValue(id, SimComponents.AttackGround, SimComponents.Y, cellY);
     }
 
     private static bool CanOrder(SimWorld world, long id) =>

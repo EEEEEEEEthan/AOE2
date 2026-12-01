@@ -22,7 +22,8 @@ public static partial class KernelSelfTest
         CheckCombat(failures);
         CheckUnitTypes(failures);
         CheckSnapshotCombatStats(failures);
-        CheckSiege(failures);
+        CheckSiege(failures);              
+        CheckSiegeSplash(failures);
         CheckTrebuchet(failures);
         CheckOccupancy(failures);
         CheckIncrementalSpatial(failures);

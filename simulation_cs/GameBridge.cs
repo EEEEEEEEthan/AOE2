@@ -1244,6 +1244,17 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    public void AttackGroundUnits(long[] ids, long cellX, long cellY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindAttackGround, ids[index], cellX, cellY);
+        }
+        SubmitCommands(commands);
+    }
+
     public void GatherUnits(long[] ids, long node)
     {
         var commands = new AoeSim.LockstepCommand[ids.Length];
