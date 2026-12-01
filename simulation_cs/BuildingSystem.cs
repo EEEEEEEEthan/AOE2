@@ -250,6 +250,7 @@ public static class BuildingSystem
             RefundFoundationCost(sim, id, type);
         }
         DetachBuilders(world, id);
+        ResearchSystem.RefundBeforeRemoval(sim, id);
         SetBlock(world, sim.Grid, id, false);
         world.Despawn(id);
         sim.InvalidateFields();

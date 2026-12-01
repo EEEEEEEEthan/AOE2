@@ -40,8 +40,32 @@ public static class DeterminismScenarios
             9 => OrderBattle(),
             10 => TechProgressRun(),
             11 => FarmCycle(),
+            12 => ParallelResearchRun(),
             _ => -1,
         };
+    }
+
+    /// <summary>并行研究：不同建筑同时研究各自科技，中途取消一项不影响另一项。</summary>
+    private static long ParallelResearchRun()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 93, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        sim.AddResource(0, GameSim.ResourceWood, 5000);
+        CompleteBuilding(sim, 0, BuildingTypes.Blacksmith, 4, 4);
+        long lumberCamp = CompleteBuilding(sim, 0, BuildingTypes.LumberCamp, 9, 4);
+        long mill = CompleteBuilding(sim, 0, BuildingTypes.Mill, 14, 4);
+        sim.Research(0, TechCatalog.TechForging);
+        sim.Research(0, TechCatalog.TechDoubleBitAxe);
+        sim.Research(0, TechCatalog.TechHorseCollar);
+        Run(sim, 20);
+        // 承载建筑被毁：只退还该建筑研究，另外两项继续。
+        sim.World.SetValue(lumberCamp, SimComponents.Building, SimComponents.State, BuildingSystem.StateRuins);
+        Run(sim, 20);
+        sim.CancelResearch(0, mill);
+        Run(sim, 120);
+        return sim.World.Checksum();
     }
 
     private static long FarmCycle()
@@ -92,11 +116,12 @@ public static class DeterminismScenarios
         }
     }
 
-    private static void CompleteBuilding(GameSim sim, long team, long type, int cellX, int cellY)
+    private static long CompleteBuilding(GameSim sim, long team, long type, int cellX, int cellY)
     {
         long id = sim.IssuePlaceBuilding(type, cellX, cellY, team);
         sim.World.SetValue(id, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(type));
         sim.World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        return id;
     }
 
     private static long OrderBattle()
