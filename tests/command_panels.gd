@@ -10,6 +10,7 @@ func run() -> void:
 	_idle_villagers_are_idle_own_villagers()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
+	_formation_move_reaches_simulation()
 	_action_buttons_follow_selection()
 	_combat_commands_reach_simulation()
 	_delete_removes_unit_and_releases_population()
@@ -65,6 +66,37 @@ func _flank_formation_reports_itself() -> void:
 	scene.queue_free()
 
 
+func _formation_move_reaches_simulation() -> void:
+	var bridge := _start_bridge()
+	var 军事单位: Array = []
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["kind"]) == KIND_UNIT and int(entry["team"]) == bridge.MyTeam:
+			军事单位.append(entry)
+		if 军事单位.size() >= 3:
+			break
+	check_true(军事单位.size() >= 3, "demo has at least three combat units")
+	if 军事单位.size() < 3:
+		bridge.queue_free()
+		return
+	var 单位编号: Array = []
+	for entry: Dictionary in 军事单位:
+		单位编号.append(int(entry["id"]))
+	var 线列偏移 := 阵型.计算偏移(阵型.线列, 单位编号.size())
+	var 方阵偏移 := 阵型.计算偏移(阵型.方阵, 单位编号.size())
+	check_eq(线列偏移.size(), 单位编号.size(), "formation returns one cell per unit")
+	check_true(str(线列偏移) != str(方阵偏移), "different formations shape different cells")
+	var 唯一格: Dictionary = {}
+	for 偏移: Vector2i in 线列偏移:
+		唯一格[偏移] = true
+	check_eq(唯一格.size(), 单位编号.size(), "formation cells do not overlap")
+	var 目标格 := Vector2i(int(军事单位[0]["x"]) + 3, int(军事单位[0]["y"]))
+	var 下达前: int = bridge.AcceptedCommands
+	阵型.下达移动(bridge, 阵型.方阵, 单位编号, 目标格)
+	bridge.FastForward(6)
+	check_true(bridge.AcceptedCommands > 下达前, "formation move reaches the lockstep queue")
+	bridge.queue_free()
+
+
 func _action_buttons_follow_selection() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -79,11 +111,13 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%GuardButton") as Button).visible, "combat selection shows guard")
 	check_true(not (scene.get_node("%RepairButton") as Button).visible, "combat selection hides repair")
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "combat selection shows delete")
+	check_true((scene.get_node("%FormationRow") as Control).visible, "combat selection shows formations")
 	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
 	check_true((scene.get_node("%RepairButton") as Button).visible, "villager selection shows repair")
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "villager selection shows delete")
 	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
 	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
+	check_true(not (scene.get_node("%FormationRow") as Control).visible, "villager selection hides formations")
 	scene.queue_free()
 
 

@@ -47,6 +47,7 @@ var _restore_selection: Array = []
 var _idle_cursor := 0
 var _pending_action := ACTION_NONE
 var _pending_constructions: Array = []
+var _阵型 := 阵型.线列
 
 
 func setup(value: GameBridge) -> void:
@@ -78,7 +79,7 @@ func setup(value: GameBridge) -> void:
 	hud.transport_unload_requested.connect(_unload_transport)
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
-	hud.formation_requested.connect(_set_formation)
+	hud.formation_requested.connect(_应用阵型)
 	minimap.setup(camera)
 	var map_width: int = bridge.TerrainWidth
 	var map_height: int = bridge.TerrainHeight
@@ -552,8 +553,7 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 func _move_ids(ids: Array, cell: Vector2i) -> void:
 	if ids.is_empty():
 		return
-	var packed := PackedInt64Array(ids)
-	bridge.MoveUnits(packed, cell.x, cell.y)
+	阵型.下达移动(bridge, _阵型, ids, cell)
 	_flash(cell, Color(0.4, 1.0, 0.5))
 	hud.set_notice("已下达移动指令")
 
@@ -830,11 +830,42 @@ func _toggle_town_bell(enabled: bool) -> void:
 	hud.set_notice("城镇警钟：%s" % ("召集村民进城镇中心" if enabled else "解除并恢复工作"))
 
 
-func _set_formation(formation: int) -> void:
+func _应用阵型(formation: int) -> void:
 	var names: Array = GameHud.FORMATION_NAMES
 	if formation < 0 or formation >= names.size():
 		return
-	hud.set_notice("阵型：%s（编队移动待模拟层支持）" % names[formation])
+	var 军事单位 := _选择军事单位()
+	if 军事单位.is_empty():
+		hud.set_notice("阵型：%s（仅对军事单位生效）" % names[formation])
+		return
+	_阵型 = formation
+	if 军事单位.size() < 2:
+		hud.set_notice("阵型：%s（需多个军事单位才显现）" % names[formation])
+		return
+	var 中心格 := _单位中心格(军事单位)
+	阵型.下达移动(bridge, _阵型, 军事单位, 中心格)
+	_flash(中心格, Color(0.4, 0.8, 1.0))
+	hud.set_notice("阵型：%s（%d 个单位已重新排列）" % [names[formation], 军事单位.size()])
+
+
+func _选择军事单位() -> Array:
+	var ids: Array = []
+	for id in selection.ids:
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		if entry.is_empty():
+			continue
+		if int(entry["kind"]) == KIND_UNIT and int(entry["team"]) == _my_team:
+			ids.append(id)
+	return ids
+
+
+func _单位中心格(ids: Array) -> Vector2i:
+	var 累计 := Vector2.ZERO
+	for id in ids:
+		var entry: Dictionary = _entity_by_id[id]
+		累计 += Vector2(float(entry["x"]), float(entry["y"]))
+	var 中心 := 累计 / float(ids.size())
+	return Vector2i(roundi(中心.x), roundi(中心.y))
 
 
 func _jump_to(world_position: Vector2) -> void:

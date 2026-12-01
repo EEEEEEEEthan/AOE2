@@ -259,6 +259,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%RepairButton.visible = has_villager
 	%DeleteButton.visible = has_unit
 	%ReturnWorkButton.visible = has_unit
+	%FormationRow.visible = has_combat
 
 
 ## 生产队列区：只在选中单座己方建筑时出现，展示队首进度与排队项，并允许取消退款。

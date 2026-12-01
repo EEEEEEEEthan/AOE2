@@ -446,6 +446,7 @@ layout_mode = 2
 text = "城镇警钟"
 
 [node name="FormationRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
