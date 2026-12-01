@@ -229,11 +229,14 @@ public static class UnitDefs
     /// <summary>运输船没有战斗组件，单独用一个负类型表记，生产入口按码头特判。</summary>
     public const long TransportShip = -2;
 
-    /// <summary>僧侣、贸易车、渔船、战舰走各自的专用生成入口，用负类型表记，避免打乱既有正数编号。</summary>
+    /// <summary>僧侣、贸易车、渔船、战舰、贸易船走各自的专用生成入口，用负类型表记，避免打乱既有正数编号。</summary>
     public const long Monk = -3;
     public const long TradeCart = -4;
     public const long FishingShip = -5;
     public const long Warship = -6;
+
+    /// <summary>贸易船：码头生产，水面往返于两座码头之间产金。</summary>
+    public const long TradeShip = -7;
 
     public static UnitDef Get(long unitType) =>
         unitType >= 0 && unitType < Table.Length ? Table[(int)unitType] : Table[Swordsman];
@@ -249,6 +252,7 @@ public static class UnitDefs
         TradeCart => "贸易车",
         FishingShip => "渔船",
         Warship => "战舰",
+        TradeShip => "贸易船",
         Swordsman => "剑士",
         Spearman => "长枪兵",
         Archer => "弓兵",
@@ -283,6 +287,7 @@ public static class UnitDefs
         TradeCart => new ResourceCost(wood: 100, food: 0, gold: 50, stone: 0),
         FishingShip => new ResourceCost(wood: 75, food: 0, gold: 0, stone: 0),
         Warship => new ResourceCost(wood: 90, food: 0, gold: 30, stone: 0),
+        TradeShip => new ResourceCost(wood: 100, food: 0, gold: 50, stone: 0),
         Swordsman or ArmoredInfantry or LongSwordsman or TwoHandedSwordsman or Champion =>
             new ResourceCost(wood: 0, food: 60, gold: 0, stone: 0),
         Spearman or Pikeman or Halberdier =>
@@ -308,6 +313,7 @@ public static class UnitDefs
         || unitType == TransportShip
         || unitType == Monk
         || unitType == TradeCart
+        || unitType == TradeShip
         || unitType == FishingShip
         || unitType == Warship
         || unitType >= 0

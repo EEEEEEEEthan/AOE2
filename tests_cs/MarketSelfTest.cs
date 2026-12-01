@@ -18,6 +18,10 @@ public static class MarketSelfTest
         CheckTribute(failures);
         CheckTradeRoute(failures);
         CheckTradeRouteRejections(failures);
+        CheckTradeShip(failures);
+        CheckTradeShipRejections(failures);
+        CheckTradeShipProduction(failures);
+        CheckTradeShipDeterministic(failures);
         CheckCommandDispatch(failures);
         CheckSnapshotExposesRates(failures);
         CheckDeterministic(failures);
@@ -159,6 +163,148 @@ public static class MarketSelfTest
         Expect(failures,
             sim.World.GetValue(cart, SimComponents.Trade, SimComponents.TradeTarget) == -1,
             "rejected route leaves the cart unassigned");
+    }
+
+    private static TerrainGrid BandTerrain(int width, int height, int waterFromX, int waterToX)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = waterFromX; x < waterToX; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+            }
+        }
+        return terrain;
+    }
+
+    private static NavGrid BandNav(int width, int height, int waterFromX, int waterToX)
+    {
+        var nav = new NavGrid(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = waterFromX; x < waterToX; x++)
+            {
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        return nav;
+    }
+
+    private static GameSim NewSeaSim(long seed)
+    {
+        TerrainGrid terrain = BandTerrain(20, 10, 6, 12);
+        NavGrid nav = BandNav(20, 10, 6, 12);
+        return new GameSim(nav, seed, 2, 6, null, terrain);
+    }
+
+    /// <summary>贸易船在两岸码头之间往返并按距离与价差产金。</summary>
+    private static void CheckTradeShip(List<string> failures)
+    {
+        GameSim sim = NewSeaSim(1240);
+        long homeDock = sim.SpawnDock(3, 3, 0);
+        long targetDock = sim.SpawnDock(12, 3, 1);
+        Expect(failures, homeDock >= 0 && targetDock >= 0, "docks spawned for sea trade");
+        long ship = sim.SpawnTradeShip(8, 4, 0);
+        Expect(failures, ship >= 0, "trade ship spawned on water");
+        Expect(failures,
+            Traversal.DomainOf(sim.World, ship) == MovementDomain.Water,
+            "trade ship sails in the water domain");
+        Expect(failures, sim.IssueTradeRoute(ship, homeDock, targetDock), "sea trade route accepts two docks");
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
+        for (int tick = 0; tick < 1600; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceGold) > goldBefore,
+            "trade ship earns gold after travelling between docks");
+        Expect(failures,
+            sim.World.HasComponent(ship, SimComponents.Trade),
+            "trade ship keeps its route while running");
+    }
+
+    /// <summary>非法航线：同点、异队起点、陆水互串域一律拒绝且不改状态。</summary>
+    private static void CheckTradeShipRejections(List<string> failures)
+    {
+        GameSim sim = NewSeaSim(1241);
+        long homeDock = sim.SpawnDock(3, 3, 0);
+        long foreignDock = sim.SpawnDock(12, 3, 1);
+        long market = BuildMarket(sim, 2, 6, 0);
+        long ship = sim.SpawnTradeShip(8, 4, 0);
+        Expect(failures, !sim.IssueTradeRoute(ship, homeDock, homeDock), "sea trade route rejects identical docks");
+        Expect(failures, !sim.IssueTradeRoute(ship, foreignDock, homeDock), "sea trade route rejects a foreign home dock");
+        Expect(failures, !sim.IssueTradeRoute(ship, market, homeDock), "sea trade route rejects a market terminal");
+        Expect(failures,
+            sim.World.GetValue(ship, SimComponents.Trade, SimComponents.TradeTarget) == -1,
+            "rejected sea route leaves the ship unassigned");
+
+        GameSim landSim = new GameSim(new NavGrid(24, 24), 1242, 2, 6);
+        long landMarket = BuildMarket(landSim, 2, 2, 0);
+        long otherMarket = BuildMarket(landSim, 14, 14, 1);
+        long cart = landSim.SpawnTradeCart(7, 3, 0);
+        Expect(failures, landSim.IssueTradeRoute(cart, landMarket, otherMarket),
+            "land trade cart still accepts markets");
+    }
+
+    /// <summary>码头生产队列可产出贸易船，出生在水面并挂贸易组件。</summary>
+    private static void CheckTradeShipProduction(List<string> failures)
+    {
+        GameSim sim = NewSeaSim(1243);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        sim.AddResource(0, GameSim.ResourceGold, 500);
+        sim.AddPopulationCap(0, 10);
+        long dock = sim.SpawnDock(3, 3, 0);
+        bool accepted = sim.ApplyCommand(new LockstepCommand(
+            player: 0,
+            kind: LockstepCommand.KindTrain,
+            entity: dock,
+            aux: UnitDefs.TradeShip));
+        Expect(failures, accepted, "dock accepts trade ship train command");
+        for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.TradeShip); tick++)
+        {
+            sim.SimulateTick();
+        }
+        long launched = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id))
+            {
+                continue;
+            }
+            if (sim.World.HasComponent(id, SimComponents.Trade)
+                && Traversal.DomainOf(sim.World, id) == MovementDomain.Water)
+            {
+                launched = id;
+            }
+        }
+        Expect(failures, launched >= 0, "dock launches a trade ship");
+        if (launched >= 0)
+        {
+            int x = (int)Fixed.ToInt(sim.World.GetValue(launched, SimComponents.Position, SimComponents.X));
+            int y = (int)Fixed.ToInt(sim.World.GetValue(launched, SimComponents.Position, SimComponents.Y));
+            Expect(failures, sim.Terrain.IsWater(x, y), "launched trade ship spawns on water");
+        }
+    }
+
+    private static void CheckTradeShipDeterministic(List<string> failures)
+    {
+        Expect(failures, TradeShipRunChecksum() == TradeShipRunChecksum(), "sea trade run is deterministic");
+        Expect(failures, TradeShipRunChecksum() != 0, "sea trade checksum is populated");
+    }
+
+    private static long TradeShipRunChecksum()
+    {
+        GameSim sim = NewSeaSim(1244);
+        long homeDock = sim.SpawnDock(3, 3, 0);
+        long targetDock = sim.SpawnDock(12, 3, 1);
+        long ship = sim.SpawnTradeShip(8, 4, 0);
+        sim.IssueTradeRoute(ship, homeDock, targetDock);
+        for (int tick = 0; tick < 400; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static void CheckCommandDispatch(List<string> failures)

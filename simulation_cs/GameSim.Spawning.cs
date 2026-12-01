@@ -457,7 +457,17 @@ public sealed partial class GameSim
     }
 
     /// <summary>陆路贸易车：无战斗能力，靠市场路线指令往返产金，由市场生产队列产出。</summary>
-    public long SpawnTradeCart(int cellX, int cellY, long team, long popCost = 0)
+    public long SpawnTradeCart(int cellX, int cellY, long team, long popCost = 0) =>
+        SpawnTradeUnit(
+            cellX, cellY, team, TradeSystem.CartSpeedTilesPerTick, MovementDomain.Land, popCost);
+
+    /// <summary>贸易船：无战斗能力，挂水面通行域，靠两座码头的路线指令往返产金。</summary>
+    public long SpawnTradeShip(int cellX, int cellY, long team, long popCost = 1) =>
+        SpawnTradeUnit(
+            cellX, cellY, team, TradeSystem.ShipSpeedTilesPerTick, MovementDomain.Water, popCost);
+
+    private long SpawnTradeUnit(
+        int cellX, int cellY, long team, double speedTilesPerTick, long domain, long popCost)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -476,13 +486,17 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(TradeSystem.CartSpeedTilesPerTick));
+        World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
         World.SetValue(id, SimComponents.Trade, SimComponents.TradeHome, -1);
         World.SetValue(id, SimComponents.Trade, SimComponents.TradeTarget, -1);
+        if (domain == MovementDomain.Water)
+        {
+            AttachDomain(id, MovementDomain.Water);
+        }
         AccountPopulation(id, team, popCost);
         return id;
     }

@@ -1,14 +1,16 @@
 namespace AoeSim;
 
 /// <summary>
-/// 陆路贸易车：在市场之间往返，抵达下一座市场时按两座市场的曼哈顿距离与双方食物价差结算黄金。
-/// 行驶复用建筑的邻接接近逻辑，遍历按实体 id 升序，保证确定性。
+/// 商队往返贸易：陆路贸易车在市场之间、海上贸易船在码头之间往返，
+/// 抵达下一座停靠建筑时按两端的曼哈顿距离与双方食物价差结算黄金。
+/// 行驶复用建筑的邻接接近逻辑，陆地与水面按各自通行域寻路，遍历按实体 id 升序，保证确定性。
 /// </summary>
 public static class TradeSystem
 {
     public const long GoldPerDistanceCell = 2;
     public const long PriceDivisor = 10;
     public const double CartSpeedTilesPerTick = 0.2;
+    public const double ShipSpeedTilesPerTick = 0.13;
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim)
     {
@@ -21,18 +23,26 @@ public static class TradeSystem
         {
             if (world.IsAlive(id))
             {
-                StepCart(world, grid, terrain, sim, id);
+                StepTradeUnit(world, grid, terrain, sim, id);
             }
         }
     }
 
-    public static bool IsCompletedMarket(SimWorld world, long id)
+    public static bool IsCompletedMarket(SimWorld world, long id) =>
+        IsCompletedStop(world, id, MovementDomain.Land);
+
+    public static bool IsCompletedDock(SimWorld world, long id) =>
+        IsCompletedStop(world, id, MovementDomain.Water);
+
+    /// <summary>按通行域判断停靠建筑：陆路要求完工市场，水面要求完工码头。</summary>
+    private static bool IsCompletedStop(SimWorld world, long id, long domain)
     {
         if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
         {
             return false;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != BuildingTypes.Market)
+        long expected = domain == MovementDomain.Water ? BuildingTypes.Dock : BuildingTypes.Market;
+        if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != expected)
         {
             return false;
         }
@@ -40,35 +50,83 @@ public static class TradeSystem
     }
 
     /// <summary>
-    /// 设定贸易路线：起点必须是本玩家完工的市场，终点是任意完工市场，两端不可相同。
-    /// 车随后由 <see cref="TradeSystem"/> 自动往返，每次抵达按距离与价差产金。
+    /// 设定贸易路线：起点必须是本玩家完工的同域停靠建筑（市场/码头），终点是任意完工同域停靠建筑，
+    /// 两端不可相同。贸易单位随后由 <see cref="Step"/> 自动往返，每次抵达按距离与价差产金。
     /// </summary>
-    public static bool IssueRoute(SimWorld world, long cart, long homeMarket, long targetMarket)
+    public static bool IssueRoute(SimWorld world, long unit, long home, long target)
     {
-        if (!world.IsAlive(cart) || !world.HasComponent(cart, SimComponents.Trade))
+        if (!world.IsAlive(unit) || !world.HasComponent(unit, SimComponents.Trade))
         {
             return false;
         }
-        if (!IsCompletedMarket(world, homeMarket)
-            || !IsCompletedMarket(world, targetMarket))
+        long domain = Traversal.DomainOf(world, unit);
+        if (!IsCompletedStop(world, home, domain) || !IsCompletedStop(world, target, domain))
         {
             return false;
         }
-        if (homeMarket == targetMarket)
+        if (home == target)
         {
             return false;
         }
-        long team = world.GetValue(cart, SimComponents.Team, SimComponents.TeamId);
-        if (world.GetValue(homeMarket, SimComponents.Team, SimComponents.TeamId) != team)
+        long team = world.GetValue(unit, SimComponents.Team, SimComponents.TeamId);
+        if (world.GetValue(home, SimComponents.Team, SimComponents.TeamId) != team)
         {
             return false;
         }
-        world.SetValue(cart, SimComponents.Trade, SimComponents.TradeHome, homeMarket);
-        world.SetValue(cart, SimComponents.Trade, SimComponents.TradeTarget, targetMarket);
+        world.SetValue(unit, SimComponents.Trade, SimComponents.TradeHome, home);
+        world.SetValue(unit, SimComponents.Trade, SimComponents.TradeTarget, target);
         return true;
     }
 
-    private static void StepCart(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
+    /// <summary>
+    /// 以目标建筑为终点设路线，起点自动取离贸易单位最近的本队完工同域停靠建筑。
+    /// 供表现层「选商队后右键目标市场/码头」使用，起点与终点不可相同。
+    /// </summary>
+    public static bool IssueRouteToTarget(SimWorld world, long unit, long target)
+    {
+        if (!world.IsAlive(unit) || !world.HasComponent(unit, SimComponents.Trade))
+        {
+            return false;
+        }
+        long domain = Traversal.DomainOf(world, unit);
+        if (!IsCompletedStop(world, target, domain))
+        {
+            return false;
+        }
+        long team = world.GetValue(unit, SimComponents.Team, SimComponents.TeamId);
+        long unitX = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.X));
+        long unitY = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.Y));
+        long best = -1;
+        long bestDistance = long.MaxValue;
+        ComponentStore buildings = world.Store(SimComponents.Building);
+        foreach (long id in buildings.ActiveIds())
+        {
+            if (id == target || !IsCompletedStop(world, id, domain))
+            {
+                continue;
+            }
+            if (world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            long x = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
+            long y = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+            long distance = System.Math.Abs(x - unitX) + System.Math.Abs(y - unitY);
+            if (distance < bestDistance || (distance == bestDistance && id < best))
+            {
+                best = id;
+                bestDistance = distance;
+            }
+        }
+        if (best < 0)
+        {
+            return false;
+        }
+        return IssueRoute(world, unit, best, target);
+    }
+
+    private static void StepTradeUnit(
+        SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
     {
         long home = world.GetValue(id, SimComponents.Trade, SimComponents.TradeHome);
         long target = world.GetValue(id, SimComponents.Trade, SimComponents.TradeTarget);
@@ -76,7 +134,10 @@ public static class TradeSystem
         {
             return;
         }
-        if (!IsCompletedMarket(world, home) || !IsCompletedMarket(world, target) || home == target)
+        long domain = Traversal.DomainOf(world, id);
+        if (!IsCompletedStop(world, home, domain)
+            || !IsCompletedStop(world, target, domain)
+            || home == target)
         {
             world.Detach(id, SimComponents.Trade);
             BuildingSystem.StopWorker(world, id);
@@ -90,9 +151,9 @@ public static class TradeSystem
         int targetY = (int)Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.Y));
         int sizeWidth = (int)world.GetValue(target, SimComponents.Building, SimComponents.SizeWidth);
         int sizeHeight = (int)world.GetValue(target, SimComponents.Building, SimComponents.SizeHeight);
-        int cartX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        int cartY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
-        if (BuildingSystem.IsAdjacent(cartX, cartY, targetX, targetY, sizeWidth, sizeHeight))
+        int unitX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
+        int unitY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+        if (BuildingSystem.IsAdjacent(unitX, unitY, targetX, targetY, sizeWidth, sizeHeight))
         {
             BuildingSystem.StopWorker(world, id);
             long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
@@ -105,7 +166,16 @@ public static class TradeSystem
             world.SetValue(id, SimComponents.Trade, SimComponents.TradeTarget, home);
             return;
         }
-        BuildingSystem.Approach(world, grid, terrain, id, cartX, cartY, targetX, targetY, sizeWidth, sizeHeight);
+        if (domain == MovementDomain.Water)
+        {
+            BuildingSystem.ApproachWater(
+                world, grid, terrain, id, unitX, unitY, targetX, targetY, sizeWidth, sizeHeight);
+        }
+        else
+        {
+            BuildingSystem.Approach(
+                world, grid, terrain, id, unitX, unitY, targetX, targetY, sizeWidth, sizeHeight);
+        }
     }
 
     private static long TripGold(SimWorld world, long first, long second)
