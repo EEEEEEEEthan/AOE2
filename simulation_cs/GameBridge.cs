@@ -1543,23 +1543,47 @@ public partial class GameBridge : Node
             AoeSim.UnitDefs.Knight,
             AoeSim.UnitDefs.Camel,
             AoeSim.UnitDefs.TransportShip,
+            AoeSim.UnitDefs.FishingShip,
+            AoeSim.UnitDefs.Warship,
+            AoeSim.UnitDefs.Monk,
+            AoeSim.UnitDefs.TradeCart,
             AoeSim.UnitDefs.BatteringRam,
             AoeSim.UnitDefs.Mangonel,
         };
         foreach (long type in types)
         {
-            AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);
-            result.Add(new Godot.Collections.Dictionary
-            {
-                { "id", type },
-                { "name", AoeSim.UnitDefs.DisplayName(type) },
-                { "wood", cost.Wood },
-                { "food", cost.Food },
-                { "gold", cost.Gold },
-                { "stone", cost.Stone },
-            });
+            result.Add(UnitOption(type));
         }
         return result;
+    }
+
+    /// <summary>
+    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
+    /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType)
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        long civ = _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic;
+        foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
+        {
+            result.Add(UnitOption(type));
+        }
+        return result;
+    }
+
+    private static Godot.Collections.Dictionary UnitOption(long type)
+    {
+        AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);
+        return new Godot.Collections.Dictionary
+        {
+            { "id", type },
+            { "name", AoeSim.UnitDefs.DisplayName(type) },
+            { "wood", cost.Wood },
+            { "food", cost.Food },
+            { "gold", cost.Gold },
+            { "stone", cost.Stone },
+        };
     }
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);

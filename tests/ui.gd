@@ -14,6 +14,7 @@ func run() -> void:
 	_hud_band_keeps_panels_inside()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
+	_hud_train_menu_follows_building()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -165,6 +166,39 @@ func _hud_top_bar_shows_resources_clock_score() -> void:
 	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
 	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")
 	scene.queue_free()
+
+
+## 训练栏随所选生产建筑动态重建：修道院→僧侣、市场→贸易车、码头→渔船/战舰/运输船。
+func _hud_train_menu_follows_building() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	var player := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}
+	check_true(_train_ids(hud, player, 18) == [-3], "修道院训练僧侣")
+	check_true(_train_ids(hud, player, 6) == [-4], "市场训练贸易车")
+	check_true(_train_ids(hud, player, 8) == [-5, -6, -2], "码头训练渔船、战舰、运输船")
+	check_true(_train_ids(hud, player, -1).is_empty(), "未选建筑时训练栏清空")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+func _train_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
+	var selection: Array = []
+	if building_type >= 0:
+		selection.append({
+			"kind": KIND_BUILDING,
+			"team": 0,
+			"building_type": building_type,
+			"building_state": 1,
+		})
+	hud._update_train_buttons(player, selection, 0)
+	var ids: Array = []
+	for child in hud.get_node("%TrainRow").get_children():
+		ids.append(int(child.get_meta("unit_type", -999)))
+	return ids
 
 
 func _build_button(grid: GridContainer, building_type: int) -> Button:

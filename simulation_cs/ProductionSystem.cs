@@ -52,6 +52,8 @@ public static class ProductionSystem
         || type == BuildingTypes.Stable
         || type == BuildingTypes.SiegeWorkshop
         || type == BuildingTypes.Castle
+        || type == BuildingTypes.Market
+        || type == BuildingTypes.Monastery
         || type == BuildingTypes.Dock;
 
     /// <summary>入队：校验建筑完工、兵种可造、队列未满、资源足够，立刻扣费后排队或直接开工。</summary>
@@ -236,6 +238,23 @@ public static class ProductionSystem
         {
             return sim.SpawnTransportShip(cellX, cellY, team, popCost: pop);
         }
+        if (unitType == UnitDefs.Monk)
+        {
+            return sim.SpawnMonk(
+                cellX, cellY, team, 30, 0.09, 10, 6, 30, 1.5, 0, pop);
+        }
+        if (unitType == UnitDefs.TradeCart)
+        {
+            return sim.SpawnTradeCart(cellX, cellY, team, pop);
+        }
+        if (unitType == UnitDefs.FishingShip)
+        {
+            return sim.SpawnFishingShip(cellX, cellY, team, popCost: pop);
+        }
+        if (unitType == UnitDefs.Warship)
+        {
+            return sim.SpawnWarship(cellX, cellY, team, popCost: pop);
+        }
         // 队列里存家族基础兵，出生时按当前研究位图解析到最新等级。
         long resolved = UnitFamilies.ResolveUnit(sim.PlayerResearch(team), unitType);
         return sim.SpawnUnit(cellX, cellY, team, resolved, CombatStance.Aggressive, pop);
@@ -373,7 +392,7 @@ public static class ProductionSystem
     {
         cellX = -1;
         cellY = -1;
-        long domain = unitType == UnitDefs.TransportShip ? MovementDomain.Water : MovementDomain.Land;
+        long domain = IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
         SimWorld world = sim.World;
         int originX = (int)Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.X));
         int originY = (int)Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.Y));
@@ -398,6 +417,11 @@ public static class ProductionSystem
         }
         return false;
     }
+
+    private static bool IsWaterUnit(long unitType) =>
+        unitType == UnitDefs.TransportShip
+        || unitType == UnitDefs.FishingShip
+        || unitType == UnitDefs.Warship;
 
     private static bool Inside(
         int cellX, int cellY, int originX, int originY, int sizeWidth, int sizeHeight) =>

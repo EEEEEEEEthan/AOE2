@@ -33,22 +33,8 @@ const KIND_VILLAGER := 1
 const KIND_BUILDING := 8
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
-const VILLAGER_UNIT := -1
-const TRANSPORT_SHIP_UNIT := -2
-const SWORDSMAN_UNIT := 0
-const SPEARMAN_UNIT := 1
-const ARCHER_UNIT := 2
-const KNIGHT_UNIT := 3
-const BATTERING_RAM_UNIT := 20
-const MANGONEL_UNIT := 21
-const TOWN_CENTER := 1
-const BARRACKS := 3
 const MARKET := 6
-const DOCK := 8
 const KIND_TRANSPORT_SHIP := 11
-const ARCHERY_RANGE := 15
-const STABLE := 16
-const SIEGE_WORKSHOP := 21
 const RESOURCE_WOOD := 0
 const RESOURCE_FOOD := 1
 const RESOURCE_GOLD := 2
@@ -69,6 +55,7 @@ var _market_targets_signature := ""
 var _selected_transport_id := -1
 var _production_signature := ""
 var _production_building_id := -1
+var _train_signature := ""
 
 
 func _ready() -> void:
@@ -203,6 +190,7 @@ func _update_build_buttons(player: Dictionary) -> void:
 		button.tooltip_text = _build_tooltip(building_type)
 
 
+## 训练栏按所选建筑动态重建：建筑类型变化时向桥接层要可训单位，避免把目录写死在界面里。
 func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
 	var building_type := -1
 	var building_ready := false
@@ -211,28 +199,31 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
 			building_type = int(entry["building_type"])
 			building_ready = int(entry["building_state"]) != BUILDING_STATE_FOUNDATION
+	var signature := str(building_type)
+	if signature != _train_signature:
+		_train_signature = signature
+		_rebuild_train_buttons(building_type)
 	for child in %TrainRow.get_children():
 		var button := child as Button
 		var unit_type: int = button.get_meta("unit_type", -999)
-		var allowed := building_ready and _train_allowed(building_type, unit_type)
-		button.disabled = not allowed or not _can_afford(_unit_costs.get(unit_type, {}), player)
+		button.disabled = not building_ready or not _can_afford(_unit_costs.get(unit_type, {}), player)
 
 
-func _train_allowed(building_type: int, unit_type: int) -> bool:
-	if unit_type == VILLAGER_UNIT:
-		return building_type == TOWN_CENTER
-	if unit_type == TRANSPORT_SHIP_UNIT:
-		return building_type == DOCK
-	match building_type:
-		BARRACKS:
-			return unit_type == SWORDSMAN_UNIT or unit_type == SPEARMAN_UNIT
-		ARCHERY_RANGE:
-			return unit_type == ARCHER_UNIT
-		STABLE:
-			return unit_type == KNIGHT_UNIT
-		SIEGE_WORKSHOP:
-			return unit_type == BATTERING_RAM_UNIT or unit_type == MANGONEL_UNIT
-	return false
+func _rebuild_train_buttons(building_type: int) -> void:
+	for child in %TrainRow.get_children():
+		%TrainRow.remove_child(child)
+		child.queue_free()
+	if building_type < 0 or _bridge == null:
+		return
+	for option: Dictionary in _bridge.TrainableUnits(building_type):
+		var unit_type := int(option["id"])
+		_unit_costs[unit_type] = option
+		var button := Button.new()
+		button.text = str(option["name"])
+		button.set_meta("unit_type", unit_type)
+		button.tooltip_text = _cost_text(option)
+		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
+		%TrainRow.add_child(button)
 
 
 func _update_transport_unload(selection: Array, my_team: int) -> void:

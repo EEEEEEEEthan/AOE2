@@ -450,9 +450,13 @@ public sealed partial class GameSim
         return id;
     }
 
-    /// <summary>陆路贸易车：无战斗能力，靠市场路线指令往返产金，生产入口待单位训练合入后接入。</summary>
-    public long SpawnTradeCart(int cellX, int cellY, long team)
+    /// <summary>陆路贸易车：无战斗能力，靠市场路线指令往返产金，由市场生产队列产出。</summary>
+    public long SpawnTradeCart(int cellX, int cellY, long team, long popCost = 0)
     {
+        if (!PopulationSystem.CanSpawn(World, team, popCost))
+        {
+            return -1;
+        }
         long id = World.Spawn();
         World.Attach(id, SimComponents.Position);
         World.Attach(id, SimComponents.Velocity);
@@ -473,6 +477,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
         World.SetValue(id, SimComponents.Trade, SimComponents.TradeHome, -1);
         World.SetValue(id, SimComponents.Trade, SimComponents.TradeTarget, -1);
+        AccountPopulation(id, team, popCost);
         return id;
     }
 
@@ -557,8 +562,13 @@ public sealed partial class GameSim
         long convertRate,
         long convertRequired,
         double rangeTiles,
-        long conversionResistance)
+        long conversionResistance,
+        long popCost = 0)
     {
+        if (!PopulationSystem.CanSpawn(World, team, popCost))
+        {
+            return -1;
+        }
         long id = World.Spawn();
         World.Attach(id, SimComponents.Position);
         World.Attach(id, SimComponents.Velocity);
@@ -590,6 +600,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Monk, SimComponents.LastHp, maxHp);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
+        AccountPopulation(id, team, popCost);
         return id;
     }
 
