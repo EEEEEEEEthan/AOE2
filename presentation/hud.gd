@@ -121,12 +121,7 @@ func setup(bridge: GameBridge) -> void:
 
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
-	%ResourceLabel.text = tr("木 %d　食 %d　金 %d　石 %d") % [
-		player["wood"], player["food"], player["gold"], player["stone"],
-	]
-	%PopulationLabel.text = tr("人口 %d / %d") % [player["population_used"], player["population_cap"]]
-	var age: int = player["age"]
-	%AgeLabel.text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
+	_更新顶栏(player, _当前tick())
 	_update_build_buttons(player)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player)
@@ -135,6 +130,34 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_action_buttons(selection, my_team)
 	_update_production_queue(selection, my_team)
 	show_selection(selection)
+
+
+## 顶栏：资源图标 + 数值、人口已用/上限、游戏时钟、分数与时代，随对局每 tick 刷新。
+func _更新顶栏(player: Dictionary, tick: int) -> void:
+	%木材数值.text = str(int(player.get("wood", 0)))
+	%食物数值.text = str(int(player.get("food", 0)))
+	%金币数值.text = str(int(player.get("gold", 0)))
+	%石料数值.text = str(int(player.get("stone", 0)))
+	%人口数值.text = "%d / %d" % [int(player.get("population_used", 0)), int(player.get("population_cap", 0))]
+	%人口数值.tooltip_text = tr("已用人口 / 人口上限")
+	%时钟数值.text = _格式化时间(tick)
+	%时钟数值.tooltip_text = tr("游戏时间")
+	%分数数值.text = str(int(player.get("score", 0)))
+	%分数数值.tooltip_text = tr("军事 %d　经济 %d　科技 %d") % [
+		int(player.get("score_military", 0)), int(player.get("score_economy", 0)), int(player.get("score_tech", 0)),
+	]
+	var age := int(player.get("age", 0))
+	%时代标签.text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
+
+
+func _当前tick() -> int:
+	return int(_bridge.ClientTick()) if _bridge != null else 0
+
+
+## 与 load_game 的 _format_time 一致：30 tick = 1 秒，显示 m:ss。
+func _格式化时间(tick: int) -> String:
+	var seconds := int(tick / 30)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 func show_selection(selection: Array) -> void:

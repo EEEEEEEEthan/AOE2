@@ -13,6 +13,7 @@ func run() -> void:
 	_hud_periphery_frameworks()
 	_hud_band_keeps_panels_inside()
 	_hud_build_menu_covers_all_types()
+	_hud_top_bar_shows_resources_clock_score()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -134,6 +135,35 @@ func _hud_build_menu_covers_all_types() -> void:
 	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
 	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
 	bridge.queue_free()
+	scene.queue_free()
+
+
+## 顶栏：资源图标 + 数值、人口、时钟、分数与时代，随 refresh 实时更新。
+func _hud_top_bar_shows_resources_clock_score() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var 图标类型 := {
+		"木材图标": 0, "食物图标": 1, "金币图标": 2, "石料图标": 3,
+		"人口图标": 4, "时钟图标": 5, "分数图标": 6,
+	}
+	for 名称: String in 图标类型:
+		var 图标: Control = scene.get_node("%" + 名称)
+		check_true(图标 != null, "顶栏存在图标 %s" % 名称)
+		check_eq(int(图标.get("icon_type")), int(图标类型[名称]), "图标 %s 类型正确" % 名称)
+	hud._更新顶栏({
+		"wood": 120, "food": 240, "gold": 360, "stone": 480,
+		"population_used": 12, "population_cap": 25,
+		"age": 1, "score": 1234,
+		"score_military": 500, "score_economy": 600, "score_tech": 134,
+	}, 3750)
+	check_true((scene.get_node("%木材数值") as Label).text == "120", "木材数值随玩家更新")
+	check_true((scene.get_node("%食物数值") as Label).text == "240", "食物数值随玩家更新")
+	check_true((scene.get_node("%金币数值") as Label).text == "360", "金币数值随玩家更新")
+	check_true((scene.get_node("%石料数值") as Label).text == "480", "石料数值随玩家更新")
+	check_true((scene.get_node("%人口数值") as Label).text == "12 / 25", "人口显示已用/上限")
+	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
+	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")
 	scene.queue_free()
 
 
