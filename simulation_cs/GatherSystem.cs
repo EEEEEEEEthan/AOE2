@@ -4,6 +4,84 @@ namespace AoeSim;
 
 public static class GatherSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct GatherLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess DropSite;
+        public readonly ComponentAccess Gather;
+        public readonly ComponentAccess Move;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Repair;
+        public readonly ComponentAccess Resource;
+        public readonly ComponentAccess ResourceNode;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Velocity;
+        public readonly ColumnSlot Building_SizeHeight;
+        public readonly ColumnSlot Building_SizeWidth;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot DropSite_AcceptMask;
+        public readonly ColumnSlot Gather_CarryAmount;
+        public readonly ColumnSlot Gather_CarryCapacity;
+        public readonly ColumnSlot Gather_CarryType;
+        public readonly ColumnSlot Gather_DropEntity;
+        public readonly ColumnSlot Gather_GatherState;
+        public readonly ColumnSlot Gather_NodeEntity;
+        public readonly ColumnSlot Gather_Progress;
+        public readonly ColumnSlot Gather_Rate;
+        public readonly ColumnSlot Move_Active;
+        public readonly ColumnSlot Move_TargetX;
+        public readonly ColumnSlot Move_TargetY;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot ResourceNode_NodeType;
+        public readonly ColumnSlot ResourceNode_Remaining;
+        public readonly ColumnSlot ResourceNode_Subtype;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Velocity_X;
+        public readonly ColumnSlot Velocity_Y;
+
+        public readonly ColumnSlot[] Resource_ResourceColumns;
+
+        public GatherLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            DropSite = world.Access(SimComponents.DropSite);
+            Gather = world.Access(SimComponents.Gather);
+            Move = world.Access(SimComponents.Move);
+            Position = world.Access(SimComponents.Position);
+            Repair = world.Access(SimComponents.Repair);
+            Resource = world.Access(SimComponents.Resource);
+            ResourceNode = world.Access(SimComponents.ResourceNode);
+            Team = world.Access(SimComponents.Team);
+            Velocity = world.Access(SimComponents.Velocity);
+            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
+            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
+            Building_State = Building.Slot(SimComponents.State);
+            DropSite_AcceptMask = DropSite.Slot(SimComponents.AcceptMask);
+            Gather_CarryAmount = Gather.Slot(SimComponents.CarryAmount);
+            Gather_CarryCapacity = Gather.Slot(SimComponents.CarryCapacity);
+            Gather_CarryType = Gather.Slot(SimComponents.CarryType);
+            Gather_DropEntity = Gather.Slot(SimComponents.DropEntity);
+            Gather_GatherState = Gather.Slot(SimComponents.GatherState);
+            Gather_NodeEntity = Gather.Slot(SimComponents.NodeEntity);
+            Gather_Progress = Gather.Slot(SimComponents.Progress);
+            Gather_Rate = Gather.Slot(SimComponents.Rate);
+            Move_Active = Move.Slot(SimComponents.Active);
+            Move_TargetX = Move.Slot(SimComponents.TargetX);
+            Move_TargetY = Move.Slot(SimComponents.TargetY);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            ResourceNode_NodeType = ResourceNode.Slot(SimComponents.NodeType);
+            ResourceNode_Remaining = ResourceNode.Slot(SimComponents.Remaining);
+            ResourceNode_Subtype = ResourceNode.Slot(SimComponents.Subtype);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Velocity_X = Velocity.Slot(SimComponents.X);
+            Velocity_Y = Velocity.Slot(SimComponents.Y);
+                    Resource_ResourceColumns = new[] { Resource.Slot(SimComponents.Wood), Resource.Slot(SimComponents.Food), Resource.Slot(SimComponents.Gold), Resource.Slot(SimComponents.Stone) };
+}
+    }
+
     public const long GatherStateIdle = 0;
     public const long GatherStateGathering = 1;
     public const long GatherStateReturning = 2;
@@ -17,7 +95,8 @@ public static class GatherSystem
         TerrainGrid? terrain = null,
         MatchState? match = null)
     {
-        ComponentStore gatherStore = world.Store(SimComponents.Gather);
+        var l = new GatherLayout(world);
+        ComponentStore gatherStore = l.Gather.Store;
         if (gatherStore.Count == 0)
         {
             return;
@@ -25,67 +104,63 @@ public static class GatherSystem
         foreach (long id in gatherStore.ActiveIds())
         {
             long domain = Traversal.DomainOf(world, id);
-            long state = gatherStore.GetValue(id, SimComponents.GatherState);
+            long state = l.Gather.Get(id, l.Gather_GatherState);
             if (state == GatherStateGathering)
             {
-                StepGathering(world, id, grid, terrain, domain);
+                StepGathering(world, l, id, grid, terrain, domain);
             }
             else if (state == GatherStateReturning)
             {
-                StepReturning(world, id, inventoryProvider, grid, terrain, domain, match);
+                StepReturning(world, l, id, inventoryProvider, grid, terrain, domain, match);
             }
         }
     }
 
-    private static void StepGathering(SimWorld world, long id, NavGrid grid, TerrainGrid? terrain, long domain)
+    private static void StepGathering(SimWorld world, in GatherLayout l, long id, NavGrid grid, TerrainGrid? terrain, long domain)
     {
-        long node = world.GetValue(id, SimComponents.Gather, SimComponents.NodeEntity);
+        long node = l.Gather.Get(id, l.Gather_NodeEntity);
         long remaining = 0;
-        if (IsResourceNode(world, node))
+        if (IsResourceNode(world, l, node))
         {
-            remaining = world.GetValue(node, SimComponents.ResourceNode, SimComponents.Remaining);
+            remaining = l.ResourceNode.Get(node, l.ResourceNode_Remaining);
         }
         if (remaining <= 0)
         {
-            LeaveGathering(world, id);
+            LeaveGathering(world, l, id);
             return;
         }
-        if (!InRange(world, id, node))
+        if (!InRange(world, l, id, node))
         {
-            MoveToCell(world, id, node, grid, terrain, domain);
+            MoveToCell(world, l, id, node, grid, terrain, domain);
             return;
         }
-        Stop(world, id);
-        long carryAmount = world.GetValue(id, SimComponents.Gather, SimComponents.CarryAmount);
-        long carryCapacity = world.GetValue(id, SimComponents.Gather, SimComponents.CarryCapacity);
+        Stop(world, l, id);
+        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
+        long carryCapacity = l.Gather.Get(id, l.Gather_CarryCapacity);
         if (carryAmount == 0)
         {
-            world.SetValue(
-                id,
-                SimComponents.Gather,
-                SimComponents.CarryType,
-                world.GetValue(node, SimComponents.ResourceNode, SimComponents.NodeType));
+            l.Gather.Set(id, l.Gather_CarryType, l.ResourceNode.Get(node, l.ResourceNode_NodeType));
         }
-        long subtype = world.GetValue(node, SimComponents.ResourceNode, SimComponents.Subtype);
-        long progress = world.GetValue(id, SimComponents.Gather, SimComponents.Progress)
-            + ResourceSubtype.GatherRate(world.GetValue(id, SimComponents.Gather, SimComponents.Rate), subtype);
+        long subtype = l.ResourceNode.Get(node, l.ResourceNode_Subtype);
+        long progress = l.Gather.Get(id, l.Gather_Progress)
+            + ResourceSubtype.GatherRate(l.Gather.Get(id, l.Gather_Rate), subtype);
         while (progress >= Fixed.Scale && carryAmount < carryCapacity && remaining > 0)
         {
             progress -= Fixed.Scale;
             carryAmount += 1;
             remaining -= 1;
         }
-        world.SetValue(id, SimComponents.Gather, SimComponents.Progress, progress);
-        world.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, carryAmount);
-        world.SetValue(node, SimComponents.ResourceNode, SimComponents.Remaining, remaining);
+        l.Gather.Set(id, l.Gather_Progress, progress);
+        l.Gather.Set(id, l.Gather_CarryAmount, carryAmount);
+        l.ResourceNode.Set(node, l.ResourceNode_Remaining, remaining);
         if (carryAmount >= carryCapacity || remaining <= 0)
         {
-            world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateReturning);
+            l.Gather.Set(id, l.Gather_GatherState, GatherStateReturning);
         }
     }
 
     private static void StepReturning(
-        SimWorld world,
+        SimWorld world, in GatherLayout l,
         long id,
         Func<long, long> inventoryProvider,
         NavGrid grid,
@@ -93,113 +168,114 @@ public static class GatherSystem
         long domain,
         MatchState? match)
     {
-        long drop = world.GetValue(id, SimComponents.Gather, SimComponents.DropEntity);
-        if (!IsDropSite(world, drop))
+        long drop = l.Gather.Get(id, l.Gather_DropEntity);
+        if (!IsDropSite(world, l, drop))
         {
-            drop = ReselectDropSite(world, id);
+            drop = ReselectDropSite(world, l, id);
             if (drop < 0)
             {
-                world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateIdle);
+                l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
                 return;
             }
-            world.SetValue(id, SimComponents.Gather, SimComponents.DropEntity, drop);
+            l.Gather.Set(id, l.Gather_DropEntity, drop);
         }
-        if (!InRange(world, id, drop))
+        if (!InRange(world, l, id, drop))
         {
-            MoveToCell(world, id, drop, grid, terrain, domain);
+            MoveToCell(world, l, id, drop, grid, terrain, domain);
             return;
         }
-        Stop(world, id);
-        long carryType = world.GetValue(id, SimComponents.Gather, SimComponents.CarryType);
-        long acceptMask = world.GetValue(drop, SimComponents.DropSite, SimComponents.AcceptMask);
+        Stop(world, l, id);
+        long carryType = l.Gather.Get(id, l.Gather_CarryType);
+        long acceptMask = l.DropSite.Get(drop, l.DropSite_AcceptMask);
         if ((acceptMask & (1L << (int)carryType)) == 0)
         {
-            world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateIdle);
+            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
             return;
         }
-        long carryAmount = world.GetValue(id, SimComponents.Gather, SimComponents.CarryAmount);
-        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
+        long team = l.Team.Get(id, l.Team_TeamId);
         long inventory = inventoryProvider(team);
         if (inventory < 0)
         {
-            world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateIdle);
+            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
             return;
         }
-        string column = SimComponents.ResourceColumns[(int)carryType];
-        long stored = world.GetValue(inventory, SimComponents.Resource, column);
-        world.SetValue(inventory, SimComponents.Resource, column, stored + carryAmount);
+        ColumnSlot column = l.Resource_ResourceColumns[(int)carryType];
+        long stored = l.Resource.Get(inventory, column);
+        l.Resource.Set(inventory, column, stored + carryAmount);
         match?.RecordGathered(team, carryAmount);
-        world.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
-        world.SetValue(id, SimComponents.Gather, SimComponents.Progress, 0);
-        long node = world.GetValue(id, SimComponents.Gather, SimComponents.NodeEntity);
-        if (IsResourceNode(world, node)
-            && world.GetValue(node, SimComponents.ResourceNode, SimComponents.Remaining) > 0)
+        l.Gather.Set(id, l.Gather_CarryAmount, 0);
+        l.Gather.Set(id, l.Gather_Progress, 0);
+        long node = l.Gather.Get(id, l.Gather_NodeEntity);
+        if (IsResourceNode(world, l, node)
+            && l.ResourceNode.Get(node, l.ResourceNode_Remaining) > 0)
         {
-            world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateGathering);
+            l.Gather.Set(id, l.Gather_GatherState, GatherStateGathering);
         }
         else
         {
-            world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherStateIdle);
+            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
         }
     }
 
-    private static void LeaveGathering(SimWorld world, long id)
+    private static void LeaveGathering(SimWorld world, in GatherLayout l, long id)
     {
-        long carryAmount = world.GetValue(id, SimComponents.Gather, SimComponents.CarryAmount);
+        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
         long nextState = carryAmount > 0 ? GatherStateReturning : GatherStateIdle;
-        world.SetValue(id, SimComponents.Gather, SimComponents.GatherState, nextState);
+        l.Gather.Set(id, l.Gather_GatherState, nextState);
     }
 
-    private static bool IsResourceNode(SimWorld world, long id) =>
-        world.IsAlive(id) && world.HasComponent(id, SimComponents.ResourceNode);
+    private static bool IsResourceNode(SimWorld world, in GatherLayout l, long id) =>
+        world.IsAlive(id) && l.ResourceNode.Has(id);
 
-    private static bool IsDropSite(SimWorld world, long id) =>
-        world.IsAlive(id) && world.HasComponent(id, SimComponents.DropSite) && IsUsableDropSite(world, id);
+    private static bool IsDropSite(SimWorld world, in GatherLayout l, long id) =>
+        world.IsAlive(id) && l.DropSite.Has(id) && IsUsableDropSite(world, l, id);
 
     /// <summary>建筑投放点须已完工；独立投放点没有 Building 组件，恒可用。</summary>
-    private static bool IsUsableDropSite(SimWorld world, long id) =>
-        !world.HasComponent(id, SimComponents.Building)
-        || world.GetValue(id, SimComponents.Building, SimComponents.State) == BuildingSystem.StateComplete;
+    private static bool IsUsableDropSite(SimWorld world, in GatherLayout l, long id) =>
+        !l.Building.Has(id)
+        || l.Building.Get(id, l.Building_State) == BuildingSystem.StateComplete;
 
     /// <summary>投放点失效后按携带资源改投最近可用建筑，找不到则返回 -1。</summary>
-    private static long ReselectDropSite(SimWorld world, long id)
+    private static long ReselectDropSite(SimWorld world, in GatherLayout l, long id)
     {
-        long resourceKind = world.GetValue(id, SimComponents.Gather, SimComponents.CarryType);
-        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-        long x = Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        long y = Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+        long resourceKind = l.Gather.Get(id, l.Gather_CarryType);
+        long team = l.Team.Get(id, l.Team_TeamId);
+        long x = Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        long y = Fixed.ToInt(l.Position.Get(id, l.Position_Y));
         return NearestDropSite(world, team, resourceKind, x, y);
     }
 
     public static void IssueGather(SimWorld world, long villager, long node, long drop)
     {
-        if (!world.IsAlive(villager) || !world.HasComponent(villager, SimComponents.Gather))
+        var l = new GatherLayout(world);
+        if (!world.IsAlive(villager) || !l.Gather.Has(villager))
         {
             return;
         }
         if (drop < 0)
         {
-            drop = ResolveNearestDropSite(world, villager, node);
+            drop = ResolveNearestDropSite(world, l, villager, node);
         }
-        world.Detach(villager, SimComponents.Repair);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.GatherState, GatherStateGathering);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.NodeEntity, node);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.DropEntity, drop);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.CarryAmount, 0);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.Progress, 0);
+        l.Repair.Detach(villager);
+        l.Gather.Set(villager, l.Gather_GatherState, GatherStateGathering);
+        l.Gather.Set(villager, l.Gather_NodeEntity, node);
+        l.Gather.Set(villager, l.Gather_DropEntity, drop);
+        l.Gather.Set(villager, l.Gather_CarryAmount, 0);
+        l.Gather.Set(villager, l.Gather_Progress, 0);
     }
 
     /// <summary>未指定投放点时，按目标资源种类在己方已完工投放建筑中就近选取。</summary>
-    private static long ResolveNearestDropSite(SimWorld world, long villager, long node)
+    private static long ResolveNearestDropSite(SimWorld world, in GatherLayout l, long villager, long node)
     {
-        if (!world.HasComponent(node, SimComponents.ResourceNode))
+        if (!l.ResourceNode.Has(node))
         {
             return -1;
         }
-        long resourceKind = world.GetValue(node, SimComponents.ResourceNode, SimComponents.NodeType);
-        long team = world.GetValue(villager, SimComponents.Team, SimComponents.TeamId);
-        long x = Fixed.ToInt(world.GetValue(villager, SimComponents.Position, SimComponents.X));
-        long y = Fixed.ToInt(world.GetValue(villager, SimComponents.Position, SimComponents.Y));
+        long resourceKind = l.ResourceNode.Get(node, l.ResourceNode_NodeType);
+        long team = l.Team.Get(villager, l.Team_TeamId);
+        long x = Fixed.ToInt(l.Position.Get(villager, l.Position_X));
+        long y = Fixed.ToInt(l.Position.Get(villager, l.Position_Y));
         return NearestDropSite(world, team, resourceKind, x, y);
     }
 
@@ -209,29 +285,30 @@ public static class GatherSystem
     /// </summary>
     public static long NearestDropSite(SimWorld world, long team, long resourceKind, long fromX, long fromY)
     {
+        var l = new GatherLayout(world);
         long bit = 1L << (int)resourceKind;
         long bestId = -1;
         long bestDistance = long.MaxValue;
-        ComponentStore drops = world.Store(SimComponents.DropSite);
+        ComponentStore drops = l.DropSite.Store;
         foreach (long id in drops.ActiveIds())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+            if (!world.IsAlive(id) || !l.Building.Has(id))
             {
                 continue;
             }
-            if (!IsUsableDropSite(world, id))
+            if (!IsUsableDropSite(world, l, id))
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (l.Team.Get(id, l.Team_TeamId) != team)
             {
                 continue;
             }
-            if ((world.GetValue(id, SimComponents.DropSite, SimComponents.AcceptMask) & bit) == 0)
+            if ((l.DropSite.Get(id, l.DropSite_AcceptMask) & bit) == 0)
             {
                 continue;
             }
-            long distance = FootprintDistance(world, id, fromX, fromY);
+            long distance = FootprintDistance(world, l, id, fromX, fromY);
             if (distance < bestDistance || (distance == bestDistance && (bestId < 0 || id < bestId)))
             {
                 bestDistance = distance;
@@ -241,27 +318,27 @@ public static class GatherSystem
         return bestId;
     }
 
-    private static long FootprintDistance(SimWorld world, long building, long fromX, long fromY)
+    private static long FootprintDistance(SimWorld world, in GatherLayout l, long building, long fromX, long fromY)
     {
-        long originX = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.X));
-        long originY = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.Y));
-        long sizeWidth = world.GetValue(building, SimComponents.Building, SimComponents.SizeWidth);
-        long sizeHeight = world.GetValue(building, SimComponents.Building, SimComponents.SizeHeight);
+        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
+        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
+        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
+        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
         long distanceX = System.Math.Max(0, System.Math.Max(originX - fromX, fromX - (originX + sizeWidth - 1)));
         long distanceY = System.Math.Max(0, System.Math.Max(originY - fromY, fromY - (originY + sizeHeight - 1)));
         return distanceX + distanceY;
     }
 
-    private static bool InRange(SimWorld world, long first, long second)
+    private static bool InRange(SimWorld world, in GatherLayout l, long first, long second)
     {
-        long firstX = world.GetValue(first, SimComponents.Position, SimComponents.X);
-        long firstY = world.GetValue(first, SimComponents.Position, SimComponents.Y);
-        if (world.HasComponent(second, SimComponents.Building))
+        long firstX = l.Position.Get(first, l.Position_X);
+        long firstY = l.Position.Get(first, l.Position_Y);
+        if (l.Building.Has(second))
         {
-            return InRangeOfFootprint(world, firstX, firstY, second);
+            return InRangeOfFootprint(world, l, firstX, firstY, second);
         }
-        long secondX = world.GetValue(second, SimComponents.Position, SimComponents.X);
-        long secondY = world.GetValue(second, SimComponents.Position, SimComponents.Y);
+        long secondX = l.Position.Get(second, l.Position_X);
+        long secondY = l.Position.Get(second, l.Position_Y);
         long deltaX = Fixed.Sub(secondX, firstX);
         long deltaY = Fixed.Sub(secondY, firstY);
         long distanceSq = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
@@ -269,12 +346,12 @@ public static class GatherSystem
     }
 
     /// <summary>农田等建筑节点：以 footprint 边缘判定，村民站在相邻格即可采集。</summary>
-    private static bool InRangeOfFootprint(SimWorld world, long firstX, long firstY, long building)
+    private static bool InRangeOfFootprint(SimWorld world, in GatherLayout l, long firstX, long firstY, long building)
     {
-        long originX = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.X));
-        long originY = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.Y));
-        long sizeWidth = world.GetValue(building, SimComponents.Building, SimComponents.SizeWidth);
-        long sizeHeight = world.GetValue(building, SimComponents.Building, SimComponents.SizeHeight);
+        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
+        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
+        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
+        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
         long cellX = Fixed.ToInt(firstX);
         long cellY = Fixed.ToInt(firstY);
         long distanceX = System.Math.Max(0, System.Math.Max(originX - cellX, cellX - (originX + sizeWidth - 1)));
@@ -282,15 +359,15 @@ public static class GatherSystem
         return distanceX <= 1 && distanceY <= 1;
     }
 
-    private static void MoveToCell(SimWorld world, long id, long target, NavGrid grid, TerrainGrid? terrain, long domain)
+    private static void MoveToCell(SimWorld world, in GatherLayout l, long id, long target, NavGrid grid, TerrainGrid? terrain, long domain)
     {
         long targetX;
         long targetY;
-        if (world.HasComponent(target, SimComponents.Building))
+        if (l.Building.Has(target))
         {
-            long workerX = Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-            long workerY = Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
-            (long approachX, long approachY) = BuildingApproachCell(world, grid, terrain, domain, target, workerX, workerY);
+            long workerX = Fixed.ToInt(l.Position.Get(id, l.Position_X));
+            long workerY = Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+            (long approachX, long approachY) = BuildingApproachCell(world, l, grid, terrain, domain, target, workerX, workerY);
             if (approachX < 0)
             {
                 return;
@@ -300,21 +377,21 @@ public static class GatherSystem
         }
         else
         {
-            targetX = Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.X));
-            targetY = Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.Y));
+            targetX = Fixed.ToInt(l.Position.Get(target, l.Position_X));
+            targetY = Fixed.ToInt(l.Position.Get(target, l.Position_Y));
         }
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetX, targetX);
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetY, targetY);
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 1);
+        l.Move.Set(id, l.Move_TargetX, targetX);
+        l.Move.Set(id, l.Move_TargetY, targetY);
+        l.Move.Set(id, l.Move_Active, 1);
     }
 
     private static (long, long) BuildingApproachCell(
-        SimWorld world, NavGrid grid, TerrainGrid? terrain, long domain, long building, long workerX, long workerY)
+        SimWorld world, in GatherLayout l, NavGrid grid, TerrainGrid? terrain, long domain, long building, long workerX, long workerY)
     {
-        long originX = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.X));
-        long originY = Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.Y));
-        long sizeWidth = world.GetValue(building, SimComponents.Building, SimComponents.SizeWidth);
-        long sizeHeight = world.GetValue(building, SimComponents.Building, SimComponents.SizeHeight);
+        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
+        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
+        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
+        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
         long bestX = -1;
         long bestY = -1;
         long bestDistance = 0;
@@ -348,10 +425,10 @@ public static class GatherSystem
         return (bestX, bestY);
     }
 
-    private static void Stop(SimWorld world, long id)
+    private static void Stop(SimWorld world, in GatherLayout l, long id)
     {
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        l.Move.Set(id, l.Move_Active, 0);
+        l.Velocity.Set(id, l.Velocity_X, 0);
+        l.Velocity.Set(id, l.Velocity_Y, 0);
     }
 }

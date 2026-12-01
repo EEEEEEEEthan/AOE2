@@ -8,39 +8,88 @@ namespace AoeSim;
 /// </summary>
 public static class ProductionSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct ProductionLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Production;
+        public readonly ComponentAccess Team;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_SizeHeight;
+        public readonly ColumnSlot Building_SizeWidth;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Production_ProdCurrent;
+        public readonly ColumnSlot Production_ProdQueueCount;
+        public readonly ColumnSlot Production_ProdRepeat;
+        public readonly ColumnSlot Production_ProdRepeatType;
+        public readonly ColumnSlot Production_ProdTicksLeft;
+        public readonly ColumnSlot Production_ProdTicksTotal;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot[] Production_ProdQueueColumns;
+
+        public ProductionLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            Position = world.Access(SimComponents.Position);
+            Production = world.Access(SimComponents.Production);
+            Team = world.Access(SimComponents.Team);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
+            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
+            Building_State = Building.Slot(SimComponents.State);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Production_ProdCurrent = Production.Slot(SimComponents.ProdCurrent);
+            Production_ProdQueueCount = Production.Slot(SimComponents.ProdQueueCount);
+            Production_ProdRepeat = Production.Slot(SimComponents.ProdRepeat);
+            Production_ProdRepeatType = Production.Slot(SimComponents.ProdRepeatType);
+            Production_ProdTicksLeft = Production.Slot(SimComponents.ProdTicksLeft);
+            Production_ProdTicksTotal = Production.Slot(SimComponents.ProdTicksTotal);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Production_ProdQueueColumns = new[] { Production.Slot("prod_q0"), Production.Slot("prod_q1"), Production.Slot("prod_q2"), Production.Slot("prod_q3"), Production.Slot("prod_q4") };
+        }
+    }
+
     /// <summary>空槽哨兵：村民类型本身是 -1，因此空槽必须用另一个不可达值。</summary>
     public const long None = -1_000_000;
 
     /// <summary>某建筑当前生效的生产组件是否存在。</summary>
-    public static bool Has(SimWorld world, long building) =>
-        world.IsAlive(building) && world.HasComponent(building, SimComponents.Production);
+    public static bool Has(SimWorld world, long building)
+    {
+        var l = new ProductionLayout(world);
+        return world.IsAlive(building) && l.Production.Has(building);
+    }
 
     /// <summary>给建筑补上生产组件；已存在则原样返回。仅对已知生产建筑生效。</summary>
     public static bool Ensure(SimWorld world, long building)
     {
-        if (!world.IsAlive(building) || !world.HasComponent(building, SimComponents.Building))
+        var l = new ProductionLayout(world);
+        if (!world.IsAlive(building) || !l.Building.Has(building))
         {
             return false;
         }
-        if (world.HasComponent(building, SimComponents.Production))
+        if (l.Production.Has(building))
         {
             return true;
         }
-        long type = world.GetValue(building, SimComponents.Building, SimComponents.BuildingType);
+        long type = l.Building.Get(building, l.Building_BuildingType);
         if (!IsProductionBuilding(type))
         {
             return false;
         }
-        world.Attach(building, SimComponents.Production);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdCurrent, None);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksTotal, 0);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdQueueCount, 0);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdRepeat, 0);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdRepeatType, None);
-        foreach (string column in SimComponents.ProdQueueColumns)
+        l.Production.Attach(building);
+        l.Production.Set(building, l.Production_ProdCurrent, None);
+        l.Production.Set(building, l.Production_ProdTicksLeft, 0);
+        l.Production.Set(building, l.Production_ProdTicksTotal, 0);
+        l.Production.Set(building, l.Production_ProdQueueCount, 0);
+        l.Production.Set(building, l.Production_ProdRepeat, 0);
+        l.Production.Set(building, l.Production_ProdRepeatType, None);
+        foreach (ColumnSlot column in l.Production_ProdQueueColumns)
         {
-            world.SetValue(building, SimComponents.Production, column, None);
+            l.Production.Set(building, column, None);
         }
         return true;
     }
@@ -60,17 +109,18 @@ public static class ProductionSystem
     public static bool Train(GameSim sim, long building, long unitType)
     {
         SimWorld world = sim.World;
-        if (!IsReadyBuilding(world, building))
+        var l = new ProductionLayout(world);
+        if (!IsReadyBuilding(world, l, building))
         {
             return false;
         }
-        long buildingType = world.GetValue(building, SimComponents.Building, SimComponents.BuildingType);
-        long team = world.GetValue(building, SimComponents.Team, SimComponents.TeamId);
+        long buildingType = l.Building.Get(building, l.Building_BuildingType);
+        long team = l.Team.Get(building, l.Team_TeamId);
         if (!UnitCatalog.IsProducible(sim, team, buildingType, unitType))
         {
             return false;
         }
-        if (QueuedTotal(world, building) >= UnitCatalog.QueueDepth)
+        if (QueuedTotal(world, l, building) >= UnitCatalog.QueueDepth)
         {
             return false;
         }
@@ -83,13 +133,13 @@ public static class ProductionSystem
             return false;
         }
         Pay(sim, team, unitType);
-        if (world.GetValue(building, SimComponents.Production, SimComponents.ProdCurrent) == None)
+        if (l.Production.Get(building, l.Production_ProdCurrent) == None)
         {
-            Start(world, building, unitType);
+            Start(world, l, building, unitType);
         }
         else
         {
-            Enqueue(world, building, unitType);
+            Enqueue(world, l, building, unitType);
         }
         return true;
     }
@@ -98,61 +148,55 @@ public static class ProductionSystem
     public static bool Cancel(GameSim sim, long building, long slot)
     {
         SimWorld world = sim.World;
+        var l = new ProductionLayout(world);
         if (!Has(world, building))
         {
             return false;
         }
-        long team = world.GetValue(building, SimComponents.Team, SimComponents.TeamId);
+        long team = l.Team.Get(building, l.Team_TeamId);
         if (slot == 0)
         {
-            long current = world.GetValue(building, SimComponents.Production, SimComponents.ProdCurrent);
+            long current = l.Production.Get(building, l.Production_ProdCurrent);
             if (current == None)
             {
                 return false;
             }
             Refund(sim, team, current);
-            PullFront(world, building);
+            PullFront(world, l, building);
             return true;
         }
-        long count = world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueCount);
+        long count = l.Production.Get(building, l.Production_ProdQueueCount);
         long index = slot - 1;
         if (index < 0 || index >= count)
         {
             return false;
         }
-        string column = SimComponents.ProdQueueColumns[(int)index];
-        Refund(sim, team, world.GetValue(building, SimComponents.Production, column));
+        ColumnSlot column = l.Production_ProdQueueColumns[(int)index];
+        Refund(sim, team, l.Production.Get(building, column));
         for (long from = index + 1; from < count; from++)
         {
-            world.SetValue(
-                building,
-                SimComponents.Production,
-                SimComponents.ProdQueueColumns[(int)from - 1],
-                world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueColumns[(int)from]));
+            l.Production.Set(building, l.Production_ProdQueueColumns[(int)from - 1], l.Production.Get(building, l.Production_ProdQueueColumns[(int)from]));
         }
-        world.SetValue(
-            building,
-            SimComponents.Production,
-            SimComponents.ProdQueueColumns[(int)count - 1],
-            None);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdQueueCount, count - 1);
+        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count - 1], None);
+        l.Production.Set(building, l.Production_ProdQueueCount, count - 1);
         return true;
     }
 
     public static bool SetRepeat(SimWorld world, long building, bool repeat)
     {
+        var l = new ProductionLayout(world);
         if (!Has(world, building))
         {
             return false;
         }
-        world.SetValue(
-            building, SimComponents.Production, SimComponents.ProdRepeat, repeat ? 1 : 0);
+        l.Production.Set(building, l.Production_ProdRepeat, repeat ? 1 : 0);
         return true;
     }
 
     public static void Step(SimWorld world, GameSim sim)
     {
-        ComponentStore store = world.Store(SimComponents.Production);
+        var l = new ProductionLayout(world);
+        ComponentStore store = l.Production.Store;
         if (store.Count == 0)
         {
             return;
@@ -163,67 +207,67 @@ public static class ProductionSystem
             {
                 continue;
             }
-            StepBuilding(world, sim, id);
+            StepBuilding(world, l, sim, id);
         }
     }
 
-    private static void StepBuilding(SimWorld world, GameSim sim, long id)
+    private static void StepBuilding(SimWorld world, in ProductionLayout l, GameSim sim, long id)
     {
-        if (!world.HasComponent(id, SimComponents.Building))
+        if (!l.Building.Has(id))
         {
             return;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) != BuildingSystem.StateComplete)
+        if (l.Building.Get(id, l.Building_State) != BuildingSystem.StateComplete)
         {
             return;
         }
-        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-        long current = world.GetValue(id, SimComponents.Production, SimComponents.ProdCurrent);
+        long team = l.Team.Get(id, l.Team_TeamId);
+        long current = l.Production.Get(id, l.Production_ProdCurrent);
         if (current == None)
         {
-            if (world.GetValue(id, SimComponents.Production, SimComponents.ProdQueueCount) > 0)
+            if (l.Production.Get(id, l.Production_ProdQueueCount) > 0)
             {
-                PullFront(world, id);
+                PullFront(world, l, id);
                 return;
             }
-            TryRepeat(world, sim, id, team);
+            TryRepeat(world, l, sim, id, team);
             return;
         }
         long ticksLeft =
-            world.GetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft) - 1;
+            l.Production.Get(id, l.Production_ProdTicksLeft) - 1;
         if (ticksLeft > 0)
         {
-            world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft, ticksLeft);
+            l.Production.Set(id, l.Production_ProdTicksLeft, ticksLeft);
             return;
         }
-        CompleteCurrent(world, sim, id, team, current);
+        CompleteCurrent(world, l, sim, id, team, current);
     }
 
-    private static void CompleteCurrent(SimWorld world, GameSim sim, long id, long team, long unitType)
+    private static void CompleteCurrent(SimWorld world, in ProductionLayout l, GameSim sim, long id, long team, long unitType)
     {
         long pop = UnitCatalog.Population(unitType);
         // 人口满员时停在计时 0 等待，绝不吞掉队列项；人口归还后自然继续。
         if (!PopulationSystem.CanSpawn(world, team, pop))
         {
-            world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
+            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
             return;
         }
         if (!TryFindSpawnCell(sim, id, unitType, out int cellX, out int cellY))
         {
-            world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
+            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
             return;
         }
         long spawned = Spawn(sim, team, unitType, cellX, cellY, pop);
         if (spawned < 0)
         {
-            world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
+            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
             return;
         }
         sim.ApplyRallyTo(id, spawned);
-        world.SetValue(id, SimComponents.Production, SimComponents.ProdCurrent, None);
-        world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
-        world.SetValue(id, SimComponents.Production, SimComponents.ProdTicksTotal, 0);
-        world.SetValue(id, SimComponents.Production, SimComponents.ProdRepeatType, unitType);
+        l.Production.Set(id, l.Production_ProdCurrent, None);
+        l.Production.Set(id, l.Production_ProdTicksLeft, 0);
+        l.Production.Set(id, l.Production_ProdTicksTotal, 0);
+        l.Production.Set(id, l.Production_ProdRepeatType, unitType);
     }
 
     private static long Spawn(GameSim sim, long team, long unitType, int cellX, int cellY, long pop)
@@ -264,89 +308,76 @@ public static class ProductionSystem
         return sim.SpawnUnit(cellX, cellY, team, resolved, CombatStance.Aggressive, pop);
     }
 
-    private static void TryRepeat(SimWorld world, GameSim sim, long id, long team)
+    private static void TryRepeat(SimWorld world, in ProductionLayout l, GameSim sim, long id, long team)
     {
-        if (world.GetValue(id, SimComponents.Production, SimComponents.ProdRepeat) == 0)
+        if (l.Production.Get(id, l.Production_ProdRepeat) == 0)
         {
             return;
         }
         long repeatType =
-            world.GetValue(id, SimComponents.Production, SimComponents.ProdRepeatType);
+            l.Production.Get(id, l.Production_ProdRepeatType);
         if (repeatType == None || !CanAfford(sim, team, repeatType))
         {
             return;
         }
         Pay(sim, team, repeatType);
-        Start(world, id, repeatType);
+        Start(world, l, id, repeatType);
     }
 
-    private static bool IsReadyBuilding(SimWorld world, long building)
+    private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
     {
-        if (!world.IsAlive(building) || !world.HasComponent(building, SimComponents.Building))
+        if (!world.IsAlive(building) || !l.Building.Has(building))
         {
             return false;
         }
-        return world.GetValue(building, SimComponents.Building, SimComponents.State)
+        return l.Building.Get(building, l.Building_State)
             == BuildingSystem.StateComplete;
     }
 
-    private static long QueuedTotal(SimWorld world, long building)
+    private static long QueuedTotal(SimWorld world, in ProductionLayout l, long building)
     {
-        long current = world.GetValue(building, SimComponents.Production, SimComponents.ProdCurrent);
-        long count = world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueCount);
+        long current = l.Production.Get(building, l.Production_ProdCurrent);
+        long count = l.Production.Get(building, l.Production_ProdQueueCount);
         return count + (current != None ? 1 : 0);
     }
 
-    private static void Start(SimWorld world, long building, long unitType)
+    private static void Start(SimWorld world, in ProductionLayout l, long building, long unitType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdCurrent, unitType);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksLeft, ticks);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksTotal, ticks);
+        l.Production.Set(building, l.Production_ProdCurrent, unitType);
+        l.Production.Set(building, l.Production_ProdTicksLeft, ticks);
+        l.Production.Set(building, l.Production_ProdTicksTotal, ticks);
     }
 
-    private static void PullFront(SimWorld world, long building)
+    private static void PullFront(SimWorld world, in ProductionLayout l, long building)
     {
-        long count = world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueCount);
+        long count = l.Production.Get(building, l.Production_ProdQueueCount);
         if (count <= 0)
         {
-            world.SetValue(building, SimComponents.Production, SimComponents.ProdCurrent, None);
-            world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksLeft, 0);
-            world.SetValue(building, SimComponents.Production, SimComponents.ProdTicksTotal, 0);
+            l.Production.Set(building, l.Production_ProdCurrent, None);
+            l.Production.Set(building, l.Production_ProdTicksLeft, 0);
+            l.Production.Set(building, l.Production_ProdTicksTotal, 0);
             return;
         }
-        long front = world.GetValue(
-            building, SimComponents.Production, SimComponents.ProdQueueColumns[0]);
+        long front = l.Production.Get(building, l.Production_ProdQueueColumns[0]);
         for (long from = 1; from < count; from++)
         {
-            world.SetValue(
-                building,
-                SimComponents.Production,
-                SimComponents.ProdQueueColumns[(int)from - 1],
-                world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueColumns[(int)from]));
+            l.Production.Set(building, l.Production_ProdQueueColumns[(int)from - 1], l.Production.Get(building, l.Production_ProdQueueColumns[(int)from]));
         }
-        world.SetValue(
-            building,
-            SimComponents.Production,
-            SimComponents.ProdQueueColumns[(int)count - 1],
-            None);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdQueueCount, count - 1);
-        Start(world, building, front);
+        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count - 1], None);
+        l.Production.Set(building, l.Production_ProdQueueCount, count - 1);
+        Start(world, l, building, front);
     }
 
-    private static void Enqueue(SimWorld world, long building, long unitType)
+    private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)
     {
-        long count = world.GetValue(building, SimComponents.Production, SimComponents.ProdQueueCount);
+        long count = l.Production.Get(building, l.Production_ProdQueueCount);
         if (count < 0 || count >= UnitCatalog.QueueDepth)
         {
             return;
         }
-        world.SetValue(
-            building,
-            SimComponents.Production,
-            SimComponents.ProdQueueColumns[(int)count],
-            unitType);
-        world.SetValue(building, SimComponents.Production, SimComponents.ProdQueueCount, count + 1);
+        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count], unitType);
+        l.Production.Set(building, l.Production_ProdQueueCount, count + 1);
     }
 
     private static bool CanAfford(GameSim sim, long team, long unitType)
@@ -398,10 +429,11 @@ public static class ProductionSystem
         cellY = -1;
         long domain = IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
         SimWorld world = sim.World;
-        int originX = (int)Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.X));
-        int originY = (int)Fixed.ToInt(world.GetValue(building, SimComponents.Position, SimComponents.Y));
-        int sizeWidth = (int)world.GetValue(building, SimComponents.Building, SimComponents.SizeWidth);
-        int sizeHeight = (int)world.GetValue(building, SimComponents.Building, SimComponents.SizeHeight);
+        var l = new ProductionLayout(world);
+        int originX = (int)Fixed.ToInt(l.Position.Get(building, l.Position_X));
+        int originY = (int)Fixed.ToInt(l.Position.Get(building, l.Position_Y));
+        int sizeWidth = (int)l.Building.Get(building, l.Building_SizeWidth);
+        int sizeHeight = (int)l.Building.Get(building, l.Building_SizeHeight);
         for (int cellYIndex = originY - 1; cellYIndex <= originY + sizeHeight; cellYIndex++)
         {
             for (int cellXIndex = originX - 1; cellXIndex <= originX + sizeWidth; cellXIndex++)

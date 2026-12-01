@@ -6,6 +6,29 @@ namespace AoeSim;
 /// </summary>
 public static class MarketSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct MarketLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess MarketState;
+        public readonly ComponentAccess Team;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot[] MarketState_RateColumns;
+
+        public MarketLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            MarketState = world.Access(SimComponents.MarketState);
+            Team = world.Access(SimComponents.Team);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_State = Building.Slot(SimComponents.State);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            MarketState_RateColumns = new[] { MarketState.Slot("rate_wood"), MarketState.Slot("rate_food"), MarketState.Slot("rate_gold"), MarketState.Slot("rate_stone") };
+        }
+    }
+
     public const long BaseRate = 100;
     public const long BuySpread = 25;
     public const long SellSpread = 25;
@@ -32,7 +55,8 @@ public static class MarketSystem
 
     public static bool HasCompletedMarket(SimWorld world, long team)
     {
-        ComponentStore store = world.Store(SimComponents.Building);
+        var l = new MarketLayout(world);
+        ComponentStore store = l.Building.Store;
         if (store.Count == 0)
         {
             return false;
@@ -43,15 +67,15 @@ public static class MarketSystem
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != BuildingTypes.Market)
+            if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Market)
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Building, SimComponents.State) != BuildingSystem.StateComplete)
+            if (l.Building.Get(id, l.Building_State) != BuildingSystem.StateComplete)
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Team, SimComponents.TeamId) == team)
+            if (l.Team.Get(id, l.Team_TeamId) == team)
             {
                 return true;
             }
@@ -61,29 +85,43 @@ public static class MarketSystem
 
     public static long Rate(SimWorld world, long team, long resourceKind)
     {
+        var l = new MarketLayout(world);
         if (!IsValidResource(resourceKind)
             || !world.TryGetPlayerEntity(SimComponents.MarketState, team, out long entity))
         {
             return BaseRate;
         }
-        return world.GetValue(entity, SimComponents.MarketState, SimComponents.RateColumns[(int)resourceKind]);
+        return l.MarketState.Get(entity, l.MarketState_RateColumns[(int)resourceKind]);
     }
 
-    public static long BuyRate(SimWorld world, long team, long resourceKind) =>
-        Rate(world, team, resourceKind) + BuySpread;
+    public static long BuyRate(SimWorld world, long team, long resourceKind)
+    {
+        var l = new MarketLayout(world);
+        return Rate(world, team, resourceKind) + BuySpread;
+    }
 
-    public static long SellRate(SimWorld world, long team, long resourceKind) =>
-        Rate(world, team, resourceKind) - SellSpread;
+    public static long SellRate(SimWorld world, long team, long resourceKind)
+    {
+        var l = new MarketLayout(world);
+        return Rate(world, team, resourceKind) - SellSpread;
+    }
 
-    public static long BuyCost(SimWorld world, long team, long resourceKind, long amount) =>
-        ScaledAmount(amount, BuyRate(world, team, resourceKind));
+    public static long BuyCost(SimWorld world, long team, long resourceKind, long amount)
+    {
+        var l = new MarketLayout(world);
+        return ScaledAmount(amount, BuyRate(world, team, resourceKind));
+    }
 
-    public static long SellRevenue(SimWorld world, long team, long resourceKind, long amount) =>
-        ScaledAmount(amount, SellRate(world, team, resourceKind));
+    public static long SellRevenue(SimWorld world, long team, long resourceKind, long amount)
+    {
+        var l = new MarketLayout(world);
+        return ScaledAmount(amount, SellRate(world, team, resourceKind));
+    }
 
     /// <summary>买入：仅拥有完工市场的玩家可买，先扣金再入资源，成交后抬升基准价。</summary>
     public static bool Buy(GameSim sim, long team, long resourceKind, long amount)
     {
+        var l = new MarketLayout(sim.World);
         if (!IsValidResource(resourceKind) || !IsValidAmount(amount))
         {
             return false;
@@ -103,13 +141,14 @@ public static class MarketSystem
         }
         sim.AddResource(team, GameSim.ResourceGold, -cost);
         sim.AddResource(team, resourceKind, amount);
-        ShiftRate(sim.World, team, resourceKind, amount);
+        ShiftRate(sim.World, l, team, resourceKind, amount);
         return true;
     }
 
     /// <summary>卖出：资源不足或数量折算不出金币时拒绝，避免白扣资源；成交后压低基准价。</summary>
     public static bool Sell(GameSim sim, long team, long resourceKind, long amount)
     {
+        var l = new MarketLayout(sim.World);
         if (!IsValidResource(resourceKind) || !IsValidAmount(amount))
         {
             return false;
@@ -133,7 +172,7 @@ public static class MarketSystem
         }
         sim.AddResource(team, resourceKind, -amount);
         sim.AddResource(team, GameSim.ResourceGold, revenue);
-        ShiftRate(sim.World, team, resourceKind, -amount);
+        ShiftRate(sim.World, l, team, resourceKind, -amount);
         return true;
     }
 
@@ -157,33 +196,33 @@ public static class MarketSystem
         return true;
     }
 
-    private static void ShiftRate(SimWorld world, long team, long resourceKind, long signedAmount)
+    private static void ShiftRate(SimWorld world, in MarketLayout l, long team, long resourceKind, long signedAmount)
     {
         long delta = ScaledAmount(signedAmount, ImpactPerHundred);
         if (delta == 0)
         {
             return;
         }
-        long entity = EnsureState(world, team);
-        string column = SimComponents.RateColumns[(int)resourceKind];
-        long rate = world.GetValue(entity, SimComponents.MarketState, column) + delta;
+        long entity = EnsureState(world, l, team);
+        ColumnSlot column = l.MarketState_RateColumns[(int)resourceKind];
+        long rate = l.MarketState.Get(entity, column) + delta;
         rate = System.Math.Clamp(rate, MinRate, MaxRate);
-        world.SetValue(entity, SimComponents.MarketState, column, rate);
+        l.MarketState.Set(entity, column, rate);
     }
 
-    private static long EnsureState(SimWorld world, long team)
+    private static long EnsureState(SimWorld world, in MarketLayout l, long team)
     {
         if (world.TryGetPlayerEntity(SimComponents.MarketState, team, out long entity))
         {
             return entity;
         }
         entity = world.Spawn();
-        world.Attach(entity, SimComponents.MarketState);
-        world.Attach(entity, SimComponents.Team);
-        world.SetValue(entity, SimComponents.Team, SimComponents.TeamId, team);
-        foreach (string column in SimComponents.RateColumns)
+        l.MarketState.Attach(entity);
+        l.Team.Attach(entity);
+        l.Team.Set(entity, l.Team_TeamId, team);
+        foreach (ColumnSlot column in l.MarketState_RateColumns)
         {
-            world.SetValue(entity, SimComponents.MarketState, column, BaseRate);
+            l.MarketState.Set(entity, column, BaseRate);
         }
         world.RegisterPlayerEntity(SimComponents.MarketState, team, entity);
         return entity;

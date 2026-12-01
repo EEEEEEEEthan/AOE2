@@ -8,9 +8,60 @@ namespace AoeSim;
 /// </summary>
 public static class RelicSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct RelicLayout
+    {
+        public readonly ComponentAccess Monk;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Relic;
+        public readonly ComponentAccess RelicSlot;
+        public readonly ComponentAccess Resource;
+        public readonly ComponentAccess Team;
+        public readonly ColumnSlot Monk_RangeSq;
+        public readonly ColumnSlot Monk_State;
+        public readonly ColumnSlot Monk_TargetEntity;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Relic_Carrier;
+        public readonly ColumnSlot Relic_HolderTeam;
+        public readonly ColumnSlot Relic_StoredIn;
+        public readonly ColumnSlot RelicSlot_GoldPeriod;
+        public readonly ColumnSlot RelicSlot_GoldProgress;
+        public readonly ColumnSlot RelicSlot_GoldRate;
+        public readonly ColumnSlot RelicSlot_TeamId;
+        public readonly ColumnSlot Team_TeamId;
+
+        public readonly ColumnSlot[] Resource_ResourceColumns;
+
+        public RelicLayout(SimWorld world)
+        {
+            Monk = world.Access(SimComponents.Monk);
+            Position = world.Access(SimComponents.Position);
+            Relic = world.Access(SimComponents.Relic);
+            RelicSlot = world.Access(SimComponents.RelicSlot);
+            Resource = world.Access(SimComponents.Resource);
+            Team = world.Access(SimComponents.Team);
+            Monk_RangeSq = Monk.Slot(SimComponents.RangeSq);
+            Monk_State = Monk.Slot(SimComponents.State);
+            Monk_TargetEntity = Monk.Slot(SimComponents.TargetEntity);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Relic_Carrier = Relic.Slot(SimComponents.Carrier);
+            Relic_HolderTeam = Relic.Slot(SimComponents.HolderTeam);
+            Relic_StoredIn = Relic.Slot(SimComponents.StoredIn);
+            RelicSlot_GoldPeriod = RelicSlot.Slot(SimComponents.GoldPeriod);
+            RelicSlot_GoldProgress = RelicSlot.Slot(SimComponents.GoldProgress);
+            RelicSlot_GoldRate = RelicSlot.Slot(SimComponents.GoldRate);
+            RelicSlot_TeamId = RelicSlot.Slot(SimComponents.TeamId);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+                    Resource_ResourceColumns = new[] { Resource.Slot(SimComponents.Wood), Resource.Slot(SimComponents.Food), Resource.Slot(SimComponents.Gold), Resource.Slot(SimComponents.Stone) };
+}
+    }
+
     public static void Step(SimWorld world, Func<long, long> inventoryProvider)
     {
-        ComponentStore relicStore = world.Store(SimComponents.Relic);
+        var l = new RelicLayout(world);
+        ComponentStore relicStore = l.Relic.Store;
         if (relicStore.Count == 0)
         {
             return;
@@ -21,85 +72,57 @@ public static class RelicSystem
             {
                 continue;
             }
-            StepRelic(world, id);
+            StepRelic(world, l, id);
         }
-        StepDeposits(world);
-        StepGold(world, inventoryProvider);
+        StepDeposits(world, l);
+        StepGold(world, l, inventoryProvider);
     }
 
-    private static void StepRelic(SimWorld world, long id)
+    private static void StepRelic(SimWorld world, in RelicLayout l, long id)
     {
-        long carrier = world.GetValue(id, SimComponents.Relic, SimComponents.Carrier);
-        long stored = world.GetValue(id, SimComponents.Relic, SimComponents.StoredIn);
+        long carrier = l.Relic.Get(id, l.Relic_Carrier);
+        long stored = l.Relic.Get(id, l.Relic_StoredIn);
         if (stored >= 0)
         {
-            if (!IsSlot(world, stored))
+            if (!IsSlot(world, l, stored))
             {
-                world.SetValue(id, SimComponents.Relic, SimComponents.StoredIn, -1);
-                world.SetValue(id, SimComponents.Relic, SimComponents.Carrier, -1);
-                world.SetValue(id, SimComponents.Relic, SimComponents.HolderTeam, -1);
+                l.Relic.Set(id, l.Relic_StoredIn, -1);
+                l.Relic.Set(id, l.Relic_Carrier, -1);
+                l.Relic.Set(id, l.Relic_HolderTeam, -1);
                 return;
             }
-            world.SetValue(
-                id,
-                SimComponents.Relic,
-                SimComponents.HolderTeam,
-                world.GetValue(stored, SimComponents.RelicSlot, SimComponents.TeamId));
+            l.Relic.Set(id, l.Relic_HolderTeam, l.RelicSlot.Get(stored, l.RelicSlot_TeamId));
             return;
         }
         if (carrier >= 0)
         {
-            if (!world.IsAlive(carrier) || !world.HasComponent(carrier, SimComponents.Monk))
+            if (!world.IsAlive(carrier) || !l.Monk.Has(carrier))
             {
-                world.SetValue(id, SimComponents.Relic, SimComponents.Carrier, -1);
-                world.SetValue(id, SimComponents.Relic, SimComponents.HolderTeam, -1);
+                l.Relic.Set(id, l.Relic_Carrier, -1);
+                l.Relic.Set(id, l.Relic_HolderTeam, -1);
                 return;
             }
-            world.SetValue(
-                id,
-                SimComponents.Position,
-                SimComponents.X,
-                world.GetValue(carrier, SimComponents.Position, SimComponents.X));
-            world.SetValue(
-                id,
-                SimComponents.Position,
-                SimComponents.Y,
-                world.GetValue(carrier, SimComponents.Position, SimComponents.Y));
-            world.SetValue(
-                id,
-                SimComponents.Relic,
-                SimComponents.HolderTeam,
-                world.GetValue(carrier, SimComponents.Team, SimComponents.TeamId));
+            l.Position.Set(id, l.Position_X, l.Position.Get(carrier, l.Position_X));
+            l.Position.Set(id, l.Position_Y, l.Position.Get(carrier, l.Position_Y));
+            l.Relic.Set(id, l.Relic_HolderTeam, l.Team.Get(carrier, l.Team_TeamId));
             return;
         }
-        long monk = FindPickupMonk(world, id);
+        long monk = FindPickupMonk(world, l, id);
         if (monk >= 0)
         {
-            world.SetValue(id, SimComponents.Relic, SimComponents.Carrier, monk);
-            world.SetValue(id, SimComponents.Relic, SimComponents.StoredIn, -1);
-            world.SetValue(
-                id,
-                SimComponents.Relic,
-                SimComponents.HolderTeam,
-                world.GetValue(monk, SimComponents.Team, SimComponents.TeamId));
-            world.SetValue(
-                id,
-                SimComponents.Position,
-                SimComponents.X,
-                world.GetValue(monk, SimComponents.Position, SimComponents.X));
-            world.SetValue(
-                id,
-                SimComponents.Position,
-                SimComponents.Y,
-                world.GetValue(monk, SimComponents.Position, SimComponents.Y));
-            world.SetValue(monk, SimComponents.Monk, SimComponents.State, MonkSystem.StateCarrying);
-            world.SetValue(monk, SimComponents.Monk, SimComponents.TargetEntity, -1);
+            l.Relic.Set(id, l.Relic_Carrier, monk);
+            l.Relic.Set(id, l.Relic_StoredIn, -1);
+            l.Relic.Set(id, l.Relic_HolderTeam, l.Team.Get(monk, l.Team_TeamId));
+            l.Position.Set(id, l.Position_X, l.Position.Get(monk, l.Position_X));
+            l.Position.Set(id, l.Position_Y, l.Position.Get(monk, l.Position_Y));
+            l.Monk.Set(monk, l.Monk_State, MonkSystem.StateCarrying);
+            l.Monk.Set(monk, l.Monk_TargetEntity, -1);
         }
     }
 
-    private static long FindPickupMonk(SimWorld world, long relic)
+    private static long FindPickupMonk(SimWorld world, in RelicLayout l, long relic)
     {
-        ComponentStore monkStore = world.Store(SimComponents.Monk);
+        ComponentStore monkStore = l.Monk.Store;
         if (monkStore.Count == 0)
         {
             return -1;
@@ -110,15 +133,15 @@ public static class RelicSystem
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Monk, SimComponents.State) != MonkSystem.StateSeekRelic)
+            if (l.Monk.Get(id, l.Monk_State) != MonkSystem.StateSeekRelic)
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity) != relic)
+            if (l.Monk.Get(id, l.Monk_TargetEntity) != relic)
             {
                 continue;
             }
-            if (InRange(world, id, relic))
+            if (InRange(world, l, id, relic))
             {
                 return id;
             }
@@ -126,9 +149,9 @@ public static class RelicSystem
         return -1;
     }
 
-    private static void StepDeposits(SimWorld world)
+    private static void StepDeposits(SimWorld world, in RelicLayout l)
     {
-        ComponentStore monkStore = world.Store(SimComponents.Monk);
+        ComponentStore monkStore = l.Monk.Store;
         if (monkStore.Count == 0)
         {
             return;
@@ -139,38 +162,38 @@ public static class RelicSystem
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Monk, SimComponents.State) != MonkSystem.StateSeekDeposit)
+            if (l.Monk.Get(id, l.Monk_State) != MonkSystem.StateSeekDeposit)
             {
                 continue;
             }
-            long slot = world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity);
-            if (!IsSlot(world, slot))
+            long slot = l.Monk.Get(id, l.Monk_TargetEntity);
+            if (!IsSlot(world, l, slot))
             {
                 continue;
             }
-            long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-            if (world.GetValue(slot, SimComponents.RelicSlot, SimComponents.TeamId) != team)
+            long team = l.Team.Get(id, l.Team_TeamId);
+            if (l.RelicSlot.Get(slot, l.RelicSlot_TeamId) != team)
             {
-                world.SetValue(id, SimComponents.Monk, SimComponents.State, MonkSystem.StateCarrying);
-                world.SetValue(id, SimComponents.Monk, SimComponents.TargetEntity, -1);
+                l.Monk.Set(id, l.Monk_State, MonkSystem.StateCarrying);
+                l.Monk.Set(id, l.Monk_TargetEntity, -1);
                 continue;
             }
             long relic = MonkSystem.CarriedRelic(world, id);
-            if (relic < 0 || !InRange(world, id, slot))
+            if (relic < 0 || !InRange(world, l, id, slot))
             {
                 continue;
             }
-            world.SetValue(relic, SimComponents.Relic, SimComponents.Carrier, -1);
-            world.SetValue(relic, SimComponents.Relic, SimComponents.StoredIn, slot);
-            world.SetValue(relic, SimComponents.Relic, SimComponents.HolderTeam, team);
-            world.SetValue(id, SimComponents.Monk, SimComponents.State, MonkSystem.StateIdle);
-            world.SetValue(id, SimComponents.Monk, SimComponents.TargetEntity, -1);
+            l.Relic.Set(relic, l.Relic_Carrier, -1);
+            l.Relic.Set(relic, l.Relic_StoredIn, slot);
+            l.Relic.Set(relic, l.Relic_HolderTeam, team);
+            l.Monk.Set(id, l.Monk_State, MonkSystem.StateIdle);
+            l.Monk.Set(id, l.Monk_TargetEntity, -1);
         }
     }
 
-    private static void StepGold(SimWorld world, Func<long, long> inventoryProvider)
+    private static void StepGold(SimWorld world, in RelicLayout l, Func<long, long> inventoryProvider)
     {
-        ComponentStore slotStore = world.Store(SimComponents.RelicSlot);
+        ComponentStore slotStore = l.RelicSlot.Store;
         if (slotStore.Count == 0)
         {
             return;
@@ -181,48 +204,44 @@ public static class RelicSystem
             {
                 continue;
             }
-            long storedCount = StoredCount(world, id);
+            long storedCount = StoredCount(world, l, id);
             if (storedCount <= 0)
             {
-                world.SetValue(id, SimComponents.RelicSlot, SimComponents.GoldProgress, 0);
+                l.RelicSlot.Set(id, l.RelicSlot_GoldProgress, 0);
                 continue;
             }
-            long period = world.GetValue(id, SimComponents.RelicSlot, SimComponents.GoldPeriod);
+            long period = l.RelicSlot.Get(id, l.RelicSlot_GoldPeriod);
             if (period <= 0)
             {
                 period = 1;
             }
-            long rate = world.GetValue(id, SimComponents.RelicSlot, SimComponents.GoldRate);
-            long progress = world.GetValue(id, SimComponents.RelicSlot, SimComponents.GoldProgress) + storedCount;
+            long rate = l.RelicSlot.Get(id, l.RelicSlot_GoldRate);
+            long progress = l.RelicSlot.Get(id, l.RelicSlot_GoldProgress) + storedCount;
             long gold = 0;
             while (progress >= period)
             {
                 progress -= period;
                 gold += rate;
             }
-            world.SetValue(id, SimComponents.RelicSlot, SimComponents.GoldProgress, progress);
+            l.RelicSlot.Set(id, l.RelicSlot_GoldProgress, progress);
             if (gold <= 0)
             {
                 continue;
             }
-            long team = world.GetValue(id, SimComponents.RelicSlot, SimComponents.TeamId);
+            long team = l.RelicSlot.Get(id, l.RelicSlot_TeamId);
             long inventory = inventoryProvider(team);
             if (inventory < 0)
             {
                 continue;
             }
-            string column = SimComponents.ResourceColumns[(int)GameSim.ResourceGold];
-            world.SetValue(
-                inventory,
-                SimComponents.Resource,
-                column,
-                world.GetValue(inventory, SimComponents.Resource, column) + gold);
+            ColumnSlot column = l.Resource_ResourceColumns[(int)GameSim.ResourceGold];
+            l.Resource.Set(inventory, column, l.Resource.Get(inventory, column) + gold);
         }
     }
 
-    private static long StoredCount(SimWorld world, long slot)
+    private static long StoredCount(SimWorld world, in RelicLayout l, long slot)
     {
-        ComponentStore relicStore = world.Store(SimComponents.Relic);
+        ComponentStore relicStore = l.Relic.Store;
         if (relicStore.Count == 0)
         {
             return 0;
@@ -234,7 +253,7 @@ public static class RelicSystem
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Relic, SimComponents.StoredIn) == slot)
+            if (l.Relic.Get(id, l.Relic_StoredIn) == slot)
             {
                 count += 1;
             }
@@ -242,18 +261,18 @@ public static class RelicSystem
         return count;
     }
 
-    private static bool IsSlot(SimWorld world, long id) =>
-        world.IsAlive(id) && world.HasComponent(id, SimComponents.RelicSlot);
+    private static bool IsSlot(SimWorld world, in RelicLayout l, long id) =>
+        world.IsAlive(id) && l.RelicSlot.Has(id);
 
-    private static bool InRange(SimWorld world, long first, long second)
+    private static bool InRange(SimWorld world, in RelicLayout l, long first, long second)
     {
-        long rangeSq = world.GetValue(first, SimComponents.Monk, SimComponents.RangeSq);
+        long rangeSq = l.Monk.Get(first, l.Monk_RangeSq);
         long deltaX = Fixed.Sub(
-            world.GetValue(second, SimComponents.Position, SimComponents.X),
-            world.GetValue(first, SimComponents.Position, SimComponents.X));
+            l.Position.Get(second, l.Position_X),
+            l.Position.Get(first, l.Position_X));
         long deltaY = Fixed.Sub(
-            world.GetValue(second, SimComponents.Position, SimComponents.Y),
-            world.GetValue(first, SimComponents.Position, SimComponents.Y));
+            l.Position.Get(second, l.Position_Y),
+            l.Position.Get(first, l.Position_Y));
         return Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY)) <= rangeSq;
     }
 }

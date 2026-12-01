@@ -11,6 +11,87 @@ namespace AoeSim;
 /// </summary>
 public static class TransportSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct TransportLayout
+    {
+        public readonly ComponentAccess Aboard;
+        public readonly ComponentAccess AttackTarget;
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Construct;
+        public readonly ComponentAccess Engage;
+        public readonly ComponentAccess Footprint;
+        public readonly ComponentAccess Garrisoned;
+        public readonly ComponentAccess Gather;
+        public readonly ComponentAccess Monk;
+        public readonly ComponentAccess Move;
+        public readonly ComponentAccess Order;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Repair;
+        public readonly ComponentAccess ResourceNode;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Trade;
+        public readonly ComponentAccess Transport;
+        public readonly ComponentAccess Velocity;
+        public readonly ColumnSlot Aboard_HadGather;
+        public readonly ColumnSlot Aboard_TargetEntity;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_SizeHeight;
+        public readonly ColumnSlot Building_SizeWidth;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot Footprint_FootprintHeight;
+        public readonly ColumnSlot Footprint_FootprintWidth;
+        public readonly ColumnSlot Move_Active;
+        public readonly ColumnSlot Move_TargetX;
+        public readonly ColumnSlot Move_TargetY;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Transport_Capacity;
+        public readonly ColumnSlot Transport_Count;
+        public readonly ColumnSlot Velocity_X;
+        public readonly ColumnSlot Velocity_Y;
+
+        public TransportLayout(SimWorld world)
+        {
+            Aboard = world.Access(SimComponents.Aboard);
+            AttackTarget = world.Access(SimComponents.AttackTarget);
+            Building = world.Access(SimComponents.Building);
+            Construct = world.Access(SimComponents.Construct);
+            Engage = world.Access(SimComponents.Engage);
+            Footprint = world.Access(SimComponents.Footprint);
+            Garrisoned = world.Access(SimComponents.Garrisoned);
+            Gather = world.Access(SimComponents.Gather);
+            Monk = world.Access(SimComponents.Monk);
+            Move = world.Access(SimComponents.Move);
+            Order = world.Access(SimComponents.Order);
+            Position = world.Access(SimComponents.Position);
+            Repair = world.Access(SimComponents.Repair);
+            ResourceNode = world.Access(SimComponents.ResourceNode);
+            Team = world.Access(SimComponents.Team);
+            Trade = world.Access(SimComponents.Trade);
+            Transport = world.Access(SimComponents.Transport);
+            Velocity = world.Access(SimComponents.Velocity);
+            Aboard_HadGather = Aboard.Slot(SimComponents.HadGather);
+            Aboard_TargetEntity = Aboard.Slot(SimComponents.TargetEntity);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
+            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
+            Building_State = Building.Slot(SimComponents.State);
+            Footprint_FootprintHeight = Footprint.Slot(SimComponents.FootprintHeight);
+            Footprint_FootprintWidth = Footprint.Slot(SimComponents.FootprintWidth);
+            Move_Active = Move.Slot(SimComponents.Active);
+            Move_TargetX = Move.Slot(SimComponents.TargetX);
+            Move_TargetY = Move.Slot(SimComponents.TargetY);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Transport_Capacity = Transport.Slot(SimComponents.Capacity);
+            Transport_Count = Transport.Slot(SimComponents.Count);
+            Velocity_X = Velocity.Slot(SimComponents.X);
+            Velocity_Y = Velocity.Slot(SimComponents.Y);
+        }
+    }
+
     /// <summary>原作默认运输船容量 5。</summary>
     public const long DefaultCapacity = 5;
 
@@ -20,37 +101,44 @@ public static class TransportSystem
     /// <summary>卸载时在船体周围搜寻落点的切比雪夫半径。</summary>
     private const int UnloadRadius = 2;
 
-    public static long Count(SimWorld world, long ship) =>
-        world.HasComponent(ship, SimComponents.Transport)
-            ? world.GetValue(ship, SimComponents.Transport, SimComponents.Count)
+    public static long Count(SimWorld world, long ship)
+    {
+        var l = new TransportLayout(world);
+        return l.Transport.Has(ship)
+            ? l.Transport.Get(ship, l.Transport_Count)
             : 0;
+    }
 
-    public static long Capacity(SimWorld world, long ship) =>
-        world.HasComponent(ship, SimComponents.Transport)
-            ? world.GetValue(ship, SimComponents.Transport, SimComponents.Capacity)
+    public static long Capacity(SimWorld world, long ship)
+    {
+        var l = new TransportLayout(world);
+        return l.Transport.Has(ship)
+            ? l.Transport.Get(ship, l.Transport_Capacity)
             : 0;
+    }
 
     public static bool CanLoad(
         SimWorld world, NavGrid grid, TerrainGrid terrain, long unit, long ship)
     {
-        if (!world.IsAlive(ship) || !world.HasComponent(ship, SimComponents.Transport))
+        var l = new TransportLayout(world);
+        if (!world.IsAlive(ship) || !l.Transport.Has(ship))
         {
             return false;
         }
         if (!world.IsAlive(unit)
-            || !world.HasComponent(unit, SimComponents.Position)
-            || !world.HasComponent(unit, SimComponents.Move))
+            || !l.Position.Has(unit)
+            || !l.Move.Has(unit))
         {
             return false;
         }
-        if (world.HasComponent(unit, SimComponents.Aboard)
-            || world.HasComponent(unit, SimComponents.Garrisoned))
+        if (l.Aboard.Has(unit)
+            || l.Garrisoned.Has(unit))
         {
             return false;
         }
-        if (world.HasComponent(unit, SimComponents.Building)
-            || world.HasComponent(unit, SimComponents.ResourceNode)
-            || world.HasComponent(unit, SimComponents.Monk))
+        if (l.Building.Has(unit)
+            || l.ResourceNode.Has(unit)
+            || l.Monk.Has(unit))
         {
             return false;
         }
@@ -58,8 +146,8 @@ public static class TransportSystem
         {
             return false;
         }
-        if (world.GetValue(unit, SimComponents.Team, SimComponents.TeamId)
-            != world.GetValue(ship, SimComponents.Team, SimComponents.TeamId))
+        if (l.Team.Get(unit, l.Team_TeamId)
+            != l.Team.Get(ship, l.Team_TeamId))
         {
             return false;
         }
@@ -67,65 +155,69 @@ public static class TransportSystem
         {
             return false;
         }
-        if (!IsAtShoreOrDock(world, grid, terrain, ship))
+        if (!IsAtShoreOrDock(world, l, grid, terrain, ship))
         {
             return false;
         }
-        int shipX = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.X));
-        int shipY = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.Y));
-        int unitX = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.X));
-        int unitY = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.Y));
+        int shipX = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_X));
+        int shipY = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_Y));
+        int unitX = (int)Fixed.ToInt(l.Position.Get(unit, l.Position_X));
+        int unitY = (int)Fixed.ToInt(l.Position.Get(unit, l.Position_Y));
         return Math.Abs(unitX - shipX) + Math.Abs(unitY - shipY) <= LoadRange;
     }
 
     /// <summary>把单位装进运输船：记录是否在采集，随后摘掉占位/移动/指令/工作组件，从世界与选择集中隐藏。</summary>
     public static bool TryLoad(SimWorld world, NavGrid grid, TerrainGrid terrain, long unit, long ship)
     {
+        var l = new TransportLayout(world);
         if (!CanLoad(world, grid, terrain, unit, ship))
         {
             return false;
         }
-        world.Attach(unit, SimComponents.Aboard);
-        world.SetValue(unit, SimComponents.Aboard, SimComponents.TargetEntity, ship);
-        world.SetValue(unit, SimComponents.Aboard, SimComponents.HadGather,
-            world.HasComponent(unit, SimComponents.Gather) ? 1 : 0);
+        l.Aboard.Attach(unit);
+        l.Aboard.Set(unit, l.Aboard_TargetEntity, ship);
+        l.Aboard.Set(unit, l.Aboard_HadGather, l.Gather.Has(unit) ? 1 : 0);
 
         long count = Count(world, ship) + 1;
-        world.SetValue(ship, SimComponents.Transport, SimComponents.Count, count);
+        l.Transport.Set(ship, l.Transport_Count, count);
 
-        world.Detach(unit, SimComponents.Position);
-        world.Detach(unit, SimComponents.Move);
-        world.Detach(unit, SimComponents.Velocity);
-        world.Detach(unit, SimComponents.Footprint);
-        world.Detach(unit, SimComponents.Order);
-        world.Detach(unit, SimComponents.Gather);
-        world.Detach(unit, SimComponents.AttackTarget);
-        world.Detach(unit, SimComponents.Engage);
-        world.Detach(unit, SimComponents.Construct);
-        world.Detach(unit, SimComponents.Repair);
-        world.Detach(unit, SimComponents.Trade);
+        l.Position.Detach(unit);
+        l.Move.Detach(unit);
+        l.Velocity.Detach(unit);
+        l.Footprint.Detach(unit);
+        l.Order.Detach(unit);
+        l.Gather.Detach(unit);
+        l.AttackTarget.Detach(unit);
+        l.Engage.Detach(unit);
+        l.Construct.Detach(unit);
+        l.Repair.Detach(unit);
+        l.Trade.Detach(unit);
         return true;
     }
 
     /// <summary>船上有人且已靠岸或临本方码头时才允许卸载，供 UI 判断按钮可用性。</summary>
-    public static bool CanUnload(SimWorld world, NavGrid grid, TerrainGrid terrain, long ship) =>
-        world.IsAlive(ship)
-        && world.HasComponent(ship, SimComponents.Transport)
+    public static bool CanUnload(SimWorld world, NavGrid grid, TerrainGrid terrain, long ship)
+    {
+        var l = new TransportLayout(world);
+        return world.IsAlive(ship)
+        && l.Transport.Has(ship)
         && Count(world, ship) > 0
-        && IsAtShoreOrDock(world, grid, terrain, ship);
+        && IsAtShoreOrDock(world, l, grid, terrain, ship);
+    }
 
     /// <summary>在船体周边寻找合法陆地落点，按实体 id 升序放出乘员；落点用完或船未靠岸即停止。</summary>
     public static int TryUnload(SimWorld world, NavGrid grid, TerrainGrid terrain, long ship)
     {
+        var l = new TransportLayout(world);
         if (!CanUnload(world, grid, terrain, ship))
         {
             return 0;
         }
         var passengers = new List<long>();
-        ComponentStore aboardStore = world.Store(SimComponents.Aboard);
+        ComponentStore aboardStore = l.Aboard.Store;
         foreach (long id in aboardStore.ActiveIds())
         {
-            if (aboardStore.GetValue(id, SimComponents.TargetEntity) == ship)
+            if (l.Aboard.Get(id, l.Aboard_TargetEntity) == ship)
             {
                 passengers.Add(id);
             }
@@ -134,7 +226,7 @@ public static class TransportSystem
         {
             return 0;
         }
-        List<(int X, int Y)> cells = FindDropCells(world, grid, terrain, ship, passengers.Count);
+        List<(int X, int Y)> cells = FindDropCells(world, l, grid, terrain, ship, passengers.Count);
         long remaining = Count(world, ship);
         int unloaded = 0;
         foreach (long unit in passengers)
@@ -144,13 +236,12 @@ public static class TransportSystem
                 break;
             }
             (int cellX, int cellY) = cells[unloaded];
-            bool hadGather = world.GetValue(unit, SimComponents.Aboard, SimComponents.HadGather) != 0;
-            PlaceUnit(world, unit, cellX, cellY, hadGather);
+            bool hadGather = l.Aboard.Get(unit, l.Aboard_HadGather) != 0;
+            PlaceUnit(world, l, unit, cellX, cellY, hadGather);
             unloaded += 1;
         }
         remaining -= unloaded;
-        world.SetValue(
-            ship, SimComponents.Transport, SimComponents.Count, remaining > 0 ? remaining : 0);
+        l.Transport.Set(ship, l.Transport_Count, remaining > 0 ? remaining : 0);
         return unloaded;
     }
 
@@ -163,10 +254,11 @@ public static class TransportSystem
             return 0;
         }
         ComponentStore store = world.Store(componentId);
+        int targetColumn = store.ColumnId(SimComponents.TargetEntity);
         var doomed = new List<long>();
         foreach (long id in store.ActiveIds())
         {
-            if (store.GetValue(id, SimComponents.TargetEntity) == ship)
+            if (store.GetValue(id, targetColumn) == ship)
             {
                 doomed.Add(id);
             }
@@ -179,38 +271,38 @@ public static class TransportSystem
         return doomed.Count;
     }
 
-    private static void PlaceUnit(SimWorld world, long unit, int cellX, int cellY, bool hadGather)
+    private static void PlaceUnit(SimWorld world, in TransportLayout l, long unit, int cellX, int cellY, bool hadGather)
     {
-        world.Attach(unit, SimComponents.Position);
-        world.SetValue(unit, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));
-        world.SetValue(unit, SimComponents.Position, SimComponents.Y, Fixed.Add(Fixed.FromInt(cellY), Fixed.Half));
-        world.Attach(unit, SimComponents.Move);
-        world.SetValue(unit, SimComponents.Move, SimComponents.TargetX, cellX);
-        world.SetValue(unit, SimComponents.Move, SimComponents.TargetY, cellY);
-        world.SetValue(unit, SimComponents.Move, SimComponents.Active, 0);
-        world.Attach(unit, SimComponents.Velocity);
-        world.SetValue(unit, SimComponents.Velocity, SimComponents.X, 0);
-        world.SetValue(unit, SimComponents.Velocity, SimComponents.Y, 0);
-        world.Attach(unit, SimComponents.Footprint);
-        world.SetValue(unit, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
-        world.SetValue(unit, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
+        l.Position.Attach(unit);
+        l.Position.Set(unit, l.Position_X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));
+        l.Position.Set(unit, l.Position_Y, Fixed.Add(Fixed.FromInt(cellY), Fixed.Half));
+        l.Move.Attach(unit);
+        l.Move.Set(unit, l.Move_TargetX, cellX);
+        l.Move.Set(unit, l.Move_TargetY, cellY);
+        l.Move.Set(unit, l.Move_Active, 0);
+        l.Velocity.Attach(unit);
+        l.Velocity.Set(unit, l.Velocity_X, 0);
+        l.Velocity.Set(unit, l.Velocity_Y, 0);
+        l.Footprint.Attach(unit);
+        l.Footprint.Set(unit, l.Footprint_FootprintWidth, 1);
+        l.Footprint.Set(unit, l.Footprint_FootprintHeight, 1);
         if (hadGather)
         {
-            world.Attach(unit, SimComponents.Gather);
+            l.Gather.Attach(unit);
         }
-        world.Detach(unit, SimComponents.Aboard);
+        l.Aboard.Detach(unit);
     }
 
     /// <summary>船临岸（相邻格为合法陆地）或紧邻本方已完工码头的任一占地面积。</summary>
     private static bool IsAtShoreOrDock(
-        SimWorld world, NavGrid grid, TerrainGrid terrain, long ship)
+        SimWorld world, in TransportLayout l, NavGrid grid, TerrainGrid terrain, long ship)
     {
-        if (!world.HasComponent(ship, SimComponents.Position))
+        if (!l.Position.Has(ship))
         {
             return false;
         }
-        int shipX = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.X));
-        int shipY = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.Y));
+        int shipX = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_X));
+        int shipY = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_Y));
         for (int offsetY = -1; offsetY <= 1; offsetY++)
         {
             for (int offsetX = -1; offsetX <= 1; offsetX++)
@@ -226,29 +318,29 @@ public static class TransportSystem
                 }
             }
         }
-        long team = world.GetValue(ship, SimComponents.Team, SimComponents.TeamId);
+        long team = l.Team.Get(ship, l.Team_TeamId);
         foreach (long id in world.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+            if (!world.IsAlive(id) || !l.Building.Has(id))
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != BuildingTypes.Dock)
+            if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Dock)
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Building, SimComponents.State) != BuildingSystem.StateComplete)
+            if (l.Building.Get(id, l.Building_State) != BuildingSystem.StateComplete)
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (l.Team.Get(id, l.Team_TeamId) != team)
             {
                 continue;
             }
-            int originX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-            int originY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
-            int width = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
-            int height = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
+            int originX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+            int originY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+            int width = (int)l.Building.Get(id, l.Building_SizeWidth);
+            int height = (int)l.Building.Get(id, l.Building_SizeHeight);
             if (shipX >= originX - 1 && shipX <= originX + width
                 && shipY >= originY - 1 && shipY <= originY + height)
             {
@@ -260,24 +352,24 @@ public static class TransportSystem
 
     /// <summary>在船体半径内挑合法陆地格：排除船格、建筑占位与已有单位格，按距离、x、y 升序取前若干个。</summary>
     private static List<(int X, int Y)> FindDropCells(
-        SimWorld world, NavGrid grid, TerrainGrid terrain, long ship, int limit)
+        SimWorld world, in TransportLayout l, NavGrid grid, TerrainGrid terrain, long ship, int limit)
     {
-        int shipX = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.X));
-        int shipY = (int)Fixed.ToInt(world.GetValue(ship, SimComponents.Position, SimComponents.Y));
+        int shipX = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_X));
+        int shipY = (int)Fixed.ToInt(l.Position.Get(ship, l.Position_Y));
         var occupied = new HashSet<long>();
         foreach (long id in world.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Position))
+            if (!world.IsAlive(id) || !l.Position.Has(id))
             {
                 continue;
             }
-            if (world.HasComponent(id, SimComponents.Aboard)
-                || world.HasComponent(id, SimComponents.Garrisoned))
+            if (l.Aboard.Has(id)
+                || l.Garrisoned.Has(id))
             {
                 continue;
             }
-            int x = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-            int y = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+            int x = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+            int y = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
             occupied.Add(CellKey(x, y));
         }
         var candidates = new List<(int X, int Y, int Distance)>();

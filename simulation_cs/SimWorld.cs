@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace AoeSim;
@@ -239,6 +239,18 @@ public sealed class SimWorld
         MarkSpatialStructuresDirty(id, store);
     }
 
+    /// <summary>
+    /// 按惰性列句柄写入：列尚未创建时在首次写入时创建，与字符串键 <see cref="SetValue(long,string,string,long)"/>
+    /// 的创建时机一致，避免入口预解析句柄而提前建出空列、改变校验和的列集合。
+    /// </summary>
+    public void SetValue(long id, int componentId, ColumnSlot column, long value)
+    {
+        ComponentStore store = Store(componentId);
+        int columnId = column.Id >= 0 ? column.Id : store.CreateColumn(column.Name);
+        store.SetValue(id, columnId, value);
+        MarkSpatialStructuresDirty(id, store);
+    }
+
     private void MarkSpatialStructuresDirty(long id, ComponentStore store)
     {
         if (ReferenceEquals(store, _positionStore) || ReferenceEquals(store, _footprintStore))
@@ -378,7 +390,19 @@ public readonly struct ComponentAccess
     /// <summary>解析列 id，缺失时创建空列；供系统入口为将要写入的列建立句柄。</summary>
     public int ColumnForWrite(string column) => Store.CreateColumn(column);
 
+    /// <summary>
+    /// 解析惰性列句柄：读时列缺失返回 -1（读 0），写时首次写入才创建列，
+    /// 与字符串键访问的建列时机保持一致，不改变校验和覆盖的列集合。
+    /// </summary>
+    public ColumnSlot Slot(string column) => new(Store.ColumnId(column), column);
+
     public long Get(long id, int columnId) => columnId < 0 ? 0 : Store.GetValue(id, columnId);
+
+    public long Get(long id, ColumnSlot column)
+    {
+        int columnId = column.Id >= 0 ? column.Id : Store.ColumnId(column.Name);
+        return columnId < 0 ? 0 : Store.GetValue(id, columnId);
+    }
 
     public void Set(long id, int columnId, long value)
     {
@@ -390,9 +414,28 @@ public readonly struct ComponentAccess
         _world.SetValue(id, ComponentId, columnId, value);
     }
 
+    public void Set(long id, ColumnSlot column, long value) => _world.SetValue(id, ComponentId, column, value);
+
     public bool Has(long id) => Store.Has(id);
 
     public void Attach(long id) => _world.Attach(id, ComponentId);
 
     public void Detach(long id) => _world.Detach(id, ComponentId);
+}
+
+/// <summary>
+/// 列的惰性句柄：携带已解析的列 id 与列名。读时 id 为 -1 表示列尚未创建（读 0）；
+/// 写时 id 为 -1 则由首次写入按名创建，保证建列时机与字符串键访问一致。
+/// </summary>
+public readonly struct ColumnSlot
+{
+    internal ColumnSlot(int id, string name)
+    {
+        Id = id;
+        Name = name;
+    }
+
+    public int Id { get; }
+
+    public string Name { get; }
 }

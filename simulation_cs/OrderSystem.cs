@@ -9,6 +9,105 @@ namespace AoeSim;
 /// </summary>
 public static class OrderSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct OrderLayout
+    {
+        public readonly ComponentAccess AttackGround;
+        public readonly ComponentAccess AttackTarget;
+        public readonly ComponentAccess Combat;
+        public readonly ComponentAccess Engage;
+        public readonly ComponentAccess Health;
+        public readonly ComponentAccess Move;
+        public readonly ComponentAccess Order;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Rally;
+        public readonly ComponentAccess Repair;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Trade;
+        public readonly ComponentAccess Velocity;
+        public readonly ColumnSlot AttackGround_X;
+        public readonly ColumnSlot AttackGround_Y;
+        public readonly ColumnSlot AttackTarget_TargetEntity;
+        public readonly ColumnSlot Combat_Stance;
+        public readonly ColumnSlot Combat_UnitType;
+        public readonly ColumnSlot Move_Active;
+        public readonly ColumnSlot Move_TargetX;
+        public readonly ColumnSlot Move_TargetY;
+        public readonly ColumnSlot Order_Aux;
+        public readonly ColumnSlot Order_AuxX;
+        public readonly ColumnSlot Order_AuxY;
+        public readonly ColumnSlot Order_OrderState;
+        public readonly ColumnSlot Order_OrderType;
+        public readonly ColumnSlot Order_QueueCount;
+        public readonly ColumnSlot Order_TargetEntity;
+        public readonly ColumnSlot Order_TargetX;
+        public readonly ColumnSlot Order_TargetY;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Rally_RallyTarget;
+        public readonly ColumnSlot Rally_RallyX;
+        public readonly ColumnSlot Rally_RallyY;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Velocity_X;
+        public readonly ColumnSlot Velocity_Y;
+        public readonly ColumnSlot[] Order_QueueAuxColumns;
+        public readonly ColumnSlot[] Order_QueueAuxXColumns;
+        public readonly ColumnSlot[] Order_QueueAuxYColumns;
+        public readonly ColumnSlot[] Order_QueueTargetColumns;
+        public readonly ColumnSlot[] Order_QueueTypeColumns;
+        public readonly ColumnSlot[] Order_QueueXColumns;
+        public readonly ColumnSlot[] Order_QueueYColumns;
+
+        public OrderLayout(SimWorld world)
+        {
+            AttackGround = world.Access(SimComponents.AttackGround);
+            AttackTarget = world.Access(SimComponents.AttackTarget);
+            Combat = world.Access(SimComponents.Combat);
+            Engage = world.Access(SimComponents.Engage);
+            Health = world.Access(SimComponents.Health);
+            Move = world.Access(SimComponents.Move);
+            Order = world.Access(SimComponents.Order);
+            Position = world.Access(SimComponents.Position);
+            Rally = world.Access(SimComponents.Rally);
+            Repair = world.Access(SimComponents.Repair);
+            Team = world.Access(SimComponents.Team);
+            Trade = world.Access(SimComponents.Trade);
+            Velocity = world.Access(SimComponents.Velocity);
+            AttackGround_X = AttackGround.Slot(SimComponents.X);
+            AttackGround_Y = AttackGround.Slot(SimComponents.Y);
+            AttackTarget_TargetEntity = AttackTarget.Slot(SimComponents.TargetEntity);
+            Combat_Stance = Combat.Slot(SimComponents.Stance);
+            Combat_UnitType = Combat.Slot(SimComponents.UnitType);
+            Move_Active = Move.Slot(SimComponents.Active);
+            Move_TargetX = Move.Slot(SimComponents.TargetX);
+            Move_TargetY = Move.Slot(SimComponents.TargetY);
+            Order_Aux = Order.Slot(SimComponents.Aux);
+            Order_AuxX = Order.Slot(SimComponents.AuxX);
+            Order_AuxY = Order.Slot(SimComponents.AuxY);
+            Order_OrderState = Order.Slot(SimComponents.OrderState);
+            Order_OrderType = Order.Slot(SimComponents.OrderType);
+            Order_QueueCount = Order.Slot(SimComponents.QueueCount);
+            Order_TargetEntity = Order.Slot(SimComponents.TargetEntity);
+            Order_TargetX = Order.Slot(SimComponents.TargetX);
+            Order_TargetY = Order.Slot(SimComponents.TargetY);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Rally_RallyTarget = Rally.Slot(SimComponents.RallyTarget);
+            Rally_RallyX = Rally.Slot(SimComponents.RallyX);
+            Rally_RallyY = Rally.Slot(SimComponents.RallyY);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Velocity_X = Velocity.Slot(SimComponents.X);
+            Velocity_Y = Velocity.Slot(SimComponents.Y);
+            Order_QueueAuxColumns = new[] { Order.Slot("q0_aux"), Order.Slot("q1_aux"), Order.Slot("q2_aux") };
+            Order_QueueAuxXColumns = new[] { Order.Slot("q0_aux_x"), Order.Slot("q1_aux_x"), Order.Slot("q2_aux_x") };
+            Order_QueueAuxYColumns = new[] { Order.Slot("q0_aux_y"), Order.Slot("q1_aux_y"), Order.Slot("q2_aux_y") };
+            Order_QueueTargetColumns = new[] { Order.Slot("q0_target"), Order.Slot("q1_target"), Order.Slot("q2_target") };
+            Order_QueueTypeColumns = new[] { Order.Slot("q0_type"), Order.Slot("q1_type"), Order.Slot("q2_type") };
+            Order_QueueXColumns = new[] { Order.Slot("q0_x"), Order.Slot("q1_x"), Order.Slot("q2_x") };
+            Order_QueueYColumns = new[] { Order.Slot("q0_y"), Order.Slot("q1_y"), Order.Slot("q2_y") };
+        }
+    }
+
     public const long TypeNone = 0;
     public const long TypeAttackMove = 1;
     public const long TypePatrol = 2;
@@ -30,7 +129,8 @@ public static class OrderSystem
 
     public static void Step(SimWorld world, SpatialHash spatial)
     {
-        ComponentStore orderStore = world.Store(SimComponents.Order);
+        var l = new OrderLayout(world);
+        ComponentStore orderStore = l.Order.Store;
         if (orderStore.Count == 0)
         {
             return;
@@ -41,98 +141,105 @@ public static class OrderSystem
             {
                 continue;
             }
-            StepEntity(world, spatial, id);
+            StepEntity(world, l, spatial, id);
         }
     }
 
     public static void IssueAttackMove(SimWorld world, long id, long cellX, long cellY, long aux, bool queue)
     {
-        if (!CanMoveOrder(world, id))
+        var l = new OrderLayout(world);
+        if (!CanMoveOrder(world, l, id))
         {
             return;
         }
         long radius = aux > 0 ? aux : DefaultAggroCells;
-        Start(world, id, TypeAttackMove, -1, cellX, cellY, 0, 0, radius, queue);
+        Start(world, l, id, TypeAttackMove, -1, cellX, cellY, 0, 0, radius, queue);
     }
 
     public static void IssuePatrol(SimWorld world, long id, long firstX, long firstY, long secondX, long secondY, bool queue)
     {
-        if (!CanMoveOrder(world, id))
+        var l = new OrderLayout(world);
+        if (!CanMoveOrder(world, l, id))
         {
             return;
         }
-        Start(world, id, TypePatrol, -1, secondX, secondY, firstX, firstY, 0, queue);
+        Start(world, l, id, TypePatrol, -1, secondX, secondY, firstX, firstY, 0, queue);
     }
 
     public static void IssueGuard(SimWorld world, long id, long target, long leash, bool queue)
     {
-        if (!CanOrder(world, id))
+        var l = new OrderLayout(world);
+        if (!CanOrder(world, l, id))
         {
             return;
         }
         long anchorX = 0;
         long anchorY = 0;
-        if (TryPosition(world, id, out long selfX, out long selfY))
+        if (TryPosition(world, l, id, out long selfX, out long selfY))
         {
             anchorX = selfX;
             anchorY = selfY;
         }
         long radius = leash > 0 ? leash : DefaultLeashCells;
-        Start(world, id, TypeGuard, target, anchorX, anchorY, 0, 0, radius, queue);
+        Start(world, l, id, TypeGuard, target, anchorX, anchorY, 0, 0, radius, queue);
     }
 
     public static void IssueFollow(SimWorld world, long id, long target, long distance, bool queue)
     {
-        if (!CanMoveOrder(world, id) || !IsValidEntity(world, target))
+        var l = new OrderLayout(world);
+        if (!CanMoveOrder(world, l, id) || !IsValidEntity(world, l, target))
         {
             return;
         }
         long gap = distance > 0 ? distance : DefaultFollowCells;
-        Start(world, id, TypeFollow, target, 0, 0, 0, 0, gap, queue);
+        Start(world, l, id, TypeFollow, target, 0, 0, 0, 0, gap, queue);
     }
 
     public static void IssueHold(SimWorld world, long id, bool queue)
     {
-        if (!CanOrder(world, id))
+        var l = new OrderLayout(world);
+        if (!CanOrder(world, l, id))
         {
             return;
         }
-        Begin(world, id, TypeHold, -1, 0, 0, 0, 0, 0, queue);
-        StopMoving(world, id);
-        world.Detach(id, SimComponents.AttackTarget);
-        world.Detach(id, SimComponents.Engage);
-        world.Detach(id, SimComponents.AttackGround);
-        if (world.HasComponent(id, SimComponents.Combat))
+        Begin(world, l, id, TypeHold, -1, 0, 0, 0, 0, 0, queue);
+        StopMoving(world, l, id);
+        l.AttackTarget.Detach(id);
+        l.Engage.Detach(id);
+        l.AttackGround.Detach(id);
+        if (l.Combat.Has(id))
         {
-            world.SetValue(id, SimComponents.Combat, SimComponents.Stance, CombatStance.StandGround);
+            l.Combat.Set(id, l.Combat_Stance, CombatStance.StandGround);
         }
     }
 
     public static void SetRally(SimWorld world, long id, long cellX, long cellY, long target)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Position))
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(id) || !l.Position.Has(id))
         {
             return;
         }
-        world.Attach(id, SimComponents.Rally);
-        world.SetValue(id, SimComponents.Rally, SimComponents.RallyX, cellX);
-        world.SetValue(id, SimComponents.Rally, SimComponents.RallyY, cellY);
-        world.SetValue(id, SimComponents.Rally, SimComponents.RallyTarget, target);
+        l.Rally.Attach(id);
+        l.Rally.Set(id, l.Rally_RallyX, cellX);
+        l.Rally.Set(id, l.Rally_RallyY, cellY);
+        l.Rally.Set(id, l.Rally_RallyTarget, target);
     }
 
     /// <summary>产出单位时按建筑的集结点下发一次指令；无集结点返回 false。</summary>
     public static bool ApplyRally(SimWorld world, long building, long unit)
     {
-        if (!world.HasComponent(building, SimComponents.Rally) || !world.IsAlive(unit))
+        var l = new OrderLayout(world);
+        if (!l.Rally.Has(building) || !world.IsAlive(unit))
         {
             return false;
         }
-        long target = world.GetValue(building, SimComponents.Rally, SimComponents.RallyTarget);
-        long cellX = world.GetValue(building, SimComponents.Rally, SimComponents.RallyX);
-        long cellY = world.GetValue(building, SimComponents.Rally, SimComponents.RallyY);
-        if (target >= 0 && IsValidEntity(world, target))
+        long target = l.Rally.Get(building, l.Rally_RallyTarget);
+        long cellX = l.Rally.Get(building, l.Rally_RallyX);
+        long cellY = l.Rally.Get(building, l.Rally_RallyY);
+        if (target >= 0 && IsValidEntity(world, l, target))
         {
-            if (TryPosition(world, target, out long targetX, out long targetY))
+            if (TryPosition(world, l, target, out long targetX, out long targetY))
             {
                 cellX = targetX;
                 cellY = targetY;
@@ -144,7 +251,8 @@ public static class OrderSystem
 
     public static void SetStance(SimWorld world, long id, long stance)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Combat))
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(id) || !l.Combat.Has(id))
         {
             return;
         }
@@ -152,79 +260,82 @@ public static class OrderSystem
         {
             return;
         }
-        world.SetValue(id, SimComponents.Combat, SimComponents.Stance, stance);
-        world.Detach(id, SimComponents.Order);
-        world.Detach(id, SimComponents.AttackGround);
-        if (world.HasComponent(id, SimComponents.Engage))
+        l.Combat.Set(id, l.Combat_Stance, stance);
+        l.Order.Detach(id);
+        l.AttackGround.Detach(id);
+        if (l.Engage.Has(id))
         {
-            world.Detach(id, SimComponents.Engage);
-            world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-            world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-            world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+            l.Engage.Detach(id);
+            l.Move.Set(id, l.Move_Active, 0);
+            l.Velocity.Set(id, l.Velocity_X, 0);
+            l.Velocity.Set(id, l.Velocity_Y, 0);
         }
     }
 
     public static void IssueMove(SimWorld world, long id, long cellX, long cellY)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Move))
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(id) || !l.Move.Has(id))
         {
             return;
         }
-        world.Detach(id, SimComponents.AttackTarget);
-        world.Detach(id, SimComponents.Engage);
-        world.Detach(id, SimComponents.Order);
-        world.Detach(id, SimComponents.Repair);
-        world.Detach(id, SimComponents.Trade);
-        world.Detach(id, SimComponents.AttackGround);
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 1);
+        l.AttackTarget.Detach(id);
+        l.Engage.Detach(id);
+        l.Order.Detach(id);
+        l.Repair.Detach(id);
+        l.Trade.Detach(id);
+        l.AttackGround.Detach(id);
+        l.Move.Set(id, l.Move_TargetX, cellX);
+        l.Move.Set(id, l.Move_TargetY, cellY);
+        l.Move.Set(id, l.Move_Active, 1);
     }
 
     public static void IssueStop(SimWorld world, long id)
     {
+        var l = new OrderLayout(world);
         if (!world.IsAlive(id))
         {
             return;
         }
-        world.Detach(id, SimComponents.AttackTarget);
-        world.Detach(id, SimComponents.Engage);
-        world.Detach(id, SimComponents.Order);
-        world.Detach(id, SimComponents.Repair);
-        world.Detach(id, SimComponents.Trade);
-        world.Detach(id, SimComponents.AttackGround);
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        l.AttackTarget.Detach(id);
+        l.Engage.Detach(id);
+        l.Order.Detach(id);
+        l.Repair.Detach(id);
+        l.Trade.Detach(id);
+        l.AttackGround.Detach(id);
+        l.Move.Set(id, l.Move_Active, 0);
+        l.Velocity.Set(id, l.Velocity_X, 0);
+        l.Velocity.Set(id, l.Velocity_Y, 0);
     }
 
     public static void IssueAttack(SimWorld world, long attacker, long target)
     {
-        if (!world.IsAlive(attacker) || !world.HasComponent(attacker, SimComponents.Combat))
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(attacker) || !l.Combat.Has(attacker))
         {
             return;
         }
-        if (!world.IsAlive(target) || !world.HasComponent(target, SimComponents.Health))
+        if (!world.IsAlive(target) || !l.Health.Has(target))
         {
             return;
         }
         if (world.Teams.SameTeam(
-            world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId),
-            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
+            l.Team.Get(attacker, l.Team_TeamId),
+            l.Team.Get(target, l.Team_TeamId)))
         {
             return;
         }
-        if (world.HasComponent(attacker, SimComponents.Move))
+        if (l.Move.Has(attacker))
         {
-            world.SetValue(attacker, SimComponents.Move, SimComponents.Active, 0);
-            world.SetValue(attacker, SimComponents.Velocity, SimComponents.X, 0);
-            world.SetValue(attacker, SimComponents.Velocity, SimComponents.Y, 0);
+            l.Move.Set(attacker, l.Move_Active, 0);
+            l.Velocity.Set(attacker, l.Velocity_X, 0);
+            l.Velocity.Set(attacker, l.Velocity_Y, 0);
         }
-        world.Detach(attacker, SimComponents.Engage);
-        world.Detach(attacker, SimComponents.Order);
-        world.Detach(attacker, SimComponents.AttackGround);
-        world.Attach(attacker, SimComponents.AttackTarget);
-        world.SetValue(attacker, SimComponents.AttackTarget, SimComponents.TargetEntity, target);
+        l.Engage.Detach(attacker);
+        l.Order.Detach(attacker);
+        l.AttackGround.Detach(attacker);
+        l.AttackTarget.Attach(attacker);
+        l.AttackTarget.Set(attacker, l.AttackTarget_TargetEntity, target);
     }
 
     /// <summary>
@@ -233,34 +344,35 @@ public static class OrderSystem
     /// </summary>
     public static void IssueAttackGround(SimWorld world, long id, long cellX, long cellY)
     {
+        var l = new OrderLayout(world);
         if (!world.IsAlive(id)
-            || !world.HasComponent(id, SimComponents.Combat)
-            || !world.HasComponent(id, SimComponents.Position))
+            || !l.Combat.Has(id)
+            || !l.Position.Has(id))
         {
             return;
         }
-        long unitType = world.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+        long unitType = l.Combat.Get(id, l.Combat_UnitType);
         if (UnitDefs.SplashRadiusCells(unitType) <= 0)
         {
             return;
         }
-        world.Detach(id, SimComponents.AttackTarget);
-        world.Detach(id, SimComponents.Engage);
-        world.Detach(id, SimComponents.Order);
-        StopMoving(world, id);
-        world.Attach(id, SimComponents.AttackGround);
-        world.SetValue(id, SimComponents.AttackGround, SimComponents.X, cellX);
-        world.SetValue(id, SimComponents.AttackGround, SimComponents.Y, cellY);
+        l.AttackTarget.Detach(id);
+        l.Engage.Detach(id);
+        l.Order.Detach(id);
+        StopMoving(world, l, id);
+        l.AttackGround.Attach(id);
+        l.AttackGround.Set(id, l.AttackGround_X, cellX);
+        l.AttackGround.Set(id, l.AttackGround_Y, cellY);
     }
 
-    private static bool CanOrder(SimWorld world, long id) =>
-        world.IsAlive(id) && world.HasComponent(id, SimComponents.Position);
+    private static bool CanOrder(SimWorld world, in OrderLayout l, long id) =>
+        world.IsAlive(id) && l.Position.Has(id);
 
-    private static bool CanMoveOrder(SimWorld world, long id) =>
-        CanOrder(world, id) && world.HasComponent(id, SimComponents.Move);
+    private static bool CanMoveOrder(SimWorld world, in OrderLayout l, long id) =>
+        CanOrder(world, l, id) && l.Move.Has(id);
 
     private static void Start(
-        SimWorld world,
+        SimWorld world, in OrderLayout l,
         long id,
         long type,
         long target,
@@ -270,10 +382,10 @@ public static class OrderSystem
         long auxY,
         long aux,
         bool queue) =>
-        Begin(world, id, type, target, cellX, cellY, auxX, auxY, aux, queue);
+        Begin(world, l, id, type, target, cellX, cellY, auxX, auxY, aux, queue);
 
     private static void Begin(
-        SimWorld world,
+        SimWorld world, in OrderLayout l,
         long id,
         long type,
         long target,
@@ -284,32 +396,32 @@ public static class OrderSystem
         long aux,
         bool queue)
     {
-        world.Attach(id, SimComponents.Order);
-        if (queue && HasPendingOrder(world, id))
+        l.Order.Attach(id);
+        if (queue && HasPendingOrder(world, l, id))
         {
-            Enqueue(world, id, type, target, cellX, cellY, auxX, auxY, aux);
+            Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
             return;
         }
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderType, type);
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetEntity, target);
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetX, cellX);
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetY, cellY);
-        world.SetValue(id, SimComponents.Order, SimComponents.AuxX, auxX);
-        world.SetValue(id, SimComponents.Order, SimComponents.AuxY, auxY);
-        world.SetValue(id, SimComponents.Order, SimComponents.Aux, aux);
+        l.Order.Set(id, l.Order_OrderType, type);
+        l.Order.Set(id, l.Order_OrderState, StateIdle);
+        l.Order.Set(id, l.Order_TargetEntity, target);
+        l.Order.Set(id, l.Order_TargetX, cellX);
+        l.Order.Set(id, l.Order_TargetY, cellY);
+        l.Order.Set(id, l.Order_AuxX, auxX);
+        l.Order.Set(id, l.Order_AuxY, auxY);
+        l.Order.Set(id, l.Order_Aux, aux);
         if (!queue)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.QueueCount, 0);
+            l.Order.Set(id, l.Order_QueueCount, 0);
         }
     }
 
-    private static bool HasPendingOrder(SimWorld world, long id) =>
-        world.HasComponent(id, SimComponents.Order)
-        && world.GetValue(id, SimComponents.Order, SimComponents.OrderType) != TypeNone;
+    private static bool HasPendingOrder(SimWorld world, in OrderLayout l, long id) =>
+        l.Order.Has(id)
+        && l.Order.Get(id, l.Order_OrderType) != TypeNone;
 
     private static void Enqueue(
-        SimWorld world,
+        SimWorld world, in OrderLayout l,
         long id,
         long type,
         long target,
@@ -319,285 +431,271 @@ public static class OrderSystem
         long auxY,
         long aux)
     {
-        long count = world.GetValue(id, SimComponents.Order, SimComponents.QueueCount);
+        long count = l.Order.Get(id, l.Order_QueueCount);
         if (count < 0 || count >= SimComponents.QueueDepth)
         {
             return;
         }
         int slot = (int)count;
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[slot], type);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueTargetColumns[slot], target);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueXColumns[slot], cellX);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueYColumns[slot], cellY);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[slot], auxX);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[slot], auxY);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxColumns[slot], aux);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueCount, count + 1);
+        l.Order.Set(id, l.Order_QueueTypeColumns[slot], type);
+        l.Order.Set(id, l.Order_QueueTargetColumns[slot], target);
+        l.Order.Set(id, l.Order_QueueXColumns[slot], cellX);
+        l.Order.Set(id, l.Order_QueueYColumns[slot], cellY);
+        l.Order.Set(id, l.Order_QueueAuxXColumns[slot], auxX);
+        l.Order.Set(id, l.Order_QueueAuxYColumns[slot], auxY);
+        l.Order.Set(id, l.Order_QueueAuxColumns[slot], aux);
+        l.Order.Set(id, l.Order_QueueCount, count + 1);
     }
 
-    private static void Complete(SimWorld world, long id)
+    private static void Complete(SimWorld world, in OrderLayout l, long id)
     {
-        StopMoving(world, id);
-        long count = world.GetValue(id, SimComponents.Order, SimComponents.QueueCount);
+        StopMoving(world, l, id);
+        long count = l.Order.Get(id, l.Order_QueueCount);
         if (count <= 0)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderType, TypeNone);
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
-            world.Detach(id, SimComponents.AttackTarget);
+            l.Order.Set(id, l.Order_OrderType, TypeNone);
+            l.Order.Set(id, l.Order_OrderState, StateIdle);
+            l.AttackTarget.Detach(id);
             return;
         }
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderType,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetEntity,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueTargetColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetX,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueXColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.TargetY,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueYColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.AuxX,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.AuxY,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[0]));
-        world.SetValue(id, SimComponents.Order, SimComponents.Aux,
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxColumns[0]));
+        l.Order.Set(id, l.Order_OrderType, l.Order.Get(id, l.Order_QueueTypeColumns[0]));
+        l.Order.Set(id, l.Order_TargetEntity, l.Order.Get(id, l.Order_QueueTargetColumns[0]));
+        l.Order.Set(id, l.Order_TargetX, l.Order.Get(id, l.Order_QueueXColumns[0]));
+        l.Order.Set(id, l.Order_TargetY, l.Order.Get(id, l.Order_QueueYColumns[0]));
+        l.Order.Set(id, l.Order_AuxX, l.Order.Get(id, l.Order_QueueAuxXColumns[0]));
+        l.Order.Set(id, l.Order_AuxY, l.Order.Get(id, l.Order_QueueAuxYColumns[0]));
+        l.Order.Set(id, l.Order_Aux, l.Order.Get(id, l.Order_QueueAuxColumns[0]));
         for (int slot = 0; slot < count - 1; slot++)
         {
-            CopySlot(world, id, slot + 1, slot);
+            CopySlot(world, l, id, slot + 1, slot);
         }
         int last = (int)(count - 1);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[last], TypeNone);
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueCount, count - 1);
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
+        l.Order.Set(id, l.Order_QueueTypeColumns[last], TypeNone);
+        l.Order.Set(id, l.Order_QueueCount, count - 1);
+        l.Order.Set(id, l.Order_OrderState, StateIdle);
     }
 
-    private static void CopySlot(SimWorld world, long id, int from, int to)
+    private static void CopySlot(SimWorld world, in OrderLayout l, long id, int from, int to)
     {
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueTargetColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueTargetColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueXColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueXColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueYColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueYColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[from]));
-        world.SetValue(id, SimComponents.Order, SimComponents.QueueAuxColumns[to],
-            world.GetValue(id, SimComponents.Order, SimComponents.QueueAuxColumns[from]));
+        l.Order.Set(id, l.Order_QueueTypeColumns[to], l.Order.Get(id, l.Order_QueueTypeColumns[from]));
+        l.Order.Set(id, l.Order_QueueTargetColumns[to], l.Order.Get(id, l.Order_QueueTargetColumns[from]));
+        l.Order.Set(id, l.Order_QueueXColumns[to], l.Order.Get(id, l.Order_QueueXColumns[from]));
+        l.Order.Set(id, l.Order_QueueYColumns[to], l.Order.Get(id, l.Order_QueueYColumns[from]));
+        l.Order.Set(id, l.Order_QueueAuxXColumns[to], l.Order.Get(id, l.Order_QueueAuxXColumns[from]));
+        l.Order.Set(id, l.Order_QueueAuxYColumns[to], l.Order.Get(id, l.Order_QueueAuxYColumns[from]));
+        l.Order.Set(id, l.Order_QueueAuxColumns[to], l.Order.Get(id, l.Order_QueueAuxColumns[from]));
     }
 
-    private static void StepEntity(SimWorld world, SpatialHash spatial, long id)
+    private static void StepEntity(SimWorld world, in OrderLayout l, SpatialHash spatial, long id)
     {
-        long type = world.GetValue(id, SimComponents.Order, SimComponents.OrderType);
+        long type = l.Order.Get(id, l.Order_OrderType);
         switch (type)
         {
             case TypeAttackMove:
-                StepAttackMove(world, spatial, id);
+                StepAttackMove(world, l, spatial, id);
                 break;
             case TypePatrol:
-                StepPatrol(world, id);
+                StepPatrol(world, l, id);
                 break;
             case TypeGuard:
-                StepGuard(world, id);
+                StepGuard(world, l, id);
                 break;
             case TypeFollow:
-                StepFollow(world, id);
+                StepFollow(world, l, id);
                 break;
             case TypeHold:
-                StepHold(world, id);
+                StepHold(world, l, id);
                 break;
         }
     }
 
-    private static void StepAttackMove(SimWorld world, SpatialHash spatial, long id)
+    private static void StepAttackMove(SimWorld world, in OrderLayout l, SpatialHash spatial, long id)
     {
-        long state = world.GetValue(id, SimComponents.Order, SimComponents.OrderState);
+        long state = l.Order.Get(id, l.Order_OrderState);
         if (state == StateEngaging)
         {
-            if (HasExplicitTarget(world, id))
+            if (HasExplicitTarget(world, l, id))
             {
                 return;
             }
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateMoving);
+            l.Order.Set(id, l.Order_OrderState, StateMoving);
             state = StateMoving;
         }
         if (state == StateIdle)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateMoving);
+            l.Order.Set(id, l.Order_OrderState, StateMoving);
         }
-        long targetX = world.GetValue(id, SimComponents.Order, SimComponents.TargetX);
-        long targetY = world.GetValue(id, SimComponents.Order, SimComponents.TargetY);
-        CellOf(world, id, out int cellX, out int cellY);
+        long targetX = l.Order.Get(id, l.Order_TargetX);
+        long targetY = l.Order.Get(id, l.Order_TargetY);
+        CellOf(world, l, id, out int cellX, out int cellY);
         if (cellX == targetX && cellY == targetY)
         {
-            Complete(world, id);
+            Complete(world, l, id);
             return;
         }
-        long radius = world.GetValue(id, SimComponents.Order, SimComponents.Aux);
-        long enemy = NearestEnemy(world, spatial, id, radius);
+        long radius = l.Order.Get(id, l.Order_Aux);
+        long enemy = NearestEnemy(world, l, spatial, id, radius);
         if (enemy >= 0)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateEngaging);
-            StopMoving(world, id);
-            world.Attach(id, SimComponents.AttackTarget);
-            world.SetValue(id, SimComponents.AttackTarget, SimComponents.TargetEntity, enemy);
+            l.Order.Set(id, l.Order_OrderState, StateEngaging);
+            StopMoving(world, l, id);
+            l.AttackTarget.Attach(id);
+            l.AttackTarget.Set(id, l.AttackTarget_TargetEntity, enemy);
             return;
         }
-        MoveTowards(world, id, targetX, targetY);
+        MoveTowards(world, l, id, targetX, targetY);
     }
 
-    private static void StepPatrol(SimWorld world, long id)
+    private static void StepPatrol(SimWorld world, in OrderLayout l, long id)
     {
-        long state = world.GetValue(id, SimComponents.Order, SimComponents.OrderState);
+        long state = l.Order.Get(id, l.Order_OrderState);
         if (state == StateIdle)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateMoving);
+            l.Order.Set(id, l.Order_OrderState, StateMoving);
         }
-        long targetX = world.GetValue(id, SimComponents.Order, SimComponents.TargetX);
-        long targetY = world.GetValue(id, SimComponents.Order, SimComponents.TargetY);
-        CellOf(world, id, out int cellX, out int cellY);
+        long targetX = l.Order.Get(id, l.Order_TargetX);
+        long targetY = l.Order.Get(id, l.Order_TargetY);
+        CellOf(world, l, id, out int cellX, out int cellY);
         if (cellX == targetX && cellY == targetY)
         {
-            long otherX = world.GetValue(id, SimComponents.Order, SimComponents.AuxX);
-            long otherY = world.GetValue(id, SimComponents.Order, SimComponents.AuxY);
-            world.SetValue(id, SimComponents.Order, SimComponents.AuxX, targetX);
-            world.SetValue(id, SimComponents.Order, SimComponents.AuxY, targetY);
-            world.SetValue(id, SimComponents.Order, SimComponents.TargetX, otherX);
-            world.SetValue(id, SimComponents.Order, SimComponents.TargetY, otherY);
+            long otherX = l.Order.Get(id, l.Order_AuxX);
+            long otherY = l.Order.Get(id, l.Order_AuxY);
+            l.Order.Set(id, l.Order_AuxX, targetX);
+            l.Order.Set(id, l.Order_AuxY, targetY);
+            l.Order.Set(id, l.Order_TargetX, otherX);
+            l.Order.Set(id, l.Order_TargetY, otherY);
             targetX = otherX;
             targetY = otherY;
         }
-        MoveTowards(world, id, targetX, targetY);
+        MoveTowards(world, l, id, targetX, targetY);
     }
 
-    private static void StepGuard(SimWorld world, long id)
+    private static void StepGuard(SimWorld world, in OrderLayout l, long id)
     {
-        long target = world.GetValue(id, SimComponents.Order, SimComponents.TargetEntity);
+        long target = l.Order.Get(id, l.Order_TargetEntity);
         long anchorX;
         long anchorY;
-        if (target >= 0 && IsValidEntity(world, target) && TryPosition(world, target, out anchorX, out anchorY))
+        if (target >= 0 && IsValidEntity(world, l, target) && TryPosition(world, l, target, out anchorX, out anchorY))
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.AuxX, anchorX);
-            world.SetValue(id, SimComponents.Order, SimComponents.AuxY, anchorY);
+            l.Order.Set(id, l.Order_AuxX, anchorX);
+            l.Order.Set(id, l.Order_AuxY, anchorY);
         }
         else
         {
-            anchorX = world.GetValue(id, SimComponents.Order, SimComponents.AuxX);
-            anchorY = world.GetValue(id, SimComponents.Order, SimComponents.AuxY);
+            anchorX = l.Order.Get(id, l.Order_AuxX);
+            anchorY = l.Order.Get(id, l.Order_AuxY);
         }
-        long leash = world.GetValue(id, SimComponents.Order, SimComponents.Aux);
-        CellOf(world, id, out int cellX, out int cellY);
+        long leash = l.Order.Get(id, l.Order_Aux);
+        CellOf(world, l, id, out int cellX, out int cellY);
         long distance = Math.Max(Math.Abs(cellX - anchorX), Math.Abs(cellY - anchorY));
         if (distance > leash)
         {
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateReturning);
-            MoveTowards(world, id, anchorX, anchorY);
+            l.Order.Set(id, l.Order_OrderState, StateReturning);
+            MoveTowards(world, l, id, anchorX, anchorY);
             return;
         }
-        long state = world.GetValue(id, SimComponents.Order, SimComponents.OrderState);
+        long state = l.Order.Get(id, l.Order_OrderState);
         if (state == StateReturning || state == StateMoving)
         {
-            StopMoving(world, id);
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
+            StopMoving(world, l, id);
+            l.Order.Set(id, l.Order_OrderState, StateIdle);
         }
     }
 
-    private static void StepFollow(SimWorld world, long id)
+    private static void StepFollow(SimWorld world, in OrderLayout l, long id)
     {
-        long target = world.GetValue(id, SimComponents.Order, SimComponents.TargetEntity);
-        if (target < 0 || !IsValidEntity(world, target) || !TryPosition(world, target, out long anchorX, out long anchorY))
+        long target = l.Order.Get(id, l.Order_TargetEntity);
+        if (target < 0 || !IsValidEntity(world, l, target) || !TryPosition(world, l, target, out long anchorX, out long anchorY))
         {
-            Complete(world, id);
+            Complete(world, l, id);
             return;
         }
-        long gap = world.GetValue(id, SimComponents.Order, SimComponents.Aux);
-        CellOf(world, id, out int cellX, out int cellY);
+        long gap = l.Order.Get(id, l.Order_Aux);
+        CellOf(world, l, id, out int cellX, out int cellY);
         long distance = Math.Max(Math.Abs(cellX - anchorX), Math.Abs(cellY - anchorY));
         if (distance > gap)
         {
-            MoveTowards(world, id, anchorX, anchorY);
-            world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateMoving);
+            MoveTowards(world, l, id, anchorX, anchorY);
+            l.Order.Set(id, l.Order_OrderState, StateMoving);
             return;
         }
-        StopMoving(world, id);
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
+        StopMoving(world, l, id);
+        l.Order.Set(id, l.Order_OrderState, StateIdle);
     }
 
-    private static void StepHold(SimWorld world, long id)
+    private static void StepHold(SimWorld world, in OrderLayout l, long id)
     {
-        StopMoving(world, id);
-        world.Detach(id, SimComponents.Engage);
-        world.SetValue(id, SimComponents.Order, SimComponents.OrderState, StateIdle);
+        StopMoving(world, l, id);
+        l.Engage.Detach(id);
+        l.Order.Set(id, l.Order_OrderState, StateIdle);
     }
 
-    private static void MoveTowards(SimWorld world, long id, long cellX, long cellY)
+    private static void MoveTowards(SimWorld world, in OrderLayout l, long id, long cellX, long cellY)
     {
-        if (!world.HasComponent(id, SimComponents.Move))
+        if (!l.Move.Has(id))
         {
             return;
         }
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
-        world.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 1);
+        l.Move.Set(id, l.Move_TargetX, cellX);
+        l.Move.Set(id, l.Move_TargetY, cellY);
+        l.Move.Set(id, l.Move_Active, 1);
     }
 
-    private static void StopMoving(SimWorld world, long id)
+    private static void StopMoving(SimWorld world, in OrderLayout l, long id)
     {
-        if (world.HasComponent(id, SimComponents.Move))
+        if (l.Move.Has(id))
         {
-            world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-            world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-            world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+            l.Move.Set(id, l.Move_Active, 0);
+            l.Velocity.Set(id, l.Velocity_X, 0);
+            l.Velocity.Set(id, l.Velocity_Y, 0);
         }
     }
 
-    private static bool HasExplicitTarget(SimWorld world, long id)
+    private static bool HasExplicitTarget(SimWorld world, in OrderLayout l, long id)
     {
-        if (!world.HasComponent(id, SimComponents.AttackTarget))
+        if (!l.AttackTarget.Has(id))
         {
             return false;
         }
-        long target = world.GetValue(id, SimComponents.AttackTarget, SimComponents.TargetEntity);
-        return target >= 0 && IsValidEntity(world, target)
+        long target = l.AttackTarget.Get(id, l.AttackTarget_TargetEntity);
+        return target >= 0 && IsValidEntity(world, l, target)
             && !world.Teams.SameTeam(
-                world.GetValue(id, SimComponents.Team, SimComponents.TeamId),
-                world.GetValue(target, SimComponents.Team, SimComponents.TeamId));
+                l.Team.Get(id, l.Team_TeamId),
+                l.Team.Get(target, l.Team_TeamId));
     }
 
-    private static bool IsValidEntity(SimWorld world, long id) =>
-        id >= 0 && world.IsAlive(id) && world.HasComponent(id, SimComponents.Position);
+    private static bool IsValidEntity(SimWorld world, in OrderLayout l, long id) =>
+        id >= 0 && world.IsAlive(id) && l.Position.Has(id);
 
-    private static bool TryPosition(SimWorld world, long id, out long cellX, out long cellY)
+    private static bool TryPosition(SimWorld world, in OrderLayout l, long id, out long cellX, out long cellY)
     {
-        if (!IsValidEntity(world, id))
+        if (!IsValidEntity(world, l, id))
         {
             cellX = 0;
             cellY = 0;
             return false;
         }
-        CellOf(world, id, out int x, out int y);
+        CellOf(world, l, id, out int x, out int y);
         cellX = x;
         cellY = y;
         return true;
     }
 
-    private static void CellOf(SimWorld world, long id, out int cellX, out int cellY)
+    private static void CellOf(SimWorld world, in OrderLayout l, long id, out int cellX, out int cellY)
     {
-        cellX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        cellY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+        cellX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        cellY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
     }
 
-    private static long NearestEnemy(SimWorld world, SpatialHash spatial, long attacker, long radiusCells)
+    private static long NearestEnemy(SimWorld world, in OrderLayout l, SpatialHash spatial, long attacker, long radiusCells)
     {
         if (radiusCells <= 0)
         {
             return -1;
         }
-        long team = world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId);
-        long x = world.GetValue(attacker, SimComponents.Position, SimComponents.X);
-        long y = world.GetValue(attacker, SimComponents.Position, SimComponents.Y);
+        long team = l.Team.Get(attacker, l.Team_TeamId);
+        long x = l.Position.Get(attacker, l.Position_X);
+        long y = l.Position.Get(attacker, l.Position_Y);
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radiusCells + 1), candidates);
         int attackerX = (int)Fixed.ToInt(x);
@@ -611,19 +709,19 @@ public static class OrderSystem
             {
                 continue;
             }
-            if (!world.HasComponent(candidate, SimComponents.Health)
-                || !world.HasComponent(candidate, SimComponents.Position))
+            if (!l.Health.Has(candidate)
+                || !l.Position.Has(candidate))
             {
                 continue;
             }
             if (world.Teams.SameTeam(
                 team,
-                world.GetValue(candidate, SimComponents.Team, SimComponents.TeamId)))
+                l.Team.Get(candidate, l.Team_TeamId)))
             {
                 continue;
             }
-            long candidateX = world.GetValue(candidate, SimComponents.Position, SimComponents.X);
-            long candidateY = world.GetValue(candidate, SimComponents.Position, SimComponents.Y);
+            long candidateX = l.Position.Get(candidate, l.Position_X);
+            long candidateY = l.Position.Get(candidate, l.Position_Y);
             int cellDistance = Math.Max(
                 Math.Abs((int)Fixed.ToInt(candidateX) - attackerX),
                 Math.Abs((int)Fixed.ToInt(candidateY) - attackerY));

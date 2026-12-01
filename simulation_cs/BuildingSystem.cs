@@ -8,6 +8,107 @@ namespace AoeSim;
 /// </summary>
 public static class BuildingSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct BuildingLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Combat;
+        public readonly ComponentAccess Construct;
+        public readonly ComponentAccess DropSite;
+        public readonly ComponentAccess Footprint;
+        public readonly ComponentAccess Garrison;
+        public readonly ComponentAccess Gather;
+        public readonly ComponentAccess Health;
+        public readonly ComponentAccess Move;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Production;
+        public readonly ComponentAccess Repair;
+        public readonly ComponentAccess ResourceNode;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Velocity;
+        public readonly ComponentAccess Wonder;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_GateState;
+        public readonly ColumnSlot Building_MaxProgress;
+        public readonly ColumnSlot Building_Progress;
+        public readonly ColumnSlot Building_SizeHeight;
+        public readonly ColumnSlot Building_SizeWidth;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot Construct_State;
+        public readonly ColumnSlot Construct_TargetBase;
+        public readonly ColumnSlot DropSite_AcceptMask;
+        public readonly ColumnSlot Footprint_FootprintHeight;
+        public readonly ColumnSlot Footprint_FootprintWidth;
+        public readonly ColumnSlot Gather_GatherState;
+        public readonly ColumnSlot Gather_NodeEntity;
+        public readonly ColumnSlot Gather_Progress;
+        public readonly ColumnSlot Health_Hp;
+        public readonly ColumnSlot Health_MaxHp;
+        public readonly ColumnSlot Move_Active;
+        public readonly ColumnSlot Move_TargetX;
+        public readonly ColumnSlot Move_TargetY;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Repair_State;
+        public readonly ColumnSlot Repair_TargetBase;
+        public readonly ColumnSlot ResourceNode_NodeType;
+        public readonly ColumnSlot ResourceNode_Remaining;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Velocity_X;
+        public readonly ColumnSlot Velocity_Y;
+        public readonly ColumnSlot Wonder_Complete;
+
+        public BuildingLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            Combat = world.Access(SimComponents.Combat);
+            Construct = world.Access(SimComponents.Construct);
+            DropSite = world.Access(SimComponents.DropSite);
+            Footprint = world.Access(SimComponents.Footprint);
+            Garrison = world.Access(SimComponents.Garrison);
+            Gather = world.Access(SimComponents.Gather);
+            Health = world.Access(SimComponents.Health);
+            Move = world.Access(SimComponents.Move);
+            Position = world.Access(SimComponents.Position);
+            Production = world.Access(SimComponents.Production);
+            Repair = world.Access(SimComponents.Repair);
+            ResourceNode = world.Access(SimComponents.ResourceNode);
+            Team = world.Access(SimComponents.Team);
+            Velocity = world.Access(SimComponents.Velocity);
+            Wonder = world.Access(SimComponents.Wonder);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_GateState = Building.Slot(SimComponents.GateState);
+            Building_MaxProgress = Building.Slot(SimComponents.MaxProgress);
+            Building_Progress = Building.Slot(SimComponents.Progress);
+            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
+            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
+            Building_State = Building.Slot(SimComponents.State);
+            Construct_State = Construct.Slot(SimComponents.State);
+            Construct_TargetBase = Construct.Slot(SimComponents.TargetBase);
+            DropSite_AcceptMask = DropSite.Slot(SimComponents.AcceptMask);
+            Footprint_FootprintHeight = Footprint.Slot(SimComponents.FootprintHeight);
+            Footprint_FootprintWidth = Footprint.Slot(SimComponents.FootprintWidth);
+            Gather_GatherState = Gather.Slot(SimComponents.GatherState);
+            Gather_NodeEntity = Gather.Slot(SimComponents.NodeEntity);
+            Gather_Progress = Gather.Slot(SimComponents.Progress);
+            Health_Hp = Health.Slot(SimComponents.Hp);
+            Health_MaxHp = Health.Slot(SimComponents.MaxHp);
+            Move_Active = Move.Slot(SimComponents.Active);
+            Move_TargetX = Move.Slot(SimComponents.TargetX);
+            Move_TargetY = Move.Slot(SimComponents.TargetY);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Repair_State = Repair.Slot(SimComponents.State);
+            Repair_TargetBase = Repair.Slot(SimComponents.TargetBase);
+            ResourceNode_NodeType = ResourceNode.Slot(SimComponents.NodeType);
+            ResourceNode_Remaining = ResourceNode.Slot(SimComponents.Remaining);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Velocity_X = Velocity.Slot(SimComponents.X);
+            Velocity_Y = Velocity.Slot(SimComponents.Y);
+            Wonder_Complete = Wonder.Slot(SimComponents.Complete);
+        }
+    }
+
     public const long StateFoundation = 0;
     public const long StateComplete = 1;
     public const long StateRuins = 2;
@@ -83,81 +184,84 @@ public static class BuildingSystem
 
     public static long Place(SimWorld world, NavGrid grid, TerrainGrid terrain, long type, int originX, int originY, long team)
     {
+        var l = new BuildingLayout(world);
         if (!CanPlace(grid, terrain, type, originX, originY))
         {
             return -1;
         }
         long id = world.Spawn();
-        world.Attach(id, SimComponents.Position);
-        world.Attach(id, SimComponents.Health);
-        world.Attach(id, SimComponents.Team);
-        world.Attach(id, SimComponents.Building);
-        world.Attach(id, SimComponents.Footprint);
+        l.Position.Attach(id);
+        l.Health.Attach(id);
+        l.Team.Attach(id);
+        l.Building.Attach(id);
+        l.Footprint.Attach(id);
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
-        world.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
-        world.SetValue(id, SimComponents.Position, SimComponents.Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
+        l.Position.Set(id, l.Position_X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
+        l.Position.Set(id, l.Position_Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
         long maxHp = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatMaxHp, BuildingTypes.MaxHp(type), TechCatalog.TargetBuilding);
-        world.SetValue(id, SimComponents.Health, SimComponents.Hp, maxHp);
-        world.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
-        world.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
-        world.SetValue(id, SimComponents.Building, SimComponents.BuildingType, type);
-        world.SetValue(id, SimComponents.Building, SimComponents.SizeWidth, sizeWidth);
-        world.SetValue(id, SimComponents.Building, SimComponents.SizeHeight, sizeHeight);
-        world.SetValue(id, SimComponents.Building, SimComponents.Progress, 0);
-        world.SetValue(id, SimComponents.Building, SimComponents.MaxProgress, BuildingTypes.BuildTicks(type));
-        world.SetValue(id, SimComponents.Building, SimComponents.State, StateFoundation);
+        l.Health.Set(id, l.Health_Hp, maxHp);
+        l.Health.Set(id, l.Health_MaxHp, maxHp);
+        l.Team.Set(id, l.Team_TeamId, team);
+        l.Building.Set(id, l.Building_BuildingType, type);
+        l.Building.Set(id, l.Building_SizeWidth, sizeWidth);
+        l.Building.Set(id, l.Building_SizeHeight, sizeHeight);
+        l.Building.Set(id, l.Building_Progress, 0);
+        l.Building.Set(id, l.Building_MaxProgress, BuildingTypes.BuildTicks(type));
+        l.Building.Set(id, l.Building_State, StateFoundation);
         if (BuildingTypes.IsGate(type))
         {
-            world.SetValue(id, SimComponents.Building, SimComponents.GateState, GateClosed);
+            l.Building.Set(id, l.Building_GateState, GateClosed);
         }
         if (type == BuildingTypes.Wonder)
         {
             // 奇观在落地时即挂载进度组件，完工后才把 Complete 置 1 开始胜利倒计时。
-            world.Attach(id, SimComponents.Wonder);
-            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+            l.Wonder.Attach(id);
+            l.Wonder.Set(id, l.Wonder_Complete, 0);
         }
-        world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, sizeWidth);
-        world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, sizeHeight);
-        SetBlock(world, grid, id, true);
+        l.Footprint.Set(id, l.Footprint_FootprintWidth, sizeWidth);
+        l.Footprint.Set(id, l.Footprint_FootprintHeight, sizeHeight);
+        SetBlock(world, l, grid, id, true);
         return id;
     }
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain)
     {
-        ComponentStore constructStore = world.Store(SimComponents.Construct);
+        var l = new BuildingLayout(world);
+        ComponentStore constructStore = l.Construct.Store;
         if (constructStore.Count == 0)
         {
             return;
         }
         foreach (long id in constructStore.ActiveIds())
         {
-            StepWorker(world, grid, terrain, id);
+            StepWorker(world, l, grid, terrain, id);
         }
     }
 
     /// <summary>施工完工结算：写满进度、转完成态并一次性发放该建筑的人口上限。</summary>
     public static void Complete(SimWorld world, long id)
     {
-        if (!world.HasComponent(id, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!l.Building.Has(id))
         {
             return;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) == StateComplete)
+        if (l.Building.Get(id, l.Building_State) == StateComplete)
         {
             return;
         }
-        long maxProgress = world.GetValue(id, SimComponents.Building, SimComponents.MaxProgress);
-        world.SetValue(id, SimComponents.Building, SimComponents.Progress, maxProgress);
-        world.SetValue(id, SimComponents.Building, SimComponents.State, StateComplete);
-        AddPopulationCap(world, id);
-        AttachDropSite(world, id);
+        long maxProgress = l.Building.Get(id, l.Building_MaxProgress);
+        l.Building.Set(id, l.Building_Progress, maxProgress);
+        l.Building.Set(id, l.Building_State, StateComplete);
+        AddPopulationCap(world, l, id);
+        AttachDropSite(world, l, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
-        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
-        if (type == BuildingTypes.Wonder && world.HasComponent(id, SimComponents.Wonder))
+        long type = l.Building.Get(id, l.Building_BuildingType);
+        if (type == BuildingTypes.Wonder && l.Wonder.Has(id))
         {
-            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 1);
+            l.Wonder.Set(id, l.Wonder_Complete, 1);
         }
     }
 
@@ -167,11 +271,12 @@ public static class BuildingSystem
     /// </summary>
     public static bool SetGateState(SimWorld world, NavGrid grid, long id, long state)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(id) || !l.Building.Has(id))
         {
             return false;
         }
-        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        long type = l.Building.Get(id, l.Building_BuildingType);
         if (!BuildingTypes.IsGate(type))
         {
             return false;
@@ -180,15 +285,15 @@ public static class BuildingSystem
         {
             return false;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) != StateComplete)
+        if (l.Building.Get(id, l.Building_State) != StateComplete)
         {
             return false;
         }
-        world.SetValue(id, SimComponents.Building, SimComponents.GateState, state);
-        int originX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        int originY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
-        int sizeWidth = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
-        int sizeHeight = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
+        l.Building.Set(id, l.Building_GateState, state);
+        int originX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        int originY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+        int sizeWidth = (int)l.Building.Get(id, l.Building_SizeWidth);
+        int sizeHeight = (int)l.Building.Get(id, l.Building_SizeHeight);
         grid.SetStructurePassableRect(
             originX, originY, sizeWidth, sizeHeight, state == GateOpen);
         return true;
@@ -196,34 +301,35 @@ public static class BuildingSystem
 
     public static void Ruin(SimWorld world, NavGrid grid, long id)
     {
-        if (!world.HasComponent(id, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!l.Building.Has(id))
         {
             return;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) == StateRuins)
+        if (l.Building.Get(id, l.Building_State) == StateRuins)
         {
             return;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) == StateComplete)
+        if (l.Building.Get(id, l.Building_State) == StateComplete)
         {
-            AddPopulationCap(world, id, -1);
+            AddPopulationCap(world, l, id, -1);
         }
-        world.SetValue(id, SimComponents.Building, SimComponents.State, StateRuins);
-        world.SetValue(id, SimComponents.Health, SimComponents.Hp, 0);
-        world.Detach(id, SimComponents.Health);
-        world.Detach(id, SimComponents.Footprint);
-        world.Detach(id, SimComponents.ResourceNode);
-        world.Detach(id, SimComponents.DropSite);
-        world.Detach(id, SimComponents.Combat);
-        world.Detach(id, SimComponents.Garrison);
+        l.Building.Set(id, l.Building_State, StateRuins);
+        l.Health.Set(id, l.Health_Hp, 0);
+        l.Health.Detach(id);
+        l.Footprint.Detach(id);
+        l.ResourceNode.Detach(id);
+        l.DropSite.Detach(id);
+        l.Combat.Detach(id);
+        l.Garrison.Detach(id);
         // 建筑被摧毁时生产队列随之丢失。
-        world.Detach(id, SimComponents.Production);
-        if (world.HasComponent(id, SimComponents.Wonder))
+        l.Production.Detach(id);
+        if (l.Wonder.Has(id))
         {
             // 奇观被摧毁则胜利倒计时清零，残存的废墟不计入奇观胜利。
-            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+            l.Wonder.Set(id, l.Wonder_Complete, 0);
         }
-        SetBlock(world, grid, id, false);
+        SetBlock(world, l, grid, id, false);
     }
 
     /// <summary>
@@ -234,24 +340,25 @@ public static class BuildingSystem
     public static bool Delete(GameSim sim, long id)
     {
         SimWorld world = sim.World;
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(id) || !l.Building.Has(id))
         {
             return false;
         }
-        long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
-        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        long state = l.Building.Get(id, l.Building_State);
+        long type = l.Building.Get(id, l.Building_BuildingType);
         GarrisonSystem.ReleaseAll(world, sim.Grid, sim.Terrain, id);
         if (state == StateComplete)
         {
-            AddPopulationCap(world, id, -1);
+            AddPopulationCap(world, l, id, -1);
         }
         else if (state == StateFoundation)
         {
             RefundFoundationCost(sim, id, type);
         }
-        DetachBuilders(world, id);
+        DetachBuilders(world, l, id);
         ResearchSystem.RefundBeforeRemoval(sim, id);
-        SetBlock(world, sim.Grid, id, false);
+        SetBlock(world, l, sim.Grid, id, false);
         world.Despawn(id);
         sim.InvalidateFields();
         return true;
@@ -261,10 +368,11 @@ public static class BuildingSystem
     private static void RefundFoundationCost(GameSim sim, long id, long type)
     {
         SimWorld world = sim.World;
-        long maxProgress = world.GetValue(id, SimComponents.Building, SimComponents.MaxProgress);
-        long progress = world.GetValue(id, SimComponents.Building, SimComponents.Progress);
+        var l = new BuildingLayout(world);
+        long maxProgress = l.Building.Get(id, l.Building_MaxProgress);
+        long progress = l.Building.Get(id, l.Building_Progress);
         long remaining = maxProgress > progress ? maxProgress - progress : 0;
-        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+        long team = l.Team.Get(id, l.Team_TeamId);
         ResourceCost cost = BuildingTypes.Cost(type);
         for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
         {
@@ -282,9 +390,9 @@ public static class BuildingSystem
     }
 
     /// <summary>解绑所有正在施工这座地基的村民，避免他们继续对着已删除的目标推进。</summary>
-    private static void DetachBuilders(SimWorld world, long buildingId)
+    private static void DetachBuilders(SimWorld world, in BuildingLayout l, long buildingId)
     {
-        ComponentStore store = world.Store(SimComponents.Construct);
+        ComponentStore store = l.Construct.Store;
         if (store.Count == 0)
         {
             return;
@@ -292,31 +400,31 @@ public static class BuildingSystem
         var builders = new List<long>();
         foreach (long worker in store.ActiveIds())
         {
-            if (world.GetValue(worker, SimComponents.Construct, SimComponents.TargetBase) == buildingId)
+            if (l.Construct.Get(worker, l.Construct_TargetBase) == buildingId)
             {
                 builders.Add(worker);
             }
         }
         foreach (long worker in builders)
         {
-            world.Detach(worker, SimComponents.Construct);
+            l.Construct.Detach(worker);
         }
     }
 
     /// <summary>完工后按建筑类型挂载投放能力；未完工的施工现场不提供投放点。</summary>
-    private static void AttachDropSite(SimWorld world, long id)
+    private static void AttachDropSite(SimWorld world, in BuildingLayout l, long id)
     {
-        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        long type = l.Building.Get(id, l.Building_BuildingType);
         long mask = BuildingTypes.DropMask(type);
         if (mask == 0)
         {
             return;
         }
-        if (!world.HasComponent(id, SimComponents.DropSite))
+        if (!l.DropSite.Has(id))
         {
-            world.Attach(id, SimComponents.DropSite);
+            l.DropSite.Attach(id);
         }
-        world.SetValue(id, SimComponents.DropSite, SimComponents.AcceptMask, mask);
+        l.DropSite.Set(id, l.DropSite_AcceptMask, mask);
     }
 
     /// <summary>
@@ -325,78 +433,78 @@ public static class BuildingSystem
     /// </summary>
     public static bool ReseedFarm(SimWorld world, long id)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(id) || !l.Building.Has(id))
         {
             return false;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != BuildingTypes.Farm)
+        if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Farm)
         {
             return false;
         }
-        if (world.GetValue(id, SimComponents.Building, SimComponents.State) != StateComplete)
+        if (l.Building.Get(id, l.Building_State) != StateComplete)
         {
             return false;
         }
-        if (world.HasComponent(id, SimComponents.ResourceNode)
-            && world.GetValue(id, SimComponents.ResourceNode, SimComponents.Remaining) > 0)
+        if (l.ResourceNode.Has(id)
+            && l.ResourceNode.Get(id, l.ResourceNode_Remaining) > 0)
         {
             return false;
         }
-        AttachFoodNode(world, id);
+        AttachFoodNode(world, l, id);
         return true;
     }
 
-    private static void AttachFoodNode(SimWorld world, long id)
+    private static void AttachFoodNode(SimWorld world, in BuildingLayout l, long id)
     {
-        if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != BuildingTypes.Farm)
+        if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Farm)
         {
             return;
         }
-        if (!world.HasComponent(id, SimComponents.ResourceNode))
+        if (!l.ResourceNode.Has(id))
         {
-            world.Attach(id, SimComponents.ResourceNode);
+            l.ResourceNode.Attach(id);
         }
-        world.SetValue(id, SimComponents.ResourceNode, SimComponents.NodeType, GameSim.ResourceFood);
-        world.SetValue(
-            id, SimComponents.ResourceNode, SimComponents.Remaining, BuildingTypes.FarmFoodAmount);
+        l.ResourceNode.Set(id, l.ResourceNode_NodeType, GameSim.ResourceFood);
+        l.ResourceNode.Set(id, l.ResourceNode_Remaining, BuildingTypes.FarmFoodAmount);
     }
 
-    private static void StepWorker(SimWorld world, NavGrid grid, TerrainGrid terrain, long id)
+    private static void StepWorker(SimWorld world, in BuildingLayout l, NavGrid grid, TerrainGrid terrain, long id)
     {
-        long buildingId = world.GetValue(id, SimComponents.Construct, SimComponents.TargetBase);
-        if (!IsConstructable(world, buildingId))
+        long buildingId = l.Construct.Get(id, l.Construct_TargetBase);
+        if (!IsConstructable(world, l, buildingId))
         {
-            world.Detach(id, SimComponents.Construct);
+            l.Construct.Detach(id);
             return;
         }
-        if (!world.HasComponent(id, SimComponents.Position))
+        if (!l.Position.Has(id))
         {
             return;
         }
         int originX = (int)Fixed.ToInt(
-            world.GetValue(buildingId, SimComponents.Position, SimComponents.X));
+            l.Position.Get(buildingId, l.Position_X));
         int originY = (int)Fixed.ToInt(
-            world.GetValue(buildingId, SimComponents.Position, SimComponents.Y));
-        int sizeWidth = (int)world.GetValue(buildingId, SimComponents.Building, SimComponents.SizeWidth);
-        int sizeHeight = (int)world.GetValue(buildingId, SimComponents.Building, SimComponents.SizeHeight);
-        int workerX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        int workerY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+            l.Position.Get(buildingId, l.Position_Y));
+        int sizeWidth = (int)l.Building.Get(buildingId, l.Building_SizeWidth);
+        int sizeHeight = (int)l.Building.Get(buildingId, l.Building_SizeHeight);
+        int workerX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        int workerY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
         if (IsAdjacent(workerX, workerY, originX, originY, sizeWidth, sizeHeight))
         {
             StopWorker(world, id);
-            AdvanceProgress(world, id, buildingId);
+            AdvanceProgress(world, l, id, buildingId);
             return;
         }
         Approach(world, grid, terrain, id, workerX, workerY, originX, originY, sizeWidth, sizeHeight);
     }
 
-    private static bool IsConstructable(SimWorld world, long buildingId)
+    private static bool IsConstructable(SimWorld world, in BuildingLayout l, long buildingId)
     {
-        if (!world.IsAlive(buildingId) || !world.HasComponent(buildingId, SimComponents.Building))
+        if (!world.IsAlive(buildingId) || !l.Building.Has(buildingId))
         {
             return false;
         }
-        return world.GetValue(buildingId, SimComponents.Building, SimComponents.State) == StateFoundation;
+        return l.Building.Get(buildingId, l.Building_State) == StateFoundation;
     }
 
     internal static bool IsAdjacent(
@@ -413,29 +521,29 @@ public static class BuildingSystem
         return distanceX <= 1 && distanceY <= 1;
     }
 
-    private static void AdvanceProgress(SimWorld world, long workerId, long buildingId)
+    private static void AdvanceProgress(SimWorld world, in BuildingLayout l, long workerId, long buildingId)
     {
-        long progress = world.GetValue(buildingId, SimComponents.Building, SimComponents.Progress) + 1;
-        long maxProgress = world.GetValue(buildingId, SimComponents.Building, SimComponents.MaxProgress);
+        long progress = l.Building.Get(buildingId, l.Building_Progress) + 1;
+        long maxProgress = l.Building.Get(buildingId, l.Building_MaxProgress);
         if (progress >= maxProgress)
         {
             Complete(world, buildingId);
-            world.Detach(workerId, SimComponents.Construct);
-            AttachFoodNode(world, buildingId);
+            l.Construct.Detach(workerId);
+            AttachFoodNode(world, l, buildingId);
             return;
         }
-        world.SetValue(buildingId, SimComponents.Building, SimComponents.Progress, progress);
+        l.Building.Set(buildingId, l.Building_Progress, progress);
     }
 
-    private static void AddPopulationCap(SimWorld world, long id, long sign = 1)
+    private static void AddPopulationCap(SimWorld world, in BuildingLayout l, long id, long sign = 1)
     {
-        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        long type = l.Building.Get(id, l.Building_BuildingType);
         long cap = BuildingTypes.PopulationCap(type);
         if (cap == 0)
         {
             return;
         }
-        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+        long team = l.Team.Get(id, l.Team_TeamId);
         PopulationSystem.AddCap(world, team, cap * sign);
     }
 
@@ -451,7 +559,8 @@ public static class BuildingSystem
         int sizeWidth,
         int sizeHeight)
     {
-        if (!world.HasComponent(workerId, SimComponents.Move))
+        var l = new BuildingLayout(world);
+        if (!l.Move.Has(workerId))
         {
             return;
         }
@@ -461,9 +570,9 @@ public static class BuildingSystem
         {
             return;
         }
-        world.SetValue(workerId, SimComponents.Move, SimComponents.TargetX, approachX);
-        world.SetValue(workerId, SimComponents.Move, SimComponents.TargetY, approachY);
-        world.SetValue(workerId, SimComponents.Move, SimComponents.Active, 1);
+        l.Move.Set(workerId, l.Move_TargetX, approachX);
+        l.Move.Set(workerId, l.Move_TargetY, approachY);
+        l.Move.Set(workerId, l.Move_Active, 1);
     }
 
     private static (int, int) ApproachCell(
@@ -527,7 +636,8 @@ public static class BuildingSystem
         int sizeWidth,
         int sizeHeight)
     {
-        if (!world.HasComponent(shipId, SimComponents.Move))
+        var l = new BuildingLayout(world);
+        if (!l.Move.Has(shipId))
         {
             return;
         }
@@ -537,9 +647,9 @@ public static class BuildingSystem
         {
             return;
         }
-        world.SetValue(shipId, SimComponents.Move, SimComponents.TargetX, approachX);
-        world.SetValue(shipId, SimComponents.Move, SimComponents.TargetY, approachY);
-        world.SetValue(shipId, SimComponents.Move, SimComponents.Active, 1);
+        l.Move.Set(shipId, l.Move_TargetX, approachX);
+        l.Move.Set(shipId, l.Move_TargetY, approachY);
+        l.Move.Set(shipId, l.Move_Active, 1);
     }
 
     private static (int, int) ApproachCellInDomain(
@@ -591,9 +701,10 @@ public static class BuildingSystem
 
     internal static void StopWorker(SimWorld world, long id)
     {
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        var l = new BuildingLayout(world);
+        l.Move.Set(id, l.Move_Active, 0);
+        l.Velocity.Set(id, l.Velocity_X, 0);
+        l.Velocity.Set(id, l.Velocity_Y, 0);
     }
 
     /// <summary>
@@ -695,11 +806,12 @@ public static class BuildingSystem
     public static bool IssueToggleGate(GameSim sim, long gate, long player, long targetState)
     {
         SimWorld world = sim.World;
-        if (!world.IsAlive(gate) || !world.HasComponent(gate, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(gate) || !l.Building.Has(gate))
         {
             return false;
         }
-        if (world.GetValue(gate, SimComponents.Team, SimComponents.TeamId) != player)
+        if (l.Team.Get(gate, l.Team_TeamId) != player)
         {
             return false;
         }
@@ -714,10 +826,10 @@ public static class BuildingSystem
         }
         else
         {
-            int gateX = (int)Fixed.ToInt(world.GetValue(gate, SimComponents.Position, SimComponents.X));
-            int gateY = (int)Fixed.ToInt(world.GetValue(gate, SimComponents.Position, SimComponents.Y));
-            int gateWidth = (int)world.GetValue(gate, SimComponents.Building, SimComponents.SizeWidth);
-            int gateHeight = (int)world.GetValue(gate, SimComponents.Building, SimComponents.SizeHeight);
+            int gateX = (int)Fixed.ToInt(l.Position.Get(gate, l.Position_X));
+            int gateY = (int)Fixed.ToInt(l.Position.Get(gate, l.Position_Y));
+            int gateWidth = (int)l.Building.Get(gate, l.Building_SizeWidth);
+            int gateHeight = (int)l.Building.Get(gate, l.Building_SizeHeight);
             sim.InvalidateFieldsForBlockedRect(gateX, gateY, gateWidth, gateHeight);
         }
         return true;
@@ -727,28 +839,29 @@ public static class BuildingSystem
     public static bool IssueReseedFarm(GameSim sim, long building, long player)
     {
         SimWorld world = sim.World;
-        if (!world.IsAlive(building) || !world.HasComponent(building, SimComponents.Building))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(building) || !l.Building.Has(building))
         {
             return false;
         }
-        if (world.GetValue(building, SimComponents.Building, SimComponents.BuildingType)
+        if (l.Building.Get(building, l.Building_BuildingType)
             != BuildingTypes.Farm)
         {
             return false;
         }
-        if (world.GetValue(building, SimComponents.Building, SimComponents.State) != StateComplete)
+        if (l.Building.Get(building, l.Building_State) != StateComplete)
         {
             return false;
         }
-        if (world.GetValue(building, SimComponents.Team, SimComponents.TeamId) != player)
+        if (l.Team.Get(building, l.Team_TeamId) != player)
         {
             return false;
         }
-        if (!world.HasComponent(building, SimComponents.ResourceNode))
+        if (!l.ResourceNode.Has(building))
         {
             return false;
         }
-        if (world.GetValue(building, SimComponents.ResourceNode, SimComponents.Remaining) > 0)
+        if (l.ResourceNode.Get(building, l.ResourceNode_Remaining) > 0)
         {
             return false;
         }
@@ -767,38 +880,40 @@ public static class BuildingSystem
     /// <summary>村民开工：把已落位的地基交给 Construct 组件，清空采集状态并卸下修理。</summary>
     public static void IssueConstruct(SimWorld world, long villager, long building)
     {
-        if (!world.IsAlive(villager) || !world.HasComponent(villager, SimComponents.Move))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(villager) || !l.Move.Has(villager))
         {
             return;
         }
-        if (!world.IsAlive(building) || !world.HasComponent(building, SimComponents.Building))
+        if (!world.IsAlive(building) || !l.Building.Has(building))
         {
             return;
         }
-        if (world.GetValue(building, SimComponents.Building, SimComponents.State) != StateFoundation)
+        if (l.Building.Get(building, l.Building_State) != StateFoundation)
         {
             return;
         }
-        if (world.HasComponent(villager, SimComponents.Gather))
+        if (l.Gather.Has(villager))
         {
-            world.SetValue(villager, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateIdle);
-            world.SetValue(villager, SimComponents.Gather, SimComponents.NodeEntity, -1);
-            world.SetValue(villager, SimComponents.Gather, SimComponents.Progress, 0);
+            l.Gather.Set(villager, l.Gather_GatherState, GatherSystem.GatherStateIdle);
+            l.Gather.Set(villager, l.Gather_NodeEntity, -1);
+            l.Gather.Set(villager, l.Gather_Progress, 0);
         }
-        world.Attach(villager, SimComponents.Construct);
-        world.SetValue(villager, SimComponents.Construct, SimComponents.TargetBase, building);
-        world.SetValue(villager, SimComponents.Construct, SimComponents.State, ConstructActive);
-        world.Detach(villager, SimComponents.Repair);
+        l.Construct.Attach(villager);
+        l.Construct.Set(villager, l.Construct_TargetBase, building);
+        l.Construct.Set(villager, l.Construct_State, ConstructActive);
+        l.Repair.Detach(villager);
     }
 
     /// <summary>村民修理受损友方建筑：校验归属与目标状态后挂载 Repair 组件。</summary>
     public static bool IssueRepair(SimWorld world, long villager, long building, long player)
     {
-        if (!world.IsAlive(villager) || !world.HasComponent(villager, SimComponents.Gather))
+        var l = new BuildingLayout(world);
+        if (!world.IsAlive(villager) || !l.Gather.Has(villager))
         {
             return false;
         }
-        if (world.GetValue(villager, SimComponents.Team, SimComponents.TeamId) != player)
+        if (l.Team.Get(villager, l.Team_TeamId) != player)
         {
             return false;
         }
@@ -806,22 +921,22 @@ public static class BuildingSystem
         {
             return false;
         }
-        world.SetValue(villager, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateIdle);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.NodeEntity, -1);
-        world.SetValue(villager, SimComponents.Gather, SimComponents.Progress, 0);
-        world.Detach(villager, SimComponents.Construct);
-        world.Attach(villager, SimComponents.Repair);
-        world.SetValue(villager, SimComponents.Repair, SimComponents.TargetBase, building);
-        world.SetValue(villager, SimComponents.Repair, SimComponents.State, RepairSystem.StateActive);
+        l.Gather.Set(villager, l.Gather_GatherState, GatherSystem.GatherStateIdle);
+        l.Gather.Set(villager, l.Gather_NodeEntity, -1);
+        l.Gather.Set(villager, l.Gather_Progress, 0);
+        l.Construct.Detach(villager);
+        l.Repair.Attach(villager);
+        l.Repair.Set(villager, l.Repair_TargetBase, building);
+        l.Repair.Set(villager, l.Repair_State, RepairSystem.StateActive);
         return true;
     }
 
-    private static void SetBlock(SimWorld world, NavGrid grid, long id, bool value)
+    private static void SetBlock(SimWorld world, in BuildingLayout l, NavGrid grid, long id, bool value)
     {
-        int originX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        int originY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
-        int sizeWidth = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
-        int sizeHeight = (int)world.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
+        int originX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        int originY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+        int sizeWidth = (int)l.Building.Get(id, l.Building_SizeWidth);
+        int sizeHeight = (int)l.Building.Get(id, l.Building_SizeHeight);
         grid.SetBuildingBlockedRect(originX, originY, sizeWidth, sizeHeight, value);
         if (!value)
         {

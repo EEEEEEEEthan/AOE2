@@ -6,6 +6,73 @@ namespace AoeSim;
 /// </summary>
 public static class MonkSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct MonkLayout
+    {
+        public readonly ComponentAccess Health;
+        public readonly ComponentAccess Monk;
+        public readonly ComponentAccess Move;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Relic;
+        public readonly ComponentAccess RelicSlot;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Velocity;
+        public readonly ColumnSlot Health_Hp;
+        public readonly ColumnSlot Health_MaxHp;
+        public readonly ColumnSlot Monk_ConversionResistance;
+        public readonly ColumnSlot Monk_ConvertProgress;
+        public readonly ColumnSlot Monk_ConvertRate;
+        public readonly ColumnSlot Monk_ConvertRequired;
+        public readonly ColumnSlot Monk_HealRate;
+        public readonly ColumnSlot Monk_LastHp;
+        public readonly ColumnSlot Monk_RangeSq;
+        public readonly ColumnSlot Monk_State;
+        public readonly ColumnSlot Monk_TargetEntity;
+        public readonly ColumnSlot Move_Active;
+        public readonly ColumnSlot Move_TargetX;
+        public readonly ColumnSlot Move_TargetY;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Relic_Carrier;
+        public readonly ColumnSlot Relic_StoredIn;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Velocity_X;
+        public readonly ColumnSlot Velocity_Y;
+
+        public MonkLayout(SimWorld world)
+        {
+            Health = world.Access(SimComponents.Health);
+            Monk = world.Access(SimComponents.Monk);
+            Move = world.Access(SimComponents.Move);
+            Position = world.Access(SimComponents.Position);
+            Relic = world.Access(SimComponents.Relic);
+            RelicSlot = world.Access(SimComponents.RelicSlot);
+            Team = world.Access(SimComponents.Team);
+            Velocity = world.Access(SimComponents.Velocity);
+            Health_Hp = Health.Slot(SimComponents.Hp);
+            Health_MaxHp = Health.Slot(SimComponents.MaxHp);
+            Monk_ConversionResistance = Monk.Slot(SimComponents.ConversionResistance);
+            Monk_ConvertProgress = Monk.Slot(SimComponents.ConvertProgress);
+            Monk_ConvertRate = Monk.Slot(SimComponents.ConvertRate);
+            Monk_ConvertRequired = Monk.Slot(SimComponents.ConvertRequired);
+            Monk_HealRate = Monk.Slot(SimComponents.HealRate);
+            Monk_LastHp = Monk.Slot(SimComponents.LastHp);
+            Monk_RangeSq = Monk.Slot(SimComponents.RangeSq);
+            Monk_State = Monk.Slot(SimComponents.State);
+            Monk_TargetEntity = Monk.Slot(SimComponents.TargetEntity);
+            Move_Active = Move.Slot(SimComponents.Active);
+            Move_TargetX = Move.Slot(SimComponents.TargetX);
+            Move_TargetY = Move.Slot(SimComponents.TargetY);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Relic_Carrier = Relic.Slot(SimComponents.Carrier);
+            Relic_StoredIn = Relic.Slot(SimComponents.StoredIn);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Velocity_X = Velocity.Slot(SimComponents.X);
+            Velocity_Y = Velocity.Slot(SimComponents.Y);
+        }
+    }
+
     public const long StateIdle = 0;
     public const long StateHealing = 1;
     public const long StateConverting = 2;
@@ -15,7 +82,8 @@ public static class MonkSystem
 
     public static void Step(SimWorld world)
     {
-        ComponentStore monkStore = world.Store(SimComponents.Monk);
+        var l = new MonkLayout(world);
+        ComponentStore monkStore = l.Monk.Store;
         if (monkStore.Count == 0)
         {
             return;
@@ -26,208 +94,208 @@ public static class MonkSystem
             {
                 continue;
             }
-            StepMonk(world, id);
+            StepMonk(world, l, id);
         }
     }
 
-    private static void StepMonk(SimWorld world, long id)
+    private static void StepMonk(SimWorld world, in MonkLayout l, long id)
     {
-        long hp = world.GetValue(id, SimComponents.Health, SimComponents.Hp);
-        long lastHp = world.GetValue(id, SimComponents.Monk, SimComponents.LastHp);
-        long state = world.GetValue(id, SimComponents.Monk, SimComponents.State);
+        long hp = l.Health.Get(id, l.Health_Hp);
+        long lastHp = l.Monk.Get(id, l.Monk_LastHp);
+        long state = l.Monk.Get(id, l.Monk_State);
         if (hp < lastHp && state == StateConverting)
         {
-            world.SetValue(id, SimComponents.Monk, SimComponents.ConvertProgress, 0);
+            l.Monk.Set(id, l.Monk_ConvertProgress, 0);
         }
-        world.SetValue(id, SimComponents.Monk, SimComponents.LastHp, hp);
+        l.Monk.Set(id, l.Monk_LastHp, hp);
 
         switch (state)
         {
             case StateHealing:
-                StepHealing(world, id);
+                StepHealing(world, l, id);
                 break;
             case StateConverting:
-                StepConverting(world, id);
+                StepConverting(world, l, id);
                 break;
             case StateSeekRelic:
-                StepSeekRelic(world, id);
+                StepSeekRelic(world, l, id);
                 break;
             case StateSeekDeposit:
-                StepSeekDeposit(world, id);
+                StepSeekDeposit(world, l, id);
                 break;
             case StateCarrying:
                 if (CarriedRelic(world, id) < 0)
                 {
-                    BecomeIdle(world, id);
+                    BecomeIdle(world, l, id);
                 }
                 break;
         }
     }
 
-    private static void StepHealing(SimWorld world, long id)
+    private static void StepHealing(SimWorld world, in MonkLayout l, long id)
     {
-        long target = world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity);
-        if (!IsFriendlyPatient(world, id, target))
+        long target = l.Monk.Get(id, l.Monk_TargetEntity);
+        if (!IsFriendlyPatient(world, l, id, target))
         {
-            BecomeIdle(world, id);
+            BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, id, target))
+        if (!InRange(world, l, id, target))
         {
-            Chase(world, id, target);
+            Chase(world, l, id, target);
             return;
         }
-        Stop(world, id);
-        long healRate = world.GetValue(id, SimComponents.Monk, SimComponents.HealRate);
-        long hp = world.GetValue(target, SimComponents.Health, SimComponents.Hp);
-        long maxHp = world.GetValue(target, SimComponents.Health, SimComponents.MaxHp);
-        world.SetValue(target, SimComponents.Health, SimComponents.Hp, Fixed.Min(maxHp, hp + healRate));
+        Stop(world, l, id);
+        long healRate = l.Monk.Get(id, l.Monk_HealRate);
+        long hp = l.Health.Get(target, l.Health_Hp);
+        long maxHp = l.Health.Get(target, l.Health_MaxHp);
+        l.Health.Set(target, l.Health_Hp, Fixed.Min(maxHp, hp + healRate));
     }
 
-    private static void StepConverting(SimWorld world, long id)
+    private static void StepConverting(SimWorld world, in MonkLayout l, long id)
     {
-        long target = world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity);
-        if (!IsValidEnemy(world, id, target))
+        long target = l.Monk.Get(id, l.Monk_TargetEntity);
+        if (!IsValidEnemy(world, l, id, target))
         {
-            BecomeIdle(world, id);
+            BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, id, target))
+        if (!InRange(world, l, id, target))
         {
-            world.SetValue(id, SimComponents.Monk, SimComponents.ConvertProgress, 0);
-            Chase(world, id, target);
+            l.Monk.Set(id, l.Monk_ConvertProgress, 0);
+            Chase(world, l, id, target);
             return;
         }
-        Stop(world, id);
-        long rate = world.GetValue(id, SimComponents.Monk, SimComponents.ConvertRate);
-        long resistance = world.HasComponent(target, SimComponents.Monk)
-            ? world.GetValue(target, SimComponents.Monk, SimComponents.ConversionResistance)
+        Stop(world, l, id);
+        long rate = l.Monk.Get(id, l.Monk_ConvertRate);
+        long resistance = l.Monk.Has(target)
+            ? l.Monk.Get(target, l.Monk_ConversionResistance)
             : 0;
-        long progress = world.GetValue(id, SimComponents.Monk, SimComponents.ConvertProgress)
+        long progress = l.Monk.Get(id, l.Monk_ConvertProgress)
             + Fixed.Max(1, rate - resistance);
-        long required = world.GetValue(id, SimComponents.Monk, SimComponents.ConvertRequired);
+        long required = l.Monk.Get(id, l.Monk_ConvertRequired);
         if (required <= 0)
         {
             required = 1;
         }
         if (progress < required)
         {
-            world.SetValue(id, SimComponents.Monk, SimComponents.ConvertProgress, progress);
+            l.Monk.Set(id, l.Monk_ConvertProgress, progress);
             return;
         }
-        world.SetValue(
-            target,
-            SimComponents.Team,
-            SimComponents.TeamId,
-            world.GetValue(id, SimComponents.Team, SimComponents.TeamId));
-        if (world.HasComponent(target, SimComponents.Monk))
+        l.Team.Set(target, l.Team_TeamId, l.Team.Get(id, l.Team_TeamId));
+        if (l.Monk.Has(target))
         {
-            BecomeIdle(world, target);
+            BecomeIdle(world, l, target);
         }
-        BecomeIdle(world, id);
+        BecomeIdle(world, l, id);
     }
 
-    private static void StepSeekRelic(SimWorld world, long id)
+    private static void StepSeekRelic(SimWorld world, in MonkLayout l, long id)
     {
-        long relic = world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity);
-        if (!IsGroundRelic(world, relic))
+        long relic = l.Monk.Get(id, l.Monk_TargetEntity);
+        if (!IsGroundRelic(world, l, relic))
         {
-            BecomeIdle(world, id);
+            BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, id, relic))
+        if (!InRange(world, l, id, relic))
         {
-            Chase(world, id, relic);
+            Chase(world, l, id, relic);
             return;
         }
-        Stop(world, id);
+        Stop(world, l, id);
     }
 
-    private static void StepSeekDeposit(SimWorld world, long id)
+    private static void StepSeekDeposit(SimWorld world, in MonkLayout l, long id)
     {
         if (CarriedRelic(world, id) < 0)
         {
-            BecomeIdle(world, id);
+            BecomeIdle(world, l, id);
             return;
         }
-        long slot = world.GetValue(id, SimComponents.Monk, SimComponents.TargetEntity);
-        if (!IsSlot(world, slot))
+        long slot = l.Monk.Get(id, l.Monk_TargetEntity);
+        if (!IsSlot(world, l, slot))
         {
-            world.SetValue(id, SimComponents.Monk, SimComponents.State, StateCarrying);
-            world.SetValue(id, SimComponents.Monk, SimComponents.TargetEntity, -1);
+            l.Monk.Set(id, l.Monk_State, StateCarrying);
+            l.Monk.Set(id, l.Monk_TargetEntity, -1);
             return;
         }
-        if (!InRange(world, id, slot))
+        if (!InRange(world, l, id, slot))
         {
-            Chase(world, id, slot);
+            Chase(world, l, id, slot);
             return;
         }
-        Stop(world, id);
+        Stop(world, l, id);
     }
 
     public static void IssueHeal(SimWorld world, long monk, long target)
     {
-        if (!world.IsAlive(monk) || !world.HasComponent(monk, SimComponents.Monk))
+        var l = new MonkLayout(world);
+        if (!world.IsAlive(monk) || !l.Monk.Has(monk))
         {
             return;
         }
-        if (monk == target || !world.IsAlive(target) || !world.HasComponent(target, SimComponents.Health))
+        if (monk == target || !world.IsAlive(target) || !l.Health.Has(target))
         {
             return;
         }
         if (!world.Teams.SameTeam(
-            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
-            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
+            l.Team.Get(monk, l.Team_TeamId),
+            l.Team.Get(target, l.Team_TeamId)))
         {
             return;
         }
-        SetTarget(world, monk, StateHealing, target);
+        SetTarget(world, l, monk, StateHealing, target);
     }
 
     public static void IssueConvert(SimWorld world, long monk, long target)
     {
-        if (!world.IsAlive(monk) || !world.HasComponent(monk, SimComponents.Monk))
+        var l = new MonkLayout(world);
+        if (!world.IsAlive(monk) || !l.Monk.Has(monk))
         {
             return;
         }
-        if (monk == target || !world.IsAlive(target) || !world.HasComponent(target, SimComponents.Health))
+        if (monk == target || !world.IsAlive(target) || !l.Health.Has(target))
         {
             return;
         }
         if (world.Teams.SameTeam(
-            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
-            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
+            l.Team.Get(monk, l.Team_TeamId),
+            l.Team.Get(target, l.Team_TeamId)))
         {
             return;
         }
-        SetTarget(world, monk, StateConverting, target);
+        SetTarget(world, l, monk, StateConverting, target);
     }
 
     public static void IssuePickupRelic(SimWorld world, long monk, long relic)
     {
-        if (!world.IsAlive(monk) || !world.HasComponent(monk, SimComponents.Monk))
+        var l = new MonkLayout(world);
+        if (!world.IsAlive(monk) || !l.Monk.Has(monk))
         {
             return;
         }
-        if (!world.IsAlive(relic) || !world.HasComponent(relic, SimComponents.Relic))
+        if (!world.IsAlive(relic) || !l.Relic.Has(relic))
         {
             return;
         }
-        if (world.GetValue(relic, SimComponents.Relic, SimComponents.Carrier) >= 0
-            || world.GetValue(relic, SimComponents.Relic, SimComponents.StoredIn) >= 0)
+        if (l.Relic.Get(relic, l.Relic_Carrier) >= 0
+            || l.Relic.Get(relic, l.Relic_StoredIn) >= 0)
         {
             return;
         }
-        SetTarget(world, monk, StateSeekRelic, relic);
+        SetTarget(world, l, monk, StateSeekRelic, relic);
     }
 
     public static void IssueDepositRelic(SimWorld world, long monk, long slot)
     {
-        if (!world.IsAlive(monk) || !world.HasComponent(monk, SimComponents.Monk))
+        var l = new MonkLayout(world);
+        if (!world.IsAlive(monk) || !l.Monk.Has(monk))
         {
             return;
         }
-        if (!world.IsAlive(slot) || !world.HasComponent(slot, SimComponents.RelicSlot))
+        if (!world.IsAlive(slot) || !l.RelicSlot.Has(slot))
         {
             return;
         }
@@ -235,25 +303,26 @@ public static class MonkSystem
         {
             return;
         }
-        SetTarget(world, monk, StateSeekDeposit, slot);
+        SetTarget(world, l, monk, StateSeekDeposit, slot);
     }
 
-    private static void SetTarget(SimWorld world, long monk, long state, long target)
+    private static void SetTarget(SimWorld world, in MonkLayout l, long monk, long state, long target)
     {
-        if (world.HasComponent(monk, SimComponents.Move))
+        if (l.Move.Has(monk))
         {
-            world.SetValue(monk, SimComponents.Move, SimComponents.Active, 0);
-            world.SetValue(monk, SimComponents.Velocity, SimComponents.X, 0);
-            world.SetValue(monk, SimComponents.Velocity, SimComponents.Y, 0);
+            l.Move.Set(monk, l.Move_Active, 0);
+            l.Velocity.Set(monk, l.Velocity_X, 0);
+            l.Velocity.Set(monk, l.Velocity_Y, 0);
         }
-        world.SetValue(monk, SimComponents.Monk, SimComponents.State, state);
-        world.SetValue(monk, SimComponents.Monk, SimComponents.TargetEntity, target);
-        world.SetValue(monk, SimComponents.Monk, SimComponents.ConvertProgress, 0);
+        l.Monk.Set(monk, l.Monk_State, state);
+        l.Monk.Set(monk, l.Monk_TargetEntity, target);
+        l.Monk.Set(monk, l.Monk_ConvertProgress, 0);
     }
 
     public static long CarriedRelic(SimWorld world, long monk)
     {
-        ComponentStore relicStore = world.Store(SimComponents.Relic);
+        var l = new MonkLayout(world);
+        ComponentStore relicStore = l.Relic.Store;
         if (relicStore.Count == 0)
         {
             return -1;
@@ -264,7 +333,7 @@ public static class MonkSystem
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Relic, SimComponents.Carrier) == monk)
+            if (l.Relic.Get(id, l.Relic_Carrier) == monk)
             {
                 return id;
             }
@@ -272,104 +341,96 @@ public static class MonkSystem
         return -1;
     }
 
-    private static bool IsGroundRelic(SimWorld world, long relic)
+    private static bool IsGroundRelic(SimWorld world, in MonkLayout l, long relic)
     {
-        if (!world.IsAlive(relic) || !world.HasComponent(relic, SimComponents.Relic))
+        if (!world.IsAlive(relic) || !l.Relic.Has(relic))
         {
             return false;
         }
-        return world.GetValue(relic, SimComponents.Relic, SimComponents.Carrier) < 0
-            && world.GetValue(relic, SimComponents.Relic, SimComponents.StoredIn) < 0;
+        return l.Relic.Get(relic, l.Relic_Carrier) < 0
+            && l.Relic.Get(relic, l.Relic_StoredIn) < 0;
     }
 
-    private static bool IsSlot(SimWorld world, long slot) =>
-        world.IsAlive(slot) && world.HasComponent(slot, SimComponents.RelicSlot);
+    private static bool IsSlot(SimWorld world, in MonkLayout l, long slot) =>
+        world.IsAlive(slot) && l.RelicSlot.Has(slot);
 
-    private static bool IsFriendlyPatient(SimWorld world, long monk, long target)
+    private static bool IsFriendlyPatient(SimWorld world, in MonkLayout l, long monk, long target)
     {
         if (target == monk || !world.IsAlive(target))
         {
             return false;
         }
-        if (!world.HasComponent(target, SimComponents.Health)
-            || !world.HasComponent(target, SimComponents.Position))
+        if (!l.Health.Has(target)
+            || !l.Position.Has(target))
         {
             return false;
         }
         if (!world.Teams.SameTeam(
-            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
-            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
+            l.Team.Get(monk, l.Team_TeamId),
+            l.Team.Get(target, l.Team_TeamId)))
         {
             return false;
         }
-        long hp = world.GetValue(target, SimComponents.Health, SimComponents.Hp);
-        long maxHp = world.GetValue(target, SimComponents.Health, SimComponents.MaxHp);
+        long hp = l.Health.Get(target, l.Health_Hp);
+        long maxHp = l.Health.Get(target, l.Health_MaxHp);
         return hp < maxHp;
     }
 
-    private static bool IsValidEnemy(SimWorld world, long monk, long target)
+    private static bool IsValidEnemy(SimWorld world, in MonkLayout l, long monk, long target)
     {
         if (target == monk || !world.IsAlive(target))
         {
             return false;
         }
-        if (!world.HasComponent(target, SimComponents.Health)
-            || !world.HasComponent(target, SimComponents.Position))
+        if (!l.Health.Has(target)
+            || !l.Position.Has(target))
         {
             return false;
         }
         return !world.Teams.SameTeam(
-            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
-            world.GetValue(target, SimComponents.Team, SimComponents.TeamId));
+            l.Team.Get(monk, l.Team_TeamId),
+            l.Team.Get(target, l.Team_TeamId));
     }
 
-    private static bool InRange(SimWorld world, long first, long second)
+    private static bool InRange(SimWorld world, in MonkLayout l, long first, long second)
     {
-        long rangeSq = world.GetValue(first, SimComponents.Monk, SimComponents.RangeSq);
+        long rangeSq = l.Monk.Get(first, l.Monk_RangeSq);
         long deltaX = Fixed.Sub(
-            world.GetValue(second, SimComponents.Position, SimComponents.X),
-            world.GetValue(first, SimComponents.Position, SimComponents.X));
+            l.Position.Get(second, l.Position_X),
+            l.Position.Get(first, l.Position_X));
         long deltaY = Fixed.Sub(
-            world.GetValue(second, SimComponents.Position, SimComponents.Y),
-            world.GetValue(first, SimComponents.Position, SimComponents.Y));
+            l.Position.Get(second, l.Position_Y),
+            l.Position.Get(first, l.Position_Y));
         return Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY)) <= rangeSq;
     }
 
-    private static void Chase(SimWorld world, long id, long target)
+    private static void Chase(SimWorld world, in MonkLayout l, long id, long target)
     {
-        if (!world.HasComponent(id, SimComponents.Move))
+        if (!l.Move.Has(id))
         {
             return;
         }
-        world.SetValue(
-            id,
-            SimComponents.Move,
-            SimComponents.TargetX,
-            Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.X)));
-        world.SetValue(
-            id,
-            SimComponents.Move,
-            SimComponents.TargetY,
-            Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.Y)));
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 1);
+        l.Move.Set(id, l.Move_TargetX, Fixed.ToInt(l.Position.Get(target, l.Position_X)));
+        l.Move.Set(id, l.Move_TargetY, Fixed.ToInt(l.Position.Get(target, l.Position_Y)));
+        l.Move.Set(id, l.Move_Active, 1);
     }
 
-    private static void Stop(SimWorld world, long id)
+    private static void Stop(SimWorld world, in MonkLayout l, long id)
     {
-        if (!world.HasComponent(id, SimComponents.Move))
+        if (!l.Move.Has(id))
         {
             return;
         }
-        world.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
-        world.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        l.Move.Set(id, l.Move_Active, 0);
+        l.Velocity.Set(id, l.Velocity_X, 0);
+        l.Velocity.Set(id, l.Velocity_Y, 0);
     }
 
-    private static void BecomeIdle(SimWorld world, long id)
+    private static void BecomeIdle(SimWorld world, in MonkLayout l, long id)
     {
-        world.SetValue(id, SimComponents.Monk, SimComponents.State, StateIdle);
-        world.SetValue(id, SimComponents.Monk, SimComponents.TargetEntity, -1);
-        world.SetValue(id, SimComponents.Monk, SimComponents.ConvertProgress, 0);
-        Stop(world, id);
+        l.Monk.Set(id, l.Monk_State, StateIdle);
+        l.Monk.Set(id, l.Monk_TargetEntity, -1);
+        l.Monk.Set(id, l.Monk_ConvertProgress, 0);
+        Stop(world, l, id);
     }
 }
