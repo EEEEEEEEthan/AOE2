@@ -45,14 +45,6 @@ public static class TechCatalog
     public const long StatCooldown = 3;
     public const long StatCount = 4;
 
-    private static readonly long[][] AgeStatBonus =
-    {
-        new long[] { 0, 5, 10, 15 },
-        new long[] { 0, 1, 2, 3 },
-        new long[] { 0, 0, 0, 0 },
-        new long[] { 0, 0, 0, 0 },
-    };
-
     private static readonly long[] TechRequiredAge =
     {
         AgeFeudal, AgeFeudal, AgeCastle,
@@ -207,8 +199,6 @@ public static class TechCatalog
     public static bool IsResearched(long researchMask, long techId) =>
         (researchMask & ResearchBit(techId)) != 0;
 
-    public static long AgeBonus(long age, long stat) => AgeStatBonus[stat][age];
-
     public static long TechBonus(long researchMask, long stat)
     {
         long bonus = 0;
@@ -222,12 +212,13 @@ public static class TechCatalog
         return bonus;
     }
 
-    public static long EffectiveStat(long age, long researchMask, long stat, long baseValue) =>
-        baseValue + AgeBonus(age, stat) + TechBonus(researchMask, stat);
+    /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>
+    public static long EffectiveStat(long researchMask, long stat, long baseValue) =>
+        baseValue + TechBonus(researchMask, stat);
 
-    /// <summary>在时代与科技加成之上再叠加文明全局加成。</summary>
+    /// <summary>在科技加成之上再叠加文明全局加成。</summary>
     public static long EffectiveStat(
-        long civ, long age, long researchMask, long stat, long baseValue) =>
-        EffectiveStat(age, researchMask, stat, baseValue)
+        long civ, long researchMask, long stat, long baseValue) =>
+        EffectiveStat(researchMask, stat, baseValue)
         + CivilizationCatalog.StatBonus(civ, stat);
 }

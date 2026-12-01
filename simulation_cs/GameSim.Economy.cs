@@ -67,21 +67,18 @@ public sealed partial class GameSim
         return ResearchSystem.Cancel(this, team);
     }
 
-    internal void ApplyProgressDelta(
-        long team, long oldAge, long oldResearch, long newAge, long newResearch)
+    internal void ApplyProgressDelta(long team, long oldResearch, long newResearch)
     {
         ApplyStatDelta(
             team,
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatMaxHp),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatDamage),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatRangeMax),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatCooldown));
+            ProgressDelta(oldResearch, newResearch, TechCatalog.StatMaxHp),
+            ProgressDelta(oldResearch, newResearch, TechCatalog.StatDamage),
+            ProgressDelta(oldResearch, newResearch, TechCatalog.StatRangeMax),
+            ProgressDelta(oldResearch, newResearch, TechCatalog.StatCooldown));
     }
 
-    private static long ProgressDelta(
-        long oldAge, long oldResearch, long newAge, long newResearch, long stat) =>
-        TechCatalog.AgeBonus(newAge, stat) + TechCatalog.TechBonus(newResearch, stat)
-        - TechCatalog.AgeBonus(oldAge, stat) - TechCatalog.TechBonus(oldResearch, stat);
+    private static long ProgressDelta(long oldResearch, long newResearch, long stat) =>
+        TechCatalog.TechBonus(newResearch, stat) - TechCatalog.TechBonus(oldResearch, stat);
 
     private void ApplyStatDelta(
         long team, long maxHpDelta, long damageDelta, long rangeMaxDelta, long cooldownDelta)

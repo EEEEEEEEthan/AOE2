@@ -92,7 +92,7 @@ public static class CivilizationSelfTest
             "civ bonus leaves untouched stat at base");
         long unique = longbow.SpawnUnit(3, 2, 0, UnitDefs.Longbowman);
         long expected = TechCatalog.EffectiveStat(
-            CivilizationCatalog.Longbow, TechCatalog.AgeDark, 0, TechCatalog.StatDamage, 7);
+            CivilizationCatalog.Longbow, 0, TechCatalog.StatDamage, 7);
         Expect(failures,
             longbow.World.GetValue(unique, SimComponents.Combat, SimComponents.Damage) == expected,
             "unique unit spawns with civ-effective stats");

@@ -38,7 +38,7 @@ public static partial class KernelSelfTest
                 == UnitDefs.ArmoredInfantry,
             "existing swordsman upgraded in place");
         long expectedMax = TechCatalog.EffectiveStat(
-            sim.Civ(0), sim.PlayerAge(0), sim.PlayerResearch(0),
+            sim.Civ(0), sim.PlayerResearch(0),
             TechCatalog.StatMaxHp, UnitDefs.Get(UnitDefs.ArmoredInfantry).MaxHp);
         Expect(failures,
             sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.MaxHp) == expectedMax,

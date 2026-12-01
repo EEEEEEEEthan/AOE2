@@ -120,19 +120,18 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        long age = PlayerAge(team);
         long research = PlayerResearch(team);
         long civ = Civ(team);
-        long effectiveMaxHp = TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatMaxHp, maxHp);
-        long effectiveDamage = TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatDamage, damage);
+        long effectiveMaxHp = TechCatalog.EffectiveStat(civ, research, TechCatalog.StatMaxHp, maxHp);
+        long effectiveDamage = TechCatalog.EffectiveStat(civ, research, TechCatalog.StatDamage, damage);
         long rangeMin = ToRangeCells(rangeMinTiles);
         long rangeMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatRangeMax, ToRangeCells(rangeMaxTiles));
+            civ, research, TechCatalog.StatRangeMax, ToRangeCells(rangeMaxTiles));
         if (rangeMax < rangeMin)
         {
             rangeMax = rangeMin;
         }
-        long cooldown = TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatCooldown, 6);
+        long cooldown = TechCatalog.EffectiveStat(civ, research, TechCatalog.StatCooldown, 6);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Combat, SimComponents.Damage, effectiveDamage);
@@ -200,17 +199,16 @@ public sealed partial class GameSim
         }
     }
 
-    /// <summary>按兵种定义与当前时代/科技/文明加成重写单位战斗列；血量按上限比例迁移。</summary>
+    /// <summary>按兵种定义与当前科技/文明加成重写单位战斗列；血量按上限比例迁移。</summary>
     private void ReapplyUnitDef(long id, long unitType, long team)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long age = PlayerAge(team);
         long research = PlayerResearch(team);
         long civ = Civ(team);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatMaxHp, def.MaxHp);
+            civ, research, TechCatalog.StatMaxHp, def.MaxHp);
         long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
         newHp = System.Math.Clamp(newHp, 0, newMax);
         if (oldHp > 0 && newHp <= 0)
@@ -228,15 +226,15 @@ public sealed partial class GameSim
             id,
             SimComponents.Combat,
             SimComponents.Cooldown,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatCooldown, def.Cooldown));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatCooldown, def.Cooldown));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.Damage,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatDamage, def.AttackDamage));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatDamage, def.AttackDamage));
         long rangeMin = ToRangeCells(def.MinRangeTiles);
         long rangeMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatRangeMax, ToRangeCells(def.MaxRangeTiles));
+            civ, research, TechCatalog.StatRangeMax, ToRangeCells(def.MaxRangeTiles));
         if (rangeMax < rangeMin)
         {
             rangeMax = rangeMin;

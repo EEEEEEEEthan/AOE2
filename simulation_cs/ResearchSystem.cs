@@ -149,14 +149,11 @@ public static class ResearchSystem
         SimWorld world = sim.World;
         long team = world.GetValue(entity, SimComponents.Team, SimComponents.TeamId);
         long target = Read(world, entity, SimComponents.ResearchTarget);
-        long oldAge = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Age);
         long oldResearch = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
-        long newAge = oldAge;
         long newResearch = oldResearch;
         if (kind == KindAge)
         {
-            newAge = target;
-            world.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Age, newAge);
+            world.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Age, target);
         }
         else
         {
@@ -164,7 +161,7 @@ public static class ResearchSystem
             world.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Research, newResearch);
         }
         Clear(world, entity);
-        sim.ApplyProgressDelta(team, oldAge, oldResearch, newAge, newResearch);
+        sim.ApplyProgressDelta(team, oldResearch, newResearch);
         if (kind == KindTech)
         {
             // 升级科技只做单位替换：把现存同家族单位原地升到新等级。

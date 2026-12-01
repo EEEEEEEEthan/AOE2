@@ -120,7 +120,7 @@
 
 - `CivilizationCatalog` 定义每个文明：名称、独特单位、全局属性加成与被禁科技位图。一期落两个文明——通用 baseline 与不列颠（长弓兵、全局攻击 +1、禁用鳞甲）。
 - `GameSim` 构造时按玩家传入 `civIds` 选择文明（缺省通用）；文明 id 写入 `PlayerProgress.civ` 列，随校验和同步。
-- 兵种生成前校验 `UnitDefs.IsUnitAvailable(civ, unitType)`，独特单位非所属文明不可造；属性走 `TechCatalog.EffectiveStat(civ, ...)`，在时代/科技加成之上叠加文明加成。
+- 兵种生成前校验 `UnitDefs.IsUnitAvailable(civ, unitType)`，独特单位非所属文明不可造；属性走 `TechCatalog.EffectiveStat(civ, ...)`，在科技加成之上叠加文明加成。升时代只解锁新建筑/兵种/科技，不提供任何单位属性加成。
 - 研究前校验 `TechCatalog.IsAvailable(civ, techId)`，被本文明禁用的科技不可研究。
 
 ## 兵种升级线与克制
