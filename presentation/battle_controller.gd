@@ -648,10 +648,29 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 	hud.set_notice("已设置集结点")
 
 
+## 阵型只对「多个本方军事单位」生效；单兵、村民与混合选择按点击格逐个移动。
+static func 应套用阵型(单位信息列表: Array, 本方队伍: int) -> bool:
+	if 单位信息列表.size() < 2:
+		return false
+	for 单位信息: Dictionary in 单位信息列表:
+		if int(单位信息.get("kind", -1)) != KIND_UNIT:
+			return false
+		if int(单位信息.get("team", -1)) != 本方队伍:
+			return false
+	return true
+
+
 func _move_ids(ids: Array, cell: Vector2i) -> void:
 	if ids.is_empty():
 		return
-	阵型.下达移动(bridge, _阵型, ids, cell)
+	var 单位信息列表: Array = []
+	for id in ids:
+		单位信息列表.append(_entity_by_id.get(id, {}))
+	if 应套用阵型(单位信息列表, _my_team):
+		阵型.下达移动(bridge, _阵型, ids, cell, bridge.TerrainWidth, bridge.TerrainHeight)
+	else:
+		for id in ids:
+			bridge.MoveUnits(PackedInt64Array([id]), cell.x, cell.y)
 	_flash(cell, Color(0.4, 1.0, 0.5))
 	hud.set_notice("已下达移动指令")
 
@@ -1034,7 +1053,7 @@ func _应用阵型(formation: int) -> void:
 		hud.set_notice("阵型：%s（需多个军事单位才显现）" % names[formation])
 		return
 	var 中心格 := _单位中心格(军事单位)
-	阵型.下达移动(bridge, _阵型, 军事单位, 中心格)
+	阵型.下达移动(bridge, _阵型, 军事单位, 中心格, bridge.TerrainWidth, bridge.TerrainHeight)
 	_flash(中心格, Color(0.4, 0.8, 1.0))
 	hud.set_notice("阵型：%s（%d 个单位已重新排列）" % [names[formation], 军事单位.size()])
 

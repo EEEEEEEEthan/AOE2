@@ -12,6 +12,9 @@ func run() -> void:
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
 	_formation_move_reaches_simulation()
+	_formation_offsets_single_unit_are_zero()
+	_plain_move_ignores_formation()
+	_formation_targets_stay_in_bounds()
 	_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
@@ -98,6 +101,43 @@ func _formation_move_reaches_simulation() -> void:
 	bridge.FastForward(6)
 	check_true(bridge.AcceptedCommands > 下达前, "formation move reaches the lockstep queue")
 	bridge.queue_free()
+
+
+## n=1 时所有阵型都必须停在锚点，否则单兵会被阵型偏移推离点击格。
+func _formation_offsets_single_unit_are_zero() -> void:
+	var 阵型编号列表 := [阵型.线列, 阵型.楔形, 阵型.方阵, 阵型.散开, 阵型.侧翼]
+	for 编号 in 阵型编号列表:
+		var 偏移 := 阵型.计算偏移(编号, 1)
+		check_eq(偏移.size(), 1, "single unit yields one offset")
+		check_true(偏移[0] == Vector2i.ZERO, "formation %d leaves one unit on the click cell" % 编号)
+	var 侧翼双人 := 阵型.计算偏移(阵型.侧翼, 2)
+	check_true(侧翼双人[0] == Vector2i(-2, 0), "flank left column sits two cells west")
+	check_true(侧翼双人[1] == Vector2i(2, 0), "flank right column sits two cells east")
+
+
+## 只有「多个本方军事单位」才套用阵型；单兵、村民、混合与敌军选择保持点击格。
+func _plain_move_ignores_formation() -> void:
+	var 队伍 := 0
+	var 单兵: Array = [{"kind": KIND_UNIT, "team": 队伍}]
+	check_true(not BattleController.应套用阵型(单兵, 队伍), "single military unit ignores formation")
+	var 双兵: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_UNIT, "team": 队伍}]
+	check_true(BattleController.应套用阵型(双兵, 队伍), "two military units use formation")
+	var 混合: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_VILLAGER, "team": 队伍}]
+	check_true(not BattleController.应套用阵型(混合, 队伍), "mixed selection ignores formation")
+	var 敌军: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_UNIT, "team": 队伍 + 1}]
+	check_true(not BattleController.应套用阵型(敌军, 队伍), "enemy units do not form up")
+
+
+## 阵型落点越界时退回点击格，保证目标格始终落在地图内。
+func _formation_targets_stay_in_bounds() -> void:
+	var 地图宽 := 8
+	var 地图高 := 8
+	var 单位数量 := 4
+	var 落点 := 阵型.落点格(阵型.侧翼, 单位数量, Vector2i.ZERO, 地图宽, 地图高)
+	check_eq(落点.size(), 单位数量, "one landing cell per unit")
+	for 格: Vector2i in 落点:
+		check_true(格.x >= 0 and 格.y >= 0 and 格.x < 地图宽 and 格.y < 地图高,
+				"formation landing cell stays inside the map")
 
 
 func _action_buttons_follow_selection() -> void:
