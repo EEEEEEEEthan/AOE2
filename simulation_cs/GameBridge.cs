@@ -232,7 +232,6 @@ public partial class GameBridge : Node
             AoeSim.BuildingTypes.FortifiedWall,
             AoeSim.BuildingTypes.Gate,
             AoeSim.BuildingTypes.PalisadeWall,
-            AoeSim.BuildingTypes.Wonder,
         };
         int[] originsX = new int[types.Length];
         int cursorX = 0;
@@ -244,10 +243,8 @@ public partial class GameBridge : Node
         for (int team = 0; team < 2; team++)
         {
             int originY = team == 0 ? 2 : 10;
-            sim.AddResource(team, AoeSim.GameSim.ResourceWood, 20000);
-            sim.AddResource(team, AoeSim.GameSim.ResourceGold, 20000);
-            sim.AddResource(team, AoeSim.GameSim.ResourceStone, 20000);
-            sim.Progress(team).Age = AoeSim.TechCatalog.AgeCastle;
+            sim.AddResource(team, AoeSim.GameSim.ResourceWood, 5000);
+            sim.AddResource(team, AoeSim.GameSim.ResourceStone, 3000);
             for (int index = 0; index < types.Length; index++)
             {
                 long id = sim.IssuePlaceBuilding(types[index], originsX[index], originY, team);

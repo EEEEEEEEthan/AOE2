@@ -37,17 +37,6 @@ func _capture() -> void:
 		await get_tree().process_frame
 	await _save("building_showcase.png")
 
-	camera.set("grid_width", 72.0)
-	camera.set("grid_height", 16.0)
-	camera.set("focus", Vector3(64.5, 0.0, 4.5))
-	camera.set("ortho_size", 12.0)
-	camera.call("refresh_view")
-	for frame in SETTLE_FRAMES:
-		await get_tree().process_frame
-	await _save("building_showcase_wonder.png")
-
-	camera.set("grid_width", 28.0)
-	camera.set("grid_height", 12.0)
 	camera.set("focus", Vector3(13.0, 0.0, 3.8))
 	camera.set("ortho_size", 12.0)
 	camera.call("refresh_view")
