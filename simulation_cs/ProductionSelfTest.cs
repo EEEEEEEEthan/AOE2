@@ -184,14 +184,42 @@ public static class ProductionSelfTest
         long monastery = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Monastery);
         long market = sim.SpawnCompletedBuilding(10, 4, 0, BuildingTypes.Market);
         Expect(failures, monastery >= 0 && market >= 0, "monastery and market placed");
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
         Expect(failures, sim.Train(monastery, UnitDefs.Monk), "monk training accepted");
         Expect(failures, sim.Train(market, UnitDefs.TradeCart), "trade cart training accepted");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceGold)
+                == goldBefore - Cost(sim, UnitDefs.Monk, GameSim.ResourceGold) - Cost(sim, UnitDefs.TradeCart, GameSim.ResourceGold),
+            "monk and trade cart paid their gold on enqueue");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood)
+                == woodBefore - Cost(sim, UnitDefs.TradeCart, GameSim.ResourceWood),
+            "trade cart paid its wood on enqueue");
         for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Monk); tick++)
         {
             sim.SimulateTick();
         }
         Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Monk), "monk spawned with monk component");
         Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Trade), "trade cart spawned with trade component");
+
+        SnapshotFrame decoded = SnapshotFrame.Decode(
+            SnapshotFrame.Build(sim.World, sim.Lockstep.Turn).Encode());
+        bool monkInSnapshot = false;
+        bool cartInSnapshot = false;
+        foreach (EntitySnapshot entity in decoded.Entities)
+        {
+            if (entity.Kind == EntityKind.Monk)
+            {
+                monkInSnapshot = true;
+            }
+            else if (entity.Kind == EntityKind.TradeCart)
+            {
+                cartInSnapshot = true;
+            }
+        }
+        Expect(failures, monkInSnapshot, "trained monk appears in snapshot");
+        Expect(failures, cartInSnapshot, "trained trade cart appears in snapshot");
     }
 
     private static void CheckUniqueUnitTraining(List<string> failures)
