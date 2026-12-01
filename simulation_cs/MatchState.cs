@@ -85,6 +85,9 @@ public sealed class MatchState
     public long Entity { get; }
     public MatchConfig Config { get; }
 
+    /// <summary>玩家到队伍的映射；胜负、冠军与记分按队伍合并。</summary>
+    public TeamAlliance Teams => World.Teams;
+
     /// <summary>结算统计：逐队累计击杀、损失与资源采集量，以及四项分数分项。</summary>
     public long[] Kills { get; }
     public long[] Losses { get; }
@@ -360,9 +363,9 @@ public sealed class MatchState
         WinnerTeam = winnerTeam;
         Reason = reason;
         EndTick = World.Tick;
-        for (long team = 0; team < _playerEntities.Length; team++)
+        for (long player = 0; player < _playerEntities.Length; player++)
         {
-            Player(team).Winner = winnerTeam >= 0 && team == winnerTeam;
+            Player(player).Winner = winnerTeam >= 0 && Teams.TeamOf(player) == winnerTeam;
         }
     }
 }

@@ -175,8 +175,9 @@ public static class MonkSystem
         {
             return;
         }
-        if (world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-            != world.GetValue(monk, SimComponents.Team, SimComponents.TeamId))
+        if (!world.Teams.SameTeam(
+            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
+            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
         {
             return;
         }
@@ -193,8 +194,9 @@ public static class MonkSystem
         {
             return;
         }
-        if (world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-            == world.GetValue(monk, SimComponents.Team, SimComponents.TeamId))
+        if (world.Teams.SameTeam(
+            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
+            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
         {
             return;
         }
@@ -294,8 +296,9 @@ public static class MonkSystem
         {
             return false;
         }
-        if (world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-            != world.GetValue(monk, SimComponents.Team, SimComponents.TeamId))
+        if (!world.Teams.SameTeam(
+            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
+            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
         {
             return false;
         }
@@ -315,8 +318,9 @@ public static class MonkSystem
         {
             return false;
         }
-        return world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-            != world.GetValue(monk, SimComponents.Team, SimComponents.TeamId);
+        return !world.Teams.SameTeam(
+            world.GetValue(monk, SimComponents.Team, SimComponents.TeamId),
+            world.GetValue(target, SimComponents.Team, SimComponents.TeamId));
     }
 
     private static bool InRange(SimWorld world, long first, long second)

@@ -109,7 +109,8 @@ public partial class GameBridge : Node
         _accumulator = 0.0;
         ResetBatchCache();
         _recorder = new AoeSim.ReplayRecorder(
-            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds);
+            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
+            sim.Teams.Snapshot());
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
@@ -173,7 +174,8 @@ public partial class GameBridge : Node
         int[]? replayCivs = matchCivs == null ? null : System.Array.ConvertAll(
             matchCivs, civ => (int)civ);
         _recorder = new AoeSim.ReplayRecorder(
-            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs);
+            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs,
+            sim.Teams.Snapshot());
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
