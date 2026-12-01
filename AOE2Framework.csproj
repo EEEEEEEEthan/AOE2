@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+
+  <!-- 测试用的 *SelfTest 与 ProductionSelfTest 只在 Debug/ExportDebug 编入；
+       Godot.NET.Sdk 的出厂配置是 ExportRelease，发布包不得含自测代码。 -->
+  <ItemGroup Condition="'$(Configuration)' == 'ExportRelease' or '$(Configuration)' == 'Release'">
+    <Compile Remove="tests_cs/**/*.cs" />
+  </ItemGroup>
 </Project>
