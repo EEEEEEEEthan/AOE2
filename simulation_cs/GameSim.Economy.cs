@@ -67,65 +67,174 @@ public sealed partial class GameSim
         return ResearchSystem.Cancel(this, team);
     }
 
+    /// <summary>
+    /// 时代推进或科技完成时，按「属性 + 作用对象」对玩家现存单位、建筑、村民、僧侣逐项补差，
+    /// 只把前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。
+    /// </summary>
     internal void ApplyProgressDelta(
         long team, long oldAge, long oldResearch, long newAge, long newResearch)
     {
-        ApplyStatDelta(
-            team,
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatMaxHp),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatDamage),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatRangeMax),
-            ProgressDelta(oldAge, oldResearch, newAge, newResearch, TechCatalog.StatCooldown));
+        foreach (long id in World.Entities())
+        {
+            if (!World.IsAlive(id)
+                || !World.HasComponent(id, SimComponents.Team)
+                || World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            long target = EffectTargetOfEntity(id);
+            if (target < 0)
+            {
+                continue;
+            }
+            // 无战斗组件的建筑历史上不随升时代加血，这里保持只补建筑科技差值，
+            // 新增的建筑科技（如石匠）仍对它们生效。
+            bool plainBuilding = target == TechCatalog.TargetBuilding
+                && !World.HasComponent(id, SimComponents.Combat);
+            for (long stat = 0; stat < TechCatalog.StatCount; stat++)
+            {
+                long delta = plainBuilding
+                    ? TechCatalog.TechBonus(newResearch, stat, target)
+                        - TechCatalog.TechBonus(oldResearch, stat, target)
+                    : ProgressDelta(oldAge, oldResearch, newAge, newResearch, stat, target);
+                if (delta != 0)
+                {
+                    ApplyEntityStat(id, stat, delta);
+                }
+            }
+        }
+    }
+
+    /// <summary>实体归类到科技效果作用对象；建筑优先于其战斗组件，村民与僧侣按功能组件判定。</summary>
+    private long EffectTargetOfEntity(long id)
+    {
+        if (World.HasComponent(id, SimComponents.Building))
+        {
+            return TechCatalog.TargetBuilding;
+        }
+        if (World.HasComponent(id, SimComponents.Monk))
+        {
+            return TechCatalog.TargetMonk;
+        }
+        if (World.HasComponent(id, SimComponents.Gather))
+        {
+            return TechCatalog.TargetVillager;
+        }
+        if (World.HasComponent(id, SimComponents.Combat))
+        {
+            return TechCatalog.TargetOfUnit(
+                World.GetValue(id, SimComponents.Combat, SimComponents.UnitType),
+                World.GetValue(id, SimComponents.Combat, SimComponents.ArmorClass));
+        }
+        return -1;
     }
 
     private static long ProgressDelta(
-        long oldAge, long oldResearch, long newAge, long newResearch, long stat) =>
-        TechCatalog.AgeBonus(newAge, stat) + TechCatalog.TechBonus(newResearch, stat)
-        - TechCatalog.AgeBonus(oldAge, stat) - TechCatalog.TechBonus(oldResearch, stat);
+        long oldAge, long oldResearch, long newAge, long newResearch, long stat, long target) =>
+        TechCatalog.AgeBonus(newAge, stat) + TechCatalog.TechBonus(newResearch, stat, target)
+        - TechCatalog.AgeBonus(oldAge, stat) - TechCatalog.TechBonus(oldResearch, stat, target);
 
-    private void ApplyStatDelta(
-        long team, long maxHpDelta, long damageDelta, long rangeMaxDelta, long cooldownDelta)
+    private void ApplyEntityStat(long id, long stat, long delta)
     {
-        ComponentStore combatStore = World.Store(SimComponents.Combat);
-        if (combatStore.Count == 0)
+        switch (stat)
+        {
+            case TechCatalog.StatMaxHp:
+                if (World.HasComponent(id, SimComponents.Health))
+                {
+                    long maxHp = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp) + delta;
+                    long hp = World.GetValue(id, SimComponents.Health, SimComponents.Hp) + delta;
+                    World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
+                    World.SetValue(id, SimComponents.Health, SimComponents.Hp, System.Math.Max(0, hp));
+                }
+                break;
+            case TechCatalog.StatDamage:
+                if (World.HasComponent(id, SimComponents.Combat))
+                {
+                    long damage = World.GetValue(id, SimComponents.Combat, SimComponents.Damage) + delta;
+                    World.SetValue(id, SimComponents.Combat, SimComponents.Damage, System.Math.Max(0, damage));
+                }
+                if (World.HasComponent(id, SimComponents.Garrison))
+                {
+                    long baseDamage = World.GetValue(id, SimComponents.Garrison, SimComponents.BaseDamage) + delta;
+                    World.SetValue(id, SimComponents.Garrison, SimComponents.BaseDamage, System.Math.Max(0, baseDamage));
+                }
+                break;
+            case TechCatalog.StatRangeMax:
+                if (World.HasComponent(id, SimComponents.Combat))
+                {
+                    long rangeMin = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMin);
+                    long rangeMax = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax) + delta;
+                    World.SetValue(
+                        id, SimComponents.Combat, SimComponents.RangeMax, System.Math.Max(rangeMin, rangeMax));
+                }
+                break;
+            case TechCatalog.StatCooldown:
+                if (World.HasComponent(id, SimComponents.Combat))
+                {
+                    long cooldown = World.GetValue(id, SimComponents.Combat, SimComponents.Cooldown) + delta;
+                    World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, System.Math.Max(1, cooldown));
+                }
+                if (World.HasComponent(id, SimComponents.Garrison))
+                {
+                    long baseCooldown = World.GetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown) + delta;
+                    World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));
+                }
+                break;
+            case TechCatalog.StatGatherRate:
+                if (World.HasComponent(id, SimComponents.Gather))
+                {
+                    long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
+                    World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
+                }
+                break;
+            case TechCatalog.StatArmorMelee:
+                ApplyCombatColumn(id, SimComponents.ArmorMelee, delta);
+                break;
+            case TechCatalog.StatArmorPierce:
+                ApplyCombatColumn(id, SimComponents.ArmorPierce, delta);
+                break;
+            case TechCatalog.StatArmorSiege:
+                ApplyCombatColumn(id, SimComponents.ArmorSiege, delta);
+                break;
+            case TechCatalog.StatSpeed:
+                if (World.HasComponent(id, SimComponents.Move))
+                {
+                    long speed = World.GetValue(id, SimComponents.Move, SimComponents.Speed) + delta;
+                    World.SetValue(id, SimComponents.Move, SimComponents.Speed, System.Math.Max(0, speed));
+                }
+                break;
+            case TechCatalog.StatConvertRate:
+                ApplyMonkColumn(id, SimComponents.ConvertRate, delta);
+                break;
+            case TechCatalog.StatHealRate:
+                ApplyMonkColumn(id, SimComponents.HealRate, delta);
+                break;
+            case TechCatalog.StatConversionResistance:
+                ApplyMonkColumn(id, SimComponents.ConversionResistance, delta);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void ApplyCombatColumn(long id, string column, long delta)
+    {
+        if (!World.HasComponent(id, SimComponents.Combat))
         {
             return;
         }
-        foreach (long id in World.Entities())
+        long value = World.GetValue(id, SimComponents.Combat, column) + delta;
+        World.SetValue(id, SimComponents.Combat, column, System.Math.Max(0, value));
+    }
+
+    private void ApplyMonkColumn(long id, string column, long delta)
+    {
+        if (!World.HasComponent(id, SimComponents.Monk))
         {
-            if (!World.IsAlive(id) || !combatStore.Has(id))
-            {
-                continue;
-            }
-            if (World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
-            {
-                continue;
-            }
-            if (maxHpDelta != 0)
-            {
-                long maxHp = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp) + maxHpDelta;
-                long hp = World.GetValue(id, SimComponents.Health, SimComponents.Hp) + maxHpDelta;
-                World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
-                World.SetValue(id, SimComponents.Health, SimComponents.Hp, System.Math.Max(0, hp));
-            }
-            if (damageDelta != 0)
-            {
-                long damage = World.GetValue(id, SimComponents.Combat, SimComponents.Damage) + damageDelta;
-                World.SetValue(id, SimComponents.Combat, SimComponents.Damage, System.Math.Max(0, damage));
-            }
-            if (rangeMaxDelta != 0)
-            {
-                long rangeMin = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMin);
-                long rangeMax = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax) + rangeMaxDelta;
-                World.SetValue(
-                    id, SimComponents.Combat, SimComponents.RangeMax, System.Math.Max(rangeMin, rangeMax));
-            }
-            if (cooldownDelta != 0)
-            {
-                long cooldown = World.GetValue(id, SimComponents.Combat, SimComponents.Cooldown) + cooldownDelta;
-                World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, System.Math.Max(1, cooldown));
-            }
+            return;
         }
+        long value = World.GetValue(id, SimComponents.Monk, column) + delta;
+        World.SetValue(id, SimComponents.Monk, column, System.Math.Max(0, value));
     }
 
     /// <summary>累加某玩家的初始人口上限（房屋/城镇中心等上限来源在 AOE-5 接入时调用同一接口）。</summary>

@@ -24,13 +24,25 @@ public static class GarrisonSystem
         {
             return;
         }
+        long team = world.HasComponent(building, SimComponents.Team)
+            ? world.GetValue(building, SimComponents.Team, SimComponents.TeamId)
+            : -1;
+        long damage = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatDamage,
+            BuildingTypes.AttackDamage(type), TechCatalog.TargetBuilding);
+        long rangeMax = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatRangeMax,
+            BuildingTypes.AttackRange(type), TechCatalog.TargetBuilding);
+        long cooldown = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatCooldown,
+            BuildingTypes.AttackCooldown(type), TechCatalog.TargetBuilding);
         if (!world.HasComponent(building, SimComponents.Combat))
         {
             world.Attach(building, SimComponents.Combat);
-            world.SetValue(building, SimComponents.Combat, SimComponents.Damage, BuildingTypes.AttackDamage(type));
+            world.SetValue(building, SimComponents.Combat, SimComponents.Damage, damage);
             world.SetValue(building, SimComponents.Combat, SimComponents.RangeMin, 0);
-            world.SetValue(building, SimComponents.Combat, SimComponents.RangeMax, BuildingTypes.AttackRange(type));
-            world.SetValue(building, SimComponents.Combat, SimComponents.Cooldown, BuildingTypes.AttackCooldown(type));
+            world.SetValue(building, SimComponents.Combat, SimComponents.RangeMax, rangeMax);
+            world.SetValue(building, SimComponents.Combat, SimComponents.Cooldown, cooldown);
             world.SetValue(building, SimComponents.Combat, SimComponents.CooldownLeft, 0);
             world.SetValue(building, SimComponents.Combat, SimComponents.Stance, CombatStance.StandGround);
             world.SetValue(building, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
@@ -43,8 +55,8 @@ public static class GarrisonSystem
             world.Attach(building, SimComponents.Garrison);
             world.SetValue(building, SimComponents.Garrison, SimComponents.Count, 0);
             world.SetValue(building, SimComponents.Garrison, SimComponents.Capacity, BuildingTypes.GarrisonCapacity(type));
-            world.SetValue(building, SimComponents.Garrison, SimComponents.BaseDamage, BuildingTypes.AttackDamage(type));
-            world.SetValue(building, SimComponents.Garrison, SimComponents.BaseCooldown, BuildingTypes.AttackCooldown(type));
+            world.SetValue(building, SimComponents.Garrison, SimComponents.BaseDamage, damage);
+            world.SetValue(building, SimComponents.Garrison, SimComponents.BaseCooldown, cooldown);
             world.SetValue(building, SimComponents.Garrison, SimComponents.BonusDamage, 0);
         }
     }

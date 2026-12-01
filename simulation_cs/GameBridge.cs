@@ -1068,12 +1068,12 @@ public partial class GameBridge : Node
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ)
     {
-        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
             long requiredAge = AoeSim.TechCatalog.RequiredAge(techId);
             long requiredBuilding = AoeSim.TechCatalog.RequiredBuilding(techId);
-            result.Add(new Godot.Collections.Dictionary
+            entries.Add(new Godot.Collections.Dictionary
             {
                 { "id", techId },
                 { "name", AoeSim.TechCatalog.TechName(techId) },
@@ -1087,6 +1087,22 @@ public partial class GameBridge : Node
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
                 { "available", AoeSim.TechCatalog.IsAvailable(civ, techId) },
             });
+        }
+        // 科技树界面按「时代 → 建筑」顺序连续分组，先稳定排序，避免相邻同组被拆成多列。
+        entries.Sort((left, right) =>
+        {
+            int byAge = ((long)left["required_age"]).CompareTo((long)right["required_age"]);
+            if (byAge != 0)
+            {
+                return byAge;
+            }
+            int byBuilding = ((long)left["required_building"]).CompareTo((long)right["required_building"]);
+            return byBuilding != 0 ? byBuilding : ((long)left["id"]).CompareTo((long)right["id"]);
+        });
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (Godot.Collections.Dictionary entry in entries)
+        {
+            result.Add(entry);
         }
         return result;
     }
