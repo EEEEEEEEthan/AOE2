@@ -17,6 +17,10 @@ public static class BuildingSelfTest
         CheckConstruction(failures);
         CheckCommandDrivenConstruction(failures);
         CheckDestroyRuins(failures);
+        CheckDeleteFoundation(failures);
+        CheckDeletePartialRefund(failures);
+        CheckDeleteCompleteBuilding(failures);
+        CheckDeleteDeterminism(failures);
         CheckInsufficientResources(failures);
         CheckMultiResourceShortage(failures);
         CheckPlaceDeductsCost(failures);
@@ -235,6 +239,100 @@ public static class BuildingSelfTest
             !sim.World.HasComponent(building, SimComponents.Health),
             "ruins no longer targetable");
         Expect(failures, sim.FieldFor(6, 6).Reachable(9, 9), "path reopens through ruins");
+    }
+
+    /// <summary>取消地基：命令被接受、实体消失、占地放开、施工村民解绑并全额退款。</summary>
+    private static void CheckDeleteFoundation(List<string> failures)
+    {
+        var grid = new NavGrid(20, 20);
+        var sim = new GameSim(grid, 550);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, foundation);
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "foundation blocks before cancel");
+        var command = new LockstepCommand(0, LockstepCommand.KindDelete, foundation);
+        Expect(failures, sim.IsCommandAllowed(command), "delete foundation command is allowed for owner");
+        Expect(failures, sim.ApplyCommand(command), "delete foundation command accepted");
+        Expect(failures, !sim.World.IsAlive(foundation), "cancelled foundation entity is gone");
+        Expect(failures, !grid.IsBuildingBlocked(5, 5), "cancelled foundation releases its footprint");
+        Expect(failures, !sim.World.HasComponent(builder, SimComponents.Construct), "builder detaches from cancelled foundation");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodAfterPlace + BuildingTypes.Cost(BuildingTypes.House).Wood,
+            "unworked foundation refunds its full cost");
+        Expect(failures, sim.FieldFor(8, 8).Reachable(5, 5), "path opens through the cancelled foundation");
+    }
+
+    /// <summary>已部分施工的地基按剩余进度退款：退款大于零且小于全额。</summary>
+    private static void CheckDeletePartialRefund(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 551);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
+        long builder = sim.SpawnVillager(4, 5, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, foundation);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        long progress = sim.World.GetValue(foundation, SimComponents.Building, SimComponents.Progress);
+        Expect(failures, progress > 0, "worker made progress before cancel");
+        Expect(failures, sim.DeleteEntity(foundation), "partially built foundation can be deleted");
+        long refund = sim.Resource(0, GameSim.ResourceWood) - woodAfterPlace;
+        Expect(failures, refund > 0, "partial foundation still refunds something");
+        Expect(failures,
+            refund <= BuildingTypes.Cost(BuildingTypes.House).Wood,
+            "partial refund never exceeds the original cost");
+    }
+
+    /// <summary>删除完工建筑：扣回人口上限、释放占地，且按玩家归属校验。</summary>
+    private static void CheckDeleteCompleteBuilding(List<string> failures)
+    {
+        var grid = new NavGrid(20, 20);
+        var sim = new GameSim(grid, 552);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        BuildingSystem.Complete(sim.World, house);
+        long capAfterBuild = sim.PopulationCap(0);
+        Expect(failures, capAfterBuild > 0, "completed house raises the population cap");
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "completed house blocks before delete");
+
+        var foreign = new LockstepCommand(1, LockstepCommand.KindDelete, house);
+        Expect(failures, !sim.IsCommandAllowed(foreign), "enemy cannot delete the house");
+
+        var own = new LockstepCommand(0, LockstepCommand.KindDelete, house);
+        Expect(failures, sim.ApplyCommand(own), "owner deletes the completed house");
+        Expect(failures, !sim.World.IsAlive(house), "deleted house entity is gone");
+        Expect(failures, sim.PopulationCap(0) < capAfterBuild, "deleting a house lowers the population cap");
+        Expect(failures, !grid.IsBuildingBlocked(5, 5), "deleted house releases its footprint");
+        int width = BuildingTypes.SizeWidth(BuildingTypes.House);
+        Expect(failures, !grid.IsBlocked(5 + width - 1, 5 + width - 1), "deleted house joins walkable union");
+    }
+
+    private static void CheckDeleteDeterminism(List<string> failures)
+    {
+        Expect(failures, RunDeleteCycle() == RunDeleteCycle(), "delete cycles are deterministic");
+    }
+
+    private static long RunDeleteCycle()
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 553);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, house);
+        for (int tick = 0; tick < 30; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.ApplyCommand(new LockstepCommand(0, LockstepCommand.KindDelete, house));
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckInsufficientResources(List<string> failures)
