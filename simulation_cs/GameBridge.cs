@@ -1047,6 +1047,17 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    public void ConstructUnits(long[] ids, long foundation)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindConstruct, ids[index], 0, 0, foundation);
+        }
+        SubmitCommands(commands);
+    }
+
     public void DeleteUnits(long[] ids)
     {
         var commands = new AoeSim.LockstepCommand[ids.Length];
@@ -1114,6 +1125,42 @@ public partial class GameBridge : Node
             return false;
         }
         return world.GetValue(id, AoeSim.SimComponents.Move, AoeSim.SimComponents.Active) != 0;
+    }
+
+    /// <summary>本队距目标格最近的可用村民 id（未在施工），无则返回 -1；距离相同取 id 较小者。</summary>
+    public long NearestAvailableVillager(long cellX, long cellY)
+    {
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return -1;
+        }
+        AoeSim.SimWorld? world = _session?.Server.Sim.World;
+        double targetX = cellX + 0.5;
+        double targetY = cellY + 0.5;
+        long best = -1;
+        double bestDistance = double.MaxValue;
+        foreach (AoeSim.EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Team != MyTeam || entity.Kind != AoeSim.EntityKind.Villager)
+            {
+                continue;
+            }
+            if (world != null && world.HasComponent(entity.Id, AoeSim.SimComponents.Construct))
+            {
+                continue;
+            }
+            double offsetX = AoeSim.Fixed.ToFloat(entity.X) - targetX;
+            double offsetY = AoeSim.Fixed.ToFloat(entity.Y) - targetY;
+            double distance = offsetX * offsetX + offsetY * offsetY;
+            if (distance < bestDistance
+                || (distance == bestDistance && (best < 0 || entity.Id < best)))
+            {
+                bestDistance = distance;
+                best = entity.Id;
+            }
+        }
+        return best;
     }
 
     public void SetRally(long building, long cellX, long cellY) =>

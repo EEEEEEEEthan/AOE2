@@ -1,8 +1,12 @@
 extends TestBase
 
+const KIND_UNIT := 0
 const KIND_VILLAGER := 1
 const KIND_BUILDING := 8
 const BUILDING_TYPE_TOWN_CENTER := 1
+const BUILDING_TYPE_HOUSE := 2
+const BUILDING_STATE_FOUNDATION := 0
+const BUILDING_STATE_COMPLETE := 1
 
 
 func run() -> void:
@@ -10,6 +14,7 @@ func run() -> void:
 	_demo_entry_spawns_units()
 	_move_command_is_accepted()
 	_train_command_spawns_unit()
+	_place_and_construct_via_bridge()
 	_market_endpoints_reach_lockstep()
 	_market_buy_spends_gold_and_moves_rate()
 	_tribute_endpoint_transfers_resource()
@@ -63,6 +68,68 @@ func _train_command_spawns_unit() -> void:
 	# 训练走生产队列：入队后需等计时结束才出生。
 	bridge.FastForward(60)
 	check_true(bridge.Snapshot().size() > before, "queued villager is produced after training time")
+	bridge.queue_free()
+
+
+func _place_and_construct_via_bridge() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	var town_center := _find_entity(bridge, KIND_BUILDING, BUILDING_TYPE_TOWN_CENTER)
+	check_true(not town_center.is_empty(), "starting town center exists for build tests")
+	if town_center.is_empty():
+		bridge.queue_free()
+		return
+	var center_x := int(town_center["x"])
+	var center_y := int(town_center["y"])
+	var site := Vector2i(-1, -1)
+	for radius in range(2, 13):
+		for offset_y in range(-radius, radius + 1):
+			for offset_x in range(-radius, radius + 1):
+				if maxi(absi(offset_x), absi(offset_y)) != radius:
+					continue
+				var cell := Vector2i(center_x + offset_x, center_y + offset_y)
+				if not bridge.CanPlaceBuilding(BUILDING_TYPE_HOUSE, cell.x, cell.y):
+					continue
+				if not _site_has_no_units(bridge, cell, 2, 2):
+					continue
+				site = cell
+				break
+			if site.x >= 0:
+				break
+		if site.x >= 0:
+			break
+	check_true(site.x >= 0, "a house site is available near the town center")
+	if site.x < 0:
+		bridge.queue_free()
+		return
+	var builder := bridge.NearestAvailableVillager(site.x, site.y)
+	check_true(builder >= 0, "an available villager exists for construction")
+	bridge.PlaceBuilding(BUILDING_TYPE_HOUSE, site.x, site.y)
+	bridge.FastForward(8)
+	var foundation := {}
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["team"]) != bridge.MyTeam or int(entity["kind"]) != KIND_BUILDING:
+			continue
+		if int(entity["building_type"]) != BUILDING_TYPE_HOUSE:
+			continue
+		if int(entity["building_state"]) != BUILDING_STATE_FOUNDATION:
+			continue
+		foundation = entity
+		break
+	check_true(not foundation.is_empty(), "placing a house spawns a foundation")
+	if foundation.is_empty() or builder < 0:
+		bridge.queue_free()
+		return
+	bridge.ConstructUnits(PackedInt64Array([builder]), int(foundation["id"]))
+	bridge.FastForward(1200)
+	var completed := false
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["id"]) != int(foundation["id"]):
+			continue
+		completed = int(entity["building_state"]) == BUILDING_STATE_COMPLETE
+		break
+	check_true(completed, "villager construction completes the placed house")
 	bridge.queue_free()
 
 
@@ -126,6 +193,23 @@ func _tribute_endpoint_transfers_resource() -> void:
 	check_true(int(other["wood"]) == other_wood + 100, "tribute adds wood to target")
 	check_true(int(mine["wood"]) == mine_wood - 100, "tribute removes wood from sender")
 	bridge.queue_free()
+
+
+func _site_has_no_units(bridge: GameBridge, origin: Vector2i, width: int, height: int) -> bool:
+	for entity: Dictionary in bridge.Snapshot():
+		var kind := int(entity["kind"])
+		if kind != KIND_UNIT and kind != KIND_VILLAGER:
+			continue
+		if int(entity["team"]) != bridge.MyTeam:
+			continue
+		var entity_x := int(entity["x"])
+		var entity_y := int(entity["y"])
+		if entity_x < origin.x or entity_x >= origin.x + width:
+			continue
+		if entity_y < origin.y or entity_y >= origin.y + height:
+			continue
+		return false
+	return true
 
 
 func _my_player(bridge: GameBridge) -> Dictionary:

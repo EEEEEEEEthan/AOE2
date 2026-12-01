@@ -9,6 +9,7 @@ const KIND_BUILDING := 8
 const KIND_TRADE_CART := 9
 const KIND_HUNTING_ANIMAL := 10
 const KIND_TRANSPORT_SHIP := 11
+const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
 const SELECTABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRANSPORT_SHIP]
 const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_HUNTING_ANIMAL, KIND_TRANSPORT_SHIP]
@@ -45,6 +46,7 @@ var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
 var _idle_cursor := 0
 var _pending_action := ACTION_NONE
+var _pending_constructions: Array = []
 
 
 func setup(value: GameBridge) -> void:
@@ -145,6 +147,55 @@ func refresh() -> void:
 	hud.refresh(_player, _selected_entries(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
 	overlay.update(_entities, selection.ids, selection.group_assignments())
+	_resolve_pending_constructions()
+
+
+func _resolve_pending_constructions() -> void:
+	if _pending_constructions.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var remaining: Array = []
+	var claimed: Dictionary = {}
+	for pending in _pending_constructions:
+		if now > int(pending["deadline"]):
+			continue
+		var entry := _find_pending_foundation(pending)
+		if entry.is_empty():
+			remaining.append(pending)
+			continue
+		var villagers: Array = []
+		for id in pending["villagers"]:
+			if not claimed.has(id):
+				villagers.append(id)
+		if villagers.is_empty():
+			var cell: Vector2i = pending["cell"]
+			var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+			if nearest >= 0 and not claimed.has(nearest):
+				villagers.append(nearest)
+		if villagers.is_empty():
+			remaining.append(pending)
+			continue
+		for id in villagers:
+			claimed[id] = true
+		bridge.ConstructUnits(PackedInt64Array(villagers), int(entry["id"]))
+		hud.set_notice("村民前往施工")
+	_pending_constructions = remaining
+
+
+func _find_pending_foundation(pending: Dictionary) -> Dictionary:
+	var cell: Vector2i = pending["cell"]
+	var building_type: int = pending["building_type"]
+	for entry in _entities:
+		if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+			continue
+		if int(entry["building_type"]) != building_type:
+			continue
+		if int(entry["building_state"]) != BUILDING_STATE_FOUNDATION:
+			continue
+		if int(entry["x"]) != cell.x or int(entry["y"]) != cell.y:
+			continue
+		return entry
+	return {}
 
 
 func _focus_on_start() -> void:
@@ -417,6 +468,10 @@ func _issue_order(position: Vector2) -> void:
 	var unit_ids := _selected_unit_ids()
 	if unit_ids.is_empty():
 		return
+	if not target.is_empty() and _is_foundation_target(target):
+		_issue_construct(
+			unit_ids, int(target["id"]), Vector2i(int(target["x"]), int(target["y"])))
+		return
 	if not target.is_empty():
 		var kind: int = target["kind"]
 		if kind == KIND_RESOURCE_NODE:
@@ -526,6 +581,38 @@ func _selected_unit_ids() -> Array:
 	return ids
 
 
+func _is_foundation_target(entry: Dictionary) -> bool:
+	if int(entry["kind"]) != KIND_BUILDING:
+		return false
+	if int(entry["team"]) != _my_team:
+		return false
+	return int(entry["building_state"]) == BUILDING_STATE_FOUNDATION
+
+
+func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
+	var villagers: Array = []
+	for id in unit_ids:
+		if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+			villagers.append(id)
+	if villagers.is_empty():
+		var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+		if nearest >= 0:
+			villagers.append(nearest)
+	if villagers.is_empty():
+		hud.set_notice("缺少可用村民施工")
+		return
+	bridge.ConstructUnits(PackedInt64Array(villagers), foundation)
+	hud.set_notice("村民前往施工")
+
+
+func _selected_villager_ids() -> Array:
+	var ids: Array = []
+	for id in selection.ids:
+		if _entity_by_id.has(id) and int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+			ids.append(id)
+	return ids
+
+
 func _start_placement(building_type: int) -> void:
 	_placing_type = building_type
 	hud.set_placement_hint(bridge.BuildingName(building_type))
@@ -538,7 +625,18 @@ func _start_placement(building_type: int) -> void:
 func _confirm_placement() -> void:
 	var cell := _cell_at(get_viewport().get_mouse_position())
 	if bridge.CanPlaceBuilding(_placing_type, cell.x, cell.y):
+		var villagers := _selected_villager_ids()
+		if villagers.is_empty():
+			var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+			if nearest >= 0:
+				villagers.append(nearest)
 		bridge.PlaceBuilding(_placing_type, cell.x, cell.y)
+		_pending_constructions.append({
+			"cell": cell,
+			"building_type": _placing_type,
+			"villagers": villagers,
+			"deadline": Time.get_ticks_msec() + 5000,
+		})
 		hud.set_notice("已下达建造指令")
 		_flash(cell, Color(0.5, 0.8, 1.0))
 	else:

@@ -15,6 +15,7 @@ public static class BuildingSelfTest
         CheckIllegalPlacement(failures);
         CheckTerrainPlacement(failures);
         CheckConstruction(failures);
+        CheckCommandDrivenConstruction(failures);
         CheckDestroyRuins(failures);
         CheckInsufficientResources(failures);
         CheckMultiResourceShortage(failures);
@@ -129,6 +130,81 @@ public static class BuildingSelfTest
         Expect(failures,
             !sim.World.HasComponent(builder, SimComponents.Construct),
             "worker releases construction task");
+    }
+
+    /// <summary>
+    /// 玩家真实施工路径：放置指令生成地基 → 施工指令挂上村民 → 按 tick 推进完工，
+    /// 且同流程两次运行校验和一致，覆盖桥接层下发的放置与施工指令。
+    /// </summary>
+    private static void CheckCommandDrivenConstruction(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 561);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        var place = new LockstepCommand(
+            0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House);
+        Expect(failures, sim.IsCommandAllowed(place), "place command is a valid player command");
+        sim.ApplyCommand(place);
+        long building = FindBuildingOfType(sim, BuildingTypes.House);
+        Expect(failures, building >= 0, "place command spawns a house foundation");
+        Expect(failures,
+            sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateFoundation,
+            "command-placed house starts as foundation");
+        var construct = new LockstepCommand(
+            0, LockstepCommand.KindConstruct, builder, 0, 0, building);
+        Expect(failures, sim.IsCommandAllowed(construct), "construct command is a valid entity command");
+        sim.ApplyCommand(construct);
+        Expect(failures,
+            sim.World.HasComponent(builder, SimComponents.Construct),
+            "construct command attaches the worker to the foundation");
+        for (int tick = 0; tick < 300; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateComplete,
+            "command-driven worker finishes the building");
+        Expect(failures,
+            !sim.World.HasComponent(builder, SimComponents.Construct),
+            "worker releases the construct task after completion");
+        Expect(failures,
+            RunCommandConstruction() == RunCommandConstruction(),
+            "command-driven construction is deterministic");
+    }
+
+    private static long RunCommandConstruction()
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 562);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House));
+        long building = FindBuildingOfType(sim, BuildingTypes.House);
+        sim.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindConstruct, builder, 0, 0, building));
+        for (int tick = 0; tick < 300; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
+    }
+
+    private static long FindBuildingOfType(GameSim sim, long type)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType) == type)
+            {
+                return id;
+            }
+        }
+        return -1;
     }
 
     private static void CheckDestroyRuins(List<string> failures)
