@@ -128,6 +128,8 @@ func _units_interpolate_between_snapshots() -> void:
 func _interpolation_scales_to_many_units() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
+	var bridge := GameBridge.new()
+	world.set("_bridge", bridge)
 	var 数量 := 2000
 	var ids := PackedInt64Array()
 	var xs := PackedFloat32Array()
@@ -191,6 +193,7 @@ func _interpolation_scales_to_many_units() -> void:
 		耗时毫秒 < 2000.0 * _并发倍率(),
 		"interpolating 2000 units for 60 frames stays under the disaster limit")
 	world.queue_free()
+	bridge.free()
 
 
 func _并发倍率() -> float:
@@ -229,6 +232,8 @@ func _minimap_terrain_and_fog() -> void:
 func _minimap_damage_raises_alerts() -> void:
 	var minimap := Minimap.new()
 	add_child(minimap)
+	var bridge := GameBridge.new()
+	minimap.setup(null, bridge)
 	minimap.set_map_size(8, 8)
 	var fog := PackedByteArray()
 	fog.resize(64)
@@ -251,6 +256,7 @@ func _minimap_damage_raises_alerts() -> void:
 	minimap._prune_alerts(Time.get_ticks_msec() + Minimap.ALERT_DURATION_MS + 1)
 	check_true(minimap.get("_alerts").is_empty(), "alert clears once its duration passes")
 	minimap.queue_free()
+	bridge.free()
 
 
 func _push_minimap(

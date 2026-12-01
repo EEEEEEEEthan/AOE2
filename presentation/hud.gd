@@ -31,14 +31,15 @@ const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
 const TOOLTIP_MARGIN := 8.0
-const KIND_UNIT := 0
-const KIND_VILLAGER := 1
-const KIND_BUILDING := 8
-const BUILDING_STATE_FOUNDATION := 0
-const BUILDING_STATE_COMPLETE := 1
-const MARKET := 6
-const KIND_TRANSPORT_SHIP := 11
-const TREBUCHET_UNIT := 22
+# 实体种类、建筑状态与建筑/单位编号由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
+var _kind_unit := 0
+var _kind_villager := 0
+var _kind_building := 0
+var _kind_transport_ship := 0
+var _state_foundation := 0
+var _state_complete := 0
+var _building_market := 0
+var _unit_trebuchet := 0
 const TREBUCHET_STATE_UNPACKING := 1
 const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
@@ -116,6 +117,14 @@ func _translate_market_resources() -> void:
 
 func setup(bridge: GameBridge) -> void:
 	_bridge = bridge
+	_kind_unit = bridge.KindUnit
+	_kind_villager = bridge.KindVillager
+	_kind_building = bridge.KindBuilding
+	_kind_transport_ship = bridge.KindTransportShip
+	_state_foundation = bridge.BuildingStateFoundation
+	_state_complete = bridge.BuildingStateComplete
+	_building_market = bridge.BuildingTypeMarket
+	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_building_costs.clear()
 	_building_ages.clear()
 	for option: Dictionary in bridge.BuildingOptions():
@@ -249,12 +258,12 @@ func show_selection(selection: Array) -> void:
 		var entry: Dictionary = selection[0]
 		%SelectionTitle.text = str(entry["name"])
 		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
-		if int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["kind"]) == _kind_building:
 			lines.append(_building_state_text(entry))
 			var training := _building_training_text(entry)
 			if not training.is_empty():
 				lines.append(training)
-		elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
+		elif int(entry["kind"]) == _kind_transport_ship:
 			lines.append(_transport_crew_text(entry))
 		lines.append_array(_attribute_lines(entry))
 		%SelectionDetail.text = "\n".join(lines)
@@ -272,7 +281,7 @@ func show_selection(selection: Array) -> void:
 
 func _building_state_text(entry: Dictionary) -> String:
 	var state: int = entry["building_state"]
-	if state == BUILDING_STATE_FOUNDATION:
+	if state == _state_foundation:
 		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
 	var text := tr("已完工")
 	var capacity := int(entry.get("garrison_capacity", 0))
@@ -336,9 +345,9 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 	var building_ready := false
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]
-		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
 			building_type = int(entry["building_type"])
-			building_ready = int(entry["building_state"]) != BUILDING_STATE_FOUNDATION
+			building_ready = int(entry["building_state"]) != _state_foundation
 	var signature := str(building_type)
 	if signature != _train_signature:
 		_train_signature = signature
@@ -381,7 +390,7 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 	if selection.size() != 1:
 		return
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_TRANSPORT_SHIP or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_transport_ship or int(entry["team"]) != my_team:
 		return
 	_selected_transport_id = int(entry["id"])
 	button.visible = true
@@ -396,7 +405,7 @@ func _update_garrison_release(selection: Array, my_team: int) -> void:
 	if selection.size() != 1:
 		return
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != my_team:
 		return
 	if int(entry.get("garrison_capacity", 0)) <= 0:
 		return
@@ -414,14 +423,14 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	for entry: Dictionary in selection:
 		if int(entry["team"]) != my_team:
 			continue
-		if int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["kind"]) == _kind_building:
 			has_deletable = true
 			continue
 		has_unit = true
 		has_deletable = true
-		if int(entry["kind"]) == KIND_VILLAGER:
+		if int(entry["kind"]) == _kind_villager:
 			has_villager = true
-		elif int(entry["kind"]) == KIND_UNIT:
+		elif int(entry["kind"]) == _kind_unit:
 			has_combat = true
 	%AttackMoveButton.visible = has_combat
 	%PatrolButton.visible = has_combat
@@ -438,7 +447,7 @@ func _update_production_queue(selection: Array, my_team: int) -> void:
 	var entry: Dictionary = {}
 	if selection.size() == 1:
 		entry = selection[0]
-		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
 			building_id = int(entry["id"])
 	var items: Array = _queue_items(entry, building_id)
 	var show_queue := not items.is_empty()
@@ -558,11 +567,11 @@ func _selected_market(selection: Array, my_team: int) -> Dictionary:
 	if selection.size() != 1:
 		return {}
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != my_team:
 		return {}
-	if int(entry.get("building_type", -1)) != MARKET:
+	if int(entry.get("building_type", -1)) != _building_market:
 		return {}
-	if int(entry.get("building_state", -1)) != BUILDING_STATE_COMPLETE:
+	if int(entry.get("building_state", -1)) != _state_complete:
 		return {}
 	return entry
 
@@ -742,14 +751,14 @@ func close_pause_menu() -> void:
 
 func _tooltip_body(entry: Dictionary) -> String:
 	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
-	if int(entry["kind"]) == KIND_BUILDING:
+	if int(entry["kind"]) == _kind_building:
 		lines.append(_building_state_text(entry))
 		var training := _building_training_text(entry)
 		if not training.is_empty():
 			lines.append(training)
-	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
+	elif int(entry["kind"]) == _kind_transport_ship:
 		lines.append(_transport_crew_text(entry))
-	elif int(entry.get("unit_type", -1)) == TREBUCHET_UNIT:
+	elif int(entry.get("unit_type", -1)) == _unit_trebuchet:
 		lines.append(_trebuchet_state_text(entry))
 	lines.append_array(_attribute_lines(entry))
 	return "\n".join(lines)

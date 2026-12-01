@@ -11,17 +11,24 @@ func run() -> void:
 		print("FAIL: %s" % failure)
 	check_eq(failures.size(), 0, "c# building self test")
 	_check_model_footprints(bridge)
+	_check_catalog_covers_known_buildings(bridge)
+	_check_unit_names(bridge)
 	bridge.free()
 
 
 ## 完工模型按 16 体素/格建模，模型横向尺寸必须与 footprint 格数一致。
+## 未建模建筑不再画灰块，而是回退到带建筑名的占位，由 _check_catalog_covers_known_buildings 覆盖。
 func _check_model_footprints(bridge: SimulationBridge) -> void:
-	for type in WorldView.BUILDING_MODEL_PATHS:
-		var path: String = WorldView.BUILDING_MODEL_PATHS[type]
+	var modeled := 0
+	for type in range(1, int(bridge.BuildingTypeMaxKnown) + 1):
+		var path: String = bridge.BuildingModelPath(type)
+		if path.is_empty():
+			continue
+		modeled += 1
 		var model: Dictionary = VOX_MODEL.load_model(
 			path, Color(0.82, 0.22, 0.2), 1.0 / VOXELS_PER_CELL)
 		var mesh: Variant = model.get("mesh")
-		check(mesh != null, "building %d model loads" % type)
+		check(mesh != null, "building %d model loads: %s" % [type, path])
 		if mesh == null:
 			continue
 		var size: Vector3 = (mesh as ArrayMesh).get_aabb().size
@@ -29,3 +36,25 @@ func _check_model_footprints(bridge: SimulationBridge) -> void:
 			"building %d model matches footprint width" % type)
 		check_eq(ceili(size.z - 0.0001), bridge.BuildingHeight(type),
 			"building %d model matches footprint height" % type)
+	check_true(modeled > 0, "at least one building has a real model")
+
+
+## 每个已知建筑都必须有非空模型或可读的中文占位名；21 不得再错误指向兵营模型。
+func _check_catalog_covers_known_buildings(bridge: SimulationBridge) -> void:
+	for type in range(1, int(bridge.BuildingTypeMaxKnown) + 1):
+		var has_model: bool = bridge.HasBuildingModel(type)
+		var name: String = bridge.BuildingName(type)
+		check_true(has_model or not name.is_empty(),
+			"building %d has a model or a readable placeholder name" % type)
+	check_true(bridge.BuildingModelPath(21).is_empty(),
+		"siege workshop no longer borrows the barracks model")
+	check_true(bridge.BuildingName(21) == "攻城武器工厂",
+		"siege workshop keeps its own name")
+
+
+## 所有已知单位（含负编号特殊兵种）都必须有专属中文名，不再落到“单位”占位。
+func _check_unit_names(bridge: SimulationBridge) -> void:
+	for type in range(int(bridge.UnitTypeCount)):
+		check(bridge.UnitName(type) != "单位", "unit %d has a dedicated name" % type)
+	for type in [-1, -2, -3, -4, -5, -6, -7]:
+		check(bridge.UnitName(type) != "单位", "special unit %d has a dedicated name" % type)

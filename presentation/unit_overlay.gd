@@ -1,7 +1,8 @@
 class_name UnitOverlay
 extends Control
 
-const KIND_BUILDING := 8
+# 建筑种类由 GameBridge 在 configure() 时注入，表现层不保留数值副本。
+var _kind_building := 0
 const HEALTH_BAR_WIDTH := 30.0
 const HEALTH_BAR_HEIGHT := 4.0
 const HEALTH_BAR_RAISE := 0.9
@@ -22,9 +23,10 @@ var _camera: Camera3D
 var _world_view: WorldView
 
 
-func configure(camera: Camera3D, world_view: WorldView) -> void:
+func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> void:
 	_camera = camera
 	_world_view = world_view
+	_kind_building = bridge.KindBuilding
 
 
 func update(entities: Array, selected_ids: Array, groups: Dictionary) -> void:
@@ -122,7 +124,7 @@ func _draw_ping(ping: Dictionary) -> void:
 func _entity_screen_position(entry: Dictionary) -> Vector2:
 	var center_x := float(entry["x"])
 	var center_y := float(entry["y"])
-	if int(entry["kind"]) == KIND_BUILDING:
+	if int(entry["kind"]) == _kind_building:
 		center_x = center_x - 0.5 + float(entry["width"]) * 0.5
 		center_y = center_y - 0.5 + float(entry["height"]) * 0.5
 	var ground := _world_view.ground_level_at(center_x, center_y)

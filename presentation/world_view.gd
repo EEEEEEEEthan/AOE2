@@ -17,19 +17,8 @@ const RESOURCE_NODE_COLORS := [
 ]
 const DROP_SITE_COLOR := Color(0.25, 0.75, 0.8)
 
-const KIND_UNIT := 0
-const KIND_VILLAGER := 1
-const KIND_RESOURCE_NODE := 2
-const KIND_DROP_SITE := 3
-const KIND_BUILDING := 8
-
-const BUILDING_STATE_FOUNDATION := 0
-const BUILDING_STATE_COMPLETE := 1
-const BUILDING_STATE_RUINS := 2
-const BUILDING_TYPE_GATE := 13
-const GATE_STATE_OPEN := 1
-const GATE_STATE_LOCKED := 2
-const GATE_OPEN_MODEL_PATH := "res://assets/vox/gate_open.vox"
+# 实体种类、建筑状态、城门状态与建筑编号一律向 GameBridge 读取，
+# 表现层不再保留任何数值枚举副本；模型路径同样由 GameBridge 给出。
 const BUILDING_RUIN_COLOR := Color(0.24, 0.22, 0.2)
 const BUILDING_FOUNDATION_TINT := Color(0.72, 0.66, 0.55)
 
@@ -40,29 +29,6 @@ const TERRAIN_DIRT_SIDE := Color(0.36, 0.27, 0.16)
 const TERRAIN_CLIFF_TOP := Color(0.45, 0.45, 0.48)
 const TERRAIN_CLIFF_SIDE := Color(0.37, 0.37, 0.4)
 const TERRAIN_WATER := Color(0.16, 0.36, 0.62)
-
-const MODEL_PATHS := {
-	KIND_UNIT: "res://assets/vox/soldier.vox",
-	KIND_VILLAGER: "res://assets/vox/villager.vox",
-	KIND_RESOURCE_NODE: "res://assets/vox/tree.vox",
-	KIND_DROP_SITE: "res://assets/vox/town_center.vox",
-}
-
-# 建筑类型（BuildingTypes）到完工模型的映射；建筑按 1 格 = 16 体素建模，缩放即贴合 footprint。
-const BUILDING_MODEL_PATHS := {
-	1: "res://assets/vox/town_center_hall.vox",
-	2: "res://assets/vox/house.vox",
-	3: "res://assets/vox/barracks.vox",
-	4: "res://assets/vox/wall.vox",
-	5: "res://assets/vox/tower.vox",
-	6: "res://assets/vox/market.vox",
-	7: "res://assets/vox/farm.vox",
-	12: "res://assets/vox/palisade_wall.vox",
-	13: "res://assets/vox/gate.vox",
-	14: "res://assets/vox/fortified_wall.vox",
-	21: "res://assets/vox/barracks.vox",
-	22: "res://assets/vox/wonder.vox",
-}
 
 # 快照降频到 10~15Hz 后，单位按相邻快照间隔插值移动；间隔夹在 30Hz~4Hz 之间，
 # 避免首帧或卡顿时出现瞬移/永远追不上。
@@ -103,6 +69,9 @@ class 单位批次:
 
 var _voxel_material: StandardMaterial3D
 var _models: Dictionary = {}
+# 由 GameBridge 给出的模型路径按种类/类型缓存，避免每帧重复跨语言取值；不是硬编码副本。
+var _模型路径缓存: Dictionary = {}
+var _建筑模型路径缓存: Dictionary = {}
 var _单位批次表: Dictionary = {}
 var _units: Dictionary = {}
 var _fog: MultiMeshInstance3D
@@ -264,11 +233,13 @@ func _refresh_entities(batch: Dictionary) -> void:
 	var prod_queues: PackedInt64Array = batch["prod_queue"]
 	var prod_repeats: PackedInt64Array = batch["prod_repeat"]
 	var alive: Dictionary = {}
+	var 种类建筑: int = _bridge.KindBuilding
+	var 种类资源点: int = _bridge.KindResourceNode
 	for 批次: 单位批次 in _单位批次表.values():
 		批次.清空状态()
 	for index in int(batch["count"]):
 		var kind: int = kinds[index]
-		if kind == KIND_BUILDING:
+		if kind == 种类建筑:
 			var id: int = ids[index]
 			alive[id] = true
 			var building: Node3D = _units.get(id)
@@ -303,7 +274,7 @@ func _refresh_entities(batch: Dictionary) -> void:
 				_ground_level_rect(positions_x[index], positions_y[index], size_w, size_h),
 				positions_y[index] - 0.5 + size_h * 0.5)
 			_render_positions[id] = building_position
-		elif _is_visible_unit(kind, node_remainings[index]):
+		elif _is_visible_unit(kind, node_remainings[index], 种类资源点):
 			var id: int = ids[index]
 			alive[id] = true
 			_登记单位(
@@ -321,8 +292,8 @@ func _refresh_entities(batch: Dictionary) -> void:
 	_refresh_selection_rings()
 
 
-func _is_visible_unit(kind: int, node_remaining: int) -> bool:
-	if kind == KIND_RESOURCE_NODE:
+func _is_visible_unit(kind: int, node_remaining: int, 种类资源点: int) -> bool:
+	if kind == 种类资源点:
 		return node_remaining > 0
 	return true
 
@@ -330,7 +301,7 @@ func _is_visible_unit(kind: int, node_remaining: int) -> bool:
 func _登记单位(
 	id: int, kind: int, team: int, node_type: int, tile_x: float, tile_y: float,
 	interval: float) -> void:
-	var path: String = MODEL_PATHS.get(kind, MODEL_PATHS[KIND_UNIT])
+	var path: String = _种类模型路径(kind)
 	var 批次 := _取单位批次(path, _color_for(kind, team, node_type))
 	var 目标 := Vector3(tile_x, _ground_level(tile_x, tile_y), tile_y)
 	var 当前: Vector3 = _render_positions.get(id, 目标)
@@ -429,20 +400,53 @@ func _create_building() -> Node3D:
 func _update_building(building: Node3D, entity: Dictionary) -> void:
 	var state: int = entity["building_state"]
 	var type: int = int(entity.get("building_type", 0))
-	var path: String = BUILDING_MODEL_PATHS.get(type, "")
-	if state == BUILDING_STATE_COMPLETE and not path.is_empty():
-		if type == BUILDING_TYPE_GATE and int(entity.get("gate_state", 0)) == GATE_STATE_OPEN:
-			path = GATE_OPEN_MODEL_PATH
+	if state == _bridge.BuildingStateComplete:
+		var path: String = _建筑模型路径(type)
+		if path.is_empty():
+			_show_building_placeholder(building, entity)
+			return
+		if type == _bridge.BuildingTypeGate and int(entity.get("gate_state", 0)) == _bridge.GateStateOpen:
+			path = _bridge.GateOpenModelPath
 		_show_building_model(building, entity, path)
 	else:
+		_清除类型名标签(building)
 		_show_building_block(building, entity, state)
 
 
+## 已完工但暂无专属 .vox 的建筑：统一用带建筑中文名的占位块，明确不是“无类型灰方块”。
+func _show_building_placeholder(building: Node3D, entity: Dictionary) -> void:
+	var type: int = int(entity.get("building_type", 0))
+	_show_building_block(building, entity, _bridge.BuildingStateComplete)
+	var label := building.get_node_or_null("NameLabel") as Label3D
+	if label == null:
+		label = Label3D.new()
+		label.name = "NameLabel"
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.no_depth_test = true
+		label.font_size = 48
+		label.outline_size = 10
+		label.modulate = Color(1.0, 0.95, 0.75)
+		building.add_child(label)
+	var 建筑名: String = _bridge.BuildingName(type)
+	label.text = 建筑名 if not 建筑名.is_empty() else "建筑 %d" % type
+	var size_w: int = maxi(1, int(entity["width"]))
+	var size_h: int = maxi(1, int(entity["height"]))
+	label.position = Vector3(size_w * 0.5, 2.2, size_h * 0.5)
+
+
+func _清除类型名标签(building: Node3D) -> void:
+	var label := building.get_node_or_null("NameLabel")
+	if label != null:
+		building.remove_child(label)
+		label.queue_free()
+
+
 func _show_building_model(building: Node3D, entity: Dictionary, path: String) -> void:
+	_清除类型名标签(building)
 	var size_w: int = maxi(1, int(entity["width"]))
 	var size_h: int = maxi(1, int(entity["height"]))
 	var team_color: Color = PlayerColors.color_of(entity["team"])
-	if int(entity.get("building_type", 0)) == BUILDING_TYPE_GATE and int(entity.get("gate_state", 0)) == GATE_STATE_LOCKED:
+	if int(entity.get("building_type", 0)) == _bridge.BuildingTypeGate and int(entity.get("gate_state", 0)) == _bridge.GateStateLocked:
 		team_color = team_color.darkened(0.45)
 	var model := _model_for(path, team_color)
 	var visual := building.get_node("VoxelBuilding") as MeshInstance3D
@@ -509,7 +513,7 @@ func _update_production_label(
 	if current > PROD_NONE:
 		var ticks_left: int = entity.get("prod_ticks_left", 0)
 		var ticks_total: int = maxi(1, int(entity.get("prod_ticks_total", 1)))
-		lines.append("训练中 %s %d/%d" % [_unit_name(current), ticks_left, ticks_total])
+		lines.append("训练中 %s %d/%d" % [_bridge.UnitName(current), ticks_left, ticks_total])
 	if queue > 0:
 		lines.append("队列 %d" % queue)
 	if repeat != 0:
@@ -518,35 +522,11 @@ func _update_production_label(
 	label.position = Vector3(center.x, 1.9, center.z)
 
 
-func _unit_name(unit_type: int) -> String:
-	match unit_type:
-		-1:
-			return "村民"
-		0:
-			return "剑士"
-		1:
-			return "长枪兵"
-		2:
-			return "弓兵"
-		3:
-			return "骑士"
-		4:
-			return "长弓兵"
-		20:
-			return "冲车"
-		21:
-			return "投石车"
-		22:
-			return "投石机"
-		_:
-			return "单位"
-
-
 func _building_layers(entity: Dictionary, state: int) -> int:
 	# 层数翻倍，配合 TERRAIN_LAYER = 1/16 保持地基/废墟块的视觉高度不变。
-	if state == BUILDING_STATE_RUINS:
+	if state == _bridge.BuildingStateRuins:
 		return 2
-	if state == BUILDING_STATE_COMPLETE:
+	if state == _bridge.BuildingStateComplete:
 		return 22
 	var progress: float = entity["building_progress"]
 	var max_progress: float = max(1.0, entity["building_max_progress"])
@@ -554,10 +534,10 @@ func _building_layers(entity: Dictionary, state: int) -> int:
 
 
 func _building_color(entity: Dictionary, state: int) -> Color:
-	if state == BUILDING_STATE_RUINS:
+	if state == _bridge.BuildingStateRuins:
 		return BUILDING_RUIN_COLOR
 	var team_color: Color = PlayerColors.color_of(entity["team"])
-	if state == BUILDING_STATE_COMPLETE:
+	if state == _bridge.BuildingStateComplete:
 		return team_color.darkened(0.15)
 	return BUILDING_FOUNDATION_TINT.lerp(team_color, 0.35)
 
@@ -615,10 +595,22 @@ func _ground_level_rect(tile_x: float, tile_y: float, size_w: int, size_h: int) 
 	return level * TERRAIN_LAYER
 
 
+func _种类模型路径(kind: int) -> String:
+	if not _模型路径缓存.has(kind):
+		_模型路径缓存[kind] = _bridge.KindModelPath(kind)
+	return _模型路径缓存[kind]
+
+
+func _建筑模型路径(building_type: int) -> String:
+	if not _建筑模型路径缓存.has(building_type):
+		_建筑模型路径缓存[building_type] = _bridge.BuildingModelPath(building_type)
+	return _建筑模型路径缓存[building_type]
+
+
 func _color_for(kind: int, team: int, node_type: int) -> Color:
-	if kind == KIND_RESOURCE_NODE:
+	if kind == _bridge.KindResourceNode:
 		return RESOURCE_NODE_COLORS[node_type]
-	if kind == KIND_DROP_SITE:
+	if kind == _bridge.KindDropSite:
 		return DROP_SITE_COLOR
 	return PlayerColors.color_of(team)
 
