@@ -10,6 +10,7 @@ const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
 const TECH_TREE_SCENE := "res://presentation/tech_tree.tscn"
 const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
+const TUTORIAL_ID := "tutorial_valley"
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 
@@ -18,12 +19,31 @@ var _tech_tree_bridge: GameBridge
 
 
 func _ready() -> void:
+	_show_page(%MainPage)
 	if _is_dedicated():
 		_enter_dedicated_match.call_deferred()
 
 
 func _enter_dedicated_match() -> void:
 	get_tree().change_scene_to_file(MATCH_SCENE)
+
+
+## 二级菜单只显示一页，其余页面隐藏，保证一级入口不再平铺。
+func _show_page(page: Control) -> void:
+	for candidate in [%MainPage, %SinglePlayerPage, %LearnPage]:
+		candidate.visible = candidate == page
+
+
+func _on_single_player_pressed() -> void:
+	_show_page(%SinglePlayerPage)
+
+
+func _on_learn_pressed() -> void:
+	_show_page(%LearnPage)
+
+
+func _on_back_to_main_pressed() -> void:
+	_show_page(%MainPage)
 
 
 func _on_standard_game_pressed() -> void:
@@ -89,6 +109,15 @@ func _on_tech_tree_closed() -> void:
 
 func _on_campaign_pressed() -> void:
 	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
+
+
+## 新手教程原藏在战役里，现由「学习 / 教学」入口直接开始。
+func _on_tutorial_pressed() -> void:
+	MatchSetup.reset_config()
+	MatchSetup.config["tutorial_id"] = TUTORIAL_ID
+	MatchSetup.config["map_name"] = "新手教程"
+	MatchSetup.config["ai_difficulty"] = -1
+	get_tree().change_scene_to_file(LOADING_SCENE)
 
 
 func _on_options_pressed() -> void:

@@ -17,6 +17,16 @@ func _capture() -> void:
 		await get_tree().process_frame
 	await _save("main_menu.png")
 	var menu := get_tree().current_scene
+	menu.get_node("%SinglePlayerButton").pressed.emit()
+	for frame in 10:
+		await get_tree().process_frame
+	await _save("single_player_menu.png")
+	menu.get_node("SinglePlayerPage/Content/SinglePlayerBackButton").pressed.emit()
+	menu.get_node("%LearnButton").pressed.emit()
+	for frame in 10:
+		await get_tree().process_frame
+	await _save("learn_menu.png")
+	menu.get_node("%SinglePlayerButton").pressed.emit()
 	var standard_game: Button = menu.get_node("%StandardGameButton")
 	standard_game.pressed.emit()
 	for frame in MATCH_WARMUP_FRAMES:
