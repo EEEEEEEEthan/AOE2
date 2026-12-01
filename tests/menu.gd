@@ -15,13 +15,50 @@ func run() -> void:
 	var menu := menu_scene.instantiate()
 	add_child(menu)
 	check(menu is Control, "menu root is a control")
-	check(menu.get_node("%StandardGameButton") is Button, "menu offers standard game")
-	check(menu.get_node("%CampaignButton") is Button, "menu offers campaign")
-	check(menu.get_node("%MapEditorButton") is Button, "menu offers map editor")
-	check(menu.get_node("%CustomMapButton") is Button, "menu offers custom map")
-	check(menu.get_node("%CustomMapDialog") is FileDialog, "menu offers a map file picker")
-	check(menu.get_node("%QuitButton") is Button, "menu offers quit")
-	check(menu.get_node("%TechTreeButton") is Button, "menu offers tech tree")
+
+	var main_page: Control = menu.get_node("%MainPage")
+	var single_player_page: Control = menu.get_node("%SinglePlayerPage")
+	var learn_page: Control = menu.get_node("%LearnPage")
+	check_true(main_page.visible, "main page is shown first")
+	check_true(not single_player_page.visible, "single player page is hidden first")
+	check_true(not learn_page.visible, "learn page is hidden first")
+
+	check(menu.get_node("%SinglePlayerButton") is Button, "main menu offers single player")
+	check(menu.get_node("%MultiplayerButton") is Button, "main menu offers multiplayer")
+	check(menu.get_node("%LearnButton") is Button, "main menu offers learn")
+	check(menu.get_node("%MapEditorButton") is Button, "main menu offers map editor")
+	check(menu.get_node("%OptionsButton") is Button, "main menu offers options")
+	check(menu.get_node("%QuitButton") is Button, "main menu offers quit")
+	check_true(menu.get_node_or_null("MainPage/Content/StandardGameButton") == null,
+			"standard game is no longer a first level button")
+	check_true(menu.get_node_or_null("MainPage/Content/CampaignButton") == null,
+			"campaign is no longer a first level button")
+
+	check(menu.get_node("%StandardGameButton") is Button, "single player page offers standard game")
+	check(menu.get_node("%CampaignButton") is Button, "single player page offers campaign")
+	check(menu.get_node("%LoadGameButton") is Button, "single player page offers load game")
+	check(menu.get_node("%ReplayButton") is Button, "single player page offers replay")
+	check(menu.get_node("%CustomMapButton") is Button, "single player page offers custom map")
+	check(menu.get_node("%CustomMapDialog") is FileDialog, "single player page offers a map file picker")
+	check(menu.get_node("SinglePlayerPage/Content/SinglePlayerBackButton") is Button,
+			"single player page returns to main")
+
+	check(menu.get_node("%TutorialButton") is Button, "learn page offers the tutorial")
+	check(menu.get_node("%TechTreeButton") is Button, "learn page offers the tech tree")
+	check(menu.get_node("LearnPage/Content/LearnBackButton") is Button, "learn page returns to main")
+
+	menu.get_node("%SinglePlayerButton").pressed.emit()
+	check_true(single_player_page.visible, "single player button opens the single player page")
+	check_true(not main_page.visible, "main page hides while single player page is open")
+	menu.get_node("SinglePlayerPage/Content/SinglePlayerBackButton").pressed.emit()
+	check_true(main_page.visible, "single player back button returns to main")
+	check_true(not single_player_page.visible, "single player page hides after back")
+
+	menu.get_node("%LearnButton").pressed.emit()
+	check_true(learn_page.visible, "learn button opens the learn page")
+	menu.get_node("LearnPage/Content/LearnBackButton").pressed.emit()
+	check_true(main_page.visible, "learn back button returns to main")
+
 	for child in menu.get_children():
 		check(not child.has_method("StartLocalMatch"), "menu does not auto-create a match bridge")
 	menu.call("_on_tech_tree_pressed")
@@ -41,7 +78,9 @@ func run() -> void:
 	if campaign_scene != null:
 		var campaign := campaign_scene.instantiate()
 		add_child(campaign)
-		check(campaign.get_node("%TutorialButton") is Button, "campaign offers the tutorial")
+		check_true(campaign.get_node_or_null("%TutorialButton") == null,
+				"campaign scene no longer hides the tutorial")
+		check(campaign.get_node("%CampaignPlaceholder") is Button, "campaign scene shows its list")
 		check(campaign.get_node("%BackButton") is Button, "campaign returns to the menu")
 		campaign.queue_free()
 
