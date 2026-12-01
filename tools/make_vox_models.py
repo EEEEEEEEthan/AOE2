@@ -98,6 +98,26 @@ def build_town_center_hall():
     return v
 
 
+def build_wonder():
+    v = {}
+    # 5x5 占地（40x40 基础体素），台阶式基座托起金色穹顶。
+    box(v, 0, 39, 0, 39, 0, 3, 6)     # stone platform
+    box(v, 2, 37, 2, 37, 4, 6, 6)
+    box(v, 5, 34, 5, 34, 7, 9, 1)     # team-colored terrace
+    box(v, 6, 33, 6, 33, 10, 28, 6)   # main drum
+    box(v, 6, 33, 6, 33, 24, 24, 10)  # gold band
+    for x0, x1, y0, y1 in (
+        (4, 11, 4, 11), (28, 35, 4, 11), (4, 11, 28, 35), (28, 35, 28, 35),
+    ):
+        box(v, x0, x1, y0, y1, 10, 36, 6)  # corner towers
+        box(v, x0, x1, y0, y1, 34, 36, 1)  # tower caps
+    for inset, z in ((4, 29), (7, 31), (10, 33), (13, 35), (16, 37), (19, 38)):
+        box(v, inset, 39 - inset, inset, 39 - inset, z, z, 10)  # gold dome steps
+    box(v, 19, 20, 19, 20, 39, 49, 10)  # spire
+    box(v, 18, 21, 18, 21, 50, 52, 1)   # team-colored finial
+    return v
+
+
 def build_house():
     v = {}
     box(v, 0, 15, 0, 15, 0, 1, 6)   # stone footing
@@ -264,6 +284,7 @@ def main() -> None:
         "tree.vox": build_tree(),
         "town_center.vox": build_town_center(),
         "town_center_hall.vox": build_town_center_hall(),
+        "wonder.vox": build_wonder(),
         "house.vox": build_house(),
         "barracks.vox": build_barracks(),
         "wall.vox": build_wall(),
