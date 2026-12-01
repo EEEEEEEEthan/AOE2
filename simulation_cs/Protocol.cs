@@ -22,7 +22,83 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 14;
+    public const int Version = 15;
+}
+
+/// <summary>聊天频道：全体广播所有连接，队伍只在同队玩家之间转发。</summary>
+public static class 社交频道
+{
+    public const long 全体 = 0;
+    public const long 队伍 = 1;
+}
+
+/// <summary>聊天帧：发送方由服务器按连接身份覆写，正文为纯表现层文本，不进入锁步模拟。</summary>
+public sealed class 聊天帧
+{
+    public const int 正文上限 = 200;
+
+    public long 频道 = 社交频道.全体;
+    public long 发送者 = -1;
+    public string 发送者名称 = "";
+    public string 正文 = "";
+
+    public byte[] Encode()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(频道);
+            writer.Write(发送者);
+            writer.Write(发送者名称);
+            writer.Write(正文);
+        }
+        return stream.ToArray();
+    }
+
+    public static 聊天帧 Decode(byte[] data)
+    {
+        using var stream = new MemoryStream(data);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        return new 聊天帧
+        {
+            频道 = reader.ReadInt64(),
+            发送者 = reader.ReadInt64(),
+            发送者名称 = reader.ReadString(),
+            正文 = reader.ReadString(),
+        };
+    }
+}
+
+/// <summary>地图信号帧：以格坐标标记位置，服务器只转发给同队连接；不改变模拟。</summary>
+public sealed class 地图信号帧
+{
+    public long 发送者 = -1;
+    public long 格子X;
+    public long 格子Y;
+
+    public byte[] Encode()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(发送者);
+            writer.Write(格子X);
+            writer.Write(格子Y);
+        }
+        return stream.ToArray();
+    }
+
+    public static 地图信号帧 Decode(byte[] data)
+    {
+        using var stream = new MemoryStream(data);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        return new 地图信号帧
+        {
+            发送者 = reader.ReadInt64(),
+            格子X = reader.ReadInt64(),
+            格子Y = reader.ReadInt64(),
+        };
+    }
 }
 
 /// <summary>

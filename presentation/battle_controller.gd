@@ -86,6 +86,8 @@ func setup(value: GameBridge) -> void:
 	hud.town_bell_toggled.connect(_toggle_town_bell)
 	hud.garrison_release_requested.connect(_release_garrison)
 	hud.formation_requested.connect(_应用阵型)
+	hud.chat_submitted.connect(_发送聊天)
+	hud.map_signal_requested.connect(_发送地图信号)
 	minimap.setup(camera)
 	var map_width: int = bridge.TerrainWidth
 	var map_height: int = bridge.TerrainHeight
@@ -302,6 +304,7 @@ func _selected_entries() -> Array:
 func _process(_delta: float) -> void:
 	if bridge == null:
 		return
+	_同步社交消息()
 	if _placing_type >= 0:
 		hud.hide_unit_tooltip()
 		var mouse := get_viewport().get_mouse_position()
@@ -984,6 +987,34 @@ func _单位中心格(ids: Array) -> Vector2i:
 		累计 += Vector2(float(entry["x"]), float(entry["y"]))
 	var 中心 := 累计 / float(ids.size())
 	return Vector2i(roundi(中心.x), roundi(中心.y))
+
+
+func _发送聊天(channel: int, text: String) -> void:
+	bridge.SendChat(channel, text)
+	var 频道 := "队伍" if channel == 1 else "全体"
+	hud.push_chat_line("[你][%s] %s" % [频道, text])
+
+
+func _发送地图信号() -> void:
+	var cell := _cell_at(get_viewport().get_mouse_position())
+	if cell.x < 0:
+		cell = Vector2i(floori(camera.focus.x), floori(camera.focus.z))
+	bridge.SendMapSignal(cell.x, cell.y)
+	_显示地图信号(cell.x + 0.5, cell.y + 0.5, PlayerColors.color_of(_my_team))
+	hud.set_notice("已发送地图信号")
+
+
+func _同步社交消息() -> void:
+	for 消息 in bridge.DrainChat():
+		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
+		hud.push_chat_line("[%s][%s] %s" % [消息["sender_name"], 频道, 消息["text"]])
+	for 信号 in bridge.DrainMapSignals():
+		_显示地图信号(float(信号["x"]) + 0.5, float(信号["y"]) + 0.5, PlayerColors.color_of(int(信号["sender"])))
+
+
+func _显示地图信号(world_x: float, world_y: float, color: Color) -> void:
+	overlay.显示地图信号(world_x, world_y, color)
+	minimap.show_signal(world_x, world_y, color)
 
 
 func _jump_to(world_position: Vector2) -> void:

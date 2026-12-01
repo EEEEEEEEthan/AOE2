@@ -26,7 +26,100 @@ public static class ServerSelfTest
         CheckDeltaSnapshots(failures);
         CheckSnapshotDownrate(failures);
         CheckSharedSnapshotBuild(failures);
+        CheckSocialRelay(failures);
         return failures;
+    }
+
+    /// <summary>
+    /// 社交中继：全体聊天广播到所有其他连接，队伍聊天与地图信号只到同队；
+    /// 发送方自己的回显由客户端负责，服务器不回传，避免重复。
+    /// </summary>
+    private static void CheckSocialRelay(List<string> failures)
+    {
+        long[] teams = { 0, 0, 1 };
+        var sim = MapSetup.BuildGeneratedMatch(
+            MapType.Arabia, 4242, 3, 6, MatchConfig.Standard, null, teams);
+        var server = new DedicatedServer(0, sim, 60);
+        var first = new RemoteClient();
+        var teammate = new RemoteClient();
+        var outsider = new RemoteClient();
+        server.Start();
+        try
+        {
+            first.Connect("127.0.0.1", server.Port);
+            teammate.Connect("127.0.0.1", server.Port);
+            outsider.Connect("127.0.0.1", server.Port);
+            Expect(failures,
+                first.ViewerTeam == 0 && teammate.ViewerTeam == 1 && outsider.ViewerTeam == 2,
+                "social: three seats assigned in join order");
+
+            first.发送聊天(new 聊天帧 { 频道 = 社交频道.全体, 正文 = "全体你好" });
+            first.发送聊天(new 聊天帧 { 频道 = 社交频道.队伍, 正文 = "队伍你好" });
+            first.发送地图信号(new 地图信号帧 { 格子X = 7, 格子Y = 9 });
+
+            var teammateChats = new List<聊天帧>();
+            var outsiderChats = new List<聊天帧>();
+            var teammateSignals = new List<地图信号帧>();
+            var outsiderSignals = new List<地图信号帧>();
+            long deadline = System.Environment.TickCount64 + 3000;
+            while (System.Environment.TickCount64 < deadline
+                && (teammateChats.Count < 2 || outsiderChats.Count < 1 || teammateSignals.Count < 1))
+            {
+                first.Poll();
+                teammate.Poll();
+                outsider.Poll();
+                DrainChat(teammate, teammateChats);
+                DrainChat(outsider, outsiderChats);
+                DrainSignal(teammate, teammateSignals);
+                DrainSignal(outsider, outsiderSignals);
+                Thread.Sleep(3);
+            }
+
+            Expect(failures, teammateChats.Count == 2,
+                "social: teammate receives both all and team chat");
+            Expect(failures, outsiderChats.Count == 1 && outsiderChats[0].正文 == "全体你好",
+                "social: outsider only receives all chat");
+            Expect(failures,
+                teammateChats.Exists(frame => frame.正文 == "队伍你好")
+                && !outsiderChats.Exists(frame => frame.正文 == "队伍你好"),
+                "social: team chat never reaches the outsider");
+            Expect(failures,
+                teammateSignals.Count == 1 && teammateSignals[0].格子X == 7 && teammateSignals[0].格子Y == 9,
+                "social: teammate receives the map signal");
+            Expect(failures, outsiderSignals.Count == 0,
+                "social: outsider receives no map signal");
+        }
+        catch (System.Exception error)
+        {
+            failures.Add($"social relay threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            first.Disconnect();
+            teammate.Disconnect();
+            outsider.Disconnect();
+            server.Stop();
+        }
+    }
+
+    private static void DrainChat(RemoteClient client, List<聊天帧> sink)
+    {
+        聊天帧? frame = client.取出聊天();
+        while (frame != null)
+        {
+            sink.Add(frame);
+            frame = client.取出聊天();
+        }
+    }
+
+    private static void DrainSignal(RemoteClient client, List<地图信号帧> sink)
+    {
+        地图信号帧? frame = client.取出地图信号();
+        while (frame != null)
+        {
+            sink.Add(frame);
+            frame = client.取出地图信号();
+        }
     }
 
     /// <summary>

@@ -22,6 +22,8 @@ signal market_sell_requested(resource: int, amount: int)
 signal tribute_requested(target: int, resource: int, amount: int)
 signal transport_unload_requested(ship_id: int)
 signal garrison_release_requested(building_id: int)
+signal chat_submitted(channel: int, text: String)
+signal map_signal_requested
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开", "侧翼"]
@@ -52,11 +54,13 @@ const TICKS_PER_SECOND := 30.0
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
+const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
 var _unit_costs: Dictionary = {}
 var _notice_serial := 0
+var _war_cry_index := 0
 var _town_bell_enabled := false
 var _bridge: GameBridge
 var _market_targets_signature := ""
@@ -87,6 +91,8 @@ func _ready() -> void:
 	%ProductionCancelButton.pressed.connect(_on_production_cancel_pressed)
 	_translate_market_resources()
 	%ChatInput.placeholder_text = tr("输入消息…")
+	%WarCryButton.pressed.connect(_on_war_cry_pressed)
+	%SignalButton.pressed.connect(_on_signal_pressed)
 	_settings = get_node_or_null("/root/Settings") as SettingsStore
 	if _settings != null:
 		_settings.locale_changed.connect(_on_locale_changed)
@@ -769,8 +775,18 @@ func _on_chat_submitted(text: String) -> void:
 	var trimmed := text.strip_edges()
 	if trimmed.is_empty():
 		return
-	push_chat_line(tr("[你] %s") % trimmed)
+	chat_submitted.emit(%ChatChannelOption.get_selected_id(), trimmed)
 	%ChatInput.text = ""
+
+
+func _on_war_cry_pressed() -> void:
+	var cry: String = WAR_CRIES[_war_cry_index % WAR_CRIES.size()]
+	_war_cry_index += 1
+	chat_submitted.emit(%ChatChannelOption.get_selected_id(), cry)
+
+
+func _on_signal_pressed() -> void:
+	map_signal_requested.emit()
 
 
 func _on_chat_send_pressed() -> void:
