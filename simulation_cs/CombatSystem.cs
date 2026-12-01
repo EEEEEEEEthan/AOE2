@@ -5,6 +5,13 @@ namespace AoeSim;
 
 public static class CombatSystem
 {
+    /// <summary>
+    /// 空闲单位重扫敌情的间隔 tick 数：按实体 id 与 tick 做确定性错峰，把「附近无敌人」
+    /// 时每 tick 一次的空间查询分摊到多个 tick，最多带来该值减 1 个 tick 的索敌延迟。
+    /// 取 2 的幂，相位用位与计算，避免取模并保持整数确定性。
+    /// </summary>
+    private const int AcquireIntervalTicks = 4;
+
     [ThreadStatic]
     private static List<long>? _candidates;
 
@@ -268,6 +275,12 @@ public static class CombatSystem
             {
                 return;
             }
+            // 无目标且静止的单位按 id 错峰重扫：绝大多数 tick 附近仍无敌方，
+            // 只有相位命中的 tick 才真正做半径查询，避免每 tick 重复空间遍历。
+            if (!AcquireDue(world, attacker))
+            {
+                return;
+            }
             target = AcquireTarget(world, layout, spatial, attacker, stance);
             if (target < 0)
             {
@@ -434,6 +447,19 @@ public static class CombatSystem
         layout.Move.Set(id, layout.MoveActive, 0);
         layout.Velocity.Set(id, layout.VelocityX, 0);
         layout.Velocity.Set(id, layout.VelocityY, 0);
+    }
+
+    /// <summary>
+    /// 本次 tick 是否轮到该单位重扫敌情：相位由实体 id 混合世界 tick 得到，
+    /// 纯整数、不引入额外列，跨端与重放一致。
+    /// </summary>
+    private static bool AcquireDue(SimWorld world, long id)
+    {
+        uint phase = (uint)id;
+        phase ^= phase >> 16;
+        phase *= 0x7feb352dU;
+        phase ^= phase >> 15;
+        return (((uint)world.Tick + phase) & (AcquireIntervalTicks - 1)) == 0;
     }
 
     /// <summary>按姿态索敌：驻守只看射程内，防御/进攻在射程外再放宽若干格。</summary>

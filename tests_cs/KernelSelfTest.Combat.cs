@@ -36,6 +36,63 @@ public static partial class KernelSelfTest
         Expect(failures, aliveCount == 2, "combat friendly fire disabled");
     }
 
+    /// <summary>
+    /// 空闲作战单位按 id 与 tick 错峰索敌：大批驻守单位附近无敌方时，半径查询次数应远低于
+    /// 每 tick 全量重扫；同时新出现的敌人仍能在有限 tick 内被发现，交战结果与校验和保持确定。
+    /// </summary>
+    private static void CheckAcquireThrottle(List<string> failures)
+    {
+        var idle = new GameSim(new NavGrid(64, 64), 501);
+        for (int index = 0; index < 32; index++)
+        {
+            idle.SpawnUnit(4 + index, 4 + index, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        }
+        idle.Spatial.ResetRadiusQueryCount();
+        for (int tick = 0; tick < 40; tick++)
+        {
+            idle.SimulateTick();
+        }
+        long queries = idle.Spatial.RadiusQueryCount;
+        Expect(failures, queries > 0, "idle units still rescan periodically");
+        Expect(failures, queries <= 32 * 12, $"idle acquire throttled near one scan per interval (queries={queries})");
+        Expect(failures, queries * 2 < 32 * 40, "idle acquire scans well below the every-tick baseline");
+
+        var contact = new GameSim(new NavGrid(24, 24), 502);
+        contact.SpawnUnit(2, 2, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            contact.SimulateTick();
+        }
+        long intruder = contact.SpawnUnit(3, 2, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            contact.SimulateTick();
+        }
+        Expect(failures,
+            contact.World.GetValue(intruder, SimComponents.Health, SimComponents.Hp) <
+                contact.World.GetValue(intruder, SimComponents.Health, SimComponents.MaxHp),
+            "throttled idle unit still spots and engages a newly adjacent enemy");
+
+        Expect(failures, AcquireThrottleChecksum() == AcquireThrottleChecksum(),
+            "throttled acquire lockstep deterministic");
+    }
+
+    /// <summary>错峰索敌场景的两次相同运行必须产出相同校验和，防止相位依赖不稳定输入。</summary>
+    private static long AcquireThrottleChecksum()
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 503, 2, 6);
+        for (int index = 0; index < 12; index++)
+        {
+            sim.SpawnUnit(3 + (index % 6) * 3, 3 + (index / 6) * 8, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        }
+        sim.SpawnUnit(16, 16, 1, UnitDefs.Knight, CombatStance.Aggressive);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckUnitTypes(List<string> failures)
     {
         var armored = new GameSim(new NavGrid(12, 12), 401);
