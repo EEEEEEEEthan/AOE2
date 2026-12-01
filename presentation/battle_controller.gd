@@ -53,6 +53,7 @@ var _group_last_press: Dictionary = {}
 var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
 var _idle_cursor := 0
+var _定位游标: Dictionary = {}
 var _pending_action := ACTION_NONE
 var _pending_constructions: Array = []
 var _delete_dialog: ConfirmationDialog
@@ -126,6 +127,7 @@ func setup(value: GameBridge) -> void:
 	minimap.set_map_size(map_width, map_height)
 	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(_jump_to)
+	_绑定小地图按钮()
 	refresh()
 	_focus_on_start()
 
@@ -1067,6 +1069,92 @@ func _select_next_idle_villager() -> void:
 	if not entry.is_empty():
 		_jump_to(Vector2(entry["x"], entry["y"]))
 	hud.set_notice("已定位闲置村民（%d / %d）" % [_idle_cursor, ids.size()])
+
+
+func _绑定小地图按钮() -> void:
+	_连接按钮("MapModeTerrainButton", _设置小地图模式.bind(Minimap.地图模式.地形))
+	_连接按钮("MapModeDiplomacyButton", _设置小地图模式.bind(Minimap.地图模式.外交))
+	_连接按钮("MapModeEconomyButton", _设置小地图模式.bind(Minimap.地图模式.经济))
+	_连接按钮("LocateTownCenterButton", _定位城镇中心)
+	_连接按钮("LocateIdleVillagerButton", _select_next_idle_villager)
+	_连接按钮("LocateMilitaryButton", _定位军事建筑)
+	_连接按钮("LocatePrevEventButton", _定位受袭事件.bind(-1))
+	_连接按钮("LocateNextEventButton", _定位受袭事件.bind(1))
+
+
+func _连接按钮(节点名: String, 回调: Callable) -> void:
+	var button := get_node_or_null("%" + 节点名) as Button
+	if button != null:
+		button.pressed.connect(回调)
+
+
+func _设置小地图模式(模式: int) -> void:
+	minimap.设置地图模式(模式)
+	var 名称 := "地形"
+	if 模式 == Minimap.地图模式.外交:
+		名称 = "外交"
+	elif 模式 == Minimap.地图模式.经济:
+		名称 = "经济"
+	hud.set_notice("小地图视图：%s" % 名称)
+
+
+func _定位城镇中心() -> void:
+	var 列表: Array = []
+	for entry in _entities:
+		if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
+			continue
+		if int(entry["building_type"]) == int(bridge.BuildingTypeTownCenter):
+			列表.append(entry)
+	_循环定位建筑(列表, "城镇中心")
+
+
+func _定位军事建筑() -> void:
+	var 列表: Array = []
+	for entry in _entities:
+		if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
+			continue
+		if bridge.BuildingIsMilitary(int(entry["building_type"])):
+			列表.append(entry)
+	_循环定位建筑(列表, "军事建筑")
+
+
+func _循环定位建筑(列表: Array, 名称: String) -> void:
+	if 列表.is_empty():
+		_定位游标.erase(名称)
+		hud.set_notice("未找到%s" % 名称)
+		return
+	列表.sort_custom(func(a, b): return int(a["id"]) < int(b["id"]))
+	var 游标 := int(_定位游标.get(名称, 0))
+	if 游标 >= 列表.size():
+		游标 = 0
+	var entry: Dictionary = 列表[游标]
+	_定位游标[名称] = 游标 + 1
+	_jump_to(_建筑中心(entry))
+	hud.set_notice("已定位%s（%d / %d）" % [名称, 游标 + 1, 列表.size()])
+
+
+func _建筑中心(entry: Dictionary) -> Vector2:
+	return Vector2(
+		float(entry["x"]) + float(entry["width"]) * 0.5,
+		float(entry["y"]) + float(entry["height"]) * 0.5)
+
+
+## 事件循环按受袭时间排序：方向 +1 下一个、-1 上一个，越界时环绕。
+func _定位受袭事件(方向: int) -> void:
+	var 记录: Array = minimap.受袭记录()
+	if 记录.is_empty():
+		_定位游标.erase("受袭事件")
+		hud.set_notice("暂无受袭事件")
+		return
+	var 游标 := int(_定位游标.get("受袭事件", -1))
+	if 方向 > 0:
+		游标 = (游标 + 1) % 记录.size()
+	else:
+		游标 = (游标 - 1) if 游标 > 0 else 记录.size() - 1
+	_定位游标["受袭事件"] = 游标
+	var 事件: Dictionary = 记录[游标]
+	_jump_to(Vector2(float(事件["x"]), float(事件["y"])))
+	hud.set_notice("受袭事件（%d / %d）" % [游标 + 1, 记录.size()])
 
 
 func _toggle_town_bell(enabled: bool) -> void:

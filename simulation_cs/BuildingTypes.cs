@@ -38,6 +38,17 @@ public static class BuildingTypes
 
     public static bool IsKnown(long type) => type >= TownCenter && type <= MaxKnown;
 
+    /// <summary>军事建筑：小地图「军事建筑」定位按此分类循环。</summary>
+    public static bool IsMilitary(long type) =>
+        type == Barracks || type == Tower || type == ArcheryRange ||
+        type == Stable || type == Castle || type == SiegeWorkshop;
+
+    /// <summary>经济建筑：小地图「经济」视图高亮资源与经济建筑。</summary>
+    public static bool IsEconomic(long type) =>
+        type == TownCenter || type == House || type == Market || type == Farm ||
+        type == Dock || type == LumberCamp || type == Mill || type == MiningCamp ||
+        type == Blacksmith || type == Monastery || type == University;
+
     /// <summary>建筑中文名，供科技树等只读界面展示分组；未知类型返回空串。</summary>
     public static string DisplayName(long type) => type switch
     {
