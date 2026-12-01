@@ -6,6 +6,12 @@ signal train_requested(unit_type: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
 signal stop_requested
+signal attack_move_requested
+signal patrol_requested
+signal guard_requested
+signal repair_requested
+signal delete_requested
+signal return_to_work_requested
 signal placement_cancelled
 signal idle_villager_requested
 signal town_bell_toggled(enabled: bool)
@@ -21,6 +27,8 @@ const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
 const TOOLTIP_MARGIN := 8.0
+const KIND_UNIT := 0
+const KIND_VILLAGER := 1
 const KIND_BUILDING := 8
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
@@ -97,6 +105,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_research_buttons(player)
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
+	_update_action_buttons(selection, my_team)
 	show_selection(selection)
 
 
@@ -185,6 +194,26 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 	button.visible = true
 	button.text = "卸载 %d/%d" % [entry["transport_count"], entry["transport_capacity"]]
 	button.disabled = not _bridge.CanTransportUnload(_selected_transport_id)
+
+
+func _update_action_buttons(selection: Array, my_team: int) -> void:
+	var has_combat := false
+	var has_villager := false
+	var has_unit := false
+	for entry: Dictionary in selection:
+		if int(entry["team"]) != my_team or int(entry["kind"]) == KIND_BUILDING:
+			continue
+		has_unit = true
+		if int(entry["kind"]) == KIND_VILLAGER:
+			has_villager = true
+		elif int(entry["kind"]) == KIND_UNIT:
+			has_combat = true
+	%AttackMoveButton.visible = has_combat
+	%PatrolButton.visible = has_combat
+	%GuardButton.visible = has_combat
+	%RepairButton.visible = has_villager
+	%DeleteButton.visible = has_unit
+	%ReturnWorkButton.visible = has_unit
 
 
 func _update_research_buttons(player: Dictionary) -> void:
@@ -333,6 +362,11 @@ func _cost_text(cost: Dictionary) -> String:
 
 func set_placement_hint(building_name: String) -> void:
 	%PlacementHint.text = "放置 %s：左键确认，右键或 Esc 取消" % building_name
+	%PlacementHint.show()
+
+
+func set_command_hint(text: String) -> void:
+	%PlacementHint.text = text
 	%PlacementHint.show()
 
 
@@ -495,6 +529,30 @@ func _on_age_button_pressed(target_age: int) -> void:
 
 func _on_stop_pressed() -> void:
 	stop_requested.emit()
+
+
+func _on_attack_move_pressed() -> void:
+	attack_move_requested.emit()
+
+
+func _on_patrol_pressed() -> void:
+	patrol_requested.emit()
+
+
+func _on_guard_pressed() -> void:
+	guard_requested.emit()
+
+
+func _on_repair_pressed() -> void:
+	repair_requested.emit()
+
+
+func _on_delete_pressed() -> void:
+	delete_requested.emit()
+
+
+func _on_return_work_pressed() -> void:
+	return_to_work_requested.emit()
 
 
 func _on_unload_pressed() -> void:

@@ -98,6 +98,22 @@ public sealed partial class GameSim
 
     public void Stop(long id) => OrderSystem.IssueStop(World, id);
 
+    /// <summary>删除己方单位：运输船先沉没乘员，再归还人口并销毁实体；建筑不走删除。</summary>
+    public bool DeleteUnit(long id)
+    {
+        if (!World.IsAlive(id) || World.HasComponent(id, SimComponents.Building))
+        {
+            return false;
+        }
+        if (World.HasComponent(id, SimComponents.Transport))
+        {
+            TransportSystem.SinkPassengers(World, id);
+        }
+        PopulationSystem.Release(World, id);
+        World.Despawn(id);
+        return true;
+    }
+
     public void IssueAttackMove(long id, long cellX, long cellY) =>
         OrderSystem.IssueAttackMove(World, id, cellX, cellY, 0, false);
 
@@ -209,7 +225,8 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindTransportLoad
         || kind == LockstepCommand.KindTransportUnload
         || kind == LockstepCommand.KindTrain
-        || kind == LockstepCommand.KindCancelTrain;
+        || kind == LockstepCommand.KindCancelTrain
+        || kind == LockstepCommand.KindDelete;
 
     public bool ApplyCommand(LockstepCommand command)
     {
@@ -335,6 +352,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindCancelTrain:
                 CancelTraining(command.Entity, command.CellX);
+                break;
+            case LockstepCommand.KindDelete:
+                DeleteUnit(command.Entity);
                 break;
         }
         return true;

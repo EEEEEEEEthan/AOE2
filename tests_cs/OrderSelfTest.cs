@@ -18,6 +18,7 @@ public static class OrderSelfTest
         CheckFollow(failures);
         CheckHold(failures);
         CheckRally(failures);
+        CheckDelete(failures);
         CheckQueue(failures);
         CheckTargetDeath(failures);
         CheckDeterminism(failures);
@@ -136,6 +137,18 @@ public static class OrderSelfTest
             sim.SimulateTick();
         }
         Expect(failures, CellX(sim, unit) == 16 && CellY(sim, unit) == 16, "rallied unit reaches rally point");
+    }
+
+    private static void CheckDelete(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 310);
+        sim.AddPopulationCap(0, 10);
+        long villager = sim.SpawnVillager(4, 4, 0, 0.2, 10, 0.5, 1);
+        long populationBefore = sim.PopulationUsed(0);
+        var command = new LockstepCommand(0, LockstepCommand.KindDelete, villager);
+        Expect(failures, sim.ApplyCommand(command), "delete command accepted");
+        Expect(failures, !sim.World.IsAlive(villager), "delete command removes the unit");
+        Expect(failures, sim.PopulationUsed(0) < populationBefore, "delete command releases population");
     }
 
     private static void CheckQueue(List<string> failures)

@@ -1,5 +1,6 @@
 extends TestBase
 
+const KIND_UNIT := 0
 const KIND_VILLAGER := 1
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
@@ -9,6 +10,9 @@ func run() -> void:
 	_idle_villagers_are_idle_own_villagers()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
+	_action_buttons_follow_selection()
+	_combat_commands_reach_simulation()
+	_delete_removes_unit_and_releases_population()
 
 
 func _start_bridge() -> GameBridge:
@@ -59,3 +63,87 @@ func _flank_formation_reports_itself() -> void:
 	flank.pressed.emit()
 	check_true(label.text.contains("侧翼"), "flank formation reports its name")
 	scene.queue_free()
+
+
+func _action_buttons_follow_selection() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	hud.refresh(player, [{"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}], 0)
+	check_true((scene.get_node("%AttackMoveButton") as Button).visible, "combat selection shows attack move")
+	check_true((scene.get_node("%PatrolButton") as Button).visible, "combat selection shows patrol")
+	check_true((scene.get_node("%GuardButton") as Button).visible, "combat selection shows guard")
+	check_true(not (scene.get_node("%RepairButton") as Button).visible, "combat selection hides repair")
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "combat selection shows delete")
+	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
+	check_true((scene.get_node("%RepairButton") as Button).visible, "villager selection shows repair")
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "villager selection shows delete")
+	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
+	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
+	scene.queue_free()
+
+
+func _combat_commands_reach_simulation() -> void:
+	var bridge := _start_bridge()
+	var attacker := _find_entity(bridge, KIND_UNIT, 0)
+	check_true(not attacker.is_empty(), "demo has a combat unit for command tests")
+	if attacker.is_empty():
+		bridge.queue_free()
+		return
+	var attacker_id := int(attacker["id"])
+	var cell_x := int(attacker["x"])
+	var cell_y := int(attacker["y"])
+	var before: int = bridge.AcceptedCommands
+	bridge.AttackMoveUnits(PackedInt64Array([attacker_id]), cell_x + 1, cell_y)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "attack move reaches the simulation")
+	before = bridge.AcceptedCommands
+	bridge.PatrolUnits(PackedInt64Array([attacker_id]), cell_x, cell_y, cell_x + 2, cell_y)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "patrol reaches the simulation")
+	before = bridge.AcceptedCommands
+	bridge.GuardUnits(PackedInt64Array([attacker_id]), attacker_id)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "guard reaches the simulation")
+	bridge.queue_free()
+
+
+func _delete_removes_unit_and_releases_population() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	bridge.FastForward(3)
+	var villager := _find_entity(bridge, KIND_VILLAGER, 0)
+	check_true(not villager.is_empty(), "demo has a villager for delete tests")
+	if villager.is_empty():
+		bridge.queue_free()
+		return
+	var villager_id := int(villager["id"])
+	var population_before := _population_used(bridge, 0)
+	bridge.DeleteUnits(PackedInt64Array([villager_id]))
+	bridge.FastForward(3)
+	var still_alive := false
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["id"]) == villager_id:
+			still_alive = true
+	check_true(not still_alive, "delete removes the selected unit")
+	check_true(_population_used(bridge, 0) < population_before, "delete releases population")
+	bridge.queue_free()
+
+
+func _find_entity(bridge: GameBridge, kind: int, team: int) -> Dictionary:
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["kind"]) == kind and int(entry["team"]) == team:
+			return entry
+	return {}
+
+
+func _population_used(bridge: GameBridge, team: int) -> int:
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player["team"]) == team:
+			return int(player["population_used"])
+	return -1

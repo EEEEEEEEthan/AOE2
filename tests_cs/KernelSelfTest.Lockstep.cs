@@ -84,6 +84,7 @@ public static partial class KernelSelfTest
             && LockstepCommand.KindGuard == 12 && LockstepCommand.KindFollow == 13
             && LockstepCommand.KindHold == 14 && LockstepCommand.KindSetRally == 15,
             "order command kinds stable after stance");
+        Expect(failures, LockstepCommand.KindDelete == 36, "delete command kind keeps its wire number");
 
         var patrol = new LockstepCommand(
             0, LockstepCommand.KindPatrol, 6, 2, 3, -1, -1,

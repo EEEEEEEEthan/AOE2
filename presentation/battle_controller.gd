@@ -15,6 +15,11 @@ const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MO
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
 const DOUBLE_CLICK_MS := 350
+const ACTION_NONE := 0
+const ACTION_ATTACK_MOVE := 1
+const ACTION_PATROL := 2
+const ACTION_GUARD := 3
+const ACTION_REPAIR := 4
 
 var bridge: GameBridge
 var world_view: WorldView
@@ -39,6 +44,7 @@ var _group_last_press: Dictionary = {}
 var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
 var _idle_cursor := 0
+var _pending_action := ACTION_NONE
 
 
 func setup(value: GameBridge) -> void:
@@ -56,6 +62,12 @@ func setup(value: GameBridge) -> void:
 	hud.research_requested.connect(_research_tech)
 	hud.age_up_requested.connect(_age_up)
 	hud.stop_requested.connect(_stop_units)
+	hud.attack_move_requested.connect(_begin_attack_move)
+	hud.patrol_requested.connect(_begin_patrol)
+	hud.guard_requested.connect(_begin_guard)
+	hud.repair_requested.connect(_begin_repair)
+	hud.delete_requested.connect(_delete_units)
+	hud.return_to_work_requested.connect(_return_to_work)
 	hud.placement_cancelled.connect(_cancel_placement)
 	hud.market_buy_requested.connect(_market_buy)
 	hud.market_sell_requested.connect(_market_sell)
@@ -201,6 +213,10 @@ func _process(_delta: float) -> void:
 			_placing_type, _hover_cell.x, _hover_cell.y,
 			bridge.CanPlaceBuilding(_placing_type, _hover_cell.x, _hover_cell.y))
 		return
+	if _pending_action != ACTION_NONE:
+		hud.hide_unit_tooltip()
+		Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+		return
 	if get_viewport().gui_get_hovered_control() != null:
 		hud.hide_unit_tooltip()
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -240,6 +256,10 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			_finish_drag(event.position)
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
+		if _pending_action != ACTION_NONE:
+			_confirm_pending_action(event.position)
+			get_viewport().set_input_as_handled()
+			return
 		if _placing_type >= 0:
 			_confirm_placement()
 			get_viewport().set_input_as_handled()
@@ -247,6 +267,10 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 		_dragging = true
 		_drag_origin = event.position
 	elif event.button_index == MOUSE_BUTTON_RIGHT:
+		if _pending_action != ACTION_NONE:
+			_cancel_pending_action()
+			get_viewport().set_input_as_handled()
+			return
 		if _placing_type >= 0:
 			_cancel_placement()
 			get_viewport().set_input_as_handled()
@@ -259,7 +283,9 @@ func _on_key(event: InputEventKey) -> void:
 		return
 	var key := event.keycode
 	if key == KEY_ESCAPE:
-		if _placing_type >= 0:
+		if _pending_action != ACTION_NONE:
+			_cancel_pending_action()
+		elif _placing_type >= 0:
 			_cancel_placement()
 		else:
 			hud.open_pause_menu()
@@ -540,6 +566,108 @@ func _stop_units() -> void:
 		return
 	bridge.StopUnits(PackedInt64Array(ids))
 	hud.set_notice("已下达停止指令")
+
+
+func _begin_attack_move() -> void:
+	_begin_pending_action(ACTION_ATTACK_MOVE, "攻击移动：左键选择目标点，右键或 Esc 取消")
+
+
+func _begin_patrol() -> void:
+	_begin_pending_action(ACTION_PATROL, "巡逻：左键选择目标点，右键或 Esc 取消")
+
+
+func _begin_guard() -> void:
+	_begin_pending_action(ACTION_GUARD, "守卫：左键选择守卫目标，右键或 Esc 取消")
+
+
+func _begin_repair() -> void:
+	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
+
+
+func _begin_pending_action(action: int, hint: String) -> void:
+	if _selected_unit_ids().is_empty():
+		return
+	_pending_action = action
+	hud.set_command_hint(hint)
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+
+
+func _confirm_pending_action(position: Vector2) -> void:
+	var ids := _selected_unit_ids()
+	if ids.is_empty():
+		_cancel_pending_action()
+		return
+	var cell := _cell_at(position)
+	var target := _pick(position, false)
+	match _pending_action:
+		ACTION_ATTACK_MOVE:
+			if cell.x < 0:
+				return
+			bridge.AttackMoveUnits(PackedInt64Array(ids), cell.x, cell.y)
+			_flash(cell, Color(1.0, 0.35, 0.3))
+			hud.set_notice("已下达攻击移动指令")
+		ACTION_PATROL:
+			if cell.x < 0:
+				return
+			var center := _selection_center()
+			bridge.PatrolUnits(
+				PackedInt64Array(ids), floori(center.x), floori(center.z), cell.x, cell.y)
+			_flash(cell, Color(0.45, 0.85, 1.0))
+			hud.set_notice("已下达巡逻指令")
+		ACTION_GUARD:
+			if target.is_empty():
+				hud.set_notice("请选择要守卫的目标")
+				return
+			bridge.GuardUnits(PackedInt64Array(ids), int(target["id"]))
+			hud.set_notice("已下达守卫指令")
+		ACTION_REPAIR:
+			if not _can_repair_target(target):
+				hud.set_notice("请选择受损的友方建筑")
+				return
+			var villagers: Array = []
+			for id in ids:
+				if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+					villagers.append(id)
+			if villagers.is_empty():
+				hud.set_notice("只有村民可以修理")
+				return
+			bridge.RepairUnits(PackedInt64Array(villagers), int(target["id"]))
+			hud.set_notice("已下达修理指令")
+	_cancel_pending_action()
+
+
+func _can_repair_target(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return false
+	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+		return false
+	if int(entry["building_state"]) != BUILDING_STATE_COMPLETE:
+		return false
+	return int(entry["hp"]) < int(entry["max_hp"])
+
+
+func _cancel_pending_action() -> void:
+	_pending_action = ACTION_NONE
+	hud.clear_placement_hint()
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _delete_units() -> void:
+	var ids := _selected_unit_ids()
+	if ids.is_empty():
+		return
+	bridge.DeleteUnits(PackedInt64Array(ids))
+	hud.set_notice("已下令删除所选单位")
+	_cancel_pending_action()
+
+
+func _return_to_work() -> void:
+	var ids := _selected_unit_ids()
+	if ids.is_empty():
+		return
+	bridge.StopUnits(PackedInt64Array(ids))
+	hud.set_notice("已解除当前任务，返回警戒状态")
+	_cancel_pending_action()
 
 
 func _market_buy(resource: int, amount: int) -> void:

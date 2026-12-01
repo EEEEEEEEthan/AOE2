@@ -1000,6 +1000,62 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    public void AttackMoveUnits(long[] ids, long cellX, long cellY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindAttackMove, ids[index], cellX, cellY);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void PatrolUnits(long[] ids, long firstX, long firstY, long secondX, long secondY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindPatrol, ids[index],
+                firstX, firstY, -1, -1, -1, secondX, secondY);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void GuardUnits(long[] ids, long target)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindGuard, ids[index], 0, 0, target);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void RepairUnits(long[] ids, long building)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindRepair, ids[index], 0, 0, building);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void DeleteUnits(long[] ids)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindDelete, ids[index]);
+        }
+        SubmitCommands(commands);
+    }
+
     /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>
     public void TownBell(bool dismiss)
     {
