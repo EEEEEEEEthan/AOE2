@@ -362,6 +362,7 @@ public sealed class DedicatedServer
         ViewerTeam = team,
         TicksPerTurn = _server?.Sim.Lockstep.TicksPerTurn ?? 6,
         TicksPerSecond = _ticksPerSecond,
+        PlayerTeams = _server?.Sim.Teams.Snapshot() ?? System.Array.Empty<long>(),
     };
 
     /// <summary>为连接分配一个空闲玩家位；满员时返回 false。</summary>
@@ -752,6 +753,9 @@ public sealed class RemoteClient
     /// <summary>服务器下发的模拟频率，用于把 RTT 换算成提前回合。</summary>
     public int TicksPerSecond { get; private set; } = 30;
 
+    /// <summary>服务器在握手帧里下发的玩家到队伍映射。</summary>
+    public long[] PlayerTeams { get; private set; } = System.Array.Empty<long>();
+
     /// <summary>已应用的下行快照帧数，用于验证快照降频后仍持续推进。</summary>
     public long SnapshotFrames { get; private set; }
 
@@ -915,6 +919,7 @@ public sealed class RemoteClient
             ViewerTeam = welcome.ViewerTeam;
             TicksPerTurn = welcome.TicksPerTurn;
             TicksPerSecond = welcome.TicksPerSecond;
+            PlayerTeams = welcome.PlayerTeams;
             return true;
         }
         if (frameType == NetFrameType.Echo)

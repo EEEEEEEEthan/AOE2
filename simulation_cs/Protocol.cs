@@ -22,7 +22,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 11;
+    public const int Version = 12;
 }
 
 /// <summary>
@@ -90,6 +90,9 @@ public sealed class WelcomeFrame
     public int TicksPerTurn = 6;
     public int TicksPerSecond = 30;
 
+    /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍颜色。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -98,6 +101,11 @@ public sealed class WelcomeFrame
             writer.Write(ViewerTeam);
             writer.Write(TicksPerTurn);
             writer.Write(TicksPerSecond);
+            writer.Write(PlayerTeams.Length);
+            foreach (long team in PlayerTeams)
+            {
+                writer.Write(team);
+            }
         }
         return stream.ToArray();
     }
@@ -106,12 +114,24 @@ public sealed class WelcomeFrame
     {
         using var stream = new MemoryStream(data);
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-        return new WelcomeFrame
+        var frame = new WelcomeFrame
         {
             ViewerTeam = reader.ReadInt64(),
             TicksPerTurn = reader.ReadInt32(),
             TicksPerSecond = reader.ReadInt32(),
         };
+        int count = reader.ReadInt32();
+        if (count < 0)
+        {
+            throw new InvalidDataException("握手帧队伍映射长度非法");
+        }
+        var teams = new long[count];
+        for (int index = 0; index < count; index++)
+        {
+            teams[index] = reader.ReadInt64();
+        }
+        frame.PlayerTeams = teams;
+        return frame;
     }
 }
 
@@ -379,6 +399,10 @@ public sealed class SnapshotFrame
     public bool HasVision;
     public byte[] VisionStates = System.Array.Empty<byte>();
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
+
+    /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍配色。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
+
     public EntitySnapshot[] Entities = System.Array.Empty<EntitySnapshot>();
 
     /// <summary>为 true 时 Entities 只含新增/变化实体，RemovedEntities 含本帧消失的实体 id。</summary>
@@ -673,6 +697,7 @@ public sealed class SnapshotFrame
                 transportCapacity));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
+        frame.PlayerTeams = world.Teams.Snapshot();
         if (vision != null)
         {
             frame.VisionWidth = vision.Width;
@@ -782,6 +807,7 @@ public sealed class SnapshotFrame
             Reason = full.Reason,
             EndTick = full.EndTick,
             Players = full.Players,
+            PlayerTeams = full.PlayerTeams,
             HasHistory = full.HasHistory,
             HistoryTicks = full.HistoryTicks,
             HistoryScores = full.HistoryScores,
@@ -926,6 +952,11 @@ public sealed class SnapshotFrame
                 writer.Write(player.ScoreMilitary);
                 writer.Write(player.ScoreEconomy);
                 writer.Write(player.ScoreTech);
+            }
+            writer.Write(PlayerTeams.Length);
+            foreach (long team in PlayerTeams)
+            {
+                writer.Write(team);
             }
             writer.Write(Entities.Length);
             for (int index = 0; index < Entities.Length; index++)
@@ -1199,6 +1230,17 @@ public sealed class SnapshotFrame
                 reader.ReadInt64());
         }
         frame.Players = players;
+        int teamCount = reader.ReadInt32();
+        if (teamCount < 0)
+        {
+            throw new InvalidDataException("快照队伍映射长度非法");
+        }
+        var playerTeams = new long[teamCount];
+        for (int index = 0; index < teamCount; index++)
+        {
+            playerTeams[index] = reader.ReadInt64();
+        }
+        frame.PlayerTeams = playerTeams;
         int count = reader.ReadInt32();
         var entities = new EntitySnapshot[count];
         for (int index = 0; index < count; index++)
@@ -1282,6 +1324,7 @@ public sealed class SnapshotFrame
             Reason = Reason,
             EndTick = EndTick,
             Players = Players,
+            PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             HasHistory = HasHistory || previous.HasHistory,
             HistoryTicks = HasHistory ? HistoryTicks : previous.HistoryTicks,
             HistoryScores = HasHistory ? HistoryScores : previous.HistoryScores,
@@ -1392,6 +1435,7 @@ public sealed class SnapshotDelta
             Reason = current.Reason,
             EndTick = current.EndTick,
             Players = current.Players,
+            PlayerTeams = current.PlayerTeams,
             HasHistory = historyChanged,
             HistoryTicks = historyChanged ? current.HistoryTicks : System.Array.Empty<long>(),
             HistoryScores = historyChanged ? current.HistoryScores : System.Array.Empty<long[]>(),

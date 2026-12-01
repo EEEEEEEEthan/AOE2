@@ -449,6 +449,36 @@ layout_mode = 2
 text = "加固墙"
 metadata/building_type = 14
 
+[node name="靶场" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "靶场"
+metadata/building_type = 15
+
+[node name="马厩" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "马厩"
+metadata/building_type = 16
+
+[node name="铁匠铺" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "铁匠铺"
+metadata/building_type = 17
+
+[node name="修道院" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "修道院"
+metadata/building_type = 18
+
+[node name="大学" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "大学"
+metadata/building_type = 19
+
+[node name="城堡" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "城堡"
+metadata/building_type = 20
+
 [node name="SiegeWorkshop" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
 text = "攻城武器工厂"
@@ -1100,6 +1130,12 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/PalisadeWall" to="Hud" method="_on_build_button_pressed" binds=[12]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/Gate" to="Hud" method="_on_build_button_pressed" binds=[13]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/FortifiedWall" to="Hud" method="_on_build_button_pressed" binds=[14]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/靶场" to="Hud" method="_on_build_button_pressed" binds=[15]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/马厩" to="Hud" method="_on_build_button_pressed" binds=[16]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/铁匠铺" to="Hud" method="_on_build_button_pressed" binds=[17]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/修道院" to="Hud" method="_on_build_button_pressed" binds=[18]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/大学" to="Hud" method="_on_build_button_pressed" binds=[19]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/城堡" to="Hud" method="_on_build_button_pressed" binds=[20]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/SiegeWorkshop" to="Hud" method="_on_build_button_pressed" binds=[21]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Villager" to="Hud" method="_on_train_button_pressed" binds=[-1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Swordsman" to="Hud" method="_on_train_button_pressed" binds=[0]]

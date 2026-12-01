@@ -60,6 +60,7 @@ const SHIFT_BATCH := 100
 const PROD_NONE := -1000000
 
 var _building_costs: Dictionary = {}
+var _building_ages: Dictionary = {}
 var _unit_costs: Dictionary = {}
 var _notice_serial := 0
 var _town_bell_enabled := false
@@ -89,8 +90,11 @@ func _ready() -> void:
 func setup(bridge: GameBridge) -> void:
 	_bridge = bridge
 	_building_costs.clear()
+	_building_ages.clear()
 	for option: Dictionary in bridge.BuildingOptions():
-		_building_costs[int(option["id"])] = option
+		var type := int(option["id"])
+		_building_costs[type] = option
+		_building_ages[type] = int(option.get("age", 0))
 	_unit_costs.clear()
 	for option: Dictionary in bridge.UnitOptions():
 		_unit_costs[int(option["id"])] = option
@@ -149,10 +153,13 @@ func _building_state_text(entry: Dictionary) -> String:
 
 
 func _update_build_buttons(player: Dictionary) -> void:
+	var age: int = int(player["age"])
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
-		button.disabled = not _can_afford(_building_costs.get(building_type, {}), player)
+		var age_ready := age >= int(_building_ages.get(building_type, 0))
+		button.disabled = not age_ready or not _can_afford(_building_costs.get(building_type, {}), player)
+		button.tooltip_text = _build_tooltip(building_type)
 
 
 func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
@@ -436,7 +443,19 @@ func _apply_build_tooltips() -> void:
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
-		button.tooltip_text = _cost_text(_building_costs.get(building_type, {}))
+		button.tooltip_text = _build_tooltip(building_type)
+
+
+## 建造按钮提示：造价 + 该建筑所需时代（黑暗时代不标注）。
+func _build_tooltip(building_type: int) -> String:
+	var parts: PackedStringArray = []
+	var cost_text := _cost_text(_building_costs.get(building_type, {}))
+	if not cost_text.is_empty():
+		parts.append(cost_text)
+	var required := int(_building_ages.get(building_type, 0))
+	if required > 0 and required < AGE_NAMES.size():
+		parts.append("需要%s" % AGE_NAMES[required])
+	return "　".join(parts)
 
 
 func _apply_unit_tooltips() -> void:

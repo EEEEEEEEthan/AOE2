@@ -204,8 +204,9 @@ public static class OrderSystem
         {
             return;
         }
-        if (world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-            == world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId))
+        if (world.Teams.SameTeam(
+            world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId),
+            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)))
         {
             return;
         }
@@ -529,8 +530,9 @@ public static class OrderSystem
         }
         long target = world.GetValue(id, SimComponents.AttackTarget, SimComponents.TargetEntity);
         return target >= 0 && IsValidEntity(world, target)
-            && world.GetValue(target, SimComponents.Team, SimComponents.TeamId)
-                != world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+            && !world.Teams.SameTeam(
+                world.GetValue(id, SimComponents.Team, SimComponents.TeamId),
+                world.GetValue(target, SimComponents.Team, SimComponents.TeamId));
     }
 
     private static bool IsValidEntity(SimWorld world, long id) =>
@@ -583,7 +585,9 @@ public static class OrderSystem
             {
                 continue;
             }
-            if (world.GetValue(candidate, SimComponents.Team, SimComponents.TeamId) == team)
+            if (world.Teams.SameTeam(
+                team,
+                world.GetValue(candidate, SimComponents.Team, SimComponents.TeamId)))
             {
                 continue;
             }

@@ -19,6 +19,8 @@ public static class MatchSystem
         var resources = new long[playerCount];
         var wondersComplete = new bool[playerCount];
         var kingsAlive = new bool[playerCount];
+        var ages = new long[playerCount];
+        var research = new long[playerCount];
         long relicTotal = 0;
         var relicsHeld = new long[playerCount];
 
@@ -28,31 +30,37 @@ public static class MatchSystem
             {
                 continue;
             }
-            long team = TeamOf(world, id);
-            bool hasTeam = team >= 0 && team < playerCount;
+            long owner = TeamOf(world, id);
+            bool hasTeam = owner >= 0 && owner < playerCount;
             if (hasTeam)
             {
                 if (IsParticipant(world, id))
                 {
-                    participants[team] += 1;
+                    participants[owner] += 1;
                 }
                 if (world.HasComponent(id, SimComponents.King))
                 {
-                    kingsAlive[team] = true;
+                    kingsAlive[owner] = true;
                 }
                 if (world.HasComponent(id, SimComponents.Wonder)
                     && world.GetValue(id, SimComponents.Wonder, SimComponents.Complete) != 0)
                 {
-                    wondersComplete[team] = true;
+                    wondersComplete[owner] = true;
                 }
                 if (world.HasComponent(id, SimComponents.Resource))
                 {
                     foreach (string column in SimComponents.ResourceColumns)
                     {
-                        resources[team] += world.GetValue(id, SimComponents.Resource, column);
+                        resources[owner] += world.GetValue(id, SimComponents.Resource, column);
                     }
                 }
+                if (world.HasComponent(id, SimComponents.PlayerProgress))
+                {
+                    ages[owner] = world.GetValue(id, SimComponents.PlayerProgress, SimComponents.Age);
+                    research[owner] = world.GetValue(id, SimComponents.PlayerProgress, SimComponents.Research);
+                }
             }
+            // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
             if (world.HasComponent(id, SimComponents.Relic))
             {
                 relicTotal += 1;
@@ -64,51 +72,89 @@ public static class MatchSystem
             }
         }
 
-        for (long team = 0; team < playerCount; team++)
+        TeamAlliance teams = match.Teams;
+        // 先快照上一 tick 的计时与「曾有王」，同队统一以旧值取最大后再回写，
+        // 避免后处理的队友读到本 tick 已被 +1 的值导致重复累加。
+        var previousWonderHold = new long[playerCount];
+        var previousRelicHold = new long[playerCount];
+        var previousHadKing = new bool[playerCount];
+        for (long player = 0; player < playerCount; player++)
         {
-            PlayerState player = match.Player(team);
-            player.Participants = participants[team];
-            long progressEntity = PlayerProgress.FindEntity(world, team);
-            long age = progressEntity >= 0
-                ? world.GetValue(progressEntity, SimComponents.PlayerProgress, SimComponents.Age)
-                : 0;
-            long research = progressEntity >= 0
-                ? world.GetValue(progressEntity, SimComponents.PlayerProgress, SimComponents.Research)
-                : 0;
-            long society = participants[team] * 10;
-            long economy = match.Gathered[team] + resources[team];
-            long military = match.Kills[team] * 10;
-            long tech = age * 100 + PopCount(research) * 30;
-            match.SocietyScore[team] = society;
-            match.EconomyScore[team] = economy;
-            match.MilitaryScore[team] = military;
-            match.TechScore[team] = tech;
-            player.Score = society + economy + military + tech;
-            if (kingsAlive[team])
+            PlayerState previous = match.Player(player);
+            previousWonderHold[player] = previous.WonderHold;
+            previousRelicHold[player] = previous.RelicHold;
+            previousHadKing[player] = previous.HadKing;
+        }
+        for (long player = 0; player < playerCount; player++)
+        {
+            long group = teams.TeamOf(player);
+            // 把同队玩家的生存、王、奇观、资源与战果合并成一份队伍统计。
+            long groupParticipants = 0;
+            long groupResources = 0;
+            long groupRelics = 0;
+            long groupKills = 0;
+            long groupGathered = 0;
+            long groupTech = 0;
+            long groupWonderHold = 0;
+            long groupRelicHold = 0;
+            bool groupKingsAlive = false;
+            bool groupWonder = false;
+            bool groupHadKing = false;
+            for (long mate = 0; mate < playerCount; mate++)
             {
-                player.HadKing = true;
+                if (teams.TeamOf(mate) != group)
+                {
+                    continue;
+                }
+                groupParticipants += participants[mate];
+                groupResources += resources[mate];
+                groupRelics += relicsHeld[mate];
+                groupKills += match.Kills[mate];
+                groupGathered += match.Gathered[mate];
+                groupKingsAlive |= kingsAlive[mate];
+                groupWonder |= wondersComplete[mate];
+                groupHadKing |= previousHadKing[mate];
+                groupWonderHold = System.Math.Max(groupWonderHold, previousWonderHold[mate]);
+                groupRelicHold = System.Math.Max(groupRelicHold, previousRelicHold[mate]);
+                long mateTech = ages[mate] * 100 + PopCount(research[mate]) * 30;
+                groupTech = System.Math.Max(groupTech, mateTech);
             }
-            if (!player.Defeated)
+
+            PlayerState playerState = match.Player(player);
+            playerState.Participants = groupParticipants;
+            long society = groupParticipants * 10;
+            long economy = groupGathered + groupResources;
+            long military = groupKills * 10;
+            match.SocietyScore[player] = society;
+            match.EconomyScore[player] = economy;
+            match.MilitaryScore[player] = military;
+            match.TechScore[player] = groupTech;
+            playerState.Score = society + economy + military + groupTech;
+            if (groupKingsAlive)
             {
-                bool eliminated = participants[team] == 0;
+                playerState.HadKing = true;
+            }
+            if (!playerState.Defeated)
+            {
+                bool eliminated = groupParticipants == 0;
                 bool kingLost = match.Config.Rules.HasFlag(VictoryCondition.Regicide)
-                    && player.HadKing
-                    && !kingsAlive[team];
+                    && groupHadKing
+                    && !groupKingsAlive;
                 if (eliminated || kingLost)
                 {
-                    player.Defeated = true;
+                    playerState.Defeated = true;
                 }
             }
-            player.WonderHold = !player.Defeated
-                && wondersComplete[team]
+            playerState.WonderHold = !playerState.Defeated
+                && groupWonder
                 && match.Config.Rules.HasFlag(VictoryCondition.Wonder)
-                    ? player.WonderHold + 1
+                    ? groupWonderHold + 1
                     : 0;
-            bool holdsAllRelics = relicTotal > 0 && relicsHeld[team] == relicTotal;
-            player.RelicHold = !player.Defeated
+            bool holdsAllRelics = relicTotal > 0 && groupRelics == relicTotal;
+            playerState.RelicHold = !playerState.Defeated
                 && holdsAllRelics
                 && match.Config.Rules.HasFlag(VictoryCondition.Relic)
-                    ? player.RelicHold + 1
+                    ? groupRelicHold + 1
                     : 0;
         }
 
@@ -138,25 +184,32 @@ public static class MatchSystem
 
     private static void ResolveDirectVictory(MatchState match)
     {
-        for (long team = 0; team < match.PlayerCount; team++)
+        // 同队玩家共享奇观/圣物计时，按队伍去重后只判一次，避免重复触发。
+        var checkedGroups = new System.Collections.Generic.HashSet<long>();
+        for (long player = 0; player < match.PlayerCount; player++)
         {
-            PlayerState player = match.Player(team);
-            if (player.Defeated)
+            long group = match.Teams.TeamOf(player);
+            if (!checkedGroups.Add(group))
+            {
+                continue;
+            }
+            PlayerState playerState = match.Player(player);
+            if (playerState.Defeated)
             {
                 continue;
             }
             if (match.Config.Rules.HasFlag(VictoryCondition.Wonder)
                 && match.Config.WonderHoldTicks > 0
-                && player.WonderHold >= match.Config.WonderHoldTicks)
+                && playerState.WonderHold >= match.Config.WonderHoldTicks)
             {
-                match.End(team, VictoryReason.Wonder);
+                match.End(group, VictoryReason.Wonder);
                 return;
             }
             if (match.Config.Rules.HasFlag(VictoryCondition.Relic)
                 && match.Config.RelicHoldTicks > 0
-                && player.RelicHold >= match.Config.RelicHoldTicks)
+                && playerState.RelicHold >= match.Config.RelicHoldTicks)
             {
-                match.End(team, VictoryReason.Relic);
+                match.End(group, VictoryReason.Relic);
                 return;
             }
         }
@@ -170,23 +223,30 @@ public static class MatchSystem
         {
             return;
         }
+        // 同队分数相同，按队伍去重比较，避免同队互判平局。
         long bestTeam = -1;
         long bestScore = -1;
         bool tied = false;
-        for (long team = 0; team < match.PlayerCount; team++)
+        var seenGroups = new System.Collections.Generic.HashSet<long>();
+        for (long player = 0; player < match.PlayerCount; player++)
         {
-            PlayerState player = match.Player(team);
-            if (player.Defeated)
+            long group = match.Teams.TeamOf(player);
+            if (!seenGroups.Add(group))
             {
                 continue;
             }
-            if (player.Score > bestScore)
+            if (match.Player(player).Defeated)
             {
-                bestScore = player.Score;
-                bestTeam = team;
+                continue;
+            }
+            long score = match.Player(player).Score;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestTeam = group;
                 tied = false;
             }
-            else if (player.Score == bestScore)
+            else if (score == bestScore)
             {
                 tied = true;
             }
@@ -209,12 +269,18 @@ public static class MatchSystem
     {
         long lastTeam = -1;
         long aliveTeams = 0;
-        for (long team = 0; team < match.PlayerCount; team++)
+        var seenGroups = new System.Collections.Generic.HashSet<long>();
+        for (long player = 0; player < match.PlayerCount; player++)
         {
-            if (!match.Player(team).Defeated)
+            long group = match.Teams.TeamOf(player);
+            if (!seenGroups.Add(group))
+            {
+                continue;
+            }
+            if (!match.Player(player).Defeated)
             {
                 aliveTeams += 1;
-                lastTeam = team;
+                lastTeam = group;
             }
         }
         if (aliveTeams == 0)

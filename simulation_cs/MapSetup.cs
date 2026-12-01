@@ -17,20 +17,20 @@ public static class MapSetup
     public const double VillagerGatherRate = 0.5;
 
     public static GameSim BuildGeneratedMatch(
-        MapType type, long seed, int playerCount, long[]? civIds = null) =>
-        BuildGeneratedMatch(MapGenerator.Generate(type, seed, playerCount), seed, playerCount, civIds);
+        MapType type, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
+        BuildGeneratedMatch(MapGenerator.Generate(type, seed, playerCount), seed, playerCount, civIds, playerTeams);
 
     public static GameSim BuildGeneratedMatch(
-        MapData map, long seed, int playerCount, long[]? civIds = null) =>
-        BuildGeneratedMatch(map, seed, playerCount, 6, MatchConfig.Standard, civIds);
+        MapData map, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
+        BuildGeneratedMatch(map, seed, playerCount, 6, MatchConfig.Standard, civIds, playerTeams);
 
     public static GameSim BuildGeneratedMatch(
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
-        long[]? civIds = null)
+        long[]? civIds = null, long[]? playerTeams = null)
     {
         var sim = new GameSim(
             map.Nav, seed, playerCount, ticksPerTurn, config, map.Terrain,
-            GameSim.DefaultFieldCacheCapacity, civIds);
+            GameSim.DefaultFieldCacheCapacity, civIds, playerTeams);
         Apply(sim, map);
         return sim;
     }
