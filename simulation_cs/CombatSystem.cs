@@ -15,102 +15,40 @@ public static class CombatSystem
     [ThreadStatic]
     private static List<long>? _candidates;
 
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct CombatLayout
     {
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Velocity;
-        public readonly ComponentAccess Move;
-        public readonly ComponentAccess Team;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess AttackTarget;
-        public readonly ComponentAccess AttackGround;
-        public readonly ComponentAccess Engage;
-        public readonly ComponentAccess Garrisoned;
-        public readonly ComponentAccess Aboard;
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Footprint;
-        public readonly ComponentAccess Trebuchet;
-        public readonly int CombatCooldownLeft;
-        public readonly int CombatRangeMax;
-        public readonly int CombatRangeMin;
-        public readonly int CombatStanceColumn;
-        public readonly int CombatCooldown;
-        public readonly int CombatIsRanged;
-        public readonly int CombatAttackClass;
-        public readonly int CombatDamage;
-        public readonly int CombatUnitType;
-        public readonly int CombatArmorClass;
-        public readonly int CombatArmorMelee;
-        public readonly int CombatArmorPierce;
-        public readonly int CombatArmorSiege;
-        public readonly int FootprintWidth;
-        public readonly int FootprintHeight;
-        public readonly int PositionX;
-        public readonly int PositionY;
-        public readonly int VelocityX;
-        public readonly int VelocityY;
-        public readonly int MoveActive;
-        public readonly int MoveTargetX;
-        public readonly int MoveTargetY;
-        public readonly int TeamId;
-        public readonly int HealthHp;
-        public readonly int AttackTargetEntity;
-        public readonly int AttackGroundX;
-        public readonly int AttackGroundY;
-        public readonly int EngageAutoTarget;
-        public readonly int EngageOriginX;
-        public readonly int EngageOriginY;
-        public readonly int TrebuchetState;
+        public readonly 战斗列 战斗;
+        public readonly 位置列 位置;
+        public readonly 速度列 速度;
+        public readonly 移动列 移动;
+        public readonly 阵营列 阵营;
+        public readonly 生命列 生命;
+        public readonly 攻击目标列 攻击目标;
+        public readonly 攻地列 攻地;
+        public readonly 交战列 交战;
+        public readonly 驻守列 驻守;
+        public readonly 乘载列 乘载;
+        public readonly 建筑列 建筑;
+        public readonly 占地列 占地;
+        public readonly 投石机列 投石机;
 
         public CombatLayout(SimWorld world)
         {
-            Combat = world.Access(SimComponents.Combat);
-            Position = world.Access(SimComponents.Position);
-            Velocity = world.Access(SimComponents.Velocity);
-            Move = world.Access(SimComponents.Move);
-            Team = world.Access(SimComponents.Team);
-            Health = world.Access(SimComponents.Health);
-            AttackTarget = world.Access(SimComponents.AttackTarget);
-            AttackGround = world.Access(SimComponents.AttackGround);
-            Engage = world.Access(SimComponents.Engage);
-            Garrisoned = world.Access(SimComponents.Garrisoned);
-            Aboard = world.Access(SimComponents.Aboard);
-            Building = world.Access(SimComponents.Building);
-            Footprint = world.Access(SimComponents.Footprint);
-            Trebuchet = world.Access(SimComponents.Trebuchet);
-            CombatCooldownLeft = Combat.ColumnForWrite(SimComponents.CooldownLeft);
-            CombatRangeMax = Combat.Column(SimComponents.RangeMax);
-            CombatRangeMin = Combat.Column(SimComponents.RangeMin);
-            CombatStanceColumn = Combat.Column(SimComponents.Stance);
-            CombatCooldown = Combat.Column(SimComponents.Cooldown);
-            CombatIsRanged = Combat.Column(SimComponents.IsRanged);
-            CombatAttackClass = Combat.Column(SimComponents.AttackClass);
-            CombatDamage = Combat.Column(SimComponents.Damage);
-            CombatUnitType = Combat.Column(SimComponents.UnitType);
-            CombatArmorClass = Combat.Column(SimComponents.ArmorClass);
-            CombatArmorMelee = Combat.Column(SimComponents.ArmorMelee);
-            CombatArmorPierce = Combat.Column(SimComponents.ArmorPierce);
-            CombatArmorSiege = Combat.Column(SimComponents.ArmorSiege);
-            FootprintWidth = Footprint.Column(SimComponents.FootprintWidth);
-            FootprintHeight = Footprint.Column(SimComponents.FootprintHeight);
-            PositionX = Position.Column(SimComponents.X);
-            PositionY = Position.Column(SimComponents.Y);
-            VelocityX = Velocity.ColumnForWrite(SimComponents.X);
-            VelocityY = Velocity.ColumnForWrite(SimComponents.Y);
-            MoveActive = Move.ColumnForWrite(SimComponents.Active);
-            MoveTargetX = Move.ColumnForWrite(SimComponents.TargetX);
-            MoveTargetY = Move.ColumnForWrite(SimComponents.TargetY);
-            TeamId = Team.Column(SimComponents.TeamId);
-            HealthHp = Health.ColumnForWrite(SimComponents.Hp);
-            AttackTargetEntity = AttackTarget.Column(SimComponents.TargetEntity);
-            AttackGroundX = AttackGround.Column(SimComponents.X);
-            AttackGroundY = AttackGround.Column(SimComponents.Y);
-            EngageAutoTarget = Engage.ColumnForWrite(SimComponents.AutoTarget);
-            EngageOriginX = Engage.ColumnForWrite(SimComponents.OriginX);
-            EngageOriginY = Engage.ColumnForWrite(SimComponents.OriginY);
-            TrebuchetState = Trebuchet.Column(SimComponents.State);
+            战斗 = new 战斗列(world, 立即建列: true);
+            位置 = new 位置列(world, 立即建列: true);
+            速度 = new 速度列(world, 立即建列: true);
+            移动 = new 移动列(world, 立即建列: true);
+            阵营 = new 阵营列(world);
+            生命 = new 生命列(world, 立即建列: true);
+            攻击目标 = new 攻击目标列(world);
+            攻地 = new 攻地列(world);
+            交战 = new 交战列(world, 立即建列: true);
+            驻守 = new 驻守列(world);
+            乘载 = new 乘载列(world);
+            建筑 = new 建筑列(world);
+            占地 = new 占地列(world);
+            投石机 = new 投石机列(world);
         }
     }
 
@@ -122,31 +60,31 @@ public static class CombatSystem
         List<KillEvent> killEvents)
     {
         var layout = new CombatLayout(world);
-        if (layout.Combat.Store.Count == 0)
+        if (layout.战斗.组件.Store.Count == 0)
         {
             return;
         }
-        foreach (long id in layout.Combat.Store.ActiveIds())
+        foreach (long id in layout.战斗.组件.Store.ActiveIds())
         {
             if (!world.IsAlive(id))
             {
                 continue;
             }
             // 驻军中的单位已移出世界占位，不再参与索敌与射击。
-            if (layout.Garrisoned.Has(id))
+            if (layout.驻守.组件.Has(id))
             {
                 continue;
             }
             // 运输船上的乘员同样不参战，也不把船的结算卷入乘员。
-            if (layout.Aboard.Has(id))
+            if (layout.乘载.组件.Has(id))
             {
                 continue;
             }
             long explicitTarget = LockedTarget(world, layout, id);
-            long cooldownLeft = layout.Combat.Get(id, layout.CombatCooldownLeft);
+            long cooldownLeft = layout.战斗.组件.Get(id, layout.战斗.CooldownLeft);
             if (cooldownLeft > 0)
             {
-                layout.Combat.Set(id, layout.CombatCooldownLeft, cooldownLeft - 1);
+                layout.战斗.组件.Set(id, layout.战斗.CooldownLeft, cooldownLeft - 1);
                 continue;
             }
             if (explicitTarget >= 0)
@@ -157,7 +95,7 @@ public static class CombatSystem
                 }
                 continue;
             }
-            if (layout.AttackGround.Has(id))
+            if (layout.攻地.组件.Has(id))
             {
                 StepAttackGround(world, layout, id);
                 continue;
@@ -172,14 +110,14 @@ public static class CombatSystem
     /// </summary>
     private static long LockedTarget(SimWorld world, in CombatLayout layout, long attacker)
     {
-        if (!layout.AttackTarget.Has(attacker))
+        if (!layout.攻击目标.组件.Has(attacker))
         {
             return -1;
         }
-        long target = layout.AttackTarget.Get(attacker, layout.AttackTargetEntity);
+        long target = layout.攻击目标.组件.Get(attacker, layout.攻击目标.TargetEntity);
         if (!IsValidTarget(world, layout, attacker, target))
         {
-            layout.AttackTarget.Detach(attacker);
+            layout.攻击目标.组件.Detach(attacker);
             StopMoving(layout, attacker);
             return -1;
         }
@@ -200,20 +138,20 @@ public static class CombatSystem
     /// </summary>
     private static void StepAttackGround(SimWorld world, in CombatLayout layout, long attacker)
     {
-        long cellX = layout.AttackGround.Get(attacker, layout.AttackGroundX);
-        long cellY = layout.AttackGround.Get(attacker, layout.AttackGroundY);
-        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
-        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        long cellX = layout.攻地.组件.Get(attacker, layout.攻地.X);
+        long cellY = layout.攻地.组件.Get(attacker, layout.攻地.Y);
+        int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
+        int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
         long distance = Math.Max(Math.Abs(attackerX - cellX), Math.Abs(attackerY - cellY));
-        if (distance > layout.Combat.Get(attacker, layout.CombatRangeMax))
+        if (distance > layout.战斗.组件.Get(attacker, layout.战斗.RangeMax))
         {
             ChaseCell(layout, attacker, cellX, cellY);
             return;
         }
         StopMoving(layout, attacker);
-        if (layout.Trebuchet.Has(attacker))
+        if (layout.投石机.组件.Has(attacker))
         {
-            long trebuchetState = layout.Trebuchet.Get(attacker, layout.TrebuchetState);
+            long trebuchetState = layout.投石机.组件.Get(attacker, layout.投石机.State);
             if (trebuchetState != TrebuchetSystem.StateUnpacked)
             {
                 if (trebuchetState == TrebuchetSystem.StatePacked)
@@ -223,21 +161,21 @@ public static class CombatSystem
                 return;
             }
         }
-        long cooldown = layout.Combat.Get(attacker, layout.CombatCooldown);
-        layout.Combat.Set(attacker, layout.CombatCooldownLeft, Math.Max(1, cooldown));
+        long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
+        layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
         ProjectileSystem.LaunchGround(world, attacker, cellX, cellY);
-        layout.AttackGround.Detach(attacker);
+        layout.攻地.组件.Detach(attacker);
     }
 
     private static void ChaseCell(in CombatLayout layout, long attacker, long cellX, long cellY)
     {
-        if (!layout.Move.Has(attacker))
+        if (!layout.移动.组件.Has(attacker))
         {
             return;
         }
-        layout.Move.Set(attacker, layout.MoveTargetX, cellX);
-        layout.Move.Set(attacker, layout.MoveTargetY, cellY);
-        layout.Move.Set(attacker, layout.MoveActive, 1);
+        layout.移动.组件.Set(attacker, layout.移动.TargetX, cellX);
+        layout.移动.组件.Set(attacker, layout.移动.TargetY, cellY);
+        layout.移动.组件.Set(attacker, layout.移动.Active, 1);
     }
 
     /// <summary>
@@ -253,11 +191,11 @@ public static class CombatSystem
         HashSet<long> deathSet,
         List<KillEvent> killEvents)
     {
-        if (layout.Combat.Get(attacker, layout.CombatRangeMax) <= 0)
+        if (layout.战斗.组件.Get(attacker, layout.战斗.RangeMax) <= 0)
         {
             return;
         }
-        long stance = layout.Combat.Get(attacker, layout.CombatStanceColumn);
+        long stance = layout.战斗.组件.Get(attacker, layout.战斗.Stance);
         if (!CombatStance.AutoAcquires(stance))
         {
             ClearEngagement(layout, attacker);
@@ -304,28 +242,28 @@ public static class CombatSystem
 
     private static long EngagedTarget(in CombatLayout layout, long attacker)
     {
-        if (!layout.Engage.Has(attacker))
+        if (!layout.交战.组件.Has(attacker))
         {
             return -1;
         }
-        return layout.Engage.Get(attacker, layout.EngageAutoTarget);
+        return layout.交战.组件.Get(attacker, layout.交战.AutoTarget);
     }
 
     private static void BeginEngagement(in CombatLayout layout, long attacker, long target)
     {
-        layout.Engage.Attach(attacker);
-        layout.Engage.Set(attacker, layout.EngageAutoTarget, target);
-        layout.Engage.Set(attacker, layout.EngageOriginX, layout.Position.Get(attacker, layout.PositionX));
-        layout.Engage.Set(attacker, layout.EngageOriginY, layout.Position.Get(attacker, layout.PositionY));
+        layout.交战.组件.Attach(attacker);
+        layout.交战.组件.Set(attacker, layout.交战.AutoTarget, target);
+        layout.交战.组件.Set(attacker, layout.交战.OriginX, layout.位置.组件.Get(attacker, layout.位置.X));
+        layout.交战.组件.Set(attacker, layout.交战.OriginY, layout.位置.组件.Get(attacker, layout.位置.Y));
     }
 
     private static void ClearEngagement(in CombatLayout layout, long attacker)
     {
-        if (!layout.Engage.Has(attacker))
+        if (!layout.交战.组件.Has(attacker))
         {
             return;
         }
-        layout.Engage.Detach(attacker);
+        layout.交战.组件.Detach(attacker);
         StopMoving(layout, attacker);
     }
 
@@ -338,20 +276,20 @@ public static class CombatSystem
             return true;
         }
         long distance = CellDistanceBetween(
-            layout.Position.Get(attacker, layout.PositionX),
-            layout.Position.Get(attacker, layout.PositionY),
-            layout.Engage.Get(attacker, layout.EngageOriginX),
-            layout.Engage.Get(attacker, layout.EngageOriginY));
+            layout.位置.组件.Get(attacker, layout.位置.X),
+            layout.位置.组件.Get(attacker, layout.位置.Y),
+            layout.交战.组件.Get(attacker, layout.交战.OriginX),
+            layout.交战.组件.Get(attacker, layout.交战.OriginY));
         return distance <= leashTiles;
     }
 
     private static bool IsMoving(in CombatLayout layout, long id)
     {
-        if (!layout.Move.Has(id))
+        if (!layout.移动.组件.Has(id))
         {
             return false;
         }
-        return layout.Move.Get(id, layout.MoveActive) != 0;
+        return layout.移动.组件.Get(id, layout.移动.Active) != 0;
     }
 
     private static bool IsValidTarget(SimWorld world, in CombatLayout layout, long attacker, long target)
@@ -360,20 +298,20 @@ public static class CombatSystem
         {
             return false;
         }
-        if (!layout.Health.Has(target) || !layout.Position.Has(target))
+        if (!layout.生命.组件.Has(target) || !layout.位置.组件.Has(target))
         {
             return false;
         }
         // 同队（含自己）不可攻击；不同队或 Gaia 中立目标可攻击，保持原有狩猎行为。
         return !world.Teams.SameTeam(
-            layout.Team.Get(attacker, layout.TeamId),
-            layout.Team.Get(target, layout.TeamId));
+            layout.阵营.组件.Get(attacker, layout.阵营.TeamId),
+            layout.阵营.组件.Get(target, layout.阵营.TeamId));
     }
 
     private static bool InRange(in CombatLayout layout, long attacker, long target)
     {
-        long rangeMin = layout.Combat.Get(attacker, layout.CombatRangeMin);
-        long rangeMax = layout.Combat.Get(attacker, layout.CombatRangeMax);
+        long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
+        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
         long distance = FootprintDistance(layout, attacker, target);
         return distance >= rangeMin && distance <= rangeMax;
     }
@@ -390,14 +328,14 @@ public static class CombatSystem
         out int width,
         out int height)
     {
-        originX = (int)Fixed.ToInt(layout.Position.Get(target, layout.PositionX));
-        originY = (int)Fixed.ToInt(layout.Position.Get(target, layout.PositionY));
+        originX = (int)Fixed.ToInt(layout.位置.组件.Get(target, layout.位置.X));
+        originY = (int)Fixed.ToInt(layout.位置.组件.Get(target, layout.位置.Y));
         width = 1;
         height = 1;
-        if (layout.Footprint.Has(target))
+        if (layout.占地.组件.Has(target))
         {
-            width = Math.Max(1, (int)layout.Footprint.Get(target, layout.FootprintWidth));
-            height = Math.Max(1, (int)layout.Footprint.Get(target, layout.FootprintHeight));
+            width = Math.Max(1, (int)layout.占地.组件.Get(target, layout.占地.FootprintWidth));
+            height = Math.Max(1, (int)layout.占地.组件.Get(target, layout.占地.FootprintHeight));
         }
     }
 
@@ -408,8 +346,8 @@ public static class CombatSystem
     private static long FootprintDistance(in CombatLayout layout, long attacker, long target)
     {
         FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
-        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
-        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
+        int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
         int deltaX = Math.Max(0, Math.Max(originX - attackerX, attackerX - (originX + width - 1)));
         int deltaY = Math.Max(0, Math.Max(originY - attackerY, attackerY - (originY + height - 1)));
         return Math.Max(deltaX, deltaY);
@@ -422,31 +360,31 @@ public static class CombatSystem
 
     private static void Chase(in CombatLayout layout, long attacker, long target)
     {
-        if (!layout.Move.Has(attacker))
+        if (!layout.移动.组件.Has(attacker))
         {
             return;
         }
         // 追击目标取「从攻击者一侧看最近的目标占地格」，而不是建筑原点；该格对建筑仍不可站，
         // 但 MovementSystem 会把它改写成最近的可站立邻格，单位即从临近一侧贴边，避免绕到角落。
         FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
-        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
-        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
+        int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
         int goalX = Math.Clamp(attackerX, originX, originX + width - 1);
         int goalY = Math.Clamp(attackerY, originY, originY + height - 1);
-        layout.Move.Set(attacker, layout.MoveTargetX, goalX);
-        layout.Move.Set(attacker, layout.MoveTargetY, goalY);
-        layout.Move.Set(attacker, layout.MoveActive, 1);
+        layout.移动.组件.Set(attacker, layout.移动.TargetX, goalX);
+        layout.移动.组件.Set(attacker, layout.移动.TargetY, goalY);
+        layout.移动.组件.Set(attacker, layout.移动.Active, 1);
     }
 
     private static void StopMoving(in CombatLayout layout, long id)
     {
-        if (!layout.Move.Has(id))
+        if (!layout.移动.组件.Has(id))
         {
             return;
         }
-        layout.Move.Set(id, layout.MoveActive, 0);
-        layout.Velocity.Set(id, layout.VelocityX, 0);
-        layout.Velocity.Set(id, layout.VelocityY, 0);
+        layout.移动.组件.Set(id, layout.移动.Active, 0);
+        layout.速度.组件.Set(id, layout.速度.X, 0);
+        layout.速度.组件.Set(id, layout.速度.Y, 0);
     }
 
     /// <summary>
@@ -470,12 +408,12 @@ public static class CombatSystem
         long attacker,
         long stance)
     {
-        long team = layout.Team.Get(attacker, layout.TeamId);
-        long rangeMin = layout.Combat.Get(attacker, layout.CombatRangeMin);
-        long rangeMax = layout.Combat.Get(attacker, layout.CombatRangeMax);
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
+        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
         long acquireMax = rangeMax + CombatStance.AcquireTiles(stance);
-        long x = layout.Position.Get(attacker, layout.PositionX);
-        long y = layout.Position.Get(attacker, layout.PositionY);
+        long x = layout.位置.组件.Get(attacker, layout.位置.X);
+        long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long queryRadius = Fixed.Add(Fixed.FromInt(acquireMax * 2), Fixed.Half);
         TeamAlliance teams = world.Teams;
         List<long> candidates = _candidates ??= new List<long>();
@@ -493,18 +431,18 @@ public static class CombatSystem
             {
                 continue;
             }
-            if (!layout.Health.Has(candidate))
+            if (!layout.生命.组件.Has(candidate))
             {
                 continue;
             }
-            long candidateTeam = layout.Team.Get(candidate, layout.TeamId);
+            long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
             // Gaia 野生动物只吃玩家显式攻击指令，不参与自动索敌，避免单位乱追猎物。
             if (teams.SameTeam(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
             {
                 continue;
             }
-            long candidateX = layout.Position.Get(candidate, layout.PositionX);
-            long candidateY = layout.Position.Get(candidate, layout.PositionY);
+            long candidateX = layout.位置.组件.Get(candidate, layout.位置.X);
+            long candidateY = layout.位置.组件.Get(candidate, layout.位置.Y);
             long cellDistance = FootprintDistance(layout, attacker, candidate);
             if (cellDistance < rangeMin || cellDistance > acquireMax)
             {
@@ -535,9 +473,9 @@ public static class CombatSystem
         List<KillEvent> killEvents)
     {
         // 投石机在射程内先架设，架设完成后才开火；收起/收起中一律不攻击。
-        if (layout.Trebuchet.Has(attacker))
+        if (layout.投石机.组件.Has(attacker))
         {
-            long trebuchetState = layout.Trebuchet.Get(attacker, layout.TrebuchetState);
+            long trebuchetState = layout.投石机.组件.Get(attacker, layout.投石机.State);
             if (trebuchetState != TrebuchetSystem.StateUnpacked)
             {
                 if (trebuchetState == TrebuchetSystem.StatePacked)
@@ -548,11 +486,11 @@ public static class CombatSystem
             }
         }
         long damage = ResolveDamage(layout, attacker, target);
-        long cooldown = layout.Combat.Get(attacker, layout.CombatCooldown);
-        layout.Combat.Set(attacker, layout.CombatCooldownLeft, Math.Max(1, cooldown));
-        if (layout.Combat.Get(attacker, layout.CombatIsRanged) == 0)
+        long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
+        layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
+        if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
         {
-            long killerTeam = layout.Team.Get(attacker, layout.TeamId);
+            long killerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
             ApplyDamage(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
         }
         else
@@ -567,30 +505,30 @@ public static class CombatSystem
     /// </summary>
     private static long ResolveDamage(in CombatLayout layout, long attacker, long target)
     {
-        long attackClass = layout.Combat.Get(attacker, layout.CombatAttackClass);
-        long baseDamage = layout.Combat.Get(attacker, layout.CombatDamage);
+        long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
+        long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
         long damage = Math.Max(baseDamage - ArmorValue(layout, target, attackClass), 1);
-        long attackerType = layout.Combat.Get(attacker, layout.CombatUnitType);
+        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
         return Math.Max(damage, 1);
     }
 
     private static long ArmorValue(in CombatLayout layout, long target, long attackClass)
     {
-        int column = attackClass switch
+        ColumnSlot column = attackClass switch
         {
-            UnitAttackClass.Pierce => layout.CombatArmorPierce,
-            UnitAttackClass.Siege => layout.CombatArmorSiege,
-            _ => layout.CombatArmorMelee,
+            UnitAttackClass.Pierce => layout.战斗.ArmorPierce,
+            UnitAttackClass.Siege => layout.战斗.ArmorSiege,
+            _ => layout.战斗.ArmorMelee,
         };
-        return layout.Combat.Get(target, column);
+        return layout.战斗.组件.Get(target, column);
     }
 
     /// <summary>建筑没有 Combat 组件，按建筑护甲类型结算，才能吃到攻城单位的克制加成。</summary>
     private static long TargetArmorClass(in CombatLayout layout, long target) =>
-        layout.Building.Has(target)
+        layout.建筑.组件.Has(target)
             ? UnitArmorClass.Building
-            : layout.Combat.Get(target, layout.CombatArmorClass);
+            : layout.战斗.组件.Get(target, layout.战斗.ArmorClass);
 
     private static void ApplyDamage(
         in CombatLayout layout,
@@ -601,14 +539,14 @@ public static class CombatSystem
         List<KillEvent> killEvents,
         long killerTeam)
     {
-        long hp = layout.Health.Get(target, layout.HealthHp) - damage;
-        layout.Health.Set(target, layout.HealthHp, hp);
+        long hp = layout.生命.组件.Get(target, layout.生命.Hp) - damage;
+        layout.生命.组件.Set(target, layout.生命.Hp, hp);
         if (hp <= 0 && deathSet.Add(target))
         {
             deaths.Add(target);
-            if (killerTeam >= 0 && layout.Team.Has(target))
+            if (killerTeam >= 0 && layout.阵营.组件.Has(target))
             {
-                killEvents.Add(new KillEvent(target, killerTeam, layout.Team.Get(target, layout.TeamId)));
+                killEvents.Add(new KillEvent(target, killerTeam, layout.阵营.组件.Get(target, layout.阵营.TeamId)));
             }
         }
     }

@@ -9,102 +9,38 @@ namespace AoeSim;
 /// </summary>
 public static class OrderSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct OrderLayout
     {
-        public readonly ComponentAccess AttackGround;
-        public readonly ComponentAccess AttackTarget;
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Engage;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess Move;
-        public readonly ComponentAccess Order;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Rally;
-        public readonly ComponentAccess Repair;
-        public readonly ComponentAccess Team;
-        public readonly ComponentAccess Trade;
-        public readonly ComponentAccess Velocity;
-        public readonly ColumnSlot AttackGround_X;
-        public readonly ColumnSlot AttackGround_Y;
-        public readonly ColumnSlot AttackTarget_TargetEntity;
-        public readonly ColumnSlot Combat_Stance;
-        public readonly ColumnSlot Combat_UnitType;
-        public readonly ColumnSlot Move_Active;
-        public readonly ColumnSlot Move_TargetX;
-        public readonly ColumnSlot Move_TargetY;
-        public readonly ColumnSlot Order_Aux;
-        public readonly ColumnSlot Order_AuxX;
-        public readonly ColumnSlot Order_AuxY;
-        public readonly ColumnSlot Order_OrderState;
-        public readonly ColumnSlot Order_OrderType;
-        public readonly ColumnSlot Order_QueueCount;
-        public readonly ColumnSlot Order_TargetEntity;
-        public readonly ColumnSlot Order_TargetX;
-        public readonly ColumnSlot Order_TargetY;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot Rally_RallyTarget;
-        public readonly ColumnSlot Rally_RallyX;
-        public readonly ColumnSlot Rally_RallyY;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot Velocity_X;
-        public readonly ColumnSlot Velocity_Y;
-        public readonly ColumnSlot[] Order_QueueAuxColumns;
-        public readonly ColumnSlot[] Order_QueueAuxXColumns;
-        public readonly ColumnSlot[] Order_QueueAuxYColumns;
-        public readonly ColumnSlot[] Order_QueueTargetColumns;
-        public readonly ColumnSlot[] Order_QueueTypeColumns;
-        public readonly ColumnSlot[] Order_QueueXColumns;
-        public readonly ColumnSlot[] Order_QueueYColumns;
+        public readonly 攻地列 攻地;
+        public readonly 攻击目标列 攻击目标;
+        public readonly 战斗列 战斗;
+        public readonly 交战列 交战;
+        public readonly 生命列 生命;
+        public readonly 移动列 移动;
+        public readonly 指令列 指令;
+        public readonly 位置列 位置;
+        public readonly 集结点列 集结点;
+        public readonly 修理列 修理;
+        public readonly 阵营列 阵营;
+        public readonly 贸易列 贸易;
+        public readonly 速度列 速度;
 
         public OrderLayout(SimWorld world)
         {
-            AttackGround = world.Access(SimComponents.AttackGround);
-            AttackTarget = world.Access(SimComponents.AttackTarget);
-            Combat = world.Access(SimComponents.Combat);
-            Engage = world.Access(SimComponents.Engage);
-            Health = world.Access(SimComponents.Health);
-            Move = world.Access(SimComponents.Move);
-            Order = world.Access(SimComponents.Order);
-            Position = world.Access(SimComponents.Position);
-            Rally = world.Access(SimComponents.Rally);
-            Repair = world.Access(SimComponents.Repair);
-            Team = world.Access(SimComponents.Team);
-            Trade = world.Access(SimComponents.Trade);
-            Velocity = world.Access(SimComponents.Velocity);
-            AttackGround_X = AttackGround.Slot(SimComponents.X);
-            AttackGround_Y = AttackGround.Slot(SimComponents.Y);
-            AttackTarget_TargetEntity = AttackTarget.Slot(SimComponents.TargetEntity);
-            Combat_Stance = Combat.Slot(SimComponents.Stance);
-            Combat_UnitType = Combat.Slot(SimComponents.UnitType);
-            Move_Active = Move.Slot(SimComponents.Active);
-            Move_TargetX = Move.Slot(SimComponents.TargetX);
-            Move_TargetY = Move.Slot(SimComponents.TargetY);
-            Order_Aux = Order.Slot(SimComponents.Aux);
-            Order_AuxX = Order.Slot(SimComponents.AuxX);
-            Order_AuxY = Order.Slot(SimComponents.AuxY);
-            Order_OrderState = Order.Slot(SimComponents.OrderState);
-            Order_OrderType = Order.Slot(SimComponents.OrderType);
-            Order_QueueCount = Order.Slot(SimComponents.QueueCount);
-            Order_TargetEntity = Order.Slot(SimComponents.TargetEntity);
-            Order_TargetX = Order.Slot(SimComponents.TargetX);
-            Order_TargetY = Order.Slot(SimComponents.TargetY);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            Rally_RallyTarget = Rally.Slot(SimComponents.RallyTarget);
-            Rally_RallyX = Rally.Slot(SimComponents.RallyX);
-            Rally_RallyY = Rally.Slot(SimComponents.RallyY);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            Velocity_X = Velocity.Slot(SimComponents.X);
-            Velocity_Y = Velocity.Slot(SimComponents.Y);
-            Order_QueueAuxColumns = new[] { Order.Slot("q0_aux"), Order.Slot("q1_aux"), Order.Slot("q2_aux") };
-            Order_QueueAuxXColumns = new[] { Order.Slot("q0_aux_x"), Order.Slot("q1_aux_x"), Order.Slot("q2_aux_x") };
-            Order_QueueAuxYColumns = new[] { Order.Slot("q0_aux_y"), Order.Slot("q1_aux_y"), Order.Slot("q2_aux_y") };
-            Order_QueueTargetColumns = new[] { Order.Slot("q0_target"), Order.Slot("q1_target"), Order.Slot("q2_target") };
-            Order_QueueTypeColumns = new[] { Order.Slot("q0_type"), Order.Slot("q1_type"), Order.Slot("q2_type") };
-            Order_QueueXColumns = new[] { Order.Slot("q0_x"), Order.Slot("q1_x"), Order.Slot("q2_x") };
-            Order_QueueYColumns = new[] { Order.Slot("q0_y"), Order.Slot("q1_y"), Order.Slot("q2_y") };
+            攻地 = new 攻地列(world);
+            攻击目标 = new 攻击目标列(world);
+            战斗 = new 战斗列(world);
+            交战 = new 交战列(world);
+            生命 = new 生命列(world);
+            移动 = new 移动列(world);
+            指令 = new 指令列(world);
+            位置 = new 位置列(world);
+            集结点 = new 集结点列(world);
+            修理 = new 修理列(world);
+            阵营 = new 阵营列(world);
+            贸易 = new 贸易列(world);
+            速度 = new 速度列(world);
         }
     }
 
@@ -130,7 +66,7 @@ public static class OrderSystem
     public static void Step(SimWorld world, SpatialHash spatial)
     {
         var l = new OrderLayout(world);
-        ComponentStore orderStore = l.Order.Store;
+        ComponentStore orderStore = l.指令.组件.Store;
         if (orderStore.Count == 0)
         {
             return;
@@ -204,39 +140,39 @@ public static class OrderSystem
         }
         Begin(world, l, id, TypeHold, -1, 0, 0, 0, 0, 0, queue);
         StopMoving(world, l, id);
-        l.AttackTarget.Detach(id);
-        l.Engage.Detach(id);
-        l.AttackGround.Detach(id);
-        if (l.Combat.Has(id))
+        l.攻击目标.组件.Detach(id);
+        l.交战.组件.Detach(id);
+        l.攻地.组件.Detach(id);
+        if (l.战斗.组件.Has(id))
         {
-            l.Combat.Set(id, l.Combat_Stance, CombatStance.StandGround);
+            l.战斗.组件.Set(id, l.战斗.Stance, CombatStance.StandGround);
         }
     }
 
     public static void SetRally(SimWorld world, long id, long cellX, long cellY, long target)
     {
         var l = new OrderLayout(world);
-        if (!world.IsAlive(id) || !l.Position.Has(id))
+        if (!world.IsAlive(id) || !l.位置.组件.Has(id))
         {
             return;
         }
-        l.Rally.Attach(id);
-        l.Rally.Set(id, l.Rally_RallyX, cellX);
-        l.Rally.Set(id, l.Rally_RallyY, cellY);
-        l.Rally.Set(id, l.Rally_RallyTarget, target);
+        l.集结点.组件.Attach(id);
+        l.集结点.组件.Set(id, l.集结点.RallyX, cellX);
+        l.集结点.组件.Set(id, l.集结点.RallyY, cellY);
+        l.集结点.组件.Set(id, l.集结点.RallyTarget, target);
     }
 
     /// <summary>产出单位时按建筑的集结点下发一次指令；无集结点返回 false。</summary>
     public static bool ApplyRally(SimWorld world, long building, long unit)
     {
         var l = new OrderLayout(world);
-        if (!l.Rally.Has(building) || !world.IsAlive(unit))
+        if (!l.集结点.组件.Has(building) || !world.IsAlive(unit))
         {
             return false;
         }
-        long target = l.Rally.Get(building, l.Rally_RallyTarget);
-        long cellX = l.Rally.Get(building, l.Rally_RallyX);
-        long cellY = l.Rally.Get(building, l.Rally_RallyY);
+        long target = l.集结点.组件.Get(building, l.集结点.RallyTarget);
+        long cellX = l.集结点.组件.Get(building, l.集结点.RallyX);
+        long cellY = l.集结点.组件.Get(building, l.集结点.RallyY);
         if (target >= 0 && IsValidEntity(world, l, target))
         {
             if (TryPosition(world, l, target, out long targetX, out long targetY))
@@ -252,7 +188,7 @@ public static class OrderSystem
     public static void SetStance(SimWorld world, long id, long stance)
     {
         var l = new OrderLayout(world);
-        if (!world.IsAlive(id) || !l.Combat.Has(id))
+        if (!world.IsAlive(id) || !l.战斗.组件.Has(id))
         {
             return;
         }
@@ -260,34 +196,34 @@ public static class OrderSystem
         {
             return;
         }
-        l.Combat.Set(id, l.Combat_Stance, stance);
-        l.Order.Detach(id);
-        l.AttackGround.Detach(id);
-        if (l.Engage.Has(id))
+        l.战斗.组件.Set(id, l.战斗.Stance, stance);
+        l.指令.组件.Detach(id);
+        l.攻地.组件.Detach(id);
+        if (l.交战.组件.Has(id))
         {
-            l.Engage.Detach(id);
-            l.Move.Set(id, l.Move_Active, 0);
-            l.Velocity.Set(id, l.Velocity_X, 0);
-            l.Velocity.Set(id, l.Velocity_Y, 0);
+            l.交战.组件.Detach(id);
+            l.移动.组件.Set(id, l.移动.Active, 0);
+            l.速度.组件.Set(id, l.速度.X, 0);
+            l.速度.组件.Set(id, l.速度.Y, 0);
         }
     }
 
     public static void IssueMove(SimWorld world, long id, long cellX, long cellY)
     {
         var l = new OrderLayout(world);
-        if (!world.IsAlive(id) || !l.Move.Has(id))
+        if (!world.IsAlive(id) || !l.移动.组件.Has(id))
         {
             return;
         }
-        l.AttackTarget.Detach(id);
-        l.Engage.Detach(id);
-        l.Order.Detach(id);
-        l.Repair.Detach(id);
-        l.Trade.Detach(id);
-        l.AttackGround.Detach(id);
-        l.Move.Set(id, l.Move_TargetX, cellX);
-        l.Move.Set(id, l.Move_TargetY, cellY);
-        l.Move.Set(id, l.Move_Active, 1);
+        l.攻击目标.组件.Detach(id);
+        l.交战.组件.Detach(id);
+        l.指令.组件.Detach(id);
+        l.修理.组件.Detach(id);
+        l.贸易.组件.Detach(id);
+        l.攻地.组件.Detach(id);
+        l.移动.组件.Set(id, l.移动.TargetX, cellX);
+        l.移动.组件.Set(id, l.移动.TargetY, cellY);
+        l.移动.组件.Set(id, l.移动.Active, 1);
     }
 
     public static void IssueStop(SimWorld world, long id)
@@ -297,45 +233,45 @@ public static class OrderSystem
         {
             return;
         }
-        l.AttackTarget.Detach(id);
-        l.Engage.Detach(id);
-        l.Order.Detach(id);
-        l.Repair.Detach(id);
-        l.Trade.Detach(id);
-        l.AttackGround.Detach(id);
-        l.Move.Set(id, l.Move_Active, 0);
-        l.Velocity.Set(id, l.Velocity_X, 0);
-        l.Velocity.Set(id, l.Velocity_Y, 0);
+        l.攻击目标.组件.Detach(id);
+        l.交战.组件.Detach(id);
+        l.指令.组件.Detach(id);
+        l.修理.组件.Detach(id);
+        l.贸易.组件.Detach(id);
+        l.攻地.组件.Detach(id);
+        l.移动.组件.Set(id, l.移动.Active, 0);
+        l.速度.组件.Set(id, l.速度.X, 0);
+        l.速度.组件.Set(id, l.速度.Y, 0);
     }
 
     public static void IssueAttack(SimWorld world, long attacker, long target)
     {
         var l = new OrderLayout(world);
-        if (!world.IsAlive(attacker) || !l.Combat.Has(attacker))
+        if (!world.IsAlive(attacker) || !l.战斗.组件.Has(attacker))
         {
             return;
         }
-        if (!world.IsAlive(target) || !l.Health.Has(target))
+        if (!world.IsAlive(target) || !l.生命.组件.Has(target))
         {
             return;
         }
         if (world.Teams.SameTeam(
-            l.Team.Get(attacker, l.Team_TeamId),
-            l.Team.Get(target, l.Team_TeamId)))
+            l.阵营.组件.Get(attacker, l.阵营.TeamId),
+            l.阵营.组件.Get(target, l.阵营.TeamId)))
         {
             return;
         }
-        if (l.Move.Has(attacker))
+        if (l.移动.组件.Has(attacker))
         {
-            l.Move.Set(attacker, l.Move_Active, 0);
-            l.Velocity.Set(attacker, l.Velocity_X, 0);
-            l.Velocity.Set(attacker, l.Velocity_Y, 0);
+            l.移动.组件.Set(attacker, l.移动.Active, 0);
+            l.速度.组件.Set(attacker, l.速度.X, 0);
+            l.速度.组件.Set(attacker, l.速度.Y, 0);
         }
-        l.Engage.Detach(attacker);
-        l.Order.Detach(attacker);
-        l.AttackGround.Detach(attacker);
-        l.AttackTarget.Attach(attacker);
-        l.AttackTarget.Set(attacker, l.AttackTarget_TargetEntity, target);
+        l.交战.组件.Detach(attacker);
+        l.指令.组件.Detach(attacker);
+        l.攻地.组件.Detach(attacker);
+        l.攻击目标.组件.Attach(attacker);
+        l.攻击目标.组件.Set(attacker, l.攻击目标.TargetEntity, target);
     }
 
     /// <summary>
@@ -346,30 +282,30 @@ public static class OrderSystem
     {
         var l = new OrderLayout(world);
         if (!world.IsAlive(id)
-            || !l.Combat.Has(id)
-            || !l.Position.Has(id))
+            || !l.战斗.组件.Has(id)
+            || !l.位置.组件.Has(id))
         {
             return;
         }
-        long unitType = l.Combat.Get(id, l.Combat_UnitType);
+        long unitType = l.战斗.组件.Get(id, l.战斗.UnitType);
         if (UnitDefs.SplashRadiusCells(unitType) <= 0)
         {
             return;
         }
-        l.AttackTarget.Detach(id);
-        l.Engage.Detach(id);
-        l.Order.Detach(id);
+        l.攻击目标.组件.Detach(id);
+        l.交战.组件.Detach(id);
+        l.指令.组件.Detach(id);
         StopMoving(world, l, id);
-        l.AttackGround.Attach(id);
-        l.AttackGround.Set(id, l.AttackGround_X, cellX);
-        l.AttackGround.Set(id, l.AttackGround_Y, cellY);
+        l.攻地.组件.Attach(id);
+        l.攻地.组件.Set(id, l.攻地.X, cellX);
+        l.攻地.组件.Set(id, l.攻地.Y, cellY);
     }
 
     private static bool CanOrder(SimWorld world, in OrderLayout l, long id) =>
-        world.IsAlive(id) && l.Position.Has(id);
+        world.IsAlive(id) && l.位置.组件.Has(id);
 
     private static bool CanMoveOrder(SimWorld world, in OrderLayout l, long id) =>
-        CanOrder(world, l, id) && l.Move.Has(id);
+        CanOrder(world, l, id) && l.移动.组件.Has(id);
 
     private static void Start(
         SimWorld world, in OrderLayout l,
@@ -396,29 +332,29 @@ public static class OrderSystem
         long aux,
         bool queue)
     {
-        l.Order.Attach(id);
+        l.指令.组件.Attach(id);
         if (queue && HasPendingOrder(world, l, id))
         {
             Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
             return;
         }
-        l.Order.Set(id, l.Order_OrderType, type);
-        l.Order.Set(id, l.Order_OrderState, StateIdle);
-        l.Order.Set(id, l.Order_TargetEntity, target);
-        l.Order.Set(id, l.Order_TargetX, cellX);
-        l.Order.Set(id, l.Order_TargetY, cellY);
-        l.Order.Set(id, l.Order_AuxX, auxX);
-        l.Order.Set(id, l.Order_AuxY, auxY);
-        l.Order.Set(id, l.Order_Aux, aux);
+        l.指令.组件.Set(id, l.指令.OrderType, type);
+        l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
+        l.指令.组件.Set(id, l.指令.TargetEntity, target);
+        l.指令.组件.Set(id, l.指令.TargetX, cellX);
+        l.指令.组件.Set(id, l.指令.TargetY, cellY);
+        l.指令.组件.Set(id, l.指令.AuxX, auxX);
+        l.指令.组件.Set(id, l.指令.AuxY, auxY);
+        l.指令.组件.Set(id, l.指令.Aux, aux);
         if (!queue)
         {
-            l.Order.Set(id, l.Order_QueueCount, 0);
+            l.指令.组件.Set(id, l.指令.QueueCount, 0);
         }
     }
 
     private static bool HasPendingOrder(SimWorld world, in OrderLayout l, long id) =>
-        l.Order.Has(id)
-        && l.Order.Get(id, l.Order_OrderType) != TypeNone;
+        l.指令.组件.Has(id)
+        && l.指令.组件.Get(id, l.指令.OrderType) != TypeNone;
 
     private static void Enqueue(
         SimWorld world, in OrderLayout l,
@@ -431,64 +367,64 @@ public static class OrderSystem
         long auxY,
         long aux)
     {
-        long count = l.Order.Get(id, l.Order_QueueCount);
+        long count = l.指令.组件.Get(id, l.指令.QueueCount);
         if (count < 0 || count >= SimComponents.QueueDepth)
         {
             return;
         }
         int slot = (int)count;
-        l.Order.Set(id, l.Order_QueueTypeColumns[slot], type);
-        l.Order.Set(id, l.Order_QueueTargetColumns[slot], target);
-        l.Order.Set(id, l.Order_QueueXColumns[slot], cellX);
-        l.Order.Set(id, l.Order_QueueYColumns[slot], cellY);
-        l.Order.Set(id, l.Order_QueueAuxXColumns[slot], auxX);
-        l.Order.Set(id, l.Order_QueueAuxYColumns[slot], auxY);
-        l.Order.Set(id, l.Order_QueueAuxColumns[slot], aux);
-        l.Order.Set(id, l.Order_QueueCount, count + 1);
+        l.指令.组件.Set(id, l.指令.QueueTypeColumns[slot], type);
+        l.指令.组件.Set(id, l.指令.QueueTargetColumns[slot], target);
+        l.指令.组件.Set(id, l.指令.QueueXColumns[slot], cellX);
+        l.指令.组件.Set(id, l.指令.QueueYColumns[slot], cellY);
+        l.指令.组件.Set(id, l.指令.QueueAuxXColumns[slot], auxX);
+        l.指令.组件.Set(id, l.指令.QueueAuxYColumns[slot], auxY);
+        l.指令.组件.Set(id, l.指令.QueueAuxColumns[slot], aux);
+        l.指令.组件.Set(id, l.指令.QueueCount, count + 1);
     }
 
     private static void Complete(SimWorld world, in OrderLayout l, long id)
     {
         StopMoving(world, l, id);
-        long count = l.Order.Get(id, l.Order_QueueCount);
+        long count = l.指令.组件.Get(id, l.指令.QueueCount);
         if (count <= 0)
         {
-            l.Order.Set(id, l.Order_OrderType, TypeNone);
-            l.Order.Set(id, l.Order_OrderState, StateIdle);
-            l.AttackTarget.Detach(id);
+            l.指令.组件.Set(id, l.指令.OrderType, TypeNone);
+            l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
+            l.攻击目标.组件.Detach(id);
             return;
         }
-        l.Order.Set(id, l.Order_OrderType, l.Order.Get(id, l.Order_QueueTypeColumns[0]));
-        l.Order.Set(id, l.Order_TargetEntity, l.Order.Get(id, l.Order_QueueTargetColumns[0]));
-        l.Order.Set(id, l.Order_TargetX, l.Order.Get(id, l.Order_QueueXColumns[0]));
-        l.Order.Set(id, l.Order_TargetY, l.Order.Get(id, l.Order_QueueYColumns[0]));
-        l.Order.Set(id, l.Order_AuxX, l.Order.Get(id, l.Order_QueueAuxXColumns[0]));
-        l.Order.Set(id, l.Order_AuxY, l.Order.Get(id, l.Order_QueueAuxYColumns[0]));
-        l.Order.Set(id, l.Order_Aux, l.Order.Get(id, l.Order_QueueAuxColumns[0]));
+        l.指令.组件.Set(id, l.指令.OrderType, l.指令.组件.Get(id, l.指令.QueueTypeColumns[0]));
+        l.指令.组件.Set(id, l.指令.TargetEntity, l.指令.组件.Get(id, l.指令.QueueTargetColumns[0]));
+        l.指令.组件.Set(id, l.指令.TargetX, l.指令.组件.Get(id, l.指令.QueueXColumns[0]));
+        l.指令.组件.Set(id, l.指令.TargetY, l.指令.组件.Get(id, l.指令.QueueYColumns[0]));
+        l.指令.组件.Set(id, l.指令.AuxX, l.指令.组件.Get(id, l.指令.QueueAuxXColumns[0]));
+        l.指令.组件.Set(id, l.指令.AuxY, l.指令.组件.Get(id, l.指令.QueueAuxYColumns[0]));
+        l.指令.组件.Set(id, l.指令.Aux, l.指令.组件.Get(id, l.指令.QueueAuxColumns[0]));
         for (int slot = 0; slot < count - 1; slot++)
         {
             CopySlot(world, l, id, slot + 1, slot);
         }
         int last = (int)(count - 1);
-        l.Order.Set(id, l.Order_QueueTypeColumns[last], TypeNone);
-        l.Order.Set(id, l.Order_QueueCount, count - 1);
-        l.Order.Set(id, l.Order_OrderState, StateIdle);
+        l.指令.组件.Set(id, l.指令.QueueTypeColumns[last], TypeNone);
+        l.指令.组件.Set(id, l.指令.QueueCount, count - 1);
+        l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
     }
 
     private static void CopySlot(SimWorld world, in OrderLayout l, long id, int from, int to)
     {
-        l.Order.Set(id, l.Order_QueueTypeColumns[to], l.Order.Get(id, l.Order_QueueTypeColumns[from]));
-        l.Order.Set(id, l.Order_QueueTargetColumns[to], l.Order.Get(id, l.Order_QueueTargetColumns[from]));
-        l.Order.Set(id, l.Order_QueueXColumns[to], l.Order.Get(id, l.Order_QueueXColumns[from]));
-        l.Order.Set(id, l.Order_QueueYColumns[to], l.Order.Get(id, l.Order_QueueYColumns[from]));
-        l.Order.Set(id, l.Order_QueueAuxXColumns[to], l.Order.Get(id, l.Order_QueueAuxXColumns[from]));
-        l.Order.Set(id, l.Order_QueueAuxYColumns[to], l.Order.Get(id, l.Order_QueueAuxYColumns[from]));
-        l.Order.Set(id, l.Order_QueueAuxColumns[to], l.Order.Get(id, l.Order_QueueAuxColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueTypeColumns[to], l.指令.组件.Get(id, l.指令.QueueTypeColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueTargetColumns[to], l.指令.组件.Get(id, l.指令.QueueTargetColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueXColumns[to], l.指令.组件.Get(id, l.指令.QueueXColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueYColumns[to], l.指令.组件.Get(id, l.指令.QueueYColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueAuxXColumns[to], l.指令.组件.Get(id, l.指令.QueueAuxXColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueAuxYColumns[to], l.指令.组件.Get(id, l.指令.QueueAuxYColumns[from]));
+        l.指令.组件.Set(id, l.指令.QueueAuxColumns[to], l.指令.组件.Get(id, l.指令.QueueAuxColumns[from]));
     }
 
     private static void StepEntity(SimWorld world, in OrderLayout l, SpatialHash spatial, long id)
     {
-        long type = l.Order.Get(id, l.Order_OrderType);
+        long type = l.指令.组件.Get(id, l.指令.OrderType);
         switch (type)
         {
             case TypeAttackMove:
@@ -511,36 +447,36 @@ public static class OrderSystem
 
     private static void StepAttackMove(SimWorld world, in OrderLayout l, SpatialHash spatial, long id)
     {
-        long state = l.Order.Get(id, l.Order_OrderState);
+        long state = l.指令.组件.Get(id, l.指令.OrderState);
         if (state == StateEngaging)
         {
             if (HasExplicitTarget(world, l, id))
             {
                 return;
             }
-            l.Order.Set(id, l.Order_OrderState, StateMoving);
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
             state = StateMoving;
         }
         if (state == StateIdle)
         {
-            l.Order.Set(id, l.Order_OrderState, StateMoving);
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
         }
-        long targetX = l.Order.Get(id, l.Order_TargetX);
-        long targetY = l.Order.Get(id, l.Order_TargetY);
+        long targetX = l.指令.组件.Get(id, l.指令.TargetX);
+        long targetY = l.指令.组件.Get(id, l.指令.TargetY);
         CellOf(world, l, id, out int cellX, out int cellY);
         if (cellX == targetX && cellY == targetY)
         {
             Complete(world, l, id);
             return;
         }
-        long radius = l.Order.Get(id, l.Order_Aux);
+        long radius = l.指令.组件.Get(id, l.指令.Aux);
         long enemy = NearestEnemy(world, l, spatial, id, radius);
         if (enemy >= 0)
         {
-            l.Order.Set(id, l.Order_OrderState, StateEngaging);
+            l.指令.组件.Set(id, l.指令.OrderState, StateEngaging);
             StopMoving(world, l, id);
-            l.AttackTarget.Attach(id);
-            l.AttackTarget.Set(id, l.AttackTarget_TargetEntity, enemy);
+            l.攻击目标.组件.Attach(id);
+            l.攻击目标.组件.Set(id, l.攻击目标.TargetEntity, enemy);
             return;
         }
         MoveTowards(world, l, id, targetX, targetY);
@@ -548,22 +484,22 @@ public static class OrderSystem
 
     private static void StepPatrol(SimWorld world, in OrderLayout l, long id)
     {
-        long state = l.Order.Get(id, l.Order_OrderState);
+        long state = l.指令.组件.Get(id, l.指令.OrderState);
         if (state == StateIdle)
         {
-            l.Order.Set(id, l.Order_OrderState, StateMoving);
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
         }
-        long targetX = l.Order.Get(id, l.Order_TargetX);
-        long targetY = l.Order.Get(id, l.Order_TargetY);
+        long targetX = l.指令.组件.Get(id, l.指令.TargetX);
+        long targetY = l.指令.组件.Get(id, l.指令.TargetY);
         CellOf(world, l, id, out int cellX, out int cellY);
         if (cellX == targetX && cellY == targetY)
         {
-            long otherX = l.Order.Get(id, l.Order_AuxX);
-            long otherY = l.Order.Get(id, l.Order_AuxY);
-            l.Order.Set(id, l.Order_AuxX, targetX);
-            l.Order.Set(id, l.Order_AuxY, targetY);
-            l.Order.Set(id, l.Order_TargetX, otherX);
-            l.Order.Set(id, l.Order_TargetY, otherY);
+            long otherX = l.指令.组件.Get(id, l.指令.AuxX);
+            long otherY = l.指令.组件.Get(id, l.指令.AuxY);
+            l.指令.组件.Set(id, l.指令.AuxX, targetX);
+            l.指令.组件.Set(id, l.指令.AuxY, targetY);
+            l.指令.组件.Set(id, l.指令.TargetX, otherX);
+            l.指令.组件.Set(id, l.指令.TargetY, otherY);
             targetX = otherX;
             targetY = otherY;
         }
@@ -572,100 +508,100 @@ public static class OrderSystem
 
     private static void StepGuard(SimWorld world, in OrderLayout l, long id)
     {
-        long target = l.Order.Get(id, l.Order_TargetEntity);
+        long target = l.指令.组件.Get(id, l.指令.TargetEntity);
         long anchorX;
         long anchorY;
         if (target >= 0 && IsValidEntity(world, l, target) && TryPosition(world, l, target, out anchorX, out anchorY))
         {
-            l.Order.Set(id, l.Order_AuxX, anchorX);
-            l.Order.Set(id, l.Order_AuxY, anchorY);
+            l.指令.组件.Set(id, l.指令.AuxX, anchorX);
+            l.指令.组件.Set(id, l.指令.AuxY, anchorY);
         }
         else
         {
-            anchorX = l.Order.Get(id, l.Order_AuxX);
-            anchorY = l.Order.Get(id, l.Order_AuxY);
+            anchorX = l.指令.组件.Get(id, l.指令.AuxX);
+            anchorY = l.指令.组件.Get(id, l.指令.AuxY);
         }
-        long leash = l.Order.Get(id, l.Order_Aux);
+        long leash = l.指令.组件.Get(id, l.指令.Aux);
         CellOf(world, l, id, out int cellX, out int cellY);
         long distance = Math.Max(Math.Abs(cellX - anchorX), Math.Abs(cellY - anchorY));
         if (distance > leash)
         {
-            l.Order.Set(id, l.Order_OrderState, StateReturning);
+            l.指令.组件.Set(id, l.指令.OrderState, StateReturning);
             MoveTowards(world, l, id, anchorX, anchorY);
             return;
         }
-        long state = l.Order.Get(id, l.Order_OrderState);
+        long state = l.指令.组件.Get(id, l.指令.OrderState);
         if (state == StateReturning || state == StateMoving)
         {
             StopMoving(world, l, id);
-            l.Order.Set(id, l.Order_OrderState, StateIdle);
+            l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
         }
     }
 
     private static void StepFollow(SimWorld world, in OrderLayout l, long id)
     {
-        long target = l.Order.Get(id, l.Order_TargetEntity);
+        long target = l.指令.组件.Get(id, l.指令.TargetEntity);
         if (target < 0 || !IsValidEntity(world, l, target) || !TryPosition(world, l, target, out long anchorX, out long anchorY))
         {
             Complete(world, l, id);
             return;
         }
-        long gap = l.Order.Get(id, l.Order_Aux);
+        long gap = l.指令.组件.Get(id, l.指令.Aux);
         CellOf(world, l, id, out int cellX, out int cellY);
         long distance = Math.Max(Math.Abs(cellX - anchorX), Math.Abs(cellY - anchorY));
         if (distance > gap)
         {
             MoveTowards(world, l, id, anchorX, anchorY);
-            l.Order.Set(id, l.Order_OrderState, StateMoving);
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
             return;
         }
         StopMoving(world, l, id);
-        l.Order.Set(id, l.Order_OrderState, StateIdle);
+        l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
     }
 
     private static void StepHold(SimWorld world, in OrderLayout l, long id)
     {
         StopMoving(world, l, id);
-        l.Engage.Detach(id);
-        l.Order.Set(id, l.Order_OrderState, StateIdle);
+        l.交战.组件.Detach(id);
+        l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
     }
 
     private static void MoveTowards(SimWorld world, in OrderLayout l, long id, long cellX, long cellY)
     {
-        if (!l.Move.Has(id))
+        if (!l.移动.组件.Has(id))
         {
             return;
         }
-        l.Move.Set(id, l.Move_TargetX, cellX);
-        l.Move.Set(id, l.Move_TargetY, cellY);
-        l.Move.Set(id, l.Move_Active, 1);
+        l.移动.组件.Set(id, l.移动.TargetX, cellX);
+        l.移动.组件.Set(id, l.移动.TargetY, cellY);
+        l.移动.组件.Set(id, l.移动.Active, 1);
     }
 
     private static void StopMoving(SimWorld world, in OrderLayout l, long id)
     {
-        if (l.Move.Has(id))
+        if (l.移动.组件.Has(id))
         {
-            l.Move.Set(id, l.Move_Active, 0);
-            l.Velocity.Set(id, l.Velocity_X, 0);
-            l.Velocity.Set(id, l.Velocity_Y, 0);
+            l.移动.组件.Set(id, l.移动.Active, 0);
+            l.速度.组件.Set(id, l.速度.X, 0);
+            l.速度.组件.Set(id, l.速度.Y, 0);
         }
     }
 
     private static bool HasExplicitTarget(SimWorld world, in OrderLayout l, long id)
     {
-        if (!l.AttackTarget.Has(id))
+        if (!l.攻击目标.组件.Has(id))
         {
             return false;
         }
-        long target = l.AttackTarget.Get(id, l.AttackTarget_TargetEntity);
+        long target = l.攻击目标.组件.Get(id, l.攻击目标.TargetEntity);
         return target >= 0 && IsValidEntity(world, l, target)
             && !world.Teams.SameTeam(
-                l.Team.Get(id, l.Team_TeamId),
-                l.Team.Get(target, l.Team_TeamId));
+                l.阵营.组件.Get(id, l.阵营.TeamId),
+                l.阵营.组件.Get(target, l.阵营.TeamId));
     }
 
     private static bool IsValidEntity(SimWorld world, in OrderLayout l, long id) =>
-        id >= 0 && world.IsAlive(id) && l.Position.Has(id);
+        id >= 0 && world.IsAlive(id) && l.位置.组件.Has(id);
 
     private static bool TryPosition(SimWorld world, in OrderLayout l, long id, out long cellX, out long cellY)
     {
@@ -683,8 +619,8 @@ public static class OrderSystem
 
     private static void CellOf(SimWorld world, in OrderLayout l, long id, out int cellX, out int cellY)
     {
-        cellX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        cellY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+        cellX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        cellY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
     }
 
     private static long NearestEnemy(SimWorld world, in OrderLayout l, SpatialHash spatial, long attacker, long radiusCells)
@@ -693,9 +629,9 @@ public static class OrderSystem
         {
             return -1;
         }
-        long team = l.Team.Get(attacker, l.Team_TeamId);
-        long x = l.Position.Get(attacker, l.Position_X);
-        long y = l.Position.Get(attacker, l.Position_Y);
+        long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
+        long x = l.位置.组件.Get(attacker, l.位置.X);
+        long y = l.位置.组件.Get(attacker, l.位置.Y);
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radiusCells + 1), candidates);
         int attackerX = (int)Fixed.ToInt(x);
@@ -709,19 +645,19 @@ public static class OrderSystem
             {
                 continue;
             }
-            if (!l.Health.Has(candidate)
-                || !l.Position.Has(candidate))
+            if (!l.生命.组件.Has(candidate)
+                || !l.位置.组件.Has(candidate))
             {
                 continue;
             }
             if (world.Teams.SameTeam(
                 team,
-                l.Team.Get(candidate, l.Team_TeamId)))
+                l.阵营.组件.Get(candidate, l.阵营.TeamId)))
             {
                 continue;
             }
-            long candidateX = l.Position.Get(candidate, l.Position_X);
-            long candidateY = l.Position.Get(candidate, l.Position_Y);
+            long candidateX = l.位置.组件.Get(candidate, l.位置.X);
+            long candidateY = l.位置.组件.Get(candidate, l.位置.Y);
             int cellDistance = Math.Max(
                 Math.Abs((int)Fixed.ToInt(candidateX) - attackerX),
                 Math.Abs((int)Fixed.ToInt(candidateY) - attackerY));

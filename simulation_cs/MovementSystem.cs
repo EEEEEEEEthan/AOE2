@@ -21,42 +21,22 @@ public static class MovementSystem
         { -1, -1 },
     };
 
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct MovementLayout
     {
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Move;
-        public readonly ComponentAccess Velocity;
-        public readonly ComponentAccess Domain;
-        public readonly ComponentAccess Trebuchet;
-        public readonly int PositionX;
-        public readonly int PositionY;
-        public readonly int VelocityX;
-        public readonly int VelocityY;
-        public readonly int MoveTargetX;
-        public readonly int MoveTargetY;
-        public readonly int MoveSpeed;
-        public readonly int MoveActive;
-        public readonly int DomainId;
-        public readonly int TrebuchetState;
+        public readonly 位置列 位置;
+        public readonly 移动列 移动;
+        public readonly 速度列 速度;
+        public readonly 领域列 领域;
+        public readonly 投石机列 投石机;
 
         public MovementLayout(SimWorld world)
         {
-            Position = world.Access(SimComponents.Position);
-            Move = world.Access(SimComponents.Move);
-            Velocity = world.Access(SimComponents.Velocity);
-            Domain = world.Access(SimComponents.Domain);
-            Trebuchet = world.Access(SimComponents.Trebuchet);
-            PositionX = Position.ColumnForWrite(SimComponents.X);
-            PositionY = Position.ColumnForWrite(SimComponents.Y);
-            VelocityX = Velocity.ColumnForWrite(SimComponents.X);
-            VelocityY = Velocity.ColumnForWrite(SimComponents.Y);
-            MoveTargetX = Move.Column(SimComponents.TargetX);
-            MoveTargetY = Move.Column(SimComponents.TargetY);
-            MoveSpeed = Move.Column(SimComponents.Speed);
-            MoveActive = Move.ColumnForWrite(SimComponents.Active);
-            DomainId = Domain.Column(SimComponents.DomainId);
-            TrebuchetState = Trebuchet.Column(SimComponents.State);
+            位置 = new 位置列(world, 立即建列: true);
+            移动 = new 移动列(world, 立即建列: true);
+            速度 = new 速度列(world, 立即建列: true);
+            领域 = new 领域列(world);
+            投石机 = new 投石机列(world);
         }
     }
 
@@ -72,14 +52,14 @@ public static class MovementSystem
         TerrainGrid? terrain = null)
     {
         var layout = new MovementLayout(world);
-        if (layout.Move.Store.Count == 0)
+        if (layout.移动.组件.Store.Count == 0)
         {
             return;
         }
         occupancy.Sync(world);
-        foreach (long id in layout.Move.Store.ActiveIds())
+        foreach (long id in layout.移动.组件.Store.ActiveIds())
         {
-            if (layout.Move.Get(id, layout.MoveActive) == 0)
+            if (layout.移动.组件.Get(id, layout.移动.Active) == 0)
             {
                 continue;
             }
@@ -96,17 +76,17 @@ public static class MovementSystem
         TerrainGrid? terrain)
     {
         // 未收起的投石机先完成收起，期间原地不动；收起完成后移动指令自然继续生效。
-        if (layout.Trebuchet.Get(id, layout.TrebuchetState) != TrebuchetSystem.StatePacked)
+        if (layout.投石机.组件.Get(id, layout.投石机.State) != TrebuchetSystem.StatePacked)
         {
-            layout.Velocity.Set(id, layout.VelocityX, 0);
-            layout.Velocity.Set(id, layout.VelocityY, 0);
+            layout.速度.组件.Set(id, layout.速度.X, 0);
+            layout.速度.组件.Set(id, layout.速度.Y, 0);
             return;
         }
-        long x = layout.Position.Get(id, layout.PositionX);
-        long y = layout.Position.Get(id, layout.PositionY);
-        int targetX = (int)layout.Move.Get(id, layout.MoveTargetX);
-        int targetY = (int)layout.Move.Get(id, layout.MoveTargetY);
-        long speed = layout.Move.Get(id, layout.MoveSpeed);
+        long x = layout.位置.组件.Get(id, layout.位置.X);
+        long y = layout.位置.组件.Get(id, layout.位置.Y);
+        int targetX = (int)layout.移动.组件.Get(id, layout.移动.TargetX);
+        int targetY = (int)layout.移动.组件.Get(id, layout.移动.TargetY);
+        long speed = layout.移动.组件.Get(id, layout.移动.Speed);
         int cellX = (int)Fixed.ToInt(x);
         int cellY = (int)Fixed.ToInt(y);
         if (cellX == targetX && cellY == targetY)
@@ -115,7 +95,7 @@ public static class MovementSystem
             Stop(layout, id);
             return;
         }
-        long domain = layout.Domain.Has(id) ? layout.Domain.Get(id, layout.DomainId) : MovementDomain.Land;
+        long domain = layout.领域.组件.Has(id) ? layout.领域.组件.Get(id, layout.领域.DomainId) : MovementDomain.Land;
         // 目标格不可站立（例如点在被战斗锁定的建筑占地上）时改走向最近的可站立邻格，
         // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
         int goalX = targetX;
@@ -134,8 +114,8 @@ public static class MovementSystem
         }
         if (!ChooseNextCell(id, grid, occupancy, field, cellX, cellY, terrain, domain, out int nextX, out int nextY))
         {
-            layout.Velocity.Set(id, layout.VelocityX, 0);
-            layout.Velocity.Set(id, layout.VelocityY, 0);
+            layout.速度.组件.Set(id, layout.速度.X, 0);
+            layout.速度.组件.Set(id, layout.速度.Y, 0);
             return;
         }
         occupancy.Stamp(id, nextX, nextY);
@@ -158,10 +138,10 @@ public static class MovementSystem
         }
         long newX = Fixed.Add(x, stepX);
         long newY = Fixed.Add(y, stepY);
-        layout.Velocity.Set(id, layout.VelocityX, stepX);
-        layout.Velocity.Set(id, layout.VelocityY, stepY);
-        layout.Position.Set(id, layout.PositionX, newX);
-        layout.Position.Set(id, layout.PositionY, newY);
+        layout.速度.组件.Set(id, layout.速度.X, stepX);
+        layout.速度.组件.Set(id, layout.速度.Y, stepY);
+        layout.位置.组件.Set(id, layout.位置.X, newX);
+        layout.位置.组件.Set(id, layout.位置.Y, newY);
         if (nextX == goalX && nextY == goalY && newX == centerX && newY == centerY)
         {
             Stop(layout, id);
@@ -287,15 +267,15 @@ public static class MovementSystem
 
     private static void SnapToCenter(in MovementLayout layout, long id, int targetX, int targetY)
     {
-        layout.Position.Set(id, layout.PositionX, Fixed.Add(Fixed.FromInt(targetX), Fixed.Half));
-        layout.Position.Set(id, layout.PositionY, Fixed.Add(Fixed.FromInt(targetY), Fixed.Half));
+        layout.位置.组件.Set(id, layout.位置.X, Fixed.Add(Fixed.FromInt(targetX), Fixed.Half));
+        layout.位置.组件.Set(id, layout.位置.Y, Fixed.Add(Fixed.FromInt(targetY), Fixed.Half));
     }
 
     private static void Stop(in MovementLayout layout, long id)
     {
-        layout.Move.Set(id, layout.MoveActive, 0);
-        layout.Velocity.Set(id, layout.VelocityX, 0);
-        layout.Velocity.Set(id, layout.VelocityY, 0);
+        layout.移动.组件.Set(id, layout.移动.Active, 0);
+        layout.速度.组件.Set(id, layout.速度.X, 0);
+        layout.速度.组件.Set(id, layout.速度.Y, 0);
     }
 }
 

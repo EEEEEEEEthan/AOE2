@@ -6,26 +6,18 @@ namespace AoeSim;
 /// </summary>
 public static class MarketSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct MarketLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess MarketState;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Building_BuildingType;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot[] MarketState_RateColumns;
+        public readonly 建筑列 建筑;
+        public readonly 市场状态列 市场状态;
+        public readonly 阵营列 阵营;
 
         public MarketLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            MarketState = world.Access(SimComponents.MarketState);
-            Team = world.Access(SimComponents.Team);
-            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
-            Building_State = Building.Slot(SimComponents.State);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            MarketState_RateColumns = new[] { MarketState.Slot("rate_wood"), MarketState.Slot("rate_food"), MarketState.Slot("rate_gold"), MarketState.Slot("rate_stone") };
+            建筑 = new 建筑列(world);
+            市场状态 = new 市场状态列(world);
+            阵营 = new 阵营列(world);
         }
     }
 
@@ -56,7 +48,7 @@ public static class MarketSystem
     public static bool HasCompletedMarket(SimWorld world, long team)
     {
         var l = new MarketLayout(world);
-        ComponentStore store = l.Building.Store;
+        ComponentStore store = l.建筑.组件.Store;
         if (store.Count == 0)
         {
             return false;
@@ -67,15 +59,15 @@ public static class MarketSystem
             {
                 continue;
             }
-            if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Market)
+            if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Market)
             {
                 continue;
             }
-            if (l.Building.Get(id, l.Building_State) != BuildingSystem.StateComplete)
+            if (l.建筑.组件.Get(id, l.建筑.State) != BuildingSystem.StateComplete)
             {
                 continue;
             }
-            if (l.Team.Get(id, l.Team_TeamId) == team)
+            if (l.阵营.组件.Get(id, l.阵营.TeamId) == team)
             {
                 return true;
             }
@@ -91,7 +83,7 @@ public static class MarketSystem
         {
             return BaseRate;
         }
-        return l.MarketState.Get(entity, l.MarketState_RateColumns[(int)resourceKind]);
+        return l.市场状态.组件.Get(entity, l.市场状态.RateColumns[(int)resourceKind]);
     }
 
     public static long BuyRate(SimWorld world, long team, long resourceKind)
@@ -204,10 +196,10 @@ public static class MarketSystem
             return;
         }
         long entity = EnsureState(world, l, team);
-        ColumnSlot column = l.MarketState_RateColumns[(int)resourceKind];
-        long rate = l.MarketState.Get(entity, column) + delta;
+        ColumnSlot column = l.市场状态.RateColumns[(int)resourceKind];
+        long rate = l.市场状态.组件.Get(entity, column) + delta;
         rate = System.Math.Clamp(rate, MinRate, MaxRate);
-        l.MarketState.Set(entity, column, rate);
+        l.市场状态.组件.Set(entity, column, rate);
     }
 
     private static long EnsureState(SimWorld world, in MarketLayout l, long team)
@@ -217,12 +209,12 @@ public static class MarketSystem
             return entity;
         }
         entity = world.Spawn();
-        l.MarketState.Attach(entity);
-        l.Team.Attach(entity);
-        l.Team.Set(entity, l.Team_TeamId, team);
-        foreach (ColumnSlot column in l.MarketState_RateColumns)
+        l.市场状态.组件.Attach(entity);
+        l.阵营.组件.Attach(entity);
+        l.阵营.组件.Set(entity, l.阵营.TeamId, team);
+        foreach (ColumnSlot column in l.市场状态.RateColumns)
         {
-            l.MarketState.Set(entity, column, BaseRate);
+            l.市场状态.组件.Set(entity, column, BaseRate);
         }
         world.RegisterPlayerEntity(SimComponents.MarketState, team, entity);
         return entity;

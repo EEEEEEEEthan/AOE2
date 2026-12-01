@@ -7,36 +7,18 @@ namespace AoeSim;
 /// </summary>
 public static class ResearchSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct ResearchLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess ResearchSlot;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Building_BuildingType;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot ResearchSlot_ResearchKind;
-        public readonly ColumnSlot ResearchSlot_ResearchMaxProgress;
-        public readonly ColumnSlot ResearchSlot_ResearchPaidFood;
-        public readonly ColumnSlot ResearchSlot_ResearchPaidGold;
-        public readonly ColumnSlot ResearchSlot_ResearchProgress;
-        public readonly ColumnSlot ResearchSlot_ResearchTarget;
-        public readonly ColumnSlot Team_TeamId;
+        public readonly 建筑列 建筑;
+        public readonly 研究槽列 研究槽;
+        public readonly 阵营列 阵营;
 
         public ResearchLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            ResearchSlot = world.Access(SimComponents.ResearchSlot);
-            Team = world.Access(SimComponents.Team);
-            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
-            Building_State = Building.Slot(SimComponents.State);
-            ResearchSlot_ResearchKind = ResearchSlot.Slot(SimComponents.ResearchKind);
-            ResearchSlot_ResearchMaxProgress = ResearchSlot.Slot(SimComponents.ResearchMaxProgress);
-            ResearchSlot_ResearchPaidFood = ResearchSlot.Slot(SimComponents.ResearchPaidFood);
-            ResearchSlot_ResearchPaidGold = ResearchSlot.Slot(SimComponents.ResearchPaidGold);
-            ResearchSlot_ResearchProgress = ResearchSlot.Slot(SimComponents.ResearchProgress);
-            ResearchSlot_ResearchTarget = ResearchSlot.Slot(SimComponents.ResearchTarget);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            建筑 = new 建筑列(world);
+            研究槽 = new 研究槽列(world);
+            阵营 = new 阵营列(world);
         }
     }
 
@@ -48,7 +30,7 @@ public static class ResearchSystem
     public static bool IsResearching(SimWorld world, long entity)
     {
         var l = new ResearchLayout(world);
-        return entity >= 0 && world.IsAlive(entity) && l.ResearchSlot.Has(entity);
+        return entity >= 0 && world.IsAlive(entity) && l.研究槽.组件.Has(entity);
     }
 
     /// <summary>玩家第一项进行中研究的类别；没有则返回 KindNone。用于单槽时代的兼容查询。</summary>
@@ -56,7 +38,7 @@ public static class ResearchSystem
     {
         var l = new ResearchLayout(world);
         long entity = FirstActiveEntity(world, l, team);
-        return entity < 0 ? KindNone : Read(world, l, entity, l.ResearchSlot_ResearchKind);
+        return entity < 0 ? KindNone : Read(world, l, entity, l.研究槽.ResearchKind);
     }
 
     /// <summary>玩家第一项进行中研究的目标；没有则返回 -1。</summary>
@@ -64,7 +46,7 @@ public static class ResearchSystem
     {
         var l = new ResearchLayout(world);
         long entity = FirstActiveEntity(world, l, team);
-        return entity < 0 ? -1 : Read(world, l, entity, l.ResearchSlot_ResearchTarget);
+        return entity < 0 ? -1 : Read(world, l, entity, l.研究槽.ResearchTarget);
     }
 
     /// <summary>玩家第一项进行中研究的完整状态，供快照按玩家聚合展示。</summary>
@@ -86,10 +68,10 @@ public static class ResearchSystem
             maxProgress = 0;
             return false;
         }
-        kind = Read(world, l, entity, l.ResearchSlot_ResearchKind);
-        target = Read(world, l, entity, l.ResearchSlot_ResearchTarget);
-        progress = Read(world, l, entity, l.ResearchSlot_ResearchProgress);
-        maxProgress = Read(world, l, entity, l.ResearchSlot_ResearchMaxProgress);
+        kind = Read(world, l, entity, l.研究槽.ResearchKind);
+        target = Read(world, l, entity, l.研究槽.ResearchTarget);
+        progress = Read(world, l, entity, l.研究槽.ResearchProgress);
+        maxProgress = Read(world, l, entity, l.研究槽.ResearchMaxProgress);
         return true;
     }
 
@@ -179,7 +161,7 @@ public static class ResearchSystem
             return false;
         }
         Refund(sim, carrier);
-        l.ResearchSlot.Detach(carrier);
+        l.研究槽.组件.Detach(carrier);
         return true;
     }
 
@@ -192,14 +174,14 @@ public static class ResearchSystem
         }
         Refund(sim, carrier);
         var l = new ResearchLayout(sim.World);
-        l.ResearchSlot.Detach(carrier);
+        l.研究槽.组件.Detach(carrier);
     }
 
     public static void Step(GameSim sim)
     {
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
-        ComponentStore store = l.ResearchSlot.Store;
+        ComponentStore store = l.研究槽.组件.Store;
         if (store.Count == 0)
         {
             return;
@@ -211,22 +193,22 @@ public static class ResearchSystem
                 continue;
             }
             // 承载建筑转废墟或失去完工状态即中止并退款；玩家进度实体不参与该判定。
-            if (l.Building.Has(entity)
-                && l.Building.Get(entity, l.Building_State)
+            if (l.建筑.组件.Has(entity)
+                && l.建筑.组件.Get(entity, l.建筑.State)
                     != BuildingSystem.StateComplete)
             {
                 Refund(sim, entity);
-                l.ResearchSlot.Detach(entity);
+                l.研究槽.组件.Detach(entity);
                 continue;
             }
-            long progress = Read(world, l, entity, l.ResearchSlot_ResearchProgress) + 1;
-            long maxProgress = Read(world, l, entity, l.ResearchSlot_ResearchMaxProgress);
+            long progress = Read(world, l, entity, l.研究槽.ResearchProgress) + 1;
+            long maxProgress = Read(world, l, entity, l.研究槽.ResearchMaxProgress);
             if (progress < maxProgress)
             {
-                l.ResearchSlot.Set(entity, l.ResearchSlot_ResearchProgress, progress);
+                l.研究槽.组件.Set(entity, l.研究槽.ResearchProgress, progress);
                 continue;
             }
-            Complete(sim, entity, Read(world, l, entity, l.ResearchSlot_ResearchKind));
+            Complete(sim, entity, Read(world, l, entity, l.研究槽.ResearchKind));
         }
     }
 
@@ -235,7 +217,7 @@ public static class ResearchSystem
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
         long team = TeamOf(world, l, carrier);
-        long target = Read(world, l, carrier, l.ResearchSlot_ResearchTarget);
+        long target = Read(world, l, carrier, l.研究槽.ResearchTarget);
         PlayerProgress progress = sim.Progress(team);
         long oldResearch = progress.Research;
         long newResearch = oldResearch;
@@ -248,7 +230,7 @@ public static class ResearchSystem
             newResearch = oldResearch | TechCatalog.ResearchBit(target);
             progress.Research = newResearch;
         }
-        l.ResearchSlot.Detach(carrier);
+        l.研究槽.组件.Detach(carrier);
         sim.ApplyProgressDelta(team, oldResearch, newResearch);
         if (kind == KindTech)
         {
@@ -266,16 +248,16 @@ public static class ResearchSystem
         long paidFood,
         long paidGold)
     {
-        if (!l.ResearchSlot.Has(carrier))
+        if (!l.研究槽.组件.Has(carrier))
         {
-            l.ResearchSlot.Attach(carrier);
+            l.研究槽.组件.Attach(carrier);
         }
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchKind, kind);
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchTarget, target);
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchProgress, 0);
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchMaxProgress, maxProgress);
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchPaidFood, paidFood);
-        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchPaidGold, paidGold);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchKind, kind);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchTarget, target);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchProgress, 0);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchMaxProgress, maxProgress);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchPaidFood, paidFood);
+        l.研究槽.组件.Set(carrier, l.研究槽.ResearchPaidGold, paidGold);
     }
 
     private static bool Pay(GameSim sim, long team, long food, long gold)
@@ -295,15 +277,15 @@ public static class ResearchSystem
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
         long team = TeamOf(world, l, carrier);
-        long paidFood = Read(world, l, carrier, l.ResearchSlot_ResearchPaidFood);
-        long paidGold = Read(world, l, carrier, l.ResearchSlot_ResearchPaidGold);
+        long paidFood = Read(world, l, carrier, l.研究槽.ResearchPaidFood);
+        long paidGold = Read(world, l, carrier, l.研究槽.ResearchPaidGold);
         sim.AddResource(team, GameSim.ResourceFood, paidFood);
         sim.AddResource(team, GameSim.ResourceGold, paidGold);
     }
 
     private static long FirstActiveEntity(SimWorld world, in ResearchLayout l, long team)
     {
-        ComponentStore store = l.ResearchSlot.Store;
+        ComponentStore store = l.研究槽.组件.Store;
         if (store.Count == 0)
         {
             return -1;
@@ -321,7 +303,7 @@ public static class ResearchSystem
 
     private static bool HasActiveKind(SimWorld world, in ResearchLayout l, long team, long kind)
     {
-        ComponentStore store = l.ResearchSlot.Store;
+        ComponentStore store = l.研究槽.组件.Store;
         if (store.Count == 0)
         {
             return false;
@@ -332,7 +314,7 @@ public static class ResearchSystem
             {
                 continue;
             }
-            if (Read(world, l, id, l.ResearchSlot_ResearchKind) == kind)
+            if (Read(world, l, id, l.研究槽.ResearchKind) == kind)
             {
                 return true;
             }
@@ -342,7 +324,7 @@ public static class ResearchSystem
 
     private static bool HasActiveTech(SimWorld world, in ResearchLayout l, long team, long techId)
     {
-        ComponentStore store = l.ResearchSlot.Store;
+        ComponentStore store = l.研究槽.组件.Store;
         if (store.Count == 0)
         {
             return false;
@@ -353,8 +335,8 @@ public static class ResearchSystem
             {
                 continue;
             }
-            if (Read(world, l, id, l.ResearchSlot_ResearchKind) == KindTech
-                && Read(world, l, id, l.ResearchSlot_ResearchTarget) == techId)
+            if (Read(world, l, id, l.研究槽.ResearchKind) == KindTech
+                && Read(world, l, id, l.研究槽.ResearchTarget) == techId)
             {
                 return true;
             }
@@ -366,16 +348,16 @@ public static class ResearchSystem
     {
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
-        ComponentStore store = l.Building.Store;
+        ComponentStore store = l.建筑.组件.Store;
         long count = 0;
         foreach (long id in store.ActiveIds())
         {
             if (!IsCompleteBuilding(world, l, id)
-                || l.Team.Get(id, l.Team_TeamId) != team)
+                || l.阵营.组件.Get(id, l.阵营.TeamId) != team)
             {
                 continue;
             }
-            if (BuildingTypes.AgeOf(l.Building.Get(id, l.Building_BuildingType)) == age)
+            if (BuildingTypes.AgeOf(l.建筑.组件.Get(id, l.建筑.BuildingType)) == age)
             {
                 count += 1;
             }
@@ -388,13 +370,13 @@ public static class ResearchSystem
     {
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
-        ComponentStore store = l.Building.Store;
+        ComponentStore store = l.建筑.组件.Store;
         foreach (long id in store.ActiveIds())
         {
             if (!IsCompleteBuilding(world, l, id)
-                || l.Team.Get(id, l.Team_TeamId) != team
-                || l.Building.Get(id, l.Building_BuildingType) != type
-                || l.ResearchSlot.Has(id))
+                || l.阵营.组件.Get(id, l.阵营.TeamId) != team
+                || l.建筑.组件.Get(id, l.建筑.BuildingType) != type
+                || l.研究槽.组件.Has(id))
             {
                 continue;
             }
@@ -404,15 +386,15 @@ public static class ResearchSystem
     }
 
     private static long TeamOf(SimWorld world, in ResearchLayout l, long entity) =>
-        l.Team.Has(entity)
-            ? l.Team.Get(entity, l.Team_TeamId)
+        l.阵营.组件.Has(entity)
+            ? l.阵营.组件.Get(entity, l.阵营.TeamId)
             : -1;
 
     private static bool IsCompleteBuilding(SimWorld world, in ResearchLayout l, long id) =>
         world.IsAlive(id)
-        && l.Building.Has(id)
-        && l.Building.Get(id, l.Building_State) == BuildingSystem.StateComplete;
+        && l.建筑.组件.Has(id)
+        && l.建筑.组件.Get(id, l.建筑.State) == BuildingSystem.StateComplete;
 
     private static long Read(SimWorld world, in ResearchLayout l, long entity, ColumnSlot column) =>
-        l.ResearchSlot.Get(entity, column);
+        l.研究槽.组件.Get(entity, column);
 }
