@@ -69,7 +69,7 @@ func _keyboard_velocity() -> Vector3:
 	return pan.normalized() * PAN_SPEED if pan != Vector3.ZERO else Vector3.ZERO
 
 func _edge_scroll_velocity() -> Vector3:
-	if not _edge_scroll_allowed():
+	if not _edge_scroll_allowed() or _dragging:
 		return Vector3.ZERO
 	var viewport := get_viewport()
 	if viewport == null or get_tree().paused:
@@ -82,9 +82,12 @@ func _edge_scroll_velocity() -> Vector3:
 		return Vector3.ZERO
 	var horizontal := _edge_amount(mouse.x - rect.position.x, rect.size.x)
 	var vertical := _edge_amount(mouse.y - rect.position.y, rect.size.y)
+	return _edge_velocity(horizontal, vertical)
+
+func _edge_velocity(horizontal: float, vertical: float) -> Vector3:
 	if horizontal == 0.0 and vertical == 0.0:
 		return Vector3.ZERO
-	return _right() * horizontal - _forward() * vertical
+	return (_right() * horizontal - _forward() * vertical) * EDGE_SCROLL_SPEED
 
 func _edge_amount(position: float, length: float) -> float:
 	if edge_scroll_margin <= 0.0 or length <= 0.0:

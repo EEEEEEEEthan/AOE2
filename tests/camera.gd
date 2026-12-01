@@ -2,6 +2,7 @@ extends TestBase
 
 func run() -> void:
 	_check_edge_amount()
+	_check_edge_speed()
 	_check_drag_clamp()
 	_check_edge_scroll_setting()
 
@@ -17,6 +18,17 @@ func _check_edge_amount() -> void:
 			"center does not edge scroll")
 	check_eq(int(round(camera._edge_amount(100.0, 100.0) * 100.0)), 100,
 			"right edge scrolls fully")
+	camera.queue_free()
+
+func _check_edge_speed() -> void:
+	var camera := IsoCamera.new()
+	add_child(camera)
+	check(is_equal_approx(camera._edge_velocity(1.0, 0.0).length(), IsoCamera.EDGE_SCROLL_SPEED),
+			"full edge scroll reaches the configured speed")
+	check(is_equal_approx(camera._edge_velocity(0.0, -1.0).length(), IsoCamera.EDGE_SCROLL_SPEED),
+			"vertical edge scroll reaches the configured speed")
+	check(camera._edge_velocity(0.0, 0.0) == Vector3.ZERO,
+			"center produces no edge velocity")
 	camera.queue_free()
 
 func _check_drag_clamp() -> void:
