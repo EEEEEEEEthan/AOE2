@@ -5,8 +5,7 @@ namespace AOE2Framework;
 [GlobalClass]
 public partial class SimulationBridge : Node
 {
-    public long RngDigest(long seed, long count) => AoeSim.DeterminismScenarios.RngDigest(seed, count);
-
+#if DEBUG
     public Godot.Collections.Array<string> KernelSelfTest() => ToGodotArray(AOE2Framework.KernelSelfTest.Run());
 
     public Godot.Collections.Array<string> ServerTeamsSelfTest() => ToGodotArray(AOE2Framework.ServerSelfTest.Run());
@@ -26,22 +25,6 @@ public partial class SimulationBridge : Node
     public Godot.Collections.Array<string> PopulationSelfTest() => ToGodotArray(AOE2Framework.PopulationSelfTest.Run());
 
     public Godot.Collections.Array<string> BuildingSelfTest() => ToGodotArray(AOE2Framework.BuildingSelfTest.Run());
-
-    public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
-
-    public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
-
-    public string BuildingModelPath(long buildingType) => AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
-
-    public bool HasBuildingModel(long buildingType) => AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
-
-    public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
-
-    public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
-
-    public long UnitTypeCount => AoeSim.UnitDefs.Count;
-
-    public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 
     public Godot.Collections.Array<string> ProductionSelfTest() => ToGodotArray(AOE2Framework.ProductionSelfTest.Run());
 
@@ -68,6 +51,12 @@ public partial class SimulationBridge : Node
 
     public Godot.Collections.Array<string> SaveSelfTest() =>
         ToGodotArray(AOE2Framework.MatchSaveSelfTest.Run());
+
+    public long RngDigest(long seed, long count) => AoeSim.DeterminismScenarios.RngDigest(seed, count);
+
+    public long DemoChecksum(long ticks) => AoeSim.DeterminismScenarios.DemoChecksum(ticks);
+
+    public long ChecksumScenario(long scenarioId) => AoeSim.DeterminismScenarios.ChecksumScenario(scenarioId);
 
     private static Godot.Collections.Array<string> ToGodotArray(System.Collections.Generic.List<string> failures)
     {
@@ -227,8 +216,21 @@ public partial class SimulationBridge : Node
             && hasMap
             && firstChecksum != 0;
     }
+#endif
 
-    public long DemoChecksum(long ticks) => AoeSim.DeterminismScenarios.DemoChecksum(ticks);
+    public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
 
-    public long ChecksumScenario(long scenarioId) => AoeSim.DeterminismScenarios.ChecksumScenario(scenarioId);
+    public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
+
+    public string BuildingModelPath(long buildingType) => AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+
+    public bool HasBuildingModel(long buildingType) => AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
+
+    public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
+
+    public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
+
+    public long UnitTypeCount => AoeSim.UnitDefs.Count;
+
+    public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 }

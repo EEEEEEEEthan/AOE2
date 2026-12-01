@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
+
+  <!-- 测试用的 *SelfTest 与 ProductionSelfTest 只在 Debug 编入；Release 程序集不含自测代码。 -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="tests_cs/**/*.cs" />
+  </ItemGroup>
 </Project>
