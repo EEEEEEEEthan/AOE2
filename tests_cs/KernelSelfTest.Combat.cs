@@ -145,6 +145,111 @@ public static partial class KernelSelfTest
             "melee attacks a building from its footprint edge, not its center");
     }
 
+    private static void CheckTrebuchet(List<string> failures)
+    {
+        var pack = new GameSim(new NavGrid(32, 32), 411);
+        long trebuchet = pack.SpawnUnit(2, 2, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        Expect(failures, trebuchet >= 0, "trebuchet is available to every civilization");
+        Expect(failures,
+            TrebuchetSystem.StateOf(pack.World, trebuchet) == TrebuchetSystem.StatePacked,
+            "trebuchet spawns packed");
+        long hall = pack.SpawnBuilding(12, 2, 1, 2000);
+        long startTick = pack.World.Tick;
+        pack.IssueAttack(trebuchet, hall);
+        pack.SimulateTick();
+        Expect(failures,
+            TrebuchetSystem.StateOf(pack.World, trebuchet) == TrebuchetSystem.StateUnpacking,
+            "trebuchet starts unpacking when in range");
+        long unpackedTick = -1;
+        for (int tick = 0; tick < TrebuchetSystem.SetupTicks + 5; tick++)
+        {
+            pack.SimulateTick();
+            if (TrebuchetSystem.StateOf(pack.World, trebuchet) == TrebuchetSystem.StateUnpacked)
+            {
+                unpackedTick = pack.World.Tick;
+                break;
+            }
+        }
+        Expect(failures, unpackedTick >= 0, "trebuchet finishes unpacking");
+        Expect(failures,
+            unpackedTick - startTick >= TrebuchetSystem.SetupTicks,
+            "unpacking takes time");
+        Expect(failures,
+            pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000,
+            "trebuchet does not fire while unpacking");
+        for (int tick = 0; tick < 5; tick++)
+        {
+            pack.SimulateTick();
+        }
+        Expect(failures,
+            pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000 - 215,
+            "trebuchet deals high siege bonus to buildings");
+        SnapshotFrame decoded = SnapshotFrame.Decode(
+            SnapshotFrame.Build(pack.World, pack.Lockstep.Turn).Encode());
+        long decodedState = -1;
+        foreach (EntitySnapshot entity in decoded.Entities)
+        {
+            if (entity.Id == trebuchet)
+            {
+                decodedState = entity.TrebuchetState;
+            }
+        }
+        Expect(failures,
+            decodedState == TrebuchetSystem.StateUnpacked,
+            "trebuchet state survives snapshot roundtrip");
+
+        var repack = new GameSim(new NavGrid(32, 32), 412);
+        long movingTrebuchet = repack.SpawnUnit(2, 2, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        long otherHall = repack.SpawnBuilding(12, 2, 1, 2000);
+        repack.IssueAttack(movingTrebuchet, otherHall);
+        for (int tick = 0; tick < TrebuchetSystem.SetupTicks + 2; tick++)
+        {
+            repack.SimulateTick();
+        }
+        Expect(failures,
+            TrebuchetSystem.StateOf(repack.World, movingTrebuchet) == TrebuchetSystem.StateUnpacked,
+            "trebuchet reaches unpacked state");
+        repack.IssueMove(movingTrebuchet, 2, 20);
+        repack.SimulateTick();
+        Expect(failures,
+            TrebuchetSystem.StateOf(repack.World, movingTrebuchet) == TrebuchetSystem.StatePacking,
+            "move order repacks trebuchet");
+        long yBefore = repack.World.GetValue(movingTrebuchet, SimComponents.Position, SimComponents.Y);
+        for (int tick = 0; tick < TrebuchetSystem.PackTicks - 1; tick++)
+        {
+            repack.SimulateTick();
+        }
+        Expect(failures,
+            repack.World.GetValue(movingTrebuchet, SimComponents.Position, SimComponents.Y) == yBefore,
+            "trebuchet stays still while packing");
+        Expect(failures,
+            TrebuchetSystem.StateOf(repack.World, movingTrebuchet) != TrebuchetSystem.StatePacked,
+            "packing still in progress before its duration");
+        for (int tick = 0; tick < 2; tick++)
+        {
+            repack.SimulateTick();
+        }
+        Expect(failures,
+            TrebuchetSystem.StateOf(repack.World, movingTrebuchet) == TrebuchetSystem.StatePacked,
+            "trebuchet repacks before moving");
+
+        Expect(failures, TrebuchetChecksum() == TrebuchetChecksum(), "trebuchet lockstep deterministic");
+        Expect(failures, TrebuchetChecksum() != 0, "trebuchet checksum populated");
+    }
+
+    private static long TrebuchetChecksum()
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 413, 2, 6);
+        long trebuchet = sim.SpawnUnit(2, 2, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        long hall = sim.SpawnBuilding(14, 2, 1, 3000);
+        sim.IssueAttack(trebuchet, hall);
+        for (int tick = 0; tick < 100; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void SetStat(GameSim sim, long id, string column, long value) =>
         sim.World.SetValue(id, SimComponents.Combat, column, value);
 

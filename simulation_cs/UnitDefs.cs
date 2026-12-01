@@ -77,9 +77,10 @@ public static class UnitDefs
     /// <summary>攻城武器：独立兵种，编号接在既有兵种之后，避免打乱既有存档与快照编号。</summary>
     public const long BatteringRam = 20;
     public const long Mangonel = 21;
+    public const long Trebuchet = 22;
 
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 22;
+    public const long Count = 23;
 
     private static readonly UnitDef[] Table =
     {
@@ -215,6 +216,12 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.06, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
         },
+        new UnitDef
+        {
+            MaxHp = 80, AttackDamage = 15, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 16.0, SpeedTilesPerTick = 0.045, Cooldown = 12,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
     };
 
     public const long Villager = -1;
@@ -263,7 +270,8 @@ public static class UnitDefs
         Paladin => "圣骑士",
         Camel => "骆驼兵",
         BatteringRam => "冲车",
-        Mangonel => "投石机",
+        Mangonel => "投石车",
+        Trebuchet => "投石机",
         _ => "单位",
     };
 
@@ -291,6 +299,7 @@ public static class UnitDefs
         Longbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
         BatteringRam => new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
         Mangonel => new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
+        Trebuchet => new ResourceCost(wood: 200, food: 0, gold: 200, stone: 0),
         _ => default,
     };
 
@@ -328,6 +337,10 @@ public static class UnitDefs
         if (attackerType == Mangonel && targetArmorClass == UnitArmorClass.Building)
         {
             return 40;
+        }
+        if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 200;
         }
         long family = UnitFamilies.FamilyOf(attackerType);
         long level = UnitFamilies.LevelOf(attackerType);

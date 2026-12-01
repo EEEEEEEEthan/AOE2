@@ -1842,6 +1842,7 @@ public partial class GameBridge : Node
                 { "prod_repeat", entity.ProdRepeat },
                 { "transport_count", entity.TransportCount },
                 { "transport_capacity", entity.TransportCapacity },
+                { "trebuchet_state", entity.TrebuchetState },
             });
         }
         return result;
@@ -1899,6 +1900,7 @@ public partial class GameBridge : Node
         var prodRepeats = new long[count];
         var transportCounts = new int[count];
         var transportCapacities = new int[count];
+        var trebuchetStates = new int[count];
         for (int index = 0; index < count; index++)
         {
             AoeSim.EntitySnapshot entity = entities[index];
@@ -1931,6 +1933,7 @@ public partial class GameBridge : Node
             prodRepeats[index] = entity.ProdRepeat;
             transportCounts[index] = (int)entity.TransportCount;
             transportCapacities[index] = (int)entity.TransportCapacity;
+            trebuchetStates[index] = (int)entity.TrebuchetState;
         }
         _batch = new Godot.Collections.Dictionary
         {
@@ -1965,6 +1968,7 @@ public partial class GameBridge : Node
             { "prod_repeat", prodRepeats },
             { "transport_count", transportCounts },
             { "transport_capacity", transportCapacities },
+            { "trebuchet_state", trebuchetStates },
         };
         _batchTick = frame.Tick;
         return _batch;

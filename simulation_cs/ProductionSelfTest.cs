@@ -14,6 +14,7 @@ public static class ProductionSelfTest
         var failures = new List<string>();
         CheckEnqueueDeduct(failures);
         CheckBuildingUnitMapping(failures);
+        CheckTrebuchetProduction(failures);
         CheckExtendedUnitMapping(failures);
         CheckExtendedSpawn(failures);
         CheckUniqueUnitTraining(failures);
@@ -121,7 +122,38 @@ public static class ProductionSelfTest
         Expect(failures, !sim.Train(stable, UnitDefs.Archer), "stable cannot train archer");
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop trains battering ram");
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "siege workshop trains mangonel");
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop trains trebuchet");
         Expect(failures, !sim.Train(siege, UnitDefs.Archer), "siege workshop cannot train archer");
+    }
+
+    private static void CheckTrebuchetProduction(List<string> failures)
+    {
+        var sim = NewSim(617);
+        long siege = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.SiegeWorkshop);
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop accepts trebuchet");
+        for (int tick = 0; tick <= UnitCatalog.Ticks(UnitDefs.Trebuchet); tick++)
+        {
+            sim.SimulateTick();
+        }
+        long spawned = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == UnitDefs.Trebuchet)
+            {
+                spawned = id;
+                break;
+            }
+        }
+        Expect(failures, spawned >= 0, "trebuchet spawned from siege workshop");
+        Expect(failures,
+            spawned >= 0 && sim.World.HasComponent(spawned, SimComponents.Trebuchet),
+            "spawned trebuchet carries its state component");
+        Expect(failures,
+            spawned >= 0
+                && TrebuchetSystem.StateOf(sim.World, spawned) == TrebuchetSystem.StatePacked,
+            "spawned trebuchet starts packed");
     }
 
     private static void CheckExtendedUnitMapping(List<string> failures)

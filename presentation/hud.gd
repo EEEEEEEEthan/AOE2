@@ -36,6 +36,10 @@ const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
 const MARKET := 6
 const KIND_TRANSPORT_SHIP := 11
+const TREBUCHET_UNIT := 22
+const TREBUCHET_STATE_UNPACKING := 1
+const TREBUCHET_STATE_UNPACKED := 2
+const TREBUCHET_STATE_PACKING := 3
 const RESOURCE_WOOD := 0
 const RESOURCE_FOOD := 1
 const RESOURCE_GOLD := 2
@@ -691,11 +695,25 @@ func _tooltip_body(entry: Dictionary) -> String:
 		lines.append(_building_state_text(entry))
 	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
 		lines.append(_transport_crew_text(entry))
+	elif int(entry.get("unit_type", -1)) == TREBUCHET_UNIT:
+		lines.append(_trebuchet_state_text(entry))
 	return "\n".join(lines)
 
 
 func _transport_crew_text(entry: Dictionary) -> String:
 	return tr("乘员 %d / %d") % [entry["transport_count"], entry["transport_capacity"]]
+
+
+func _trebuchet_state_text(entry: Dictionary) -> String:
+	match int(entry.get("trebuchet_state", 0)):
+		TREBUCHET_STATE_UNPACKING:
+			return tr("架设中")
+		TREBUCHET_STATE_UNPACKED:
+			return tr("已架设")
+		TREBUCHET_STATE_PACKING:
+			return tr("收起中")
+		_:
+			return tr("已收起")
 
 
 func _on_chat_submitted(text: String) -> void:
