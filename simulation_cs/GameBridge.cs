@@ -1519,6 +1519,7 @@ public partial class GameBridge : Node
                 { "name", AoeSim.BuildingTypes.DisplayName(type) },
                 { "width", AoeSim.BuildingTypes.SizeWidth(type) },
                 { "height", AoeSim.BuildingTypes.SizeHeight(type) },
+                { "age", AoeSim.BuildingTypes.AgeOf(type) },
                 { "wood", cost.Wood },
                 { "food", cost.Food },
                 { "gold", cost.Gold },
