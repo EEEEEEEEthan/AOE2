@@ -29,6 +29,7 @@ var hud: GameHud
 var minimap: Minimap
 var overlay: UnitOverlay
 var selection := SelectionModel.new()
+var _settings: SettingsStore
 
 var _entities: Array[Dictionary] = []
 var _entity_by_id: Dictionary = {}
@@ -52,6 +53,7 @@ var _阵型 := 阵型.线列
 
 func setup(value: GameBridge) -> void:
 	bridge = value
+	_settings = get_node_or_null("/root/Settings") as SettingsStore
 	world_view = %WorldView
 	camera = %Camera3D
 	hud = %Hud
@@ -355,6 +357,8 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 func _on_key(event: InputEventKey) -> void:
 	if not event.pressed or event.echo:
 		return
+	if _handle_command_hotkey(event):
+		return
 	var key := event.keycode
 	if key == KEY_ESCAPE:
 		if _pending_action != ACTION_NONE:
@@ -374,6 +378,22 @@ func _on_key(event: InputEventKey) -> void:
 	else:
 		_recall_group(number)
 	get_viewport().set_input_as_handled()
+
+
+## 命令热键直接激活对应按钮：与鼠标点击共用信号与 disabled / 可见性校验，不绕过上下文。
+func _handle_command_hotkey(event: InputEventKey) -> bool:
+	if _settings == null or hud == null:
+		return false
+	for definition: Dictionary in _settings.command_action_definitions():
+		var action: String = definition["action"]
+		if not InputMap.has_action(action):
+			continue
+		if not event.is_action_pressed(action, false, true):
+			continue
+		if hud.activate_hotkey(action):
+			get_viewport().set_input_as_handled()
+			return true
+	return false
 
 
 func _recall_group(number: int) -> void:

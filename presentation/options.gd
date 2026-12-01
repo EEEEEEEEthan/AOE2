@@ -177,9 +177,14 @@ func _build_game_tab() -> Control:
 
 func _build_keyboard_tab() -> Control:
 	var body := _tab_body("KeyboardTab")
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
-	body.add_child(column)
+	scroll.add_child(column)
 
 	var hint := Label.new()
 	_store().bind_text(hint, "点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。")
