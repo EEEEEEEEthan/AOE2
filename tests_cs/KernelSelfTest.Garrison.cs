@@ -62,6 +62,26 @@ public static partial class KernelSelfTest
             !sim.World.HasComponent(archer, SimComponents.Garrisoned),
             "garrisoned marker clears on release");
 
+        var grouped = new long[3];
+        for (int index = 0; index < grouped.Length; index++)
+        {
+            grouped[index] = sim.SpawnUnit(9 + index, 10, 0, UnitDefs.Swordsman);
+            Expect(failures, sim.IssueGarrison(grouped[index], tc), "unit joins town center garrison");
+        }
+        Expect(failures,
+            sim.IssueUngarrisonBuilding(tc) == grouped.Length,
+            "release-all empties the building garrison");
+        bool allReleased = true;
+        foreach (long unit in grouped)
+        {
+            allReleased &= sim.World.HasComponent(unit, SimComponents.Position)
+                && !sim.World.HasComponent(unit, SimComponents.Garrisoned);
+        }
+        Expect(failures, allReleased, "release-all restores every garrisoned unit");
+        Expect(failures,
+            sim.World.GetValue(tc, SimComponents.Garrison, SimComponents.Count) == 0,
+            "release-all resets garrison count");
+
         long tower = sim.IssuePlaceBuilding(BuildingTypes.Tower, 15, 2, 0);
         BuildingSystem.Complete(sim.World, tower);
         long capacity = BuildingTypes.GarrisonCapacity(BuildingTypes.Tower);
