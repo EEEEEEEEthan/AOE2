@@ -48,7 +48,7 @@ const DISPLAY_DEFAULTS := {
 const AUDIO_DEFAULTS := {"master": 80, "sfx": 80, "music": 60}
 ## difficulty 由 MatchSetup 决定新对局 AI 难度；game_speed 由对局场景初始化
 ## time_scale；tips 控制加载页提示。三者消费点见 presentation 下对应脚本。
-const GAME_DEFAULTS := {"difficulty": 1, "game_speed": 1, "tips": true}
+const GAME_DEFAULTS := {"difficulty": 1, "game_speed": 1, "tips": true, "edge_scroll": true}
 
 const ACTION_DEFINITIONS := [
 	{
@@ -80,6 +80,11 @@ const ACTION_DEFINITIONS := [
 		"action": "camera_zoom_out",
 		"label": "镜头拉远",
 		"bindings": [{"type": "mouse", "button": MOUSE_BUTTON_WHEEL_DOWN}],
+	},
+	{
+		"action": "camera_drag_pan",
+		"label": "镜头拖拽平移",
+		"bindings": [{"type": "mouse", "button": MOUSE_BUTTON_MIDDLE}],
 	},
 ]
 
@@ -202,6 +207,8 @@ func binding_label(binding: Dictionary) -> String:
 				return "滚轮上"
 			MOUSE_BUTTON_WHEEL_DOWN:
 				return "滚轮下"
+			MOUSE_BUTTON_MIDDLE:
+				return "鼠标中键"
 			_:
 				return "鼠标 %d" % int(binding.get("button", -1))
 	var keycode := int(binding.get("keycode", 0))

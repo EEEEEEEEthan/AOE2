@@ -27,6 +27,7 @@ var _music_label: Label
 var _difficulty: OptionButton
 var _game_speed: OptionButton
 var _tips: CheckButton
+var _edge_scroll: CheckButton
 var _status: Label
 
 
@@ -161,9 +162,11 @@ func _build_game_tab() -> Control:
 	_difficulty = _option(grid, "默认难度", SettingsStore.DIFFICULTY_LABELS)
 	_game_speed = _option(grid, "默认游戏速度", SettingsStore.GAME_SPEED_LABELS)
 	_tips = _check(grid, "提示与教程")
+	_edge_scroll = _check(grid, "镜头边缘滚屏")
 	_difficulty.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "difficulty"))
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
+	_edge_scroll.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "edge_scroll"))
 	return body
 
 
@@ -303,6 +306,7 @@ func _refresh_widgets() -> void:
 	_difficulty.select(clampi(int(game["difficulty"]), 0, SettingsStore.DIFFICULTY_LABELS.size() - 1))
 	_game_speed.select(clampi(int(game["game_speed"]), 0, SettingsStore.GAME_SPEED_LABELS.size() - 1))
 	_tips.set_pressed_no_signal(bool(game["tips"]))
+	_edge_scroll.set_pressed_no_signal(bool(game["edge_scroll"]))
 	_refresh_slider_labels()
 	_refresh_binding_labels()
 
