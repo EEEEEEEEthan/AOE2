@@ -6,9 +6,17 @@ signal jump_requested(world_position: Vector2)
 const NEUTRAL_COLOR := Color(0.65, 0.58, 0.42)
 const RESOURCE_COLOR := Color(0.46, 0.36, 0.22)
 const UNEXPLORED_COLOR := Color(0.02, 0.02, 0.03)
-const EXPLORED_COLOR := Color(0.17, 0.2, 0.24)
+const EXPLORED_FOG_COLOR := Color(0.05, 0.07, 0.1, 0.62)
 const CAMERA_COLOR := Color(0.95, 0.95, 0.9, 0.9)
 const BACKGROUND_COLOR := Color(0.05, 0.06, 0.08)
+
+const TERRAIN_GRASS_COLOR := Color(0.34, 0.5, 0.24)
+const TERRAIN_DIRT_COLOR := Color(0.46, 0.35, 0.2)
+const TERRAIN_WATER_COLOR := Color(0.16, 0.36, 0.62)
+const TERRAIN_CLIFF_COLOR := Color(0.45, 0.45, 0.48)
+
+const ALERT_COLOR := Color(1.0, 0.22, 0.18)
+const ALERT_DURATION_MS := 4000
 
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
@@ -25,9 +33,12 @@ var _positions_y: PackedFloat32Array = PackedFloat32Array()
 var _teams: PackedInt32Array = PackedInt32Array()
 var _kinds: PackedInt32Array = PackedInt32Array()
 var _fog: PackedByteArray = PackedByteArray()
+var _terrain: PackedInt32Array = PackedInt32Array()
 var _width := 0
 var _height := 0
 var _my_team := 0
+var _last_hp: Dictionary = {}
+var _alerts: Dictionary = {}
 
 
 func setup(camera: IsoCamera) -> void:
@@ -44,12 +55,87 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	_kinds = batch["kind"]
 	_fog = fog
 	_my_team = my_team
+	_detect_damage(batch)
 	queue_redraw()
+
+
+## 只保留己方实体上一帧 hp：本帧 hp 下降即判定受袭，记录位置与剩余闪烁时长。
+func _detect_damage(batch: Dictionary) -> void:
+	var hp: PackedInt32Array = batch.get("hp", PackedInt32Array())
+	var widths: PackedInt32Array = batch.get("width", PackedInt32Array())
+	var heights: PackedInt32Array = batch.get("height", PackedInt32Array())
+	var now := Time.get_ticks_msec()
+	for index in _ids.size():
+		if index >= hp.size():
+			continue
+		var id := int(_ids[index])
+		var current := hp[index]
+		var previous := int(_last_hp.get(id, current))
+		if int(_teams[index]) == _my_team and previous > current and current > 0:
+			_alerts[id] = {
+				"x": _alert_center_x(index, widths),
+				"y": _alert_center_y(index, heights),
+				"until": now + ALERT_DURATION_MS,
+			}
+		_last_hp[id] = current
+
+
+func _alert_center_x(index: int, widths: PackedInt32Array) -> float:
+	var x := _positions_x[index]
+	if _kinds[index] == KIND_BUILDING and index < widths.size():
+		x += float(maxi(1, widths[index])) * 0.5
+	return x
+
+
+func _alert_center_y(index: int, heights: PackedInt32Array) -> float:
+	var y := _positions_y[index]
+	if _kinds[index] == KIND_BUILDING and index < heights.size():
+		y += float(maxi(1, heights[index])) * 0.5
+	return y
+
+
+func _prune_alerts(now: int) -> void:
+	for id in _alerts.keys():
+		if int(_alerts[id]["until"]) <= now:
+			_alerts.erase(id)
 
 
 func set_map_size(width: int, height: int) -> void:
 	_width = width
 	_height = height
+	queue_redraw()
+
+
+func set_terrain(types) -> void:
+	_terrain = PackedInt32Array(types)
+	queue_redraw()
+
+
+func terrain_color(type: int) -> Color:
+	match type:
+		1:
+			return TERRAIN_DIRT_COLOR
+		2:
+			return TERRAIN_WATER_COLOR
+		3:
+			return TERRAIN_CLIFF_COLOR
+		_:
+			return TERRAIN_GRASS_COLOR
+
+
+## 迷雾叠加：未探索全黑、已探索半透明压暗、当前可见不遮（直接透出地形）。
+func fog_overlay(state: int) -> Color:
+	if state == 0:
+		return UNEXPLORED_COLOR
+	if state == 1:
+		return EXPLORED_FOG_COLOR
+	return Color(0.0, 0.0, 0.0, 0.0)
+
+
+func _process(_delta: float) -> void:
+	if _alerts.is_empty():
+		return
+	_prune_alerts(Time.get_ticks_msec())
 	queue_redraw()
 
 
@@ -60,14 +146,22 @@ func _draw() -> void:
 	var layout := _layout()
 	var cell_size: float = layout["cell_size"]
 	var origin: Vector2 = layout["origin"]
-	if _fog.size() >= _width * _height and _height > 0:
-		for tile_y in _height:
-			for tile_x in _width:
-				var state := _fog[tile_y * _width + tile_x]
-				var color := EXPLORED_COLOR if state == 1 else Color(0.09, 0.13, 0.16)
-				if state == 0:
-					color = UNEXPLORED_COLOR
-				draw_rect(Rect2(origin + Vector2(tile_x, tile_y) * cell_size, Vector2(cell_size, cell_size)), color)
+	var cells := _width * _height
+	var has_terrain := _terrain.size() >= cells
+	var has_fog := _fog.size() >= cells
+	for tile_y in _height:
+		for tile_x in _width:
+			var index := tile_y * _width + tile_x
+			var tile_rect := Rect2(
+				origin + Vector2(tile_x, tile_y) * cell_size, Vector2(cell_size, cell_size))
+			var base := TERRAIN_GRASS_COLOR
+			if has_terrain:
+				base = terrain_color(_terrain[index])
+			draw_rect(tile_rect, base)
+			if has_fog:
+				var overlay := fog_overlay(_fog[index])
+				if overlay.a > 0.0:
+					draw_rect(tile_rect, overlay)
 	for index in _ids.size():
 		var kind: int = _kinds[index]
 		if kind != KIND_UNIT and kind != KIND_VILLAGER and kind != KIND_BUILDING and kind != KIND_TRADE_CART and kind != KIND_HUNTING_ANIMAL and kind != KIND_TRANSPORT_SHIP:
@@ -85,6 +179,23 @@ func _draw() -> void:
 		draw_rect(Rect2(point - Vector2.ONE * extent * 0.5, Vector2.ONE * extent), color)
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
+	_draw_alerts(origin, cell_size)
+
+
+## 受袭位置绘制脉冲闪烁红点，持续数秒后由 _prune_alerts 清除。
+func _draw_alerts(origin: Vector2, cell_size: float) -> void:
+	if _alerts.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var pulse := 0.5 + 0.5 * sin(float(now) * 0.012)
+	var color := ALERT_COLOR
+	color.a = 0.35 + 0.65 * pulse
+	var radius := maxf(2.0, cell_size * 0.9)
+	for id in _alerts:
+		var alert: Dictionary = _alerts[id]
+		var point := origin + Vector2(alert["x"], alert["y"]) * cell_size
+		draw_circle(point, radius, color)
+		draw_circle(point, radius + 1.0, color, false, 1.0)
 
 
 func _draw_camera(origin: Vector2, cell_size: float) -> void:
