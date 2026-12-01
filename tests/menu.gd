@@ -41,6 +41,12 @@ func run() -> void:
 	check_true(bridge != null, "match scene creates a bridge")
 	if bridge != null:
 		check_true(bridge.HasSession, "direct match scene still starts a session")
+		var restart: Dictionary = bridge.RestartConfig
+		check_true(not restart.is_empty(), "local match exposes restart config")
+		check_true(int(restart.get("player_count", 0)) >= 1, "restart config carries player count")
+		check_true(int(restart.get("seed", 0)) != 0, "restart config carries seed")
+	var pause_menu: Node = match_root.get_node("Hud/PauseMenu")
+	check_true(pause_menu.get_node("%RestartButton") is Button, "pause menu offers restart")
 	match_root.queue_free()
 
 	var dialog_scene := load(MATCH_SETUP_DIALOG_SCENE) as PackedScene

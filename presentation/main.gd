@@ -2,6 +2,7 @@ extends Control
 
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
+const LOADING_SCENE := "res://presentation/loading.tscn"
 const DEFAULT_PORT := 27015
 const DEFAULT_SEED := 20261127
 const DEFAULT_PLAYER_COUNT := 2
@@ -28,6 +29,7 @@ var _result_hidden := false
 func _ready() -> void:
 	bridge = GameBridge.new()
 	add_child(bridge)
+	%PauseMenu.restart_requested.connect(_on_restart_requested)
 	%ResultPanel.hide()
 	%ReopenButton.hide()
 	if _is_dedicated():
@@ -107,7 +109,10 @@ func _exit_tree() -> void:
 func _start_session() -> void:
 	var civs: PackedInt32Array = MatchSetup.config.get("civ_ids", PackedInt32Array())
 	var player_count := int(MatchSetup.config.get("player_count", DEFAULT_PLAYER_COUNT))
-	bridge.StartGeneratedMatch(DEFAULT_SEED, player_count, ARABIA_MAP_TYPE, DEFAULT_AI_DIFFICULTY, civs)
+	var seed_value := int(MatchSetup.config.get("seed", DEFAULT_SEED))
+	var map_type_value := int(MatchSetup.config.get("map_type", ARABIA_MAP_TYPE))
+	var difficulty := int(MatchSetup.config.get("ai_difficulty", DEFAULT_AI_DIFFICULTY))
+	bridge.StartGeneratedMatch(seed_value, player_count, map_type_value, difficulty, civs)
 
 
 func _process(delta: float) -> void:
@@ -296,6 +301,37 @@ func _on_surrender_pressed() -> void:
 
 func _on_return_to_menu_pressed() -> void:
 	get_tree().change_scene_to_file("res://presentation/main_menu.tscn")
+
+
+## 暂停菜单「重新开始」：按当前对局实际参数重写 MatchSetup.config，
+## 再走加载场景同一条生成链路，保证新对局与当前设置一致。
+func _on_restart_requested() -> void:
+	_store_restart_config()
+	MatchSetup.clear()
+	MatchSetup.clear_network()
+	MatchSetup.take_pending_save()
+	get_tree().paused = false
+	Engine.time_scale = 1.0
+	get_tree().change_scene_to_file(LOADING_SCENE)
+
+
+func _store_restart_config() -> void:
+	var restart: Dictionary = bridge.RestartConfig if bridge != null else {}
+	if restart.is_empty():
+		return
+	var map_path := String(restart.get("map_path", ""))
+	var map_name := String(MatchSetup.config.get("map_name", "阿拉伯"))
+	if not map_path.is_empty():
+		map_name = map_path.get_file().get_basename()
+	MatchSetup.config = {
+		"seed": int(restart.get("seed", DEFAULT_SEED)),
+		"player_count": int(restart.get("player_count", DEFAULT_PLAYER_COUNT)),
+		"map_type": int(restart.get("map_type", ARABIA_MAP_TYPE)),
+		"map_name": map_name,
+		"map_path": map_path,
+		"ai_difficulty": int(restart.get("ai_difficulty", DEFAULT_AI_DIFFICULTY)),
+		"civ_ids": restart.get("civ_ids", PackedInt32Array()),
+	}
 
 
 func _is_dedicated() -> bool:

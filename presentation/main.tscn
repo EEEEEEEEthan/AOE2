@@ -1121,6 +1121,7 @@ layout_mode = 2
 text = "保存游戏"
 
 [node name="RestartButton" type="Button" parent="Hud/PauseMenu/Center/PausePanel/Margin/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "重新开始"
 

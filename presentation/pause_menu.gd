@@ -3,6 +3,7 @@ extends Control
 
 signal surrender_requested
 signal return_to_menu_requested
+signal restart_requested
 
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 
@@ -19,6 +20,18 @@ func _ready() -> void:
 ## 由对局场景注入当前对局桥接，保存按钮据此写入完整模拟快照。
 func setup(bridge) -> void:
 	_bridge = bridge
+	_update_restart_available()
+
+
+## 联机或录像对局不允许重开，避免破坏同步或回放基线：按钮置灰并给出提示。
+func _update_restart_available() -> void:
+	var button := %RestartButton as Button
+	if _bridge == null or _bridge.IsRemote or _bridge.IsReplay:
+		button.disabled = true
+		button.tooltip_text = tr("当前对局不支持重新开始")
+	else:
+		button.disabled = false
+		button.tooltip_text = ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -75,7 +88,11 @@ func _on_save_confirmed() -> void:
 
 
 func _on_restart_pressed() -> void:
-	_show_unavailable(tr("重新开始功能开发中，敬请期待。"))
+	if _bridge == null or _bridge.IsRemote or _bridge.IsReplay:
+		_show_unavailable(tr("当前对局不支持重新开始。"))
+		return
+	close()
+	restart_requested.emit()
 
 
 func _on_surrender_pressed() -> void:
