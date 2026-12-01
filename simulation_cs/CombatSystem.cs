@@ -288,7 +288,10 @@ public static class CombatSystem
         {
             return false;
         }
-        return layout.Team.Get(target, layout.TeamId) != layout.Team.Get(attacker, layout.TeamId);
+        // 同队（含自己）不可攻击；不同队或 Gaia 中立目标可攻击，保持原有狩猎行为。
+        return !world.Teams.SameTeam(
+            layout.Team.Get(attacker, layout.TeamId),
+            layout.Team.Get(target, layout.TeamId));
     }
 
     private static bool InRange(in CombatLayout layout, long attacker, long target)
@@ -385,6 +388,7 @@ public static class CombatSystem
         long x = layout.Position.Get(attacker, layout.PositionX);
         long y = layout.Position.Get(attacker, layout.PositionY);
         long queryRadius = Fixed.Add(Fixed.FromInt(acquireMax * 2), Fixed.Half);
+        TeamAlliance teams = world.Teams;
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, queryRadius, candidates);
         long best = -1;
@@ -406,7 +410,7 @@ public static class CombatSystem
             }
             long candidateTeam = layout.Team.Get(candidate, layout.TeamId);
             // Gaia 野生动物只吃玩家显式攻击指令，不参与自动索敌，避免单位乱追猎物。
-            if (candidateTeam == team || candidateTeam == GameSim.GaiaTeam)
+            if (teams.SameTeam(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
             {
                 continue;
             }

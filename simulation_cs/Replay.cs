@@ -12,7 +12,7 @@ namespace AoeSim;
 public sealed class ReplayData
 {
     public const string Magic = "AOE2REPLAY";
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     public string Name = "对局录像";
     public long CreatedUnix;
@@ -20,6 +20,8 @@ public sealed class ReplayData
     public int PlayerCount;
     /// <summary>每个玩家所选文明，按玩家索引排列；空数组表示全部通用文明（旧版录像）。</summary>
     public int[] CivIds = System.Array.Empty<int>();
+    /// <summary>玩家到队伍的映射，回放时据此重建同盟关系；旧版录像为空表示各玩家自成队伍。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
     public int TicksPerTurn = 6;
     public MatchConfig Config = MatchConfig.Standard;
     public string MapJson = "";
@@ -57,6 +59,11 @@ public sealed class ReplayData
         foreach (int civ in CivIds)
         {
             writer.Write(civ);
+        }
+        writer.Write(PlayerTeams.Length);
+        foreach (long team in PlayerTeams)
+        {
+            writer.Write(team);
         }
         writer.Write(TicksPerTurn);
         writer.Write((int)Config.Rules);
@@ -124,6 +131,20 @@ public sealed class ReplayData
                 civs[index] = reader.ReadInt32();
             }
             data.CivIds = civs;
+        }
+        if (format >= 3)
+        {
+            int teamCount = reader.ReadInt32();
+            if (teamCount < 0 || teamCount > data.PlayerCount)
+            {
+                throw new InvalidDataException("录像队伍映射数量非法");
+            }
+            var teams = new long[teamCount];
+            for (int index = 0; index < teamCount; index++)
+            {
+                teams[index] = reader.ReadInt64();
+            }
+            data.PlayerTeams = teams;
         }
         data.TicksPerTurn = reader.ReadInt32();
         var rules = (VictoryCondition)reader.ReadInt32();
@@ -195,6 +216,7 @@ public sealed class ReplayRecorder : ICommandRecorder
     private readonly int _ticksPerTurn;
     private readonly MatchConfig _config;
     private readonly int[] _civIds;
+    private readonly long[] _playerTeams;
     private readonly Dictionary<long, List<LockstepCommand>> _commands = new();
 
     public long LastTick { get; private set; } = -1;
@@ -202,7 +224,7 @@ public sealed class ReplayRecorder : ICommandRecorder
 
     public ReplayRecorder(
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
-        int[]? civIds = null)
+        int[]? civIds = null, long[]? playerTeams = null)
     {
         _map = map;
         _seed = seed;
@@ -210,6 +232,7 @@ public sealed class ReplayRecorder : ICommandRecorder
         _ticksPerTurn = ticksPerTurn;
         _config = config;
         _civIds = civIds == null ? System.Array.Empty<int>() : (int[])civIds.Clone();
+        _playerTeams = playerTeams == null ? System.Array.Empty<long>() : (long[])playerTeams.Clone();
     }
 
     public void Record(long turn, LockstepCommand command)
@@ -240,6 +263,7 @@ public sealed class ReplayRecorder : ICommandRecorder
         Seed = _seed,
         PlayerCount = _playerCount,
         CivIds = _civIds,
+        PlayerTeams = _playerTeams,
         TicksPerTurn = _ticksPerTurn,
         Config = _config,
         MapJson = _map.ToJson(),
@@ -271,7 +295,8 @@ public sealed class ReplaySession : ILocalSession
             ? null
             : System.Array.ConvertAll(data.CivIds, value => (long)value);
         GameSim sim = MapSetup.BuildGeneratedMatch(
-            map, data.Seed, data.PlayerCount, data.TicksPerTurn, data.Config, civIds);
+            map, data.Seed, data.PlayerCount, data.TicksPerTurn, data.Config, civIds,
+            data.PlayerTeams.Length > 0 ? data.PlayerTeams : null);
         Server = new SimulationServer(sim);
         Client = new SimulationClient();
         Client.ApplyStaticMap(StaticMapFrame.FromTerrain(sim.Terrain));

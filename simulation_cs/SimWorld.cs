@@ -13,6 +13,12 @@ public sealed class SimWorld
     public long NextEntity { get; set; }
     public SimRng Rng { get; }
 
+    /// <summary>
+    /// 玩家到队伍的映射，由 <see cref="GameSim"/> 构造时注入。系统通过它把实体上的玩家 id
+    /// 换算成队伍，实现同队不敌对、共享视野与按队伍判负；默认身份映射，不改变旧行为。
+    /// </summary>
+    public TeamAlliance Teams { get; set; } = new(1);
+
     private readonly List<bool> _alive = new();
     private readonly List<ComponentStore> _stores = new();
     private readonly Dictionary<string, int> _storeIds = new(StringComparer.Ordinal);

@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     public string Name = "对局存档";
     public long CreatedUnix;
@@ -47,6 +47,8 @@ public sealed class MatchSaveData
     public long RngState;
     public long LockstepTurn;
     public bool HasMatch;
+    /// <summary>玩家到队伍的映射，随存档保存以保证读档后同盟关系不变。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
     public byte[] NavBlocked = System.Array.Empty<byte>();
     public byte[] NavBuildingBlocked = System.Array.Empty<byte>();
     public byte[] NavStructurePassable = System.Array.Empty<byte>();
@@ -82,6 +84,7 @@ public sealed class MatchSaveData
         writer.Write(RngState);
         writer.Write(LockstepTurn);
         writer.Write(HasMatch);
+        WriteLongs(writer, PlayerTeams);
         WriteBytes(writer, NavBlocked);
         WriteBytes(writer, NavBuildingBlocked);
         WriteBytes(writer, NavStructurePassable);
@@ -130,6 +133,7 @@ public sealed class MatchSaveData
         data.RngState = reader.ReadInt64();
         data.LockstepTurn = reader.ReadInt64();
         data.HasMatch = reader.ReadBoolean();
+        data.PlayerTeams = ReadLongs(reader);
         data.NavBlocked = ReadBytes(reader);
         data.NavBuildingBlocked = ReadBytes(reader);
         data.NavStructurePassable = ReadBytes(reader);
@@ -521,6 +525,7 @@ public sealed class MatchSaveData
             RngState = world.Rng.State,
             LockstepTurn = sim.Lockstep.Turn,
             HasMatch = sim.Match != null,
+            PlayerTeams = sim.Teams.Snapshot(),
         };
         NavGrid nav = sim.Grid;
         data.NavBlocked = (byte[])nav.Blocked.Clone();
@@ -589,7 +594,8 @@ public sealed class MatchSaveData
         Map = map;
         var sim = new GameSim(
             map.Nav, Seed, PlayerCount, TicksPerTurn, null, map.Terrain,
-            GameSim.DefaultFieldCacheCapacity, null);
+            GameSim.DefaultFieldCacheCapacity, null,
+            PlayerTeams.Length > 0 ? PlayerTeams : null);
         SimWorld world = sim.World;
         world.Tick = Tick;
         world.NextEntity = NextEntity;
