@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
@@ -18,6 +18,8 @@ background_color = Color(0.09, 0.11, 0.15, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.62, 0.66, 0.74, 1)
 ambient_light_energy = 0.7
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_map_mode"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -317,10 +319,89 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="Minimap" type="Control" parent="Hud/MinimapPanel/Margin"]
+[node name="Layout" type="VBoxContainer" parent="Hud/MinimapPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ModeRow" type="HBoxContainer" parent="Hud/MinimapPanel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="MapModeTerrainButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/ModeRow"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_map_mode")
+text = "地形"
+
+[node name="MapModeDiplomacyButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/ModeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_group = SubResource("ButtonGroup_map_mode")
+text = "外交"
+
+[node name="MapModeEconomyButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/ModeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_group = SubResource("ButtonGroup_map_mode")
+text = "经济"
+
+[node name="Minimap" type="Control" parent="Hud/MinimapPanel/Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+size_flags_vertical = 3
 script = ExtResource("6_minimap")
+
+[node name="LocateGrid" type="GridContainer" parent="Hud/MinimapPanel/Margin/Layout"]
+layout_mode = 2
+theme_override_constants/h_separation = 2
+theme_override_constants/v_separation = 2
+columns = 3
+
+[node name="LocateTownCenterButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "城镇中心"
+
+[node name="LocateIdleVillagerButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "闲置村民"
+
+[node name="LocateMilitaryButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "军事建筑"
+
+[node name="LocatePrevEventButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "上一事件"
+
+[node name="LocateNextEventButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "下一事件"
 
 [node name="SelectionPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true

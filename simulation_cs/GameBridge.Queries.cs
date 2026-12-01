@@ -109,6 +109,14 @@ public partial class GameBridge
     /// <summary>已知建筑类型上界，供表现层遍历校验占位覆盖。</summary>
     public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
 
+    /// <summary>军事建筑分类：小地图定位按钮只读此判定，不手抄类型编号。</summary>
+    public bool BuildingIsMilitary(long buildingType) =>
+        AoeSim.BuildingTypes.IsMilitary(buildingType);
+
+    /// <summary>经济建筑分类：小地图经济视图高亮时只读此判定。</summary>
+    public bool BuildingIsEconomic(long buildingType) =>
+        AoeSim.BuildingTypes.IsEconomic(buildingType);
+
     /// <summary>单位类型总数，供表现层遍历名字。</summary>
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 

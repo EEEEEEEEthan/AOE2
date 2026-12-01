@@ -2,6 +2,7 @@ extends TestBase
 
 const SELECTION_MODEL := preload("res://presentation/selection_model.gd")
 const WORLD_VIEW := preload("res://presentation/world_view.gd")
+const MINIMAP := preload("res://presentation/minimap.gd")
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 const KIND_BUILDING := 8
 
@@ -12,6 +13,7 @@ func run() -> void:
 	_world_view_draws_selection_rings()
 	_hud_periphery_frameworks()
 	_hud_band_keeps_panels_inside()
+	_minimap_exposes_mode_and_locate_controls()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
 	_hud_train_menu_follows_building()
@@ -238,4 +240,28 @@ func _hud_band_keeps_panels_inside() -> void:
 				"%s keeps a positive rect at %dx%d" % [panel_name, int(resolution.x), int(resolution.y)])
 			check_true(left >= 0.0 and right <= resolution.x + 0.5,
 				"%s stays inside the viewport width at %dx%d" % [panel_name, int(resolution.x), int(resolution.y)])
+	scene.queue_free()
+
+
+## 小地图必须具备地形 / 外交 / 经济三视图与四种快捷定位按钮。
+func _minimap_exposes_mode_and_locate_controls() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var minimap: Control = scene.get_node("%Minimap")
+	var 模式按钮: Array[String] = [
+		"MapModeTerrainButton", "MapModeDiplomacyButton", "MapModeEconomyButton"]
+	for 节点名 in 模式按钮:
+		var 按钮 := scene.get_node_or_null("%" + 节点名) as Button
+		check_true(按钮 != null, "%s exists" % 节点名)
+		check_true(按钮 != null and 按钮.toggle_mode, "%s is a toggle" % 节点名)
+	var 定位按钮: Array[String] = [
+		"LocateTownCenterButton", "LocateIdleVillagerButton", "LocateMilitaryButton",
+		"LocatePrevEventButton", "LocateNextEventButton"]
+	for 节点名 in 定位按钮:
+		check_true(scene.get_node_or_null("%" + 节点名) != null, "%s exists" % 节点名)
+	minimap.设置地图模式(MINIMAP.地图模式.外交)
+	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.外交, "minimap switches to diplomacy view")
+	minimap.设置地图模式(MINIMAP.地图模式.经济)
+	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.经济, "minimap switches to economy view")
+	check_true(minimap.受袭记录() is Array, "minimap exposes attack event history")
 	scene.queue_free()

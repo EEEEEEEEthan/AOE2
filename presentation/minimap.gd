@@ -3,6 +3,8 @@ extends Control
 
 signal jump_requested(world_position: Vector2)
 
+enum 地图模式 { 地形, 外交, 经济 }
+
 const NEUTRAL_COLOR := Color(0.65, 0.58, 0.42)
 const RESOURCE_COLOR := Color(0.46, 0.36, 0.22)
 const UNEXPLORED_COLOR := Color(0.02, 0.02, 0.03)
@@ -19,6 +21,15 @@ const ALERT_COLOR := Color(1.0, 0.22, 0.18)
 const ALERT_DURATION_MS := 4000
 const SIGNAL_DURATION_MS := 6000
 
+const 己方外交色 := Color(0.32, 0.86, 0.42)
+const 敌方外交色 := Color(0.93, 0.24, 0.2)
+const 中立外交色 := Color(0.8, 0.77, 0.5)
+const 经济地形底色 := Color(0.07, 0.09, 0.07)
+const 经济资源色 := Color(0.96, 0.82, 0.24)
+const 经济建筑色 := Color(0.36, 0.92, 0.56)
+const 经济淡化色 := Color(0.42, 0.46, 0.42, 0.32)
+const 受袭历史上限 := 32
+
 # 实体种类由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
 var _kind_unit := 0
 var _kind_villager := 0
@@ -30,11 +41,13 @@ var _kind_transport_ship := 0
 var _kind_trade_ship := 0
 
 var _camera: IsoCamera
+var _bridge: GameBridge
 var _ids: PackedInt64Array = PackedInt64Array()
 var _positions_x: PackedFloat32Array = PackedFloat32Array()
 var _positions_y: PackedFloat32Array = PackedFloat32Array()
 var _teams: PackedInt32Array = PackedInt32Array()
 var _kinds: PackedInt32Array = PackedInt32Array()
+var _building_types: PackedInt32Array = PackedInt32Array()
 var _fog: PackedByteArray = PackedByteArray()
 var _terrain: PackedInt32Array = PackedInt32Array()
 var _width := 0
@@ -42,11 +55,14 @@ var _height := 0
 var _my_team := 0
 var _last_hp: Dictionary = {}
 var _alerts: Dictionary = {}
+var _受袭历史: Array = []
 var _signals: Array = []
+var _地图模式: int = 地图模式.地形
 
 
 func setup(camera: IsoCamera, bridge: GameBridge) -> void:
 	_camera = camera
+	_bridge = bridge
 	_kind_unit = bridge.KindUnit
 	_kind_villager = bridge.KindVillager
 	_kind_resource_node = bridge.KindResourceNode
@@ -65,10 +81,32 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	_positions_y = batch["y"]
 	_teams = batch["team"]
 	_kinds = batch["kind"]
+	_building_types = batch.get("building_type", PackedInt32Array())
 	_fog = fog
 	_my_team = my_team
 	_detect_damage(batch)
 	queue_redraw()
+
+
+func 设置地图模式(mode: int) -> void:
+	_地图模式 = clampi(mode, 地图模式.地形, 地图模式.经济)
+	queue_redraw()
+
+
+func 获取地图模式() -> int:
+	return _地图模式
+
+
+## 受袭事件按时间升序返回，供上层「上一个 / 下一个事件」循环定位。
+func 受袭记录() -> Array:
+	var 记录: Array = []
+	for 事件 in _受袭历史:
+		记录.append(事件.duplicate())
+	记录.sort_custom(func(a, b):
+		if int(a["time"]) == int(b["time"]):
+			return int(a["id"]) < int(b["id"])
+		return int(a["time"]) < int(b["time"]))
+	return 记录
 
 
 ## 只保留己方实体上一帧 hp：本帧 hp 下降即判定受袭，记录位置与剩余闪烁时长。
@@ -84,12 +122,29 @@ func _detect_damage(batch: Dictionary) -> void:
 		var current := hp[index]
 		var previous := int(_last_hp.get(id, current))
 		if int(_teams[index]) == _my_team and previous > current and current > 0:
+			var 受袭位置: Vector2 = Vector2(
+				_alert_center_x(index, widths), _alert_center_y(index, heights))
 			_alerts[id] = {
-				"x": _alert_center_x(index, widths),
-				"y": _alert_center_y(index, heights),
+				"x": 受袭位置.x,
+				"y": 受袭位置.y,
+				"time": now,
 				"until": now + ALERT_DURATION_MS,
 			}
+			_记录受袭(id, 受袭位置, now)
 		_last_hp[id] = current
+
+
+func _记录受袭(id: int, 位置: Vector2, now: int) -> void:
+	if not _受袭历史.is_empty():
+		var 末条: Dictionary = _受袭历史[_受袭历史.size() - 1]
+		if int(末条["id"]) == id and now - int(末条["time"]) < 1500:
+			末条["x"] = 位置.x
+			末条["y"] = 位置.y
+			末条["time"] = now
+			return
+	_受袭历史.append({"id": id, "x": 位置.x, "y": 位置.y, "time": now})
+	while _受袭历史.size() > 受袭历史上限:
+		_受袭历史.pop_front()
 
 
 func _alert_center_x(index: int, widths: PackedInt32Array) -> float:
@@ -191,30 +246,71 @@ func _draw() -> void:
 			var base := TERRAIN_GRASS_COLOR
 			if has_terrain:
 				base = terrain_color(_terrain[index])
+			base = _地图底色(base)
 			draw_rect(tile_rect, base)
 			if has_fog:
 				var overlay := fog_overlay(_fog[index])
 				if overlay.a > 0.0:
 					draw_rect(tile_rect, overlay)
 	for index in _ids.size():
-		var kind: int = _kinds[index]
-		if kind != _kind_unit and kind != _kind_villager and kind != _kind_building and kind != _kind_trade_cart and kind != _kind_trade_ship and kind != _kind_hunting_animal and kind != _kind_transport_ship:
-			if kind == _kind_resource_node:
-				draw_rect(Rect2(origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size, Vector2.ONE * maxf(1.0, cell_size * 0.5)), RESOURCE_COLOR)
-			continue
-		var team: int = _teams[index]
-		var color := NEUTRAL_COLOR
-		if team >= 0:
-			color = PlayerColors.color_of(team)
-		if team == _my_team:
-			color = color.lightened(0.2)
-		var point := origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size
-		var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
-		draw_rect(Rect2(point - Vector2.ONE * extent * 0.5, Vector2.ONE * extent), color)
+		_绘制实体(index, origin, cell_size)
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
 	_draw_alerts(origin, cell_size)
 	_draw_signals(origin, cell_size)
+
+
+## 外交视图压暗地形、经济视图换成暗底，让关系色与资源高亮更醒目。
+func _地图底色(base: Color) -> Color:
+	if _地图模式 == 地图模式.外交:
+		return base.darkened(0.38)
+	if _地图模式 == 地图模式.经济:
+		return 经济地形底色
+	return base
+
+
+func _绘制实体(index: int, origin: Vector2, cell_size: float) -> void:
+	var kind: int = _kinds[index]
+	var point := origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size
+	if kind == _kind_resource_node:
+		if _地图模式 == 地图模式.经济:
+			draw_rect(Rect2(point, Vector2.ONE * maxf(1.5, cell_size * 0.8)), 经济资源色)
+		else:
+			draw_rect(Rect2(point, Vector2.ONE * maxf(1.0, cell_size * 0.5)), RESOURCE_COLOR)
+		return
+	if kind != _kind_unit and kind != _kind_villager and kind != _kind_building and kind != _kind_trade_cart and kind != _kind_trade_ship and kind != _kind_hunting_animal and kind != _kind_transport_ship:
+		return
+	var team: int = _teams[index]
+	var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
+	var color := _实体颜色(index, kind, team)
+	if color.a <= 0.0:
+		return
+	draw_rect(Rect2(point - Vector2.ONE * extent * 0.5, Vector2.ONE * extent), color)
+
+
+func _实体颜色(index: int, kind: int, team: int) -> Color:
+	if _地图模式 == 地图模式.外交:
+		if team < 0:
+			return 中立外交色
+		return 己方外交色 if team == _my_team else 敌方外交色
+	if _地图模式 == 地图模式.经济:
+		if kind == _kind_building and _是经济建筑(index):
+			return 经济建筑色
+		if team == _my_team:
+			return 经济淡化色
+		return Color(0.0, 0.0, 0.0, 0.0)
+	var color := NEUTRAL_COLOR
+	if team >= 0:
+		color = PlayerColors.color_of(team)
+	if team == _my_team:
+		color = color.lightened(0.2)
+	return color
+
+
+func _是经济建筑(index: int) -> bool:
+	if _bridge == null or index >= _building_types.size():
+		return false
+	return _bridge.BuildingIsEconomic(int(_building_types[index]))
 
 
 func _draw_signals(origin: Vector2, cell_size: float) -> void:
