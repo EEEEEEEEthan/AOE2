@@ -336,13 +336,6 @@ public static class CombatSystem
         return Math.Max(deltaX, deltaY);
     }
 
-    private static long CellDistance(in CombatLayout layout, long first, long second) =>
-        CellDistanceBetween(
-            layout.Position.Get(first, layout.PositionX),
-            layout.Position.Get(first, layout.PositionY),
-            layout.Position.Get(second, layout.PositionX),
-            layout.Position.Get(second, layout.PositionY));
-
     private static long CellDistanceBetween(long firstX, long firstY, long secondX, long secondY) =>
         Math.Max(
             Math.Abs((int)Fixed.ToInt(secondX) - (int)Fixed.ToInt(firstX)),
