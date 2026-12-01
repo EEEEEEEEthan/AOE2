@@ -1080,7 +1080,10 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
-    public void DeleteUnits(long[] ids)
+    public void DeleteUnits(long[] ids) => DeleteEntities(ids);
+
+    /// <summary>删除本队任意实体（单位或建筑）：每实体一条删除指令，归属与合法性由模拟层校验。</summary>
+    public void DeleteEntities(long[] ids)
     {
         var commands = new AoeSim.LockstepCommand[ids.Length];
         for (int index = 0; index < ids.Length; index++)
@@ -1090,6 +1093,8 @@ public partial class GameBridge : Node
         }
         SubmitCommands(commands);
     }
+
+    public void DeleteBuildings(long[] ids) => DeleteEntities(ids);
 
     /// <summary>把选中的单位驻入己方建筑，一单位一条命令；非法或已满的单位由模拟层丢弃。</summary>
     public void GarrisonUnits(long[] unitIds, long building)

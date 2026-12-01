@@ -355,10 +355,15 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	var has_combat := false
 	var has_villager := false
 	var has_unit := false
+	var has_deletable := false
 	for entry: Dictionary in selection:
-		if int(entry["team"]) != my_team or int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["team"]) != my_team:
+			continue
+		if int(entry["kind"]) == KIND_BUILDING:
+			has_deletable = true
 			continue
 		has_unit = true
+		has_deletable = true
 		if int(entry["kind"]) == KIND_VILLAGER:
 			has_villager = true
 		elif int(entry["kind"]) == KIND_UNIT:
@@ -367,7 +372,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%PatrolButton.visible = has_combat
 	%GuardButton.visible = has_combat
 	%RepairButton.visible = has_villager
-	%DeleteButton.visible = has_unit
+	%DeleteButton.visible = has_deletable
 	%ReturnWorkButton.visible = has_unit
 	%FormationRow.visible = has_combat
 

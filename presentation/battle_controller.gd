@@ -48,6 +48,9 @@ var _restore_selection: Array = []
 var _idle_cursor := 0
 var _pending_action := ACTION_NONE
 var _pending_constructions: Array = []
+var _delete_dialog: ConfirmationDialog
+var _pending_delete_units: Array = []
+var _pending_delete_buildings: Array = []
 var _阵型 := 阵型.线列
 
 
@@ -72,7 +75,7 @@ func setup(value: GameBridge) -> void:
 	hud.patrol_requested.connect(_begin_patrol)
 	hud.guard_requested.connect(_begin_guard)
 	hud.repair_requested.connect(_begin_repair)
-	hud.delete_requested.connect(_delete_units)
+	hud.delete_requested.connect(_delete_selection)
 	hud.return_to_work_requested.connect(_return_to_work)
 	hud.placement_cancelled.connect(_cancel_placement)
 	hud.market_buy_requested.connect(_market_buy)
@@ -367,6 +370,11 @@ func _on_key(event: InputEventKey) -> void:
 			_cancel_placement()
 		else:
 			hud.open_pause_menu()
+		get_viewport().set_input_as_handled()
+		return
+	# 物理 Delete 键与「删除」按钮走同一入口：建筑同样弹二次确认。
+	if key == KEY_DELETE:
+		_delete_selection()
 		get_viewport().set_input_as_handled()
 		return
 	if key < KEY_0 or key > KEY_9:
@@ -822,13 +830,56 @@ func _cancel_pending_action() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
-func _delete_units() -> void:
-	var ids := _selected_unit_ids()
-	if ids.is_empty():
+func _delete_selection() -> void:
+	if selection.ids.is_empty():
 		return
-	bridge.DeleteUnits(PackedInt64Array(ids))
-	hud.set_notice("已下令删除所选单位")
+	var unit_ids: Array = []
+	var building_ids: Array = []
+	for id in selection.ids:
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		if entry.is_empty() or int(entry["team"]) != _my_team:
+			continue
+		if int(entry["kind"]) == KIND_BUILDING:
+			building_ids.append(id)
+		else:
+			unit_ids.append(id)
+	if unit_ids.is_empty() and building_ids.is_empty():
+		return
 	_cancel_pending_action()
+	# 单位删除无不可逆风险；建筑（含地基）弹二次确认，防止误删。
+	if building_ids.is_empty():
+		bridge.DeleteEntities(PackedInt64Array(unit_ids))
+		hud.set_notice("已下令删除所选单位")
+		return
+	_confirm_delete(unit_ids, building_ids)
+
+
+## 建筑删除的二次确认：确认后一次性提交单位与建筑的删除指令。
+func _confirm_delete(unit_ids: Array, building_ids: Array) -> void:
+	if _delete_dialog == null:
+		_delete_dialog = ConfirmationDialog.new()
+		_delete_dialog.title = tr("确认删除")
+		_delete_dialog.ok_button_text = tr("删除")
+		_delete_dialog.cancel_button_text = tr("取消")
+		_delete_dialog.confirmed.connect(_on_delete_confirmed)
+		add_child(_delete_dialog)
+	_pending_delete_units = unit_ids
+	_pending_delete_buildings = building_ids
+	_delete_dialog.dialog_text = tr("删除后不可撤销：%d 座建筑、%d 个单位。地基将按剩余进度退款。") % [
+		building_ids.size(), unit_ids.size(),
+	]
+	_delete_dialog.popup_centered()
+
+
+func _on_delete_confirmed() -> void:
+	var ids: Array = []
+	ids.append_array(_pending_delete_units)
+	ids.append_array(_pending_delete_buildings)
+	if not ids.is_empty():
+		bridge.DeleteEntities(PackedInt64Array(ids))
+		hud.set_notice("已下令删除所选目标")
+	_pending_delete_units = []
+	_pending_delete_buildings = []
 
 
 func _return_to_work() -> void:

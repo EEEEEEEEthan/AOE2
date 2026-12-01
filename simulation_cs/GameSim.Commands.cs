@@ -98,7 +98,24 @@ public sealed partial class GameSim
 
     public void Stop(long id) => OrderSystem.IssueStop(World, id);
 
-    /// <summary>删除己方单位：运输船先沉没乘员，再归还人口并销毁实体；建筑不走删除。</summary>
+    /// <summary>
+    /// 删除己方实体：建筑交给 <see cref="BuildingSystem.Delete"/> 释放占地/人口/驻军并结算地基退款，
+    /// 其余按单位处理。
+    /// </summary>
+    public bool DeleteEntity(long id)
+    {
+        if (!World.IsAlive(id))
+        {
+            return false;
+        }
+        if (World.HasComponent(id, SimComponents.Building))
+        {
+            return BuildingSystem.Delete(this, id);
+        }
+        return DeleteUnit(id);
+    }
+
+    /// <summary>删除己方单位：运输船先沉没乘员，再归还人口并销毁实体。</summary>
     public bool DeleteUnit(long id)
     {
         if (!World.IsAlive(id) || World.HasComponent(id, SimComponents.Building))
@@ -362,7 +379,7 @@ public sealed partial class GameSim
                 CancelTraining(command.Entity, command.CellX);
                 break;
             case LockstepCommand.KindDelete:
-                DeleteUnit(command.Entity);
+                DeleteEntity(command.Entity);
                 break;
         }
         return true;
