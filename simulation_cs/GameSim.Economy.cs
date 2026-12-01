@@ -81,10 +81,10 @@ public sealed partial class GameSim
 
     /// <summary>
     /// 时代推进或科技完成时，按「属性 + 作用对象」对玩家现存单位、建筑、村民、僧侣逐项补差，
-    /// 只把前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。
+    /// 只把科技前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。
+    /// 升时代只写时代标记，不再给任何单位回补属性。
     /// </summary>
-    internal void ApplyProgressDelta(
-        long team, long oldAge, long oldResearch, long newAge, long newResearch)
+    internal void ApplyProgressDelta(long team, long oldResearch, long newResearch)
     {
         foreach (long id in World.Entities())
         {
@@ -99,16 +99,10 @@ public sealed partial class GameSim
             {
                 continue;
             }
-            // 无战斗组件的建筑历史上不随升时代加血，这里保持只补建筑科技差值，
-            // 新增的建筑科技（如石匠）仍对它们生效。
-            bool plainBuilding = target == TechCatalog.TargetBuilding
-                && !World.HasComponent(id, SimComponents.Combat);
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
-                long delta = plainBuilding
-                    ? TechCatalog.TechBonus(newResearch, stat, target)
-                        - TechCatalog.TechBonus(oldResearch, stat, target)
-                    : ProgressDelta(oldAge, oldResearch, newAge, newResearch, stat, target);
+                long delta = TechCatalog.TechBonus(newResearch, stat, target)
+                    - TechCatalog.TechBonus(oldResearch, stat, target);
                 if (delta != 0)
                 {
                     ApplyEntityStat(id, stat, delta);
@@ -140,11 +134,6 @@ public sealed partial class GameSim
         }
         return -1;
     }
-
-    private static long ProgressDelta(
-        long oldAge, long oldResearch, long newAge, long newResearch, long stat, long target) =>
-        TechCatalog.AgeBonus(newAge, stat) + TechCatalog.TechBonus(newResearch, stat, target)
-        - TechCatalog.AgeBonus(oldAge, stat) - TechCatalog.TechBonus(oldResearch, stat, target);
 
     private void ApplyEntityStat(long id, long stat, long delta)
     {

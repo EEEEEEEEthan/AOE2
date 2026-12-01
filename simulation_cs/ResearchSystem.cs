@@ -191,14 +191,11 @@ public static class ResearchSystem
         long team = TeamOf(world, carrier);
         long target = Read(world, carrier, SimComponents.ResearchTarget);
         PlayerProgress progress = sim.Progress(team);
-        long oldAge = progress.Age;
         long oldResearch = progress.Research;
-        long newAge = oldAge;
         long newResearch = oldResearch;
         if (kind == KindAge)
         {
-            newAge = target;
-            progress.Age = newAge;
+            progress.Age = target;
         }
         else
         {
@@ -206,7 +203,7 @@ public static class ResearchSystem
             progress.Research = newResearch;
         }
         world.Detach(carrier, SimComponents.ResearchSlot);
-        sim.ApplyProgressDelta(team, oldAge, oldResearch, newAge, newResearch);
+        sim.ApplyProgressDelta(team, oldResearch, newResearch);
         if (kind == KindTech)
         {
             // 升级科技只做单位替换：把现存同家族单位原地升到新等级。

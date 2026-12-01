@@ -41,18 +41,18 @@ public static partial class KernelSelfTest
             "research slot clears on age completion");
 
         long feudalMaxHp = TechCatalog.EffectiveStat(
-            TechCatalog.AgeFeudal, 0, TechCatalog.StatMaxHp, 50);
+            0, TechCatalog.StatMaxHp, 50);
         long feudalDamage = TechCatalog.EffectiveStat(
-            TechCatalog.AgeFeudal, 0, TechCatalog.StatDamage, 5);
+            0, TechCatalog.StatDamage, 5);
         long feudalUnit = sim.SpawnUnit(3, 2, 0, 50, 5, 1.0, 1.0, 0.0);
         Expect(failures,
             sim.World.GetValue(feudalUnit, SimComponents.Health, SimComponents.MaxHp) == feudalMaxHp
             && sim.World.GetValue(feudalUnit, SimComponents.Combat, SimComponents.Damage) == feudalDamage,
-            "new spawn applies age bonus");
+            "new spawn keeps base stats across age up");
         Expect(failures,
             sim.World.GetValue(darkUnit, SimComponents.Health, SimComponents.MaxHp) == feudalMaxHp
             && sim.World.GetValue(darkUnit, SimComponents.Combat, SimComponents.Damage) == feudalDamage,
-            "existing unit recomputed on age up");
+            "existing unit unchanged on age up");
 
         long foodBeforeResearch = sim.Resource(0, GameSim.ResourceFood);
         Expect(failures, !sim.Research(0, TechCatalog.TechForging), "research needs its prerequisite building");
@@ -89,7 +89,6 @@ public static partial class KernelSelfTest
         AdvanceTicks(sim, 140);
         Expect(failures, sim.IsResearched(0, TechCatalog.TechFletching), "castle research completes");
         long expectedRange = TechCatalog.EffectiveStat(
-            TechCatalog.AgeCastle,
             sim.PlayerResearch(0),
             TechCatalog.StatRangeMax,
             ToRangeCellsForTest(1.0));

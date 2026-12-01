@@ -35,7 +35,7 @@ public sealed partial class GameSim
             SimComponents.Combat,
             SimComponents.Cooldown,
             TechCatalog.EffectiveStat(
-                Civ(team), PlayerAge(team), PlayerResearch(team),
+                Civ(team), PlayerResearch(team),
                 TechCatalog.StatCooldown, def.Cooldown, target));
         World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, unitType);
         World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, def.AttackClass);
@@ -46,21 +46,21 @@ public sealed partial class GameSim
             SimComponents.Combat,
             SimComponents.ArmorMelee,
             TechCatalog.EffectiveStat(
-                Civ(team), PlayerAge(team), PlayerResearch(team),
+                Civ(team), PlayerResearch(team),
                 TechCatalog.StatArmorMelee, def.ArmorMelee, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorPierce,
             TechCatalog.EffectiveStat(
-                Civ(team), PlayerAge(team), PlayerResearch(team),
+                Civ(team), PlayerResearch(team),
                 TechCatalog.StatArmorPierce, def.ArmorPierce, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorSiege,
             TechCatalog.EffectiveStat(
-                Civ(team), PlayerAge(team), PlayerResearch(team),
+                Civ(team), PlayerResearch(team),
                 TechCatalog.StatArmorSiege, def.ArmorSiege, target));
         if (unitType == UnitDefs.Trebuchet)
         {
@@ -148,22 +148,21 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        long age = PlayerAge(team);
         long research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatMaxHp, maxHp, target);
+            civ, research, TechCatalog.StatMaxHp, maxHp, target);
         long effectiveDamage = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatDamage, damage, target);
+            civ, research, TechCatalog.StatDamage, damage, target);
         long rangeMin = ToRangeCells(rangeMinTiles);
         long rangeMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatRangeMax, ToRangeCells(rangeMaxTiles), target);
+            civ, research, TechCatalog.StatRangeMax, ToRangeCells(rangeMaxTiles), target);
         if (rangeMax < rangeMin)
         {
             rangeMax = rangeMin;
         }
         long cooldown = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatCooldown, 6, target);
+            civ, research, TechCatalog.StatCooldown, 6, target);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Combat, SimComponents.Damage, effectiveDamage);
@@ -174,17 +173,17 @@ public sealed partial class GameSim
             id,
             SimComponents.Combat,
             SimComponents.ArmorMelee,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorMelee, 0, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorMelee, 0, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorPierce,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorPierce, 0, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorPierce, 0, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorSiege,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorSiege, 0, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, 0, target));
         World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
         World.SetValue(id, SimComponents.Combat, SimComponents.Stance, stance);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
@@ -250,14 +249,13 @@ public sealed partial class GameSim
     private void ReapplyUnitDef(long id, long unitType, long team)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long age = PlayerAge(team);
         long research = PlayerResearch(team);
         long civ = Civ(team);
         long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatMaxHp, def.MaxHp, target);
+            civ, research, TechCatalog.StatMaxHp, def.MaxHp, target);
         long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
         newHp = System.Math.Clamp(newHp, 0, newMax);
         if (oldHp > 0 && newHp <= 0)
@@ -272,30 +270,30 @@ public sealed partial class GameSim
             id,
             SimComponents.Combat,
             SimComponents.ArmorMelee,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorMelee, def.ArmorMelee, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorMelee, def.ArmorMelee, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorPierce,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorPierce, def.ArmorPierce, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorPierce, def.ArmorPierce, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.ArmorSiege,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.Cooldown,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatCooldown, def.Cooldown, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatCooldown, def.Cooldown, target));
         World.SetValue(
             id,
             SimComponents.Combat,
             SimComponents.Damage,
-            TechCatalog.EffectiveStat(civ, age, research, TechCatalog.StatDamage, def.AttackDamage, target));
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatDamage, def.AttackDamage, target));
         long rangeMin = ToRangeCells(def.MinRangeTiles);
         long rangeMax = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatRangeMax, ToRangeCells(def.MaxRangeTiles), target);
+            civ, research, TechCatalog.StatRangeMax, ToRangeCells(def.MaxRangeTiles), target);
         if (rangeMax < rangeMin)
         {
             rangeMax = rangeMin;
@@ -409,7 +407,7 @@ public sealed partial class GameSim
             Fixed.Add(
                 Fixed.FromFloat(gatherRatePerTick),
                 TechCatalog.EffectiveStat(
-                    Civ(team), PlayerAge(team), PlayerResearch(team),
+                    Civ(team), PlayerResearch(team),
                     TechCatalog.StatGatherRate, 0, TechCatalog.TargetVillager)));
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
@@ -670,11 +668,10 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        long age = PlayerAge(team);
         long research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
-            civ, age, research, TechCatalog.StatMaxHp, maxHp, TechCatalog.TargetMonk);
+            civ, research, TechCatalog.StatMaxHp, maxHp, TechCatalog.TargetMonk);
         World.SetValue(
             id,
             SimComponents.Move,
@@ -682,7 +679,7 @@ public sealed partial class GameSim
             Fixed.Add(
                 Fixed.FromFloat(speedTilesPerTick),
                 TechCatalog.EffectiveStat(
-                    civ, age, research, TechCatalog.StatSpeed, 0, TechCatalog.TargetMonk)));
+                    civ, research, TechCatalog.StatSpeed, 0, TechCatalog.TargetMonk)));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, effectiveMaxHp);
@@ -696,20 +693,20 @@ public sealed partial class GameSim
             SimComponents.Monk,
             SimComponents.ConvertRate,
             TechCatalog.EffectiveStat(
-                civ, age, research, TechCatalog.StatConvertRate, convertRate, TechCatalog.TargetMonk));
+                civ, research, TechCatalog.StatConvertRate, convertRate, TechCatalog.TargetMonk));
         World.SetValue(id, SimComponents.Monk, SimComponents.ConvertRequired, convertRequired);
         World.SetValue(
             id,
             SimComponents.Monk,
             SimComponents.HealRate,
             TechCatalog.EffectiveStat(
-                civ, age, research, TechCatalog.StatHealRate, healRate, TechCatalog.TargetMonk));
+                civ, research, TechCatalog.StatHealRate, healRate, TechCatalog.TargetMonk));
         World.SetValue(
             id,
             SimComponents.Monk,
             SimComponents.ConversionResistance,
             TechCatalog.EffectiveStat(
-                civ, age, research, TechCatalog.StatConversionResistance,
+                civ, research, TechCatalog.StatConversionResistance,
                 conversionResistance, TechCatalog.TargetMonk));
         World.SetValue(id, SimComponents.Monk, SimComponents.RangeSq, Fixed.Mul(rangeFixed, rangeFixed));
         World.SetValue(id, SimComponents.Monk, SimComponents.LastHp, effectiveMaxHp);

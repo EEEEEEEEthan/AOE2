@@ -112,14 +112,6 @@ public static class TechCatalog
     public const long TargetBuilding = 6;
     public const long TargetMonk = 7;
 
-    private static readonly long[][] AgeStatBonus =
-    {
-        new long[] { 0, 5, 10, 15 },
-        new long[] { 0, 1, 2, 3 },
-        new long[] { 0, 0, 0, 0 },
-        new long[] { 0, 0, 0, 0 },
-    };
-
     private static readonly long[] TechRequiredAge =
     {
         AgeFeudal, AgeFeudal, AgeCastle,
@@ -495,9 +487,6 @@ public static class TechCatalog
     public static bool IsResearched(long researchMask, long techId) =>
         (researchMask & ResearchBit(techId)) != 0;
 
-    public static long AgeBonus(long age, long stat) =>
-        stat >= 0 && stat < AgeStatBonus.Length ? AgeStatBonus[stat][age] : 0;
-
     /// <summary>全局科技加成（只统计作用于所有对象的科技）。</summary>
     public static long TechBonus(long researchMask, long stat) =>
         TechBonus(researchMask, stat, TargetAll);
@@ -521,29 +510,27 @@ public static class TechCatalog
         return bonus;
     }
 
-    public static long EffectiveStat(long age, long researchMask, long stat, long baseValue) =>
-        baseValue + AgeBonus(age, stat) + TechBonus(researchMask, stat);
+    /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>
+    public static long EffectiveStat(long researchMask, long stat, long baseValue) =>
+        baseValue + TechBonus(researchMask, stat);
 
     public static long EffectiveStatFor(
-        long age, long researchMask, long stat, long baseValue, long target) =>
-        baseValue + AgeBonus(age, stat) + TechBonus(researchMask, stat, target);
+        long researchMask, long stat, long baseValue, long target) =>
+        baseValue + TechBonus(researchMask, stat, target);
 
-    /// <summary>在时代与科技加成之上再叠加文明全局加成。</summary>
+    /// <summary>在科技加成之上再叠加文明全局加成。</summary>
     public static long EffectiveStat(
-        long civ, long age, long researchMask, long stat, long baseValue) =>
-        EffectiveStat(age, researchMask, stat, baseValue)
+        long civ, long researchMask, long stat, long baseValue) =>
+        EffectiveStat(researchMask, stat, baseValue)
         + CivilizationCatalog.StatBonus(civ, stat);
 
     /// <summary>面向指定对象时同时叠加文明全局加成。</summary>
     public static long EffectiveStat(
-        long civ, long age, long researchMask, long stat, long baseValue, long target) =>
-        EffectiveStatFor(age, researchMask, stat, baseValue, target)
+        long civ, long researchMask, long stat, long baseValue, long target) =>
+        EffectiveStatFor(researchMask, stat, baseValue, target)
         + CivilizationCatalog.StatBonus(civ, stat);
 
-    /// <summary>
-    /// 只叠加目标科技加成、不含时代加成：建筑落成时沿用它，保持「时代加成在升时代时统一补差」
-    /// 的既有语义，新增建筑科技仍能立即生效。
-    /// </summary>
+    /// <summary>只叠加目标科技加成；建筑落成时沿用它，新增建筑科技仍能立即生效。</summary>
     public static long TeamTechStat(
         SimWorld world, long team, long stat, long baseValue, long target)
     {
@@ -555,7 +542,7 @@ public static class TechCatalog
         return baseValue + TechBonus(research, stat, target);
     }
 
-    /// <summary>按玩家进度实体读取时代/科技/文明后计算属性，供无 GameSim 引用的建筑系统使用。</summary>
+    /// <summary>按玩家进度实体读取科技/文明后计算属性，供无 GameSim 引用的建筑系统使用。</summary>
     public static long TeamEffectiveStat(
         SimWorld world, long team, long stat, long baseValue, long target)
     {
@@ -563,9 +550,8 @@ public static class TechCatalog
         {
             return baseValue;
         }
-        long age = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Age);
         long research = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
         long civ = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Civ);
-        return EffectiveStat(civ, age, research, stat, baseValue, target);
+        return EffectiveStat(civ, research, stat, baseValue, target);
     }
 }
