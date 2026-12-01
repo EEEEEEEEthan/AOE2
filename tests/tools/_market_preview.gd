@@ -62,7 +62,7 @@ func _reset_world(world: Node3D, bridge: Variant) -> void:
 	for child in world.get_children():
 		child.free()
 	world.set("_units", {})
-	world.set("_unit_meshes", {})
+	world.set("_单位批次表", {})
 	world.build_terrain(bridge)
 	world.refresh(bridge)
 	var fog: Variant = world.get("_fog")

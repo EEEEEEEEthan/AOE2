@@ -29,9 +29,9 @@ func _capture() -> void:
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	var units := 0
-	for bucket: Dictionary in world.get("_unit_meshes").values():
-		units += (bucket["multimesh"] as MultiMesh).instance_count
-	print("BATCH_UNITS %d BUCKETS %d" % [units, world.get("_unit_meshes").size()])
+	for 批次 in world.get("_单位批次表").values():
+		units += (批次.多重网格 as MultiMesh).instance_count
+	print("BATCH_UNITS %d BUCKETS %d" % [units, world.get("_单位批次表").size()])
 	await _save("fog_batched_units.png")
 
 	camera.set("focus", Vector3(10.0, 0.0, 10.0))

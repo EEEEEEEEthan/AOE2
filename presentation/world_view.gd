@@ -74,9 +74,36 @@ const FOG_EXPLORED_COLOR := Color(0.32, 0.34, 0.38, 0.55)
 const FOG_VISIBLE_COLOR := Color(0.0, 0.0, 0.0, 0.0)
 const FOG_OFFSET := 0.04
 
+class 单位批次:
+	var 多重网格: MultiMesh
+	var 偏移: Vector3
+	var 单位编号 := PackedInt64Array()
+	var 起点 := PackedVector3Array()
+	var 终点 := PackedVector3Array()
+	var 已用时长 := PackedFloat32Array()
+	var 总时长 := PackedFloat32Array()
+	var 活动槽位 := PackedInt32Array()
+
+	func 清空状态() -> void:
+		单位编号.clear()
+		起点.clear()
+		终点.clear()
+		已用时长.clear()
+		总时长.clear()
+		活动槽位.clear()
+
+	func 追加(单位: int, 起点位置: Vector3, 终点位置: Vector3, 时长: float, 是否移动: bool) -> void:
+		单位编号.append(单位)
+		起点.append(起点位置)
+		终点.append(终点位置)
+		已用时长.append(0.0)
+		总时长.append(时长)
+		if 是否移动:
+			活动槽位.append(单位编号.size() - 1)
+
 var _voxel_material: StandardMaterial3D
 var _models: Dictionary = {}
-var _unit_meshes: Dictionary = {}
+var _单位批次表: Dictionary = {}
 var _units: Dictionary = {}
 var _fog: MultiMeshInstance3D
 var _fog_states: PackedByteArray = PackedByteArray()
@@ -91,13 +118,7 @@ var _pending_cell_side_colors: PackedColorArray = PackedColorArray()
 var _pending_cell_drops: PackedInt32Array = PackedInt32Array()
 var _bridge: GameBridge
 var _selected_ids: Array = []
-var _entity_positions: Dictionary = {}
 var _render_positions: Dictionary = {}
-var _move_targets: Dictionary = {}
-var _move_starts: Dictionary = {}
-var _move_elapsed: Dictionary = {}
-var _move_duration: Dictionary = {}
-var _unit_slots: Dictionary = {}
 var _last_snapshot_ms := 0
 var _selection_mesh: MultiMeshInstance3D
 var _placement_mesh: MeshInstance3D
@@ -197,13 +218,8 @@ func adopt(source: WorldView) -> void:
 	_fog_height = source._fog_height
 	_fog_states = source._fog_states
 	_voxel_material = source._voxel_material
-	_entity_positions = source._entity_positions
 	_render_positions = source._render_positions
-	_move_targets = source._move_targets
-	_move_starts = source._move_starts
-	_move_elapsed = source._move_elapsed
-	_move_duration = source._move_duration
-	_unit_slots = source._unit_slots
+	_单位批次表 = source._单位批次表
 	_last_snapshot_ms = source._last_snapshot_ms
 	for child in source.get_children():
 		source.remove_child(child)
@@ -248,10 +264,8 @@ func _refresh_entities(batch: Dictionary) -> void:
 	var prod_queues: PackedInt64Array = batch["prod_queue"]
 	var prod_repeats: PackedInt64Array = batch["prod_repeat"]
 	var alive: Dictionary = {}
-	_entity_positions.clear()
-	_unit_slots.clear()
-	for bucket: Dictionary in _unit_meshes.values():
-		bucket["transforms"].clear()
+	for 批次: 单位批次 in _单位批次表.values():
+		批次.清空状态()
 	for index in int(batch["count"]):
 		var kind: int = kinds[index]
 		if kind == KIND_BUILDING:
@@ -288,16 +302,11 @@ func _refresh_entities(batch: Dictionary) -> void:
 				positions_x[index] - 0.5 + size_w * 0.5,
 				_ground_level_rect(positions_x[index], positions_y[index], size_w, size_h),
 				positions_y[index] - 0.5 + size_h * 0.5)
-			_entity_positions[id] = building_position
 			_render_positions[id] = building_position
-			_move_targets.erase(id)
-			_move_starts.erase(id)
-			_move_elapsed.erase(id)
-			_move_duration.erase(id)
 		elif _is_visible_unit(kind, node_remainings[index]):
 			var id: int = ids[index]
 			alive[id] = true
-			_append_unit(
+			_登记单位(
 				id, kind, teams[index], node_types[index],
 				positions_x[index], positions_y[index], interval)
 	for id in _units.keys():
@@ -308,11 +317,7 @@ func _refresh_entities(batch: Dictionary) -> void:
 	for id in _render_positions.keys():
 		if not alive.has(id):
 			_render_positions.erase(id)
-			_move_targets.erase(id)
-			_move_starts.erase(id)
-			_move_elapsed.erase(id)
-			_move_duration.erase(id)
-	_commit_units()
+	_提交单位批次()
 	_refresh_selection_rings()
 
 
@@ -322,32 +327,21 @@ func _is_visible_unit(kind: int, node_remaining: int) -> bool:
 	return true
 
 
-func _append_unit(
+func _登记单位(
 	id: int, kind: int, team: int, node_type: int, tile_x: float, tile_y: float,
 	interval: float) -> void:
 	var path: String = MODEL_PATHS.get(kind, MODEL_PATHS[KIND_UNIT])
-	var bucket: Dictionary = _unit_bucket(path, _color_for(kind, team, node_type))
-	var target := Vector3(tile_x, _ground_level(tile_x, tile_y), tile_y)
-	var current: Vector3 = _render_positions.get(id, target)
-	_move_starts[id] = current
-	_move_targets[id] = target
-	_move_elapsed[id] = 0.0
-	_move_duration[id] = interval
-	_render_positions[id] = current
-	_entity_positions[id] = current
-	var transforms: Array = bucket["transforms"]
-	transforms.append(Transform3D(Basis(), current + (bucket["offset"] as Vector3)))
-	_unit_slots[id] = {
-		"multimesh": bucket["multimesh"],
-		"index": transforms.size() - 1,
-		"offset": bucket["offset"],
-	}
+	var 批次 := _取单位批次(path, _color_for(kind, team, node_type))
+	var 目标 := Vector3(tile_x, _ground_level(tile_x, tile_y), tile_y)
+	var 当前: Vector3 = _render_positions.get(id, 目标)
+	批次.追加(id, 当前, 目标, interval, not 当前.is_equal_approx(目标))
+	_render_positions[id] = 当前
 
 
-func _unit_bucket(path: String, color: Color) -> Dictionary:
+func _取单位批次(path: String, color: Color) -> 单位批次:
 	var key := "%s|%d" % [path, color.to_rgba32()]
-	var cached: Dictionary = _unit_meshes.get(key, {})
-	if not cached.is_empty():
+	var cached: 单位批次 = _单位批次表.get(key)
+	if cached != null:
 		return cached
 	var model := _model_for(path, color)
 	var multimesh := MultiMesh.new()
@@ -359,63 +353,65 @@ func _unit_bucket(path: String, color: Color) -> Dictionary:
 	instance.material_override = _get_voxel_material()
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(instance)
-	var bucket := {
-		"multimesh": multimesh,
-		"offset": model["offset"],
-		"transforms": [],
-	}
-	_unit_meshes[key] = bucket
-	return bucket
+	var 批次 := 单位批次.new()
+	批次.多重网格 = multimesh
+	批次.偏移 = model["offset"]
+	_单位批次表[key] = 批次
+	return 批次
 
 
-func _commit_units() -> void:
-	for bucket: Dictionary in _unit_meshes.values():
-		var transforms: Array = bucket["transforms"]
-		var multimesh: MultiMesh = bucket["multimesh"]
-		multimesh.instance_count = transforms.size()
-		for index in transforms.size():
-			multimesh.set_instance_transform(index, transforms[index])
+func _提交单位批次() -> void:
+	for 批次: 单位批次 in _单位批次表.values():
+		var 多重网格 := 批次.多重网格
+		var 数量 := 批次.单位编号.size()
+		多重网格.instance_count = 数量
+		var 偏移 := 批次.偏移
+		for 槽位 in 数量:
+			多重网格.set_instance_transform(
+				槽位, Transform3D(Basis(), 批次.起点[槽位] + 偏移))
 
 
 func _process(delta: float) -> void:
-	advance_interpolation(delta)
+	推进插值(delta)
 
 
 ## 按真实帧时间推进单位位置：相邻两次快照之间线性插值，快照降频也不会跳格。
-## 只改渲染状态，不触碰模拟；单位死亡/刷新时以当前显示位置为新的起点。
-func advance_interpolation(elapsed: float) -> void:
-	if elapsed <= 0.0 or _unit_slots.is_empty():
+## 只遍历仍在移动的槽位，读取按槽位索引的 Packed 数组；到位后移出活动表，静止单位零开销。
+func 推进插值(经过秒: float) -> void:
+	if 经过秒 <= 0.0:
 		return
-	var moved_selected := false
-	for id in _unit_slots.keys():
-		if not _render_positions.has(id) or not _move_targets.has(id):
-			continue
-		var current: Vector3 = _render_positions[id]
-		var duration: float = _move_duration.get(id, 0.0)
-		var progress := 1.0
-		var arrived := duration <= 0.0
-		if duration > 0.0:
-			var total: float = _move_elapsed.get(id, 0.0) + elapsed
-			_move_elapsed[id] = total
-			progress = clampf(total / duration, 0.0, 1.0)
-			arrived = total >= duration
-		var start: Vector3 = _move_starts.get(id, current)
-		var position := start.lerp(_move_targets[id], progress)
-		_render_positions[id] = position
-		_entity_positions[id] = position
-		var slot: Dictionary = _unit_slots[id]
-		var multimesh: MultiMesh = slot["multimesh"]
-		var index: int = slot["index"]
-		if index < multimesh.instance_count:
-			multimesh.set_instance_transform(
-				index, Transform3D(Basis(), position + (slot["offset"] as Vector3)))
-		if position != current and id in _selected_ids:
-			moved_selected = true
-		if arrived:
-			# 到位后不再逐帧重复写同一变换，直到下一次快照刷新。
-			_move_duration[id] = 0.0
-			_move_targets.erase(id)
-	if moved_selected:
+	var 有选中移动 := false
+	for 批次: 单位批次 in _单位批次表.values():
+		var 槽位序号 := 0
+		var 活动 := 批次.活动槽位
+		var 起点 := 批次.起点
+		var 终点 := 批次.终点
+		var 已用 := 批次.已用时长
+		var 总时长 := 批次.总时长
+		var 编号 := 批次.单位编号
+		var 多重网格 := 批次.多重网格
+		var 偏移 := 批次.偏移
+		while 槽位序号 < 活动.size():
+			var 槽位: int = 活动[槽位序号]
+			var 时长: float = 总时长[槽位]
+			var 累计: float = 已用[槽位] + 经过秒
+			已用[槽位] = 累计
+			var 进度 := 1.0
+			if 时长 > 0.0:
+				进度 = clampf(累计 / 时长, 0.0, 1.0)
+			var 位置 := 起点[槽位].lerp(终点[槽位], 进度)
+			多重网格.set_instance_transform(槽位, Transform3D(Basis(), 位置 + 偏移))
+			var 单位: int = 编号[槽位]
+			if 位置 != _render_positions.get(单位, 位置) and 单位 in _selected_ids:
+				有选中移动 = true
+			_render_positions[单位] = 位置
+			if 时长 <= 0.0 or 累计 >= 时长:
+				var 末尾 := 活动.size() - 1
+				活动[槽位序号] = 活动[末尾]
+				活动.resize(末尾)
+			else:
+				槽位序号 += 1
+	if 有选中移动:
 		_refresh_selection_rings()
 
 
@@ -721,9 +717,9 @@ func _refresh_selection_rings() -> void:
 	_ensure_selection_mesh()
 	var transforms: Array[Transform3D] = []
 	for id in _selected_ids:
-		if not _entity_positions.has(id):
+		if not _render_positions.has(id):
 			continue
-		var position: Vector3 = _entity_positions[id]
+		var position: Vector3 = _render_positions[id]
 		transforms.append(Transform3D(Basis(), Vector3(position.x, position.y + 0.03, position.z)))
 	var mesh := _selection_mesh.multimesh
 	mesh.instance_count = transforms.size()

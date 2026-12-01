@@ -14,6 +14,7 @@ func run() -> void:
 	_batch_columns_match_snapshot()
 	_world_batches_units_and_caches_fog()
 	_units_interpolate_between_snapshots()
+	_interpolation_scales_to_many_units()
 	_minimap_terrain_and_fog()
 	_minimap_damage_raises_alerts()
 
@@ -68,8 +69,8 @@ func _world_batches_units_and_caches_fog() -> void:
 
 	var instance_total := 0
 	var bucket_count := 0
-	for bucket: Dictionary in world.get("_unit_meshes").values():
-		var multimesh: MultiMesh = bucket["multimesh"]
+	for 批次 in world.get("_单位批次表").values():
+		var multimesh: MultiMesh = 批次.多重网格
 		instance_total += multimesh.instance_count
 		bucket_count += 1
 	check_eq(instance_total, expected_units, "every visible unit lives in a MultiMesh batch")
@@ -107,18 +108,96 @@ func _units_interpolate_between_snapshots() -> void:
 	var before: Vector3 = positions.get(id, Vector3.ZERO)
 	bridge.FastForward(12)
 	world.refresh(bridge)
-	var target: Vector3 = (world.get("_move_targets") as Dictionary).get(id, Vector3.ZERO)
+	var latest := _entity_by_id(bridge, id)
+	var target := Vector3(
+		latest["x"], world.ground_level_at(latest["x"], latest["y"]), latest["y"])
 	var checksum := bridge.ServerChecksum()
-	world.advance_interpolation(0.01)
+	world.推进插值(0.01)
 	var after: Vector3 = (world.get("_render_positions") as Dictionary).get(id, before)
 	check_true(before.distance_to(target) > 0.001, "authoritative snapshot moved the unit")
 	check_true(after.distance_to(before) > 0.0001, "rendered position advances between snapshots")
 	check_eq(bridge.ServerChecksum(), checksum, "interpolation never touches the simulation")
-	world.advance_interpolation(1.0)
+	world.推进插值(1.0)
 	var settled: Vector3 = (world.get("_render_positions") as Dictionary).get(id, target)
 	check_true(settled.is_equal_approx(target), "interpolation converges to the authoritative position")
 	bridge.queue_free()
 	world.queue_free()
+
+
+## 多单位基准：2000 个移动单位逐帧插值的耗时；上限只当灾难性退化的警报。
+func _interpolation_scales_to_many_units() -> void:
+	var world := WORLD_VIEW.new()
+	add_child(world)
+	var 数量 := 2000
+	var ids := PackedInt64Array()
+	var xs := PackedFloat32Array()
+	var ys := PackedFloat32Array()
+	var teams := PackedInt32Array()
+	var kinds := PackedInt32Array()
+	for index in 数量:
+		ids.append(index + 1)
+		xs.append(float(index % 50))
+		ys.append(float(index / 50))
+		teams.append(0)
+		kinds.append(KIND_UNIT)
+	var 零整数 := PackedInt32Array()
+	var 零浮点 := PackedFloat32Array()
+	var 零长整 := PackedInt64Array()
+	零整数.resize(数量)
+	零浮点.resize(数量)
+	零长整.resize(数量)
+	world._refresh_entities({
+		"count": 数量,
+		"ids": ids,
+		"x": xs,
+		"y": ys,
+		"team": teams,
+		"kind": kinds,
+		"node_type": 零整数,
+		"node_remaining": 零整数,
+		"building_type": 零整数,
+		"width": 零整数,
+		"height": 零整数,
+		"building_state": 零整数,
+		"building_progress": 零浮点,
+		"building_max_progress": 零浮点,
+		"gate_state": 零整数,
+		"prod_unit": 零长整,
+		"prod_ticks_left": 零长整,
+		"prod_ticks_total": 零长整,
+		"prod_queue": 零长整,
+		"prod_repeat": 零长整,
+	})
+	var 激活数 := 0
+	for 批次 in world.get("_单位批次表").values():
+		var 起点: PackedVector3Array = 批次.起点
+		var 终点: PackedVector3Array = 批次.终点
+		var 活动 := PackedInt32Array()
+		for 槽位 in 批次.单位编号.size():
+			活动.append(槽位)
+			终点[槽位] = 起点[槽位] + Vector3(10.0, 0.0, 0.0)
+		批次.总时长.fill(1000.0)
+		批次.已用时长.fill(0.0)
+		批次.终点 = 终点
+		批次.活动槽位 = 活动
+		激活数 += 活动.size()
+	check_eq(激活数, 数量, "every unit joins the interpolation benchmark")
+	var 起始 := Time.get_ticks_usec()
+	for 帧 in 60:
+		world.推进插值(1.0 / 60.0)
+	var 耗时毫秒 := float(Time.get_ticks_usec() - 起始) / 1000.0
+	print("INTERP_BENCH 2000units/60frames = %.1f ms" % 耗时毫秒)
+	check_true(
+		耗时毫秒 < 2000.0 * _并发倍率(),
+		"interpolating 2000 units for 60 frames stays under the disaster limit")
+	world.queue_free()
+
+
+func _并发倍率() -> float:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--concurrent="):
+			return maxf(1.0, float(argument.trim_prefix("--concurrent=")))
+	return 1.0
 
 
 ## 小地图地形着色：每格类型映射成地形调色板，迷雾在其上叠加。
@@ -202,5 +281,12 @@ func _push_minimap(
 func _first_villager(bridge: GameBridge) -> Dictionary:
 	for entity: Dictionary in bridge.Snapshot():
 		if int(entity["team"]) == bridge.MyTeam and int(entity["kind"]) == 1:
+			return entity
+	return {}
+
+
+func _entity_by_id(bridge: GameBridge, id: int) -> Dictionary:
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["id"]) == id:
 			return entity
 	return {}
