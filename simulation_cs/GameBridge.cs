@@ -1000,6 +1000,64 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>
+    public void TownBell(bool dismiss)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindTownBell, -1, 0, 0, -1, -1, -1, 0, 0, dismiss ? 1 : 0),
+        });
+    }
+
+    /// <summary>本队闲置村民 id：未采集、未携带、未修理且未移动的村民。按实体 id 升序返回。</summary>
+    public Godot.Collections.Array<long> IdleVillagerIds()
+    {
+        var result = new Godot.Collections.Array<long>();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        AoeSim.SimWorld? world = _session?.Server.Sim.World;
+        foreach (AoeSim.EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Team != MyTeam || entity.Kind != AoeSim.EntityKind.Villager)
+            {
+                continue;
+            }
+            if (entity.GatherState != AoeSim.GatherSystem.GatherStateIdle
+                || entity.CarryAmount != 0
+                || entity.RepairState != 0)
+            {
+                continue;
+            }
+            if (world != null && IsBusy(world, entity.Id))
+            {
+                continue;
+            }
+            result.Add(entity.Id);
+        }
+        return result;
+    }
+
+    private static bool IsBusy(AoeSim.SimWorld world, long id)
+    {
+        if (!world.IsAlive(id))
+        {
+            return false;
+        }
+        if (world.HasComponent(id, AoeSim.SimComponents.Construct))
+        {
+            return true;
+        }
+        if (!world.HasComponent(id, AoeSim.SimComponents.Move))
+        {
+            return false;
+        }
+        return world.GetValue(id, AoeSim.SimComponents.Move, AoeSim.SimComponents.Active) != 0;
+    }
+
     public void SetRally(long building, long cellX, long cellY) =>
         SetRally(building, cellX, cellY, -1);
 

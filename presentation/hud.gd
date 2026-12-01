@@ -16,7 +16,7 @@ signal tribute_requested(target: int, resource: int, amount: int)
 signal transport_unload_requested(ship_id: int)
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
-const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开"]
+const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开", "侧翼"]
 const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
@@ -450,19 +450,16 @@ func _on_objectives_pressed() -> void:
 
 func _on_idle_villager_pressed() -> void:
 	idle_villager_requested.emit()
-	push_notification("暂无闲置村民")
 
 
 func _on_town_bell_pressed() -> void:
 	_town_bell_enabled = not _town_bell_enabled
 	%TownBellButton.text = "解除警钟" if _town_bell_enabled else "城镇警钟"
 	town_bell_toggled.emit(_town_bell_enabled)
-	push_notification("城镇警钟：%s" % ("召集" if _town_bell_enabled else "解除"))
 
 
 func _on_formation_pressed(formation: int) -> void:
 	formation_requested.emit(formation)
-	push_notification("阵型：%s" % FORMATION_NAMES[formation])
 
 
 func _show_unavailable(message: String) -> void:
