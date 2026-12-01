@@ -132,6 +132,17 @@ public static partial class KernelSelfTest
         long unitDamage = soldierFull - vsUnit.World.GetValue(soldier, SimComponents.Health, SimComponents.Hp);
         Expect(failures, unitDamage == 5, "battering ram keeps low damage against units");
         Expect(failures, unitDamage < buildingDamage, "siege bonus only applies to buildings");
+
+        var footprintTarget = new GameSim(new NavGrid(16, 16), 410);
+        long swordsman = footprintTarget.SpawnUnit(9, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long footprintHall = footprintTarget.SpawnBuilding(5, 5, 1, 1000);
+        footprintTarget.World.SetValue(footprintHall, SimComponents.Footprint, SimComponents.FootprintWidth, 4);
+        footprintTarget.World.SetValue(footprintHall, SimComponents.Footprint, SimComponents.FootprintHeight, 4);
+        footprintTarget.IssueAttack(swordsman, footprintHall);
+        footprintTarget.SimulateTick();
+        Expect(failures,
+            footprintTarget.World.GetValue(footprintHall, SimComponents.Health, SimComponents.Hp) < 1000,
+            "melee attacks a building from its footprint edge, not its center");
     }
 
     private static void SetStat(GameSim sim, long id, string column, long value) =>

@@ -22,6 +22,7 @@ public static class CombatSystem
         public readonly ComponentAccess Garrisoned;
         public readonly ComponentAccess Aboard;
         public readonly ComponentAccess Building;
+        public readonly ComponentAccess Footprint;
         public readonly int CombatCooldownLeft;
         public readonly int CombatRangeMax;
         public readonly int CombatRangeMin;
@@ -35,6 +36,8 @@ public static class CombatSystem
         public readonly int CombatArmorMelee;
         public readonly int CombatArmorPierce;
         public readonly int CombatArmorSiege;
+        public readonly int FootprintWidth;
+        public readonly int FootprintHeight;
         public readonly int PositionX;
         public readonly int PositionY;
         public readonly int VelocityX;
@@ -62,6 +65,7 @@ public static class CombatSystem
             Garrisoned = world.Access(SimComponents.Garrisoned);
             Aboard = world.Access(SimComponents.Aboard);
             Building = world.Access(SimComponents.Building);
+            Footprint = world.Access(SimComponents.Footprint);
             CombatCooldownLeft = Combat.ColumnForWrite(SimComponents.CooldownLeft);
             CombatRangeMax = Combat.Column(SimComponents.RangeMax);
             CombatRangeMin = Combat.Column(SimComponents.RangeMin);
@@ -75,6 +79,8 @@ public static class CombatSystem
             CombatArmorMelee = Combat.Column(SimComponents.ArmorMelee);
             CombatArmorPierce = Combat.Column(SimComponents.ArmorPierce);
             CombatArmorSiege = Combat.Column(SimComponents.ArmorSiege);
+            FootprintWidth = Footprint.Column(SimComponents.FootprintWidth);
+            FootprintHeight = Footprint.Column(SimComponents.FootprintHeight);
             PositionX = Position.Column(SimComponents.X);
             PositionY = Position.Column(SimComponents.Y);
             VelocityX = Velocity.ColumnForWrite(SimComponents.X);
@@ -289,16 +295,46 @@ public static class CombatSystem
     {
         long rangeMin = layout.Combat.Get(attacker, layout.CombatRangeMin);
         long rangeMax = layout.Combat.Get(attacker, layout.CombatRangeMax);
-        long distance = CellDistance(layout, attacker, target);
+        long distance = FootprintDistance(layout, attacker, target);
         return distance >= rangeMin && distance <= rangeMax;
     }
 
-    private static long CellDistance(in CombatLayout layout, long first, long second) =>
-        CellDistanceBetween(
-            layout.Position.Get(first, layout.PositionX),
-            layout.Position.Get(first, layout.PositionY),
-            layout.Position.Get(second, layout.PositionX),
-            layout.Position.Get(second, layout.PositionY));
+    /// <summary>
+    /// 目标 footprint 的行列范围，origin 为左上角格、含端点。建筑的 Position 即其占地原点，
+    /// 单位的 footprint 为 1×1，因此两类目标都能套同一套距离口径。
+    /// </summary>
+    private static void FootprintRect(
+        in CombatLayout layout,
+        long target,
+        out int originX,
+        out int originY,
+        out int width,
+        out int height)
+    {
+        originX = (int)Fixed.ToInt(layout.Position.Get(target, layout.PositionX));
+        originY = (int)Fixed.ToInt(layout.Position.Get(target, layout.PositionY));
+        width = 1;
+        height = 1;
+        if (layout.Footprint.Has(target))
+        {
+            width = Math.Max(1, (int)layout.Footprint.Get(target, layout.FootprintWidth));
+            height = Math.Max(1, (int)layout.Footprint.Get(target, layout.FootprintHeight));
+        }
+    }
+
+    /// <summary>
+    /// 攻击者格到目标 footprint 边缘的切比雪夫距离：贴边站立即为 1，落在占地内为 0。
+    /// 对建筑按边缘而非中心判定，近战单位站到相邻格即可进入射程。
+    /// </summary>
+    private static long FootprintDistance(in CombatLayout layout, long attacker, long target)
+    {
+        FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
+        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
+        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        int deltaX = Math.Max(0, Math.Max(originX - attackerX, attackerX - (originX + width - 1)));
+        int deltaY = Math.Max(0, Math.Max(originY - attackerY, attackerY - (originY + height - 1)));
+        return Math.Max(deltaX, deltaY);
+    }
 
     private static long CellDistanceBetween(long firstX, long firstY, long secondX, long secondY) =>
         Math.Max(
@@ -311,8 +347,15 @@ public static class CombatSystem
         {
             return;
         }
-        layout.Move.Set(attacker, layout.MoveTargetX, Fixed.ToInt(layout.Position.Get(target, layout.PositionX)));
-        layout.Move.Set(attacker, layout.MoveTargetY, Fixed.ToInt(layout.Position.Get(target, layout.PositionY)));
+        // 追击目标取「从攻击者一侧看最近的目标占地格」，而不是建筑原点；该格对建筑仍不可站，
+        // 但 MovementSystem 会把它改写成最近的可站立邻格，单位即从临近一侧贴边，避免绕到角落。
+        FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
+        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
+        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        int goalX = Math.Clamp(attackerX, originX, originX + width - 1);
+        int goalY = Math.Clamp(attackerY, originY, originY + height - 1);
+        layout.Move.Set(attacker, layout.MoveTargetX, goalX);
+        layout.Move.Set(attacker, layout.MoveTargetY, goalY);
         layout.Move.Set(attacker, layout.MoveActive, 1);
     }
 
@@ -369,7 +412,7 @@ public static class CombatSystem
             }
             long candidateX = layout.Position.Get(candidate, layout.PositionX);
             long candidateY = layout.Position.Get(candidate, layout.PositionY);
-            long cellDistance = CellDistanceBetween(x, y, candidateX, candidateY);
+            long cellDistance = FootprintDistance(layout, attacker, candidate);
             if (cellDistance < rangeMin || cellDistance > acquireMax)
             {
                 continue;
