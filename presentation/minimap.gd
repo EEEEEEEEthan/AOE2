@@ -19,14 +19,15 @@ const ALERT_COLOR := Color(1.0, 0.22, 0.18)
 const ALERT_DURATION_MS := 4000
 const SIGNAL_DURATION_MS := 6000
 
-const KIND_UNIT := 0
-const KIND_VILLAGER := 1
-const KIND_RESOURCE_NODE := 2
-const KIND_BUILDING := 8
-const KIND_TRADE_CART := 9
-const KIND_HUNTING_ANIMAL := 10
-const KIND_TRANSPORT_SHIP := 11
-const KIND_TRADE_SHIP := 12
+# 实体种类由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
+var _kind_unit := 0
+var _kind_villager := 0
+var _kind_resource_node := 0
+var _kind_building := 0
+var _kind_trade_cart := 0
+var _kind_hunting_animal := 0
+var _kind_transport_ship := 0
+var _kind_trade_ship := 0
 
 var _camera: IsoCamera
 var _ids: PackedInt64Array = PackedInt64Array()
@@ -44,8 +45,16 @@ var _alerts: Dictionary = {}
 var _signals: Array = []
 
 
-func setup(camera: IsoCamera) -> void:
+func setup(camera: IsoCamera, bridge: GameBridge) -> void:
 	_camera = camera
+	_kind_unit = bridge.KindUnit
+	_kind_villager = bridge.KindVillager
+	_kind_resource_node = bridge.KindResourceNode
+	_kind_building = bridge.KindBuilding
+	_kind_trade_cart = bridge.KindTradeCart
+	_kind_hunting_animal = bridge.KindHuntingAnimal
+	_kind_transport_ship = bridge.KindTransportShip
+	_kind_trade_ship = bridge.KindTradeShip
 
 
 func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> void:
@@ -85,14 +94,14 @@ func _detect_damage(batch: Dictionary) -> void:
 
 func _alert_center_x(index: int, widths: PackedInt32Array) -> float:
 	var x := _positions_x[index]
-	if _kinds[index] == KIND_BUILDING and index < widths.size():
+	if _kinds[index] == _kind_building and index < widths.size():
 		x += float(maxi(1, widths[index])) * 0.5
 	return x
 
 
 func _alert_center_y(index: int, heights: PackedInt32Array) -> float:
 	var y := _positions_y[index]
-	if _kinds[index] == KIND_BUILDING and index < heights.size():
+	if _kinds[index] == _kind_building and index < heights.size():
 		y += float(maxi(1, heights[index])) * 0.5
 	return y
 
@@ -189,8 +198,8 @@ func _draw() -> void:
 					draw_rect(tile_rect, overlay)
 	for index in _ids.size():
 		var kind: int = _kinds[index]
-		if kind != KIND_UNIT and kind != KIND_VILLAGER and kind != KIND_BUILDING and kind != KIND_TRADE_CART and kind != KIND_TRADE_SHIP and kind != KIND_HUNTING_ANIMAL and kind != KIND_TRANSPORT_SHIP:
-			if kind == KIND_RESOURCE_NODE:
+		if kind != _kind_unit and kind != _kind_villager and kind != _kind_building and kind != _kind_trade_cart and kind != _kind_trade_ship and kind != _kind_hunting_animal and kind != _kind_transport_ship:
+			if kind == _kind_resource_node:
 				draw_rect(Rect2(origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size, Vector2.ONE * maxf(1.0, cell_size * 0.5)), RESOURCE_COLOR)
 			continue
 		var team: int = _teams[index]
@@ -200,7 +209,7 @@ func _draw() -> void:
 		if team == _my_team:
 			color = color.lightened(0.2)
 		var point := origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size
-		var extent := 2.0 if kind == KIND_UNIT or kind == KIND_VILLAGER or kind == KIND_TRANSPORT_SHIP or kind == KIND_TRADE_SHIP else 3.5
+		var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
 		draw_rect(Rect2(point - Vector2.ONE * extent * 0.5, Vector2.ONE * extent), color)
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
@@ -274,3 +283,4 @@ func _gui_input(event: InputEvent) -> void:
 	var world := (mouse_button.position - origin) / maxf(0.001, cell_size)
 	jump_requested.emit(world)
 	accept_event()
+

@@ -61,6 +61,57 @@ public partial class GameBridge
 
     public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
 
+    // ── 表现层只读目录 ───────────────────────────────────────────────
+    // GDScript 不再手抄实体种类、建筑状态、城门状态与建筑/单位编号；全部经此读取。
+    // 模型路径也收在这里：建筑类型与 .vox 约定只有 C# 这一份来源。
+
+    public long KindUnit => AoeSim.EntityKind.Unit;
+    public long KindVillager => AoeSim.EntityKind.Villager;
+    public long KindResourceNode => AoeSim.EntityKind.ResourceNode;
+    public long KindDropSite => AoeSim.EntityKind.DropSite;
+    public long KindMonk => AoeSim.EntityKind.Monk;
+    public long KindBuilding => AoeSim.EntityKind.Building;
+    public long KindTradeCart => AoeSim.EntityKind.TradeCart;
+    public long KindHuntingAnimal => AoeSim.EntityKind.HuntingAnimal;
+    public long KindTransportShip => AoeSim.EntityKind.TransportShip;
+    public long KindTradeShip => AoeSim.EntityKind.TradeShip;
+
+    public long BuildingStateFoundation => AoeSim.BuildingSystem.StateFoundation;
+    public long BuildingStateComplete => AoeSim.BuildingSystem.StateComplete;
+    public long BuildingStateRuins => AoeSim.BuildingSystem.StateRuins;
+
+    public long GateStateClosed => AoeSim.BuildingSystem.GateClosed;
+    public long GateStateOpen => AoeSim.BuildingSystem.GateOpen;
+    public long GateStateLocked => AoeSim.BuildingSystem.GateLocked;
+
+    public long BuildingTypeTownCenter => AoeSim.BuildingTypes.TownCenter;
+    public long BuildingTypeMarket => AoeSim.BuildingTypes.Market;
+    public long BuildingTypeDock => AoeSim.BuildingTypes.Dock;
+    public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
+
+    public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
+    public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
+
+    /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
+    public string KindModelPath(long kind) => AoeSim.PresentationCatalog.KindModelPath(kind);
+
+    /// <summary>城门打开时的专属模型。</summary>
+    public string GateOpenModelPath => AoeSim.PresentationCatalog.GateOpenModelPath;
+
+    /// <summary>建筑类型对应的完工模型路径；未建模返回空串，由表现层走带建筑名的统一占位。</summary>
+    public string BuildingModelPath(long buildingType) =>
+        AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+
+    /// <summary>建筑是否有专属模型；无模型时表现层用带类型名的占位块，而不是灰方块。</summary>
+    public bool HasBuildingModel(long buildingType) =>
+        AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
+
+    /// <summary>已知建筑类型上界，供表现层遍历校验占位覆盖。</summary>
+    public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
+
+    /// <summary>单位类型总数，供表现层遍历名字。</summary>
+    public long UnitTypeCount => AoeSim.UnitDefs.Count;
+
     public long ServerChecksum() => _session?.Server.Checksum() ?? -1;
 
     public long AcceptedCommands => _session?.Server.AcceptedCommands ?? 0;

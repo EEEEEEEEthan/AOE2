@@ -122,13 +122,13 @@ func _formation_offsets_single_unit_are_zero() -> void:
 func _plain_move_ignores_formation() -> void:
 	var 队伍 := 0
 	var 单兵: Array = [{"kind": KIND_UNIT, "team": 队伍}]
-	check_true(not BattleController.应套用阵型(单兵, 队伍), "single military unit ignores formation")
+	check_true(not BattleController.应套用阵型(单兵, 队伍, 0), "single military unit ignores formation")
 	var 双兵: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_UNIT, "team": 队伍}]
-	check_true(BattleController.应套用阵型(双兵, 队伍), "two military units use formation")
+	check_true(BattleController.应套用阵型(双兵, 队伍, 0), "two military units use formation")
 	var 混合: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_VILLAGER, "team": 队伍}]
-	check_true(not BattleController.应套用阵型(混合, 队伍), "mixed selection ignores formation")
+	check_true(not BattleController.应套用阵型(混合, 队伍, 0), "mixed selection ignores formation")
 	var 敌军: Array = [{"kind": KIND_UNIT, "team": 队伍}, {"kind": KIND_UNIT, "team": 队伍 + 1}]
-	check_true(not BattleController.应套用阵型(敌军, 队伍), "enemy units do not form up")
+	check_true(not BattleController.应套用阵型(敌军, 队伍, 0), "enemy units do not form up")
 
 
 ## 阵型落点越界时退回点击格，保证目标格始终落在地图内。

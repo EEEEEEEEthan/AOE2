@@ -1,21 +1,24 @@
 class_name BattleController
 extends Node
 
-const KIND_UNIT := 0
-const KIND_VILLAGER := 1
-const KIND_RESOURCE_NODE := 2
-const KIND_MONK := 5
-const KIND_BUILDING := 8
-const KIND_TRADE_CART := 9
-const KIND_HUNTING_ANIMAL := 10
-const KIND_TRANSPORT_SHIP := 11
-const KIND_TRADE_SHIP := 12
-const BUILDING_MARKET := 6
-const BUILDING_DOCK := 8
-const BUILDING_STATE_FOUNDATION := 0
-const BUILDING_STATE_COMPLETE := 1
-const SELECTABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRADE_SHIP, KIND_TRANSPORT_SHIP]
-const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRADE_SHIP, KIND_HUNTING_ANIMAL, KIND_TRANSPORT_SHIP]
+# 实体种类、建筑状态与建筑编号由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
+var _kind_unit := 0
+var _kind_villager := 0
+var _kind_resource_node := 0
+var _kind_monk := 0
+var _kind_building := 0
+var _kind_trade_cart := 0
+var _kind_hunting_animal := 0
+var _kind_transport_ship := 0
+var _kind_trade_ship := 0
+var _building_market := 0
+var _building_dock := 0
+var _state_foundation := 0
+var _state_complete := 0
+var _unit_mangonel := 0
+var _unit_trebuchet := 0
+var _selectable_kinds: Array = []
+var _targetable_kinds: Array = []
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
 const DOUBLE_CLICK_MS := 350
@@ -25,8 +28,6 @@ const ACTION_PATROL := 2
 const ACTION_GUARD := 3
 const ACTION_REPAIR := 4
 const ACTION_ATTACK_GROUND := 5
-const UNIT_MANGONEL := 21
-const UNIT_TREBUCHET := 22
 
 var bridge: GameBridge
 var world_view: WorldView
@@ -62,13 +63,34 @@ var _阵型 := 阵型.线列
 
 func setup(value: GameBridge) -> void:
 	bridge = value
+	_kind_unit = bridge.KindUnit
+	_kind_villager = bridge.KindVillager
+	_kind_resource_node = bridge.KindResourceNode
+	_kind_monk = bridge.KindMonk
+	_kind_building = bridge.KindBuilding
+	_kind_trade_cart = bridge.KindTradeCart
+	_kind_hunting_animal = bridge.KindHuntingAnimal
+	_kind_transport_ship = bridge.KindTransportShip
+	_kind_trade_ship = bridge.KindTradeShip
+	_building_market = bridge.BuildingTypeMarket
+	_building_dock = bridge.BuildingTypeDock
+	_state_foundation = bridge.BuildingStateFoundation
+	_state_complete = bridge.BuildingStateComplete
+	_unit_mangonel = bridge.UnitTypeMangonel
+	_unit_trebuchet = bridge.UnitTypeTrebuchet
+	_selectable_kinds = [
+		_kind_unit, _kind_villager, _kind_monk, _kind_building,
+		_kind_trade_cart, _kind_trade_ship, _kind_transport_ship]
+	_targetable_kinds = [
+		_kind_unit, _kind_villager, _kind_resource_node, _kind_monk, _kind_building,
+		_kind_trade_cart, _kind_trade_ship, _kind_hunting_animal, _kind_transport_ship]
 	_settings = get_node_or_null("/root/Settings") as SettingsStore
 	world_view = %WorldView
 	camera = %Camera3D
 	hud = %Hud
 	minimap = %Minimap
 	overlay = %UnitOverlay
-	overlay.configure(camera, world_view)
+	overlay.configure(camera, world_view, bridge)
 	_my_team = bridge.MyTeam
 	hud.setup(bridge)
 	hud.build_requested.connect(_start_placement)
@@ -95,7 +117,7 @@ func setup(value: GameBridge) -> void:
 	hud.formation_requested.connect(_应用阵型)
 	hud.chat_submitted.connect(_发送聊天)
 	hud.map_signal_requested.connect(_发送地图信号)
-	minimap.setup(camera)
+	minimap.setup(camera, bridge)
 	var map_width: int = bridge.TerrainWidth
 	var map_height: int = bridge.TerrainHeight
 	if map_width <= 0 or map_height <= 0:
@@ -232,11 +254,11 @@ func _find_pending_foundation(pending: Dictionary) -> Dictionary:
 	var cell: Vector2i = pending["cell"]
 	var building_type: int = pending["building_type"]
 	for entry in _entities:
-		if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+		if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
 			continue
 		if int(entry["building_type"]) != building_type:
 			continue
-		if int(entry["building_state"]) != BUILDING_STATE_FOUNDATION:
+		if int(entry["building_state"]) != _state_foundation:
 			continue
 		if int(entry["x"]) != cell.x or int(entry["y"]) != cell.y:
 			continue
@@ -269,38 +291,38 @@ func _find_player() -> Dictionary:
 func _entity_name(entry: Dictionary) -> String:
 	var kind: int = entry["kind"]
 	var key := ""
-	if kind == KIND_BUILDING:
+	if kind == _kind_building:
 		key = "b%d" % int(entry["building_type"])
-	elif kind == KIND_VILLAGER:
+	elif kind == _kind_villager:
 		key = "villager"
-	elif kind == KIND_MONK:
+	elif kind == _kind_monk:
 		key = "monk"
-	elif kind == KIND_TRADE_CART:
+	elif kind == _kind_trade_cart:
 		key = "trade_cart"
-	elif kind == KIND_TRADE_SHIP:
+	elif kind == _kind_trade_ship:
 		key = "trade_ship"
-	elif kind == KIND_TRANSPORT_SHIP:
+	elif kind == _kind_transport_ship:
 		key = "transport_ship"
 	else:
 		key = "u%d" % int(entry["unit_type"])
 	if _name_cache.has(key):
 		return _name_cache[key]
 	var name := "单位"
-	if kind == KIND_BUILDING:
+	if kind == _kind_building:
 		name = bridge.BuildingName(int(entry["building_type"]))
-	elif kind == KIND_VILLAGER:
+	elif kind == _kind_villager:
 		name = "村民"
-	elif kind == KIND_MONK:
+	elif kind == _kind_monk:
 		name = "僧侣"
-	elif kind == KIND_TRADE_CART:
+	elif kind == _kind_trade_cart:
 		name = "贸易车"
-	elif kind == KIND_TRADE_SHIP:
+	elif kind == _kind_trade_ship:
 		name = "贸易船"
-	elif kind == KIND_TRANSPORT_SHIP:
+	elif kind == _kind_transport_ship:
 		name = "运输船"
 	elif int(entry["unit_type"]) >= 0:
 		name = bridge.UnitName(int(entry["unit_type"]))
-	elif kind == KIND_HUNTING_ANIMAL:
+	elif kind == _kind_hunting_animal:
 		name = "野生动物"
 	_name_cache[key] = name
 	return name
@@ -523,9 +545,9 @@ func _select_same_type(entry: Dictionary) -> void:
 			continue
 		if int(candidate["kind"]) != int(entry["kind"]):
 			continue
-		if int(entry["kind"]) != KIND_BUILDING and int(candidate["unit_type"]) != int(entry["unit_type"]):
+		if int(entry["kind"]) != _kind_building and int(candidate["unit_type"]) != int(entry["unit_type"]):
 			continue
-		if int(entry["kind"]) == KIND_BUILDING and int(candidate["building_type"]) != int(entry["building_type"]):
+		if int(entry["kind"]) == _kind_building and int(candidate["building_type"]) != int(entry["building_type"]):
 			continue
 		if viewport_rect.has_point(_entity_screen_position(candidate)):
 			ids.append(int(candidate["id"]))
@@ -552,10 +574,10 @@ func _issue_order(position: Vector2) -> void:
 		return
 	if not target.is_empty():
 		var kind: int = target["kind"]
-		if kind == KIND_RESOURCE_NODE:
+		if kind == _kind_resource_node:
 			var villagers: Array = []
 			for id in unit_ids:
-				if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+				if int(_entity_by_id[id]["kind"]) == _kind_villager:
 					villagers.append(id)
 			if not villagers.is_empty():
 				bridge.GatherUnits(villagers, int(target["id"]))
@@ -574,10 +596,10 @@ func _issue_order(position: Vector2) -> void:
 			_flash(cell, Color(1.0, 0.35, 0.3))
 			hud.set_notice("已下达攻击指令")
 			return
-		if kind == KIND_BUILDING and int(target["garrison_capacity"]) > 0:
+		if kind == _kind_building and int(target["garrison_capacity"]) > 0:
 			if _garrison_into_building(unit_ids, int(target["id"]), cell):
 				return
-		if kind == KIND_TRANSPORT_SHIP and _load_onto_transport(unit_ids, int(target["id"]), cell):
+		if kind == _kind_transport_ship and _load_onto_transport(unit_ids, int(target["id"]), cell):
 			return
 	_move_ids(unit_ids, cell)
 
@@ -585,7 +607,7 @@ func _issue_order(position: Vector2) -> void:
 func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) -> bool:
 	var garrisoners: Array = []
 	for id in unit_ids:
-		if int(_entity_by_id[id]["kind"]) == KIND_TRANSPORT_SHIP:
+		if int(_entity_by_id[id]["kind"]) == _kind_transport_ship:
 			continue
 		if bridge.CanGarrisonUnit(int(id), building_id):
 			garrisoners.append(id)
@@ -615,7 +637,7 @@ func _set_gate_state(gate_id: int, state: int) -> void:
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:
 	var loaders: Array = []
 	for id in unit_ids:
-		if int(_entity_by_id[id]["kind"]) == KIND_TRANSPORT_SHIP:
+		if int(_entity_by_id[id]["kind"]) == _kind_transport_ship:
 			continue
 		if bridge.CanTransportLoad(int(id), ship_id):
 			loaders.append(id)
@@ -661,11 +683,11 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 
 
 ## 阵型只对「多个本方军事单位」生效；单兵、村民与混合选择按点击格逐个移动。
-static func 应套用阵型(单位信息列表: Array, 本方队伍: int) -> bool:
+static func 应套用阵型(单位信息列表: Array, 本方队伍: int, 单位种类: int) -> bool:
 	if 单位信息列表.size() < 2:
 		return false
 	for 单位信息: Dictionary in 单位信息列表:
-		if int(单位信息.get("kind", -1)) != KIND_UNIT:
+		if int(单位信息.get("kind", -1)) != 单位种类:
 			return false
 		if int(单位信息.get("team", -1)) != 本方队伍:
 			return false
@@ -678,7 +700,7 @@ func _move_ids(ids: Array, cell: Vector2i) -> void:
 	var 单位信息列表: Array = []
 	for id in ids:
 		单位信息列表.append(_entity_by_id.get(id, {}))
-	if 应套用阵型(单位信息列表, _my_team):
+	if 应套用阵型(单位信息列表, _my_team, _kind_unit):
 		阵型.下达移动(bridge, _阵型, ids, cell, bridge.TerrainWidth, bridge.TerrainHeight)
 	else:
 		for id in ids:
@@ -699,7 +721,7 @@ func _single_selected_building() -> Dictionary:
 	if selection.ids.size() != 1:
 		return {}
 	var entry: Dictionary = _entity_by_id.get(selection.ids[0], {})
-	if entry.is_empty() or int(entry["kind"]) != KIND_BUILDING:
+	if entry.is_empty() or int(entry["kind"]) != _kind_building:
 		return {}
 	if int(entry["team"]) != _my_team:
 		return {}
@@ -711,13 +733,13 @@ func _selected_unit_ids() -> Array:
 	for id in selection.ids:
 		if not _entity_by_id.has(id):
 			continue
-		if int(_entity_by_id[id]["kind"]) != KIND_BUILDING:
+		if int(_entity_by_id[id]["kind"]) != _kind_building:
 			ids.append(id)
 	return ids
 
 
 func _is_trade_kind(kind: int) -> bool:
-	return kind == KIND_TRADE_CART or kind == KIND_TRADE_SHIP
+	return kind == _kind_trade_cart or kind == _kind_trade_ship
 
 
 func _all_trade_units(unit_ids: Array) -> bool:
@@ -731,26 +753,26 @@ func _all_trade_units(unit_ids: Array) -> bool:
 
 ## 可作贸易终点的完工市场或码头；起点与域由模拟层按商队类型自动判定。
 func _is_trade_stop(entry: Dictionary) -> bool:
-	if int(entry["kind"]) != KIND_BUILDING:
+	if int(entry["kind"]) != _kind_building:
 		return false
-	if int(entry["building_state"]) != BUILDING_STATE_COMPLETE:
+	if int(entry["building_state"]) != _state_complete:
 		return false
 	var building_type := int(entry["building_type"])
-	return building_type == BUILDING_MARKET or building_type == BUILDING_DOCK
+	return building_type == _building_market or building_type == _building_dock
 
 
 func _is_foundation_target(entry: Dictionary) -> bool:
-	if int(entry["kind"]) != KIND_BUILDING:
+	if int(entry["kind"]) != _kind_building:
 		return false
 	if int(entry["team"]) != _my_team:
 		return false
-	return int(entry["building_state"]) == BUILDING_STATE_FOUNDATION
+	return int(entry["building_state"]) == _state_foundation
 
 
 func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
 	var villagers: Array = []
 	for id in unit_ids:
-		if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+		if int(_entity_by_id[id]["kind"]) == _kind_villager:
 			villagers.append(id)
 	if villagers.is_empty():
 		var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
@@ -766,7 +788,7 @@ func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
 func _selected_villager_ids() -> Array:
 	var ids: Array = []
 	for id in selection.ids:
-		if _entity_by_id.has(id) and int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+		if _entity_by_id.has(id) and int(_entity_by_id[id]["kind"]) == _kind_villager:
 			ids.append(id)
 	return ids
 
@@ -869,7 +891,7 @@ func _selected_siege_ids() -> Array:
 	for id in _selected_unit_ids():
 		var entry: Dictionary = _entity_by_id.get(id, {})
 		var unit_type := int(entry.get("unit_type", -1))
-		if unit_type == UNIT_MANGONEL or unit_type == UNIT_TREBUCHET:
+		if unit_type == _unit_mangonel or unit_type == _unit_trebuchet:
 			result.append(id)
 	return result
 
@@ -916,7 +938,7 @@ func _confirm_pending_action(position: Vector2) -> void:
 				return
 			var villagers: Array = []
 			for id in ids:
-				if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+				if int(_entity_by_id[id]["kind"]) == _kind_villager:
 					villagers.append(id)
 			if villagers.is_empty():
 				hud.set_notice("只有村民可以修理")
@@ -939,9 +961,9 @@ func _confirm_pending_action(position: Vector2) -> void:
 func _can_repair_target(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
 		return false
-	if int(entry["building_state"]) != BUILDING_STATE_COMPLETE:
+	if int(entry["building_state"]) != _state_complete:
 		return false
 	return int(entry["hp"]) < int(entry["max_hp"])
 
@@ -961,7 +983,7 @@ func _delete_selection() -> void:
 		var entry: Dictionary = _entity_by_id.get(id, {})
 		if entry.is_empty() or int(entry["team"]) != _my_team:
 			continue
-		if int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["kind"]) == _kind_building:
 			building_ids.append(id)
 		else:
 			unit_ids.append(id)
@@ -1076,7 +1098,7 @@ func _选择军事单位() -> Array:
 		var entry: Dictionary = _entity_by_id.get(id, {})
 		if entry.is_empty():
 			continue
-		if int(entry["kind"]) == KIND_UNIT and int(entry["team"]) == _my_team:
+		if int(entry["kind"]) == _kind_unit and int(entry["team"]) == _my_team:
 			ids.append(id)
 	return ids
 
@@ -1134,11 +1156,11 @@ func _push_hud() -> void:
 
 
 func _is_selectable(entry: Dictionary) -> bool:
-	return int(entry["kind"]) in SELECTABLE_KINDS
+	return int(entry["kind"]) in _selectable_kinds
 
 
 func _is_targetable(entry: Dictionary) -> bool:
-	return int(entry["kind"]) in TARGETABLE_KINDS
+	return int(entry["kind"]) in _targetable_kinds
 
 
 func _pick(screen_position: Vector2, own_only: bool) -> Dictionary:
@@ -1159,7 +1181,7 @@ func _pick(screen_position: Vector2, own_only: bool) -> Dictionary:
 func _entity_screen_position(entry: Dictionary) -> Vector2:
 	var center_x: float = entry["x"]
 	var center_y: float = entry["y"]
-	if int(entry["kind"]) == KIND_BUILDING:
+	if int(entry["kind"]) == _kind_building:
 		center_x = center_x - 0.5 + float(entry["width"]) * 0.5
 		center_y = center_y - 0.5 + float(entry["height"]) * 0.5
 	var ground := world_view.ground_level_at(center_x, center_y)

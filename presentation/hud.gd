@@ -1,4 +1,4 @@
-class_name GameHud
+﻿class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
@@ -32,18 +32,19 @@ const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
 const TOOLTIP_MARGIN := 8.0
-const KIND_UNIT := 0
-const KIND_VILLAGER := 1
-const KIND_BUILDING := 8
-const BUILDING_STATE_FOUNDATION := 0
-const BUILDING_STATE_COMPLETE := 1
-const MARKET := 6
-const BUILDING_GATE := 13
-const GATE_STATE_CLOSED := 0
-const GATE_STATE_OPEN := 1
-const GATE_STATE_LOCKED := 2
-const KIND_TRANSPORT_SHIP := 11
-const TREBUCHET_UNIT := 22
+# 实体种类、建筑状态与建筑/单位编号由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
+var _kind_unit := 0
+var _kind_villager := 0
+var _kind_building := 0
+var _kind_transport_ship := 0
+var _state_foundation := 0
+var _state_complete := 0
+var _building_market := 0
+var _building_gate := 0
+var _unit_trebuchet := 0
+var _gate_state_closed := 0
+var _gate_state_open := 0
+var _gate_state_locked := 0
 const TREBUCHET_STATE_UNPACKING := 1
 const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
@@ -122,6 +123,18 @@ func _translate_market_resources() -> void:
 
 func setup(bridge: GameBridge) -> void:
 	_bridge = bridge
+	_kind_unit = bridge.KindUnit
+	_kind_villager = bridge.KindVillager
+	_kind_building = bridge.KindBuilding
+	_kind_transport_ship = bridge.KindTransportShip
+	_state_foundation = bridge.BuildingStateFoundation
+	_state_complete = bridge.BuildingStateComplete
+	_building_market = bridge.BuildingTypeMarket
+	_building_gate = bridge.BuildingTypeGate
+	_unit_trebuchet = bridge.UnitTypeTrebuchet
+	_gate_state_closed = bridge.GateStateClosed
+	_gate_state_open = bridge.GateStateOpen
+	_gate_state_locked = bridge.GateStateLocked
 	_building_costs.clear()
 	_building_ages.clear()
 	for option: Dictionary in bridge.BuildingOptions():
@@ -259,12 +272,12 @@ func show_selection(selection: Array) -> void:
 		var entry: Dictionary = selection[0]
 		%SelectionTitle.text = str(entry["name"])
 		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
-		if int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["kind"]) == _kind_building:
 			lines.append(_building_state_text(entry))
 			var training := _building_training_text(entry)
 			if not training.is_empty():
 				lines.append(training)
-		elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
+		elif int(entry["kind"]) == _kind_transport_ship:
 			lines.append(_transport_crew_text(entry))
 		lines.append_array(_attribute_lines(entry))
 		%SelectionDetail.text = "\n".join(lines)
@@ -282,11 +295,11 @@ func show_selection(selection: Array) -> void:
 
 func _building_state_text(entry: Dictionary) -> String:
 	var state: int = entry["building_state"]
-	if state == BUILDING_STATE_FOUNDATION:
+	if state == _state_foundation:
 		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
 	var text := tr("已完工")
-	if int(entry.get("building_type", -1)) == BUILDING_GATE:
-		text += "\n" + tr("城门状态：%s") % _gate_state_name(int(entry.get("gate_state", GATE_STATE_CLOSED)))
+	if int(entry.get("building_type", -1)) == _building_gate:
+		text += "\n" + tr("城门状态：%s") % _gate_state_name(int(entry.get("gate_state", _gate_state_closed)))
 	var capacity := int(entry.get("garrison_capacity", 0))
 	if capacity > 0:
 		text += "\n" + tr("驻军 %d / %d") % [entry.get("garrison_count", 0), capacity]
@@ -295,9 +308,9 @@ func _building_state_text(entry: Dictionary) -> String:
 
 func _gate_state_name(state: int) -> String:
 	match state:
-		GATE_STATE_OPEN:
+		_gate_state_open:
 			return tr("开启")
-		GATE_STATE_LOCKED:
+		_gate_state_locked:
 			return tr("上锁")
 		_:
 			return tr("关闭")
@@ -358,9 +371,9 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 	var building_ready := false
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]
-		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
 			building_type = int(entry["building_type"])
-			building_ready = int(entry["building_state"]) != BUILDING_STATE_FOUNDATION
+			building_ready = int(entry["building_state"]) != _state_foundation
 	var signature := str(building_type)
 	if signature != _train_signature:
 		_train_signature = signature
@@ -403,7 +416,7 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 	if selection.size() != 1:
 		return
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_TRANSPORT_SHIP or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_transport_ship or int(entry["team"]) != my_team:
 		return
 	_selected_transport_id = int(entry["id"])
 	button.visible = true
@@ -418,7 +431,7 @@ func _update_garrison_release(selection: Array, my_team: int) -> void:
 	if selection.size() != 1:
 		return
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != my_team:
 		return
 	if int(entry.get("garrison_capacity", 0)) <= 0:
 		return
@@ -438,21 +451,21 @@ func _update_gate_buttons(selection: Array, my_team: int) -> void:
 	%GateLockButton.visible = visible
 	if not visible:
 		return
-	var state := int(gate.get("gate_state", GATE_STATE_CLOSED))
-	%GateOpenButton.set_pressed_no_signal(state == GATE_STATE_OPEN)
-	%GateCloseButton.set_pressed_no_signal(state == GATE_STATE_CLOSED)
-	%GateLockButton.set_pressed_no_signal(state == GATE_STATE_LOCKED)
+	var state := int(gate.get("gate_state", _gate_state_closed))
+	%GateOpenButton.set_pressed_no_signal(state == _gate_state_open)
+	%GateCloseButton.set_pressed_no_signal(state == _gate_state_closed)
+	%GateLockButton.set_pressed_no_signal(state == _gate_state_locked)
 
 
 func _selected_gate(selection: Array, my_team: int) -> Dictionary:
 	if selection.size() != 1:
 		return {}
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != my_team:
 		return {}
-	if int(entry.get("building_type", -1)) != BUILDING_GATE:
+	if int(entry.get("building_type", -1)) != _building_gate:
 		return {}
-	if int(entry.get("building_state", -1)) != BUILDING_STATE_COMPLETE:
+	if int(entry.get("building_state", -1)) != _state_complete:
 		return {}
 	return entry
 
@@ -465,14 +478,14 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	for entry: Dictionary in selection:
 		if int(entry["team"]) != my_team:
 			continue
-		if int(entry["kind"]) == KIND_BUILDING:
+		if int(entry["kind"]) == _kind_building:
 			has_deletable = true
 			continue
 		has_unit = true
 		has_deletable = true
-		if int(entry["kind"]) == KIND_VILLAGER:
+		if int(entry["kind"]) == _kind_villager:
 			has_villager = true
-		elif int(entry["kind"]) == KIND_UNIT:
+		elif int(entry["kind"]) == _kind_unit:
 			has_combat = true
 	%AttackMoveButton.visible = has_combat
 	%PatrolButton.visible = has_combat
@@ -489,7 +502,7 @@ func _update_production_queue(selection: Array, my_team: int) -> void:
 	var entry: Dictionary = {}
 	if selection.size() == 1:
 		entry = selection[0]
-		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
 			building_id = int(entry["id"])
 	var items: Array = _queue_items(entry, building_id)
 	var show_queue := not items.is_empty()
@@ -609,11 +622,11 @@ func _selected_market(selection: Array, my_team: int) -> Dictionary:
 	if selection.size() != 1:
 		return {}
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+	if int(entry["kind"]) != _kind_building or int(entry["team"]) != my_team:
 		return {}
-	if int(entry.get("building_type", -1)) != MARKET:
+	if int(entry.get("building_type", -1)) != _building_market:
 		return {}
-	if int(entry.get("building_state", -1)) != BUILDING_STATE_COMPLETE:
+	if int(entry.get("building_state", -1)) != _state_complete:
 		return {}
 	return entry
 
@@ -793,14 +806,14 @@ func close_pause_menu() -> void:
 
 func _tooltip_body(entry: Dictionary) -> String:
 	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
-	if int(entry["kind"]) == KIND_BUILDING:
+	if int(entry["kind"]) == _kind_building:
 		lines.append(_building_state_text(entry))
 		var training := _building_training_text(entry)
 		if not training.is_empty():
 			lines.append(training)
-	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
+	elif int(entry["kind"]) == _kind_transport_ship:
 		lines.append(_transport_crew_text(entry))
-	elif int(entry.get("unit_type", -1)) == TREBUCHET_UNIT:
+	elif int(entry.get("unit_type", -1)) == _unit_trebuchet:
 		lines.append(_trebuchet_state_text(entry))
 	lines.append_array(_attribute_lines(entry))
 	return "\n".join(lines)
@@ -1103,17 +1116,17 @@ func _on_garrison_release_pressed() -> void:
 
 func _on_gate_open_pressed() -> void:
 	if _selected_gate_id >= 0:
-		gate_state_requested.emit(_selected_gate_id, GATE_STATE_OPEN)
+		gate_state_requested.emit(_selected_gate_id, _gate_state_open)
 
 
 func _on_gate_close_pressed() -> void:
 	if _selected_gate_id >= 0:
-		gate_state_requested.emit(_selected_gate_id, GATE_STATE_CLOSED)
+		gate_state_requested.emit(_selected_gate_id, _gate_state_closed)
 
 
 func _on_gate_lock_pressed() -> void:
 	if _selected_gate_id >= 0:
-		gate_state_requested.emit(_selected_gate_id, GATE_STATE_LOCKED)
+		gate_state_requested.emit(_selected_gate_id, _gate_state_locked)
 
 
 func _on_cancel_placement_pressed() -> void:

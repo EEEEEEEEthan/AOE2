@@ -31,6 +31,18 @@ public partial class SimulationBridge : Node
 
     public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
 
+    public string BuildingModelPath(long buildingType) => AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+
+    public bool HasBuildingModel(long buildingType) => AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
+
+    public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
+
+    public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
+
+    public long UnitTypeCount => AoeSim.UnitDefs.Count;
+
+    public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
+
     public Godot.Collections.Array<string> ProductionSelfTest() => ToGodotArray(AOE2Framework.ProductionSelfTest.Run());
 
     public Godot.Collections.Array<string> ComputerPlayerSelfTest() =>
