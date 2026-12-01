@@ -329,7 +329,7 @@ public sealed partial class GameSim
                 Research(command.Player, command.Aux);
                 break;
             case LockstepCommand.KindCancelResearch:
-                CancelResearch(command.Player);
+                CancelResearch(command.Player, command.Entity);
                 break;
             case LockstepCommand.KindPlaceBuilding:
                 IssuePlaceBuilding(command.Aux, (int)command.CellX, (int)command.CellY, command.Player);

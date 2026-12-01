@@ -25,7 +25,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 15;
+    public const int Version = 16;
 }
 
 /// <summary>聊天频道：全体广播所有连接，队伍只在同队玩家之间转发。</summary>
@@ -280,6 +280,10 @@ public readonly struct EntitySnapshot
     public readonly long RangeMax;
     public readonly long Cooldown;
     public readonly long Speed;
+    public readonly long ResearchKind;
+    public readonly long ResearchTarget;
+    public readonly long ResearchProgress;
+    public readonly long ResearchMaxProgress;
 
     public EntitySnapshot(
         long id,
@@ -322,7 +326,11 @@ public readonly struct EntitySnapshot
         long rangeMin,
         long rangeMax,
         long cooldown,
-        long speed)
+        long speed,
+        long researchKind,
+        long researchTarget,
+        long researchProgress,
+        long researchMaxProgress)
     {
         Id = id;
         X = x;
@@ -365,6 +373,10 @@ public readonly struct EntitySnapshot
         RangeMax = rangeMax;
         Cooldown = cooldown;
         Speed = speed;
+        ResearchKind = researchKind;
+        ResearchTarget = researchTarget;
+        ResearchProgress = researchProgress;
+        ResearchMaxProgress = researchMaxProgress;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -409,7 +421,11 @@ public readonly struct EntitySnapshot
         && RangeMin == other.RangeMin
         && RangeMax == other.RangeMax
         && Cooldown == other.Cooldown
-        && Speed == other.Speed;
+        && Speed == other.Speed
+        && ResearchKind == other.ResearchKind
+        && ResearchTarget == other.ResearchTarget
+        && ResearchProgress == other.ResearchProgress
+        && ResearchMaxProgress == other.ResearchMaxProgress;
 }
 
 public readonly struct PlayerSnapshot
@@ -579,6 +595,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Transport;
         public readonly ComponentAccess Production;
         public readonly ComponentAccess Trebuchet;
+        public readonly ComponentAccess ResearchSlot;
         public readonly ComponentAccess Domain;
         public readonly int ResourceWood;
         public readonly int ResourceFood;
@@ -625,12 +642,12 @@ public sealed class SnapshotFrame
         public readonly int TransportCapacity;
         public readonly int TrebuchetState;
         public readonly int DomainId;
+        public readonly int SlotResearchKind;
+        public readonly int SlotResearchTarget;
+        public readonly int SlotResearchProgress;
+        public readonly int SlotResearchMaxProgress;
         public readonly int ProgressAge;
         public readonly int ProgressResearch;
-        public readonly int ProgressResearchKind;
-        public readonly int ProgressResearchTarget;
-        public readonly int ProgressResearchProgress;
-        public readonly int ProgressResearchMaxProgress;
 
         public SnapshotLayout(SimWorld world)
         {
@@ -657,6 +674,7 @@ public sealed class SnapshotFrame
             Transport = world.Access(SimComponents.Transport);
             Production = world.Access(SimComponents.Production);
             Trebuchet = world.Access(SimComponents.Trebuchet);
+            ResearchSlot = world.Access(SimComponents.ResearchSlot);
             Domain = world.Access(SimComponents.Domain);
             ResourceWood = Resource.Column(SimComponents.Wood);
             ResourceFood = Resource.Column(SimComponents.Food);
@@ -703,12 +721,12 @@ public sealed class SnapshotFrame
             TransportCapacity = Transport.Column(SimComponents.Capacity);
             TrebuchetState = Trebuchet.Column(SimComponents.State);
             DomainId = Domain.Column(SimComponents.DomainId);
+            SlotResearchKind = ResearchSlot.Column(SimComponents.ResearchKind);
+            SlotResearchTarget = ResearchSlot.Column(SimComponents.ResearchTarget);
+            SlotResearchProgress = ResearchSlot.Column(SimComponents.ResearchProgress);
+            SlotResearchMaxProgress = ResearchSlot.Column(SimComponents.ResearchMaxProgress);
             ProgressAge = PlayerProgress.Column(SimComponents.Age);
             ProgressResearch = PlayerProgress.Column(SimComponents.Research);
-            ProgressResearchKind = PlayerProgress.Column(SimComponents.ResearchKind);
-            ProgressResearchTarget = PlayerProgress.Column(SimComponents.ResearchTarget);
-            ProgressResearchProgress = PlayerProgress.Column(SimComponents.ResearchProgress);
-            ProgressResearchMaxProgress = PlayerProgress.Column(SimComponents.ResearchMaxProgress);
         }
     }
 
@@ -818,6 +836,10 @@ public sealed class SnapshotFrame
             long transportCount = 0;
             long transportCapacity = 0;
             long trebuchetState = 0;
+            long researchKind = ResearchSystem.KindNone;
+            long researchTarget = 0;
+            long researchProgress = 0;
+            long researchMaxProgress = 0;
             if (layout.Trebuchet.Has(id))
             {
                 trebuchetState = layout.Trebuchet.Get(id, layout.TrebuchetState);
@@ -851,6 +873,14 @@ public sealed class SnapshotFrame
                     prodTicksTotal = layout.Production.Get(id, layout.ProdTicksTotal);
                     prodQueueCount = layout.Production.Get(id, layout.ProdQueueCount);
                     prodRepeat = layout.Production.Get(id, layout.ProdRepeat);
+                }
+                // 每建筑研究进度随实体快照下发，客户端可据此并行展示各建筑研究。
+                if (layout.ResearchSlot.Has(id))
+                {
+                    researchKind = layout.ResearchSlot.Get(id, layout.SlotResearchKind);
+                    researchTarget = layout.ResearchSlot.Get(id, layout.SlotResearchTarget);
+                    researchProgress = layout.ResearchSlot.Get(id, layout.SlotResearchProgress);
+                    researchMaxProgress = layout.ResearchSlot.Get(id, layout.SlotResearchMaxProgress);
                 }
             }
             if (layout.Transport.Has(id))
@@ -899,7 +929,11 @@ public sealed class SnapshotFrame
                 rangeMin,
                 rangeMax,
                 cooldown,
-                speed));
+                speed,
+                researchKind,
+                researchTarget,
+                researchProgress,
+                researchMaxProgress));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -931,18 +965,14 @@ public sealed class SnapshotFrame
                 long research = progressEntity >= 0
                     ? layout.PlayerProgress.Get(progressEntity, layout.ProgressResearch)
                     : 0;
-                long researchKind = progressEntity >= 0
-                    ? layout.PlayerProgress.Get(progressEntity, layout.ProgressResearchKind)
-                    : ResearchSystem.KindNone;
-                long researchTarget = progressEntity >= 0
-                    ? layout.PlayerProgress.Get(progressEntity, layout.ProgressResearchTarget)
-                    : 0;
-                long researchProgress = progressEntity >= 0
-                    ? layout.PlayerProgress.Get(progressEntity, layout.ProgressResearchProgress)
-                    : 0;
-                long researchMaxProgress = progressEntity >= 0
-                    ? layout.PlayerProgress.Get(progressEntity, layout.ProgressResearchMaxProgress)
-                    : 0;
+                // 玩家级研究态取该玩家第一项进行中的研究，供旧 HUD 单槽展示；每建筑细节见实体快照。
+                ResearchSystem.TryGetActive(
+                    world,
+                    team,
+                    out long researchKind,
+                    out long researchTarget,
+                    out long researchProgress,
+                    out long researchMaxProgress);
                 long wood = 0;
                 long food = 0;
                 long gold = 0;
@@ -1268,6 +1298,10 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 37)) != 0) writer.Write(entity.RangeMax);
         if ((mask & (1ul << 38)) != 0) writer.Write(entity.Cooldown);
         if ((mask & (1ul << 39)) != 0) writer.Write(entity.Speed);
+        if ((mask & (1ul << 40)) != 0) writer.Write(entity.ResearchKind);
+        if ((mask & (1ul << 41)) != 0) writer.Write(entity.ResearchTarget);
+        if ((mask & (1ul << 42)) != 0) writer.Write(entity.ResearchProgress);
+        if ((mask & (1ul << 43)) != 0) writer.Write(entity.ResearchMaxProgress);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
@@ -1313,6 +1347,10 @@ public sealed class SnapshotFrame
         long rangeMax = baseline.RangeMax;
         long cooldown = baseline.Cooldown;
         long speed = baseline.Speed;
+        long researchKind = baseline.ResearchKind;
+        long researchTarget = baseline.ResearchTarget;
+        long researchProgress = baseline.ResearchProgress;
+        long researchMaxProgress = baseline.ResearchMaxProgress;
         if ((mask & 1ul) != 0) x = reader.ReadInt64();
         if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
         if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
@@ -1353,6 +1391,10 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 37)) != 0) rangeMax = reader.ReadInt64();
         if ((mask & (1ul << 38)) != 0) cooldown = reader.ReadInt64();
         if ((mask & (1ul << 39)) != 0) speed = reader.ReadInt64();
+        if ((mask & (1ul << 40)) != 0) researchKind = reader.ReadInt64();
+        if ((mask & (1ul << 41)) != 0) researchTarget = reader.ReadInt64();
+        if ((mask & (1ul << 42)) != 0) researchProgress = reader.ReadInt64();
+        if ((mask & (1ul << 43)) != 0) researchMaxProgress = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
@@ -1360,7 +1402,8 @@ public sealed class SnapshotFrame
             garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
             transportCount, transportCapacity, trebuchetState, damage, armorMelee,
-            armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed);
+            armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed,
+            researchKind, researchTarget, researchProgress, researchMaxProgress);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1611,8 +1654,8 @@ public sealed class SnapshotFrame
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 40 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 40) - 1ul;
+    /// <summary>实体全部 44 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 44) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -1765,6 +1808,10 @@ public sealed class SnapshotDelta
         if (current.RangeMax != previous.RangeMax) mask |= 1ul << 37;
         if (current.Cooldown != previous.Cooldown) mask |= 1ul << 38;
         if (current.Speed != previous.Speed) mask |= 1ul << 39;
+        if (current.ResearchKind != previous.ResearchKind) mask |= 1ul << 40;
+        if (current.ResearchTarget != previous.ResearchTarget) mask |= 1ul << 41;
+        if (current.ResearchProgress != previous.ResearchProgress) mask |= 1ul << 42;
+        if (current.ResearchMaxProgress != previous.ResearchMaxProgress) mask |= 1ul << 43;
         return mask;
     }
 
