@@ -503,6 +503,44 @@ layout_mode = 2
 text = "投石机"
 metadata/unit_type = 21
 
+[node name="ProductionTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "生产队列"
+
+[node name="ProductionCurrentRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ProductionProgress" type="ProgressBar" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+value = 0.0
+show_percentage = false
+
+[node name="ProductionCurrentLabel" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "空闲"
+
+[node name="ProductionCancelButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "取消"
+
+[node name="ProductionQueueRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
 [node name="TechTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 layout_mode = 2
 text = "科技"

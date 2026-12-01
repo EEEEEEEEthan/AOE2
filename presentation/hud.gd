@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal build_requested(building_type: int)
 signal train_requested(unit_type: int)
+signal production_cancel_requested(building_id: int, slot: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
 signal stop_requested
@@ -56,6 +57,7 @@ const RESOURCE_NAMES := {0: "木材", 1: "食物", 2: "金币", 3: "石料"}
 const TRIBUTE_RESOURCES := [RESOURCE_WOOD, RESOURCE_FOOD, RESOURCE_GOLD, RESOURCE_STONE]
 const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
+const PROD_NONE := -1000000
 
 var _building_costs: Dictionary = {}
 var _unit_costs: Dictionary = {}
@@ -64,6 +66,8 @@ var _town_bell_enabled := false
 var _bridge: GameBridge
 var _market_targets_signature := ""
 var _selected_transport_id := -1
+var _production_signature := ""
+var _production_building_id := -1
 
 
 func _ready() -> void:
@@ -79,6 +83,7 @@ func _ready() -> void:
 		row.get_child(3).pressed.connect(_on_market_buy_pressed.bind(resource))
 		row.get_child(5).pressed.connect(_on_market_sell_pressed.bind(resource))
 	%MarketTributeButton.pressed.connect(_on_tribute_pressed)
+	%ProductionCancelButton.pressed.connect(_on_production_cancel_pressed)
 
 
 func setup(bridge: GameBridge) -> void:
@@ -106,6 +111,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
 	_update_action_buttons(selection, my_team)
+	_update_production_queue(selection, my_team)
 	show_selection(selection)
 
 
@@ -214,6 +220,96 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%RepairButton.visible = has_villager
 	%DeleteButton.visible = has_unit
 	%ReturnWorkButton.visible = has_unit
+
+
+## 生产队列区：只在选中单座己方建筑时出现，展示队首进度与排队项，并允许取消退款。
+func _update_production_queue(selection: Array, my_team: int) -> void:
+	var building_id := -1
+	var entry: Dictionary = {}
+	if selection.size() == 1:
+		entry = selection[0]
+		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+			building_id = int(entry["id"])
+	var items: Array = _queue_items(entry, building_id)
+	var show_queue := not items.is_empty()
+	%ProductionTitle.visible = show_queue
+	%ProductionCurrentRow.visible = show_queue
+	%ProductionQueueRow.visible = show_queue and items.size() > 1
+	_production_building_id = building_id if show_queue else -1
+	var signature := "%d:%s" % [building_id if show_queue else -1, _queue_slot_signature(items)]
+	if signature != _production_signature:
+		_production_signature = signature
+		_rebuild_queue_buttons(items)
+	if not show_queue:
+		return
+	var current: Dictionary = items[0]
+	var total := int(current["ticks_total"])
+	var left := int(current["ticks_left"])
+	%ProductionProgress.max_value = maxi(1, total)
+	%ProductionProgress.value = clampi(total - left, 0, total)
+	%ProductionCurrentLabel.text = "%s · 剩余 %d 秒" % [
+		_queue_item_name(int(current["unit_type"])), ceili(left / 30.0),
+	]
+
+
+## 本地对局读权威世界拿完整队列；联机只剩快照，退回队首进度 + 通用排队槽位。
+func _queue_items(entry: Dictionary, building_id: int) -> Array:
+	var items: Array = _bridge.ProductionQueue(building_id) if building_id >= 0 else []
+	if not items.is_empty():
+		return items
+	return _snapshot_queue_items(entry)
+
+
+func _snapshot_queue_items(entry: Dictionary) -> Array:
+	if entry.is_empty():
+		return []
+	var items: Array = []
+	var current := int(entry.get("prod_unit", PROD_NONE))
+	if current != PROD_NONE:
+		items.append({
+			"slot": 0,
+			"unit_type": current,
+			"ticks_left": int(entry.get("prod_ticks_left", 0)),
+			"ticks_total": int(entry.get("prod_ticks_total", 0)),
+		})
+	for index in int(entry.get("prod_queue", 0)):
+		items.append({"slot": index + 1, "unit_type": PROD_NONE, "ticks_left": 0, "ticks_total": 0})
+	return items
+
+
+func _queue_item_name(unit_type: int) -> String:
+	return "排队中" if unit_type == PROD_NONE else _bridge.UnitName(unit_type)
+
+
+func _queue_slot_signature(items: Array) -> String:
+	var parts: PackedStringArray = []
+	for item: Dictionary in items:
+		parts.append("%d=%d" % [int(item["slot"]), int(item["unit_type"])])
+	return ",".join(parts)
+
+
+func _rebuild_queue_buttons(items: Array) -> void:
+	for child in %ProductionQueueRow.get_children():
+		%ProductionQueueRow.remove_child(child)
+		child.queue_free()
+	for index in range(1, items.size()):
+		var item: Dictionary = items[index]
+		var button := Button.new()
+		button.text = "%s（排队）" % _queue_item_name(int(item["unit_type"]))
+		button.tooltip_text = "点击取消并退还资源"
+		button.pressed.connect(_on_production_queue_slot_pressed.bind(int(item["slot"])))
+		%ProductionQueueRow.add_child(button)
+
+
+func _on_production_cancel_pressed() -> void:
+	if _production_building_id >= 0:
+		production_cancel_requested.emit(_production_building_id, 0)
+
+
+func _on_production_queue_slot_pressed(slot: int) -> void:
+	if _production_building_id >= 0:
+		production_cancel_requested.emit(_production_building_id, slot)
+
 
 
 func _update_research_buttons(player: Dictionary) -> void:
