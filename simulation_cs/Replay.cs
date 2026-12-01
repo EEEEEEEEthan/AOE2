@@ -101,13 +101,13 @@ public sealed class ReplayData
             throw new InvalidDataException("不是有效的录像文件");
         }
         int format = reader.ReadInt32();
-        // 版本 1 是未携带文明列的旧录像，恢复时按全部通用文明处理，仍可回放。
-        if (format != 1 && format != FormatVersion)
+        // 版本 1 是未携带文明列的旧录像，版本 2 未携带队伍映射；都按默认值补齐后仍可回放。
+        if (format < 1 || format > FormatVersion)
         {
             throw new InvalidDataException($"录像格式版本不兼容：文件 {format}，当前 {FormatVersion}");
         }
         int protocol = reader.ReadInt32();
-        if (protocol != NetProtocol.Version)
+        if (protocol < 1 || protocol > NetProtocol.Version)
         {
             throw new InvalidDataException($"录像协议版本不兼容：文件 {protocol}，当前 {NetProtocol.Version}");
         }

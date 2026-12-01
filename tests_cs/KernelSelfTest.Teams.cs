@@ -13,6 +13,8 @@ public static partial class KernelSelfTest
         CheckTeamSharedVision(failures);
         CheckTeamExplicitAttack(failures);
         CheckTeamVictory(failures);
+        CheckTeamWonderHold(failures);
+        CheckTeamRelicHold(failures);
         CheckTeamProtocol(failures);
         CheckTeamDeterminism(failures);
     }
@@ -82,6 +84,58 @@ public static partial class KernelSelfTest
             && sim.Match.Player(0).Winner && sim.Match.Player(1).Winner,
             "all players of the winning team are marked winners");
         Expect(failures, sim.Match != null && sim.Match.Player(2).Defeated, "losing team is defeated");
+    }
+
+    private static void CheckTeamWonderHold(List<string> failures)
+    {
+        var tolerant = new MatchConfig { Rules = VictoryCondition.Wonder, WonderHoldTicks = 20 };
+        var sim = new GameSim(
+            new NavGrid(16, 16), 707, 2, 6, tolerant, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        long wonder = sim.SpawnWonder(3, 3, 0, 100);
+        sim.CompleteWonder(wonder);
+        sim.SpawnUnit(12, 12, 1, 100, 0, 0.0, 0.0, 0.0);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, sim.Match != null
+            && sim.Match.Player(0).WonderHold == 5 && sim.Match.Player(1).WonderHold == 5,
+            "team wonder hold increments once per tick and stays in sync");
+
+        var decisive = new MatchConfig { Rules = VictoryCondition.Wonder, WonderHoldTicks = 5 };
+        var win = new GameSim(
+            new NavGrid(16, 16), 708, 2, 6, decisive, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        long winnerWonder = win.SpawnWonder(3, 3, 0, 100);
+        win.CompleteWonder(winnerWonder);
+        win.SpawnUnit(12, 12, 1, 100, 0, 0.0, 0.0, 0.0);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            win.SimulateTick();
+        }
+        Expect(failures, win.Match != null && win.Match.Ended && win.Match.WinnerTeam == 0,
+            "team wonder victory triggers at the configured hold ticks");
+    }
+
+    private static void CheckTeamRelicHold(List<string> failures)
+    {
+        var config = new MatchConfig { Rules = VictoryCondition.Relic, RelicHoldTicks = 20 };
+        var sim = new GameSim(
+            new NavGrid(16, 16), 709, 2, 6, config, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        sim.SpawnUnit(3, 3, 0, 100, 0, 0.0, 0.0, 0.0);
+        sim.SpawnUnit(12, 12, 1, 100, 0, 0.0, 0.0, 0.0);
+        long relic = sim.SpawnRelic(7, 7);
+        // 圣物由同队另一名玩家持有，队伍应共享集齐判定与计时。
+        sim.SetRelicHolder(relic, 1);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, sim.Match != null
+            && sim.Match.Player(0).RelicHold == 5 && sim.Match.Player(1).RelicHold == 5,
+            "team relic hold is shared across teammates and increments once per tick");
     }
 
     private static void CheckTeamProtocol(List<string> failures)

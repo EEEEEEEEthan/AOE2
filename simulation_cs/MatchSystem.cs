@@ -73,6 +73,18 @@ public static class MatchSystem
         }
 
         TeamAlliance teams = match.Teams;
+        // 先快照上一 tick 的计时与「曾有王」，同队统一以旧值取最大后再回写，
+        // 避免后处理的队友读到本 tick 已被 +1 的值导致重复累加。
+        var previousWonderHold = new long[playerCount];
+        var previousRelicHold = new long[playerCount];
+        var previousHadKing = new bool[playerCount];
+        for (long player = 0; player < playerCount; player++)
+        {
+            PlayerState previous = match.Player(player);
+            previousWonderHold[player] = previous.WonderHold;
+            previousRelicHold[player] = previous.RelicHold;
+            previousHadKing[player] = previous.HadKing;
+        }
         for (long player = 0; player < playerCount; player++)
         {
             long group = teams.TeamOf(player);
@@ -101,10 +113,9 @@ public static class MatchSystem
                 groupGathered += match.Gathered[mate];
                 groupKingsAlive |= kingsAlive[mate];
                 groupWonder |= wondersComplete[mate];
-                PlayerState mateState = match.Player(mate);
-                groupHadKing |= mateState.HadKing;
-                groupWonderHold = System.Math.Max(groupWonderHold, mateState.WonderHold);
-                groupRelicHold = System.Math.Max(groupRelicHold, mateState.RelicHold);
+                groupHadKing |= previousHadKing[mate];
+                groupWonderHold = System.Math.Max(groupWonderHold, previousWonderHold[mate]);
+                groupRelicHold = System.Math.Max(groupRelicHold, previousRelicHold[mate]);
                 long mateTech = ages[mate] * 100 + PopCount(research[mate]) * 30;
                 groupTech = System.Math.Max(groupTech, mateTech);
             }
