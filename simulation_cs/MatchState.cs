@@ -45,10 +45,14 @@ public sealed class MatchConfig
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;
 
+    /// <summary>
+    /// 常规对局的默认规则。弑君胜利需要开局生成国王单位才能达成，
+    /// 当前常规对局不生成国王，因此不纳入默认规则；该条件保留为可选规则，
+    /// 待弑君模式（国王兵种、生成与结算展示）实现后再由对局设置开启。
+    /// </summary>
     public static MatchConfig Standard => new()
     {
         Rules = VictoryCondition.Conquest
-            | VictoryCondition.Regicide
             | VictoryCondition.Wonder
             | VictoryCondition.Relic
             | VictoryCondition.Score,
