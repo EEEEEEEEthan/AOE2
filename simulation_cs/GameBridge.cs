@@ -28,6 +28,8 @@ public partial class GameBridge : Node
     private long _seed = 20261127;
     private int _playerCount = 2;
     private int _aiDifficulty = 1;
+    private AoeSim.MapType _mapType = AoeSim.MapType.Arabia;
+    private string _sourceMapPath = "";
     private string _savedMatchPath = "";
     private double _autoSaveSeconds;
     private const double AutoSaveIntervalSeconds = 300.0;
@@ -91,6 +93,8 @@ public partial class GameBridge : Node
         _seed = seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
+        _mapType = mapType;
+        _sourceMapPath = "";
         _autoSaveSeconds = 0.0;
         long[]? matchCivs = null;
         if (civIds != null)
@@ -149,6 +153,7 @@ public partial class GameBridge : Node
         _seed = map.Seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
+        _sourceMapPath = path;
         _autoSaveSeconds = 0.0;
         long[]? matchCivs = null;
         if (map.HasPlayerSettings)
@@ -543,6 +548,35 @@ public partial class GameBridge : Node
         return $"{mapName} {seconds / 60:00}:{seconds % 60:00}";
     }
 
+    /// <summary>
+    /// 当前本地对局的开局参数快照，供暂停菜单「重新开始」以相同设置重开新对局。
+    /// 只读，不改变任何模拟状态；联机/录像对局返回空字典，表现层据此禁用重开。
+    /// </summary>
+    public Godot.Collections.Dictionary RestartConfig
+    {
+        get
+        {
+            if (_multiplayer != null || _isReplay || _session == null)
+            {
+                return new Godot.Collections.Dictionary();
+            }
+            var civIds = new int[_playerCount];
+            for (long team = 0; team < _playerCount; team++)
+            {
+                civIds[team] = (int)_session.Server.Sim.Civ(team);
+            }
+            return new Godot.Collections.Dictionary
+            {
+                { "seed", _seed },
+                { "player_count", _playerCount },
+                { "map_type", (int)_mapType },
+                { "map_path", _sourceMapPath },
+                { "ai_difficulty", _aiDifficulty },
+                { "civ_ids", civIds },
+            };
+        }
+    }
+
     /// <summary>把当前对局完整保存到磁盘；name 为空时用建议名。返回存档路径，失败返回空并写 LastMatchError。</summary>
     public string SaveMatch(string name)
     {
@@ -707,6 +741,7 @@ public partial class GameBridge : Node
             _seed = data.Seed;
             _playerCount = data.PlayerCount;
             _aiDifficulty = data.AiDifficulty;
+            _sourceMapPath = "";
             _grid = sim.Grid;
             _terrain = sim.Terrain;
             var session = new AoeSim.LocalSession(sim);
