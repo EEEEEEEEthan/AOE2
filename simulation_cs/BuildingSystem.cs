@@ -110,6 +110,12 @@ public static class BuildingSystem
         {
             world.SetValue(id, SimComponents.Building, SimComponents.GateState, GateClosed);
         }
+        if (type == BuildingTypes.Wonder)
+        {
+            // 奇观在落地时即挂载进度组件，完工后才把 Complete 置 1 开始胜利倒计时。
+            world.Attach(id, SimComponents.Wonder);
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+        }
         world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, sizeWidth);
         world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, sizeHeight);
         SetBlock(world, grid, id, true);
@@ -146,6 +152,11 @@ public static class BuildingSystem
         AddPopulationCap(world, id);
         AttachDropSite(world, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
+        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        if (type == BuildingTypes.Wonder && world.HasComponent(id, SimComponents.Wonder))
+        {
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 1);
+        }
     }
 
     /// <summary>
@@ -205,6 +216,11 @@ public static class BuildingSystem
         world.Detach(id, SimComponents.Garrison);
         // 建筑被摧毁时生产队列随之丢失。
         world.Detach(id, SimComponents.Production);
+        if (world.HasComponent(id, SimComponents.Wonder))
+        {
+            // 奇观被摧毁则胜利倒计时清零，残存的废墟不计入奇观胜利。
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+        }
         SetBlock(world, grid, id, false);
     }
 
@@ -440,6 +456,12 @@ public static class BuildingSystem
             return -1;
         }
         if (!sim.HasInventory(player))
+        {
+            return -1;
+        }
+        // 奇观按原作要求限城堡时代起建，其余建筑的时代限制仍由 HUD 按钮控制。
+        if (type == BuildingTypes.Wonder
+            && sim.PlayerAge(player) < BuildingTypes.AgeOf(type))
         {
             return -1;
         }

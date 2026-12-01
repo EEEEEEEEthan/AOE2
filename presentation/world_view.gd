@@ -61,6 +61,7 @@ const BUILDING_MODEL_PATHS := {
 	13: "res://assets/vox/gate.vox",
 	14: "res://assets/vox/fortified_wall.vox",
 	21: "res://assets/vox/barracks.vox",
+	22: "res://assets/vox/town_center_hall.vox",
 }
 
 # 快照降频到 10~15Hz 后，单位按相邻快照间隔插值移动；间隔夹在 30Hz~4Hz 之间，

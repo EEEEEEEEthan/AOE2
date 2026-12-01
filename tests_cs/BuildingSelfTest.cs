@@ -31,6 +31,7 @@ public static class BuildingSelfTest
         CheckRepairDeterminism(failures);
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
+        CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
@@ -692,6 +693,47 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == BuildingSystem.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    private static void CheckWonderBuild(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Wonder), "wonder is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.Wonder) == "奇观", "wonder has a name");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Wonder) == TechCatalog.AgeCastle,
+            "wonder belongs to the castle age");
+
+        var grid = new NavGrid(16, 16);
+        var sim = new GameSim(grid, 703, 2, 6);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0) == -1,
+            "wonder rejected before the castle age");
+
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        long wonder = sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0);
+        Expect(failures, wonder >= 0, "wonder placeable in the castle age");
+        Expect(failures,
+            sim.World.HasComponent(wonder, SimComponents.Wonder)
+                && sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
+            "placed wonder starts incomplete");
+
+        BuildingSystem.Complete(sim.World, wonder);
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateComplete,
+            "wonder completes");
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 1,
+            "completed wonder arms the victory countdown");
+
+        BuildingSystem.Ruin(sim.World, grid, wonder);
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
+            "destroyed wonder clears the victory countdown");
     }
 
     private static void CheckGateTogglePathing(List<string> failures)
