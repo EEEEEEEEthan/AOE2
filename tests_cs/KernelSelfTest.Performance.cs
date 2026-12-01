@@ -70,5 +70,50 @@ public static partial class KernelSelfTest
         long intTicks = watch.ElapsedTicks;
         Expect(failures, intValue == stringValue, "benchmark reads same values");
         Expect(failures, intTicks <= stringTicks, "int column access no slower than string");
+
+        // 交替访问不同组件/列：真实系统内层循环会在多个列之间来回切换，
+        // 只测同一个 Position.X 列会恒定命中单槽缓存，掩盖交替访问的字典回落开销。
+        world.Attach(id, SimComponents.Move);
+        world.SetValue(id, SimComponents.Move, SimComponents.TargetX, 3);
+        world.SetValue(id, SimComponents.Move, SimComponents.TargetY, 4);
+        world.SetValue(id, SimComponents.Move, SimComponents.Speed, 5);
+        ComponentAccess move = world.Access(SimComponents.Move);
+        int moveYColumn = move.Column(SimComponents.TargetY);
+        int moveSpeedColumn = move.Column(SimComponents.Speed);
+        long alternateStringValue = 0;
+        long alternateIntValue = 0;
+        for (int index = 0; index < 10_000; index++)
+        {
+            alternateStringValue += world.GetValue(id, SimComponents.Position, SimComponents.X);
+            alternateStringValue += world.GetValue(id, SimComponents.Move, SimComponents.TargetY);
+            alternateStringValue += world.GetValue(id, SimComponents.Position, SimComponents.Y);
+            alternateStringValue += world.GetValue(id, SimComponents.Move, SimComponents.Speed);
+            alternateIntValue += position.Get(id, xColumn);
+            alternateIntValue += move.Get(id, moveYColumn);
+            alternateIntValue += position.Get(id, yColumn);
+            alternateIntValue += move.Get(id, moveSpeedColumn);
+        }
+        watch.Restart();
+        for (int index = 0; index < BenchmarkIterations; index++)
+        {
+            alternateStringValue += world.GetValue(id, SimComponents.Position, SimComponents.X);
+            alternateStringValue += world.GetValue(id, SimComponents.Move, SimComponents.TargetY);
+            alternateStringValue += world.GetValue(id, SimComponents.Position, SimComponents.Y);
+            alternateStringValue += world.GetValue(id, SimComponents.Move, SimComponents.Speed);
+        }
+        watch.Stop();
+        long alternateStringTicks = watch.ElapsedTicks;
+        watch.Restart();
+        for (int index = 0; index < BenchmarkIterations; index++)
+        {
+            alternateIntValue += position.Get(id, xColumn);
+            alternateIntValue += move.Get(id, moveYColumn);
+            alternateIntValue += position.Get(id, yColumn);
+            alternateIntValue += move.Get(id, moveSpeedColumn);
+        }
+        watch.Stop();
+        long alternateIntTicks = watch.ElapsedTicks;
+        Expect(failures, alternateIntValue == alternateStringValue, "alternating access reads same values");
+        Expect(failures, alternateIntTicks <= alternateStringTicks, "alternating int access no slower than string");
     }
 }

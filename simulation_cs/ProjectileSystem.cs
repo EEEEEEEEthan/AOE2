@@ -9,27 +9,109 @@ namespace AoeSim;
 /// </summary>
 public static class ProjectileSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct ProjectileLayout
+    {
+        public readonly ComponentAccess Aboard;
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Combat;
+        public readonly ComponentAccess Footprint;
+        public readonly ComponentAccess Garrisoned;
+        public readonly ComponentAccess Health;
+        public readonly ComponentAccess PlayerProgress;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Projectile;
+        public readonly ComponentAccess Team;
+        public readonly ColumnSlot Combat_ArmorClass;
+        public readonly ColumnSlot Combat_Damage;
+        public readonly ColumnSlot Combat_IsRanged;
+        public readonly ColumnSlot Combat_UnitType;
+        public readonly ColumnSlot Footprint_FootprintHeight;
+        public readonly ColumnSlot Footprint_FootprintWidth;
+        public readonly ColumnSlot Health_Hp;
+        public readonly ColumnSlot PlayerProgress_Research;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Projectile_ProjectileAttackClass;
+        public readonly ColumnSlot Projectile_ProjectileDamage;
+        public readonly ColumnSlot Projectile_ProjectileImpactX;
+        public readonly ColumnSlot Projectile_ProjectileImpactY;
+        public readonly ColumnSlot Projectile_ProjectileRadius;
+        public readonly ColumnSlot Projectile_ProjectileRawDamage;
+        public readonly ColumnSlot Projectile_ProjectileSource;
+        public readonly ColumnSlot Projectile_ProjectileTarget;
+        public readonly ColumnSlot Projectile_ProjectileTicksLeft;
+        public readonly ColumnSlot Projectile_ProjectileUnitType;
+        public readonly ColumnSlot Team_TeamId;
+
+        public readonly ColumnSlot Combat_ArmorMelee;
+        public readonly ColumnSlot Combat_ArmorPierce;
+        public readonly ColumnSlot Combat_ArmorSiege;
+        public readonly ColumnSlot Combat_AttackClass;
+
+        public ProjectileLayout(SimWorld world)
+        {
+            Aboard = world.Access(SimComponents.Aboard);
+            Building = world.Access(SimComponents.Building);
+            Combat = world.Access(SimComponents.Combat);
+            Footprint = world.Access(SimComponents.Footprint);
+            Garrisoned = world.Access(SimComponents.Garrisoned);
+            Health = world.Access(SimComponents.Health);
+            PlayerProgress = world.Access(SimComponents.PlayerProgress);
+            Position = world.Access(SimComponents.Position);
+            Projectile = world.Access(SimComponents.Projectile);
+            Team = world.Access(SimComponents.Team);
+            Combat_ArmorClass = Combat.Slot(SimComponents.ArmorClass);
+            Combat_Damage = Combat.Slot(SimComponents.Damage);
+            Combat_IsRanged = Combat.Slot(SimComponents.IsRanged);
+            Combat_UnitType = Combat.Slot(SimComponents.UnitType);
+            Footprint_FootprintHeight = Footprint.Slot(SimComponents.FootprintHeight);
+            Footprint_FootprintWidth = Footprint.Slot(SimComponents.FootprintWidth);
+            Health_Hp = Health.Slot(SimComponents.Hp);
+            PlayerProgress_Research = PlayerProgress.Slot(SimComponents.Research);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Projectile_ProjectileAttackClass = Projectile.Slot(SimComponents.ProjectileAttackClass);
+            Projectile_ProjectileDamage = Projectile.Slot(SimComponents.ProjectileDamage);
+            Projectile_ProjectileImpactX = Projectile.Slot(SimComponents.ProjectileImpactX);
+            Projectile_ProjectileImpactY = Projectile.Slot(SimComponents.ProjectileImpactY);
+            Projectile_ProjectileRadius = Projectile.Slot(SimComponents.ProjectileRadius);
+            Projectile_ProjectileRawDamage = Projectile.Slot(SimComponents.ProjectileRawDamage);
+            Projectile_ProjectileSource = Projectile.Slot(SimComponents.ProjectileSource);
+            Projectile_ProjectileTarget = Projectile.Slot(SimComponents.ProjectileTarget);
+            Projectile_ProjectileTicksLeft = Projectile.Slot(SimComponents.ProjectileTicksLeft);
+            Projectile_ProjectileUnitType = Projectile.Slot(SimComponents.ProjectileUnitType);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+                    Combat_ArmorMelee = Combat.Slot(SimComponents.ArmorMelee);
+            Combat_ArmorPierce = Combat.Slot(SimComponents.ArmorPierce);
+            Combat_ArmorSiege = Combat.Slot(SimComponents.ArmorSiege);
+            Combat_AttackClass = Combat.Slot(SimComponents.AttackClass);
+}
+    }
+
     public const long SpeedCellsPerTick = 2;
     private static readonly long SpeedFixed = Fixed.FromInt(SpeedCellsPerTick);
 
     public static long Launch(SimWorld world, long attacker, long target, long damage)
     {
-        long impactX = world.GetValue(target, SimComponents.Position, SimComponents.X);
-        long impactY = world.GetValue(target, SimComponents.Position, SimComponents.Y);
-        return Spawn(world, attacker, target, impactX, impactY, damage);
+        var l = new ProjectileLayout(world);
+        long impactX = l.Position.Get(target, l.Position_X);
+        long impactY = l.Position.Get(target, l.Position_Y);
+        return Spawn(world, l, attacker, target, impactX, impactY, damage);
     }
 
     /// <summary>对地发射：落点为格坐标原点，命中后按溅射半径结算范围内所有可受伤实体。</summary>
     public static long LaunchGround(SimWorld world, long attacker, long cellX, long cellY)
     {
+        var l = new ProjectileLayout(world);
         long impactX = Fixed.FromInt(cellX);
         long impactY = Fixed.FromInt(cellY);
-        long damage = world.GetValue(attacker, SimComponents.Combat, SimComponents.Damage);
-        return Spawn(world, attacker, -1, impactX, impactY, damage);
+        long damage = l.Combat.Get(attacker, l.Combat_Damage);
+        return Spawn(world, l, attacker, -1, impactX, impactY, damage);
     }
 
     private static long Spawn(
-        SimWorld world,
+        SimWorld world, in ProjectileLayout l,
         long attacker,
         long target,
         long impactX,
@@ -37,57 +119,42 @@ public static class ProjectileSystem
         long damage)
     {
         long id = world.Spawn();
-        world.Attach(id, SimComponents.Projectile);
-        world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileTarget, target);
-        world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileDamage, damage);
-        long splashRadius = SplashRadius(world, attacker);
+        l.Projectile.Attach(id);
+        l.Projectile.Set(id, l.Projectile_ProjectileTarget, target);
+        l.Projectile.Set(id, l.Projectile_ProjectileDamage, damage);
+        long splashRadius = SplashRadius(world, l, attacker);
         if (splashRadius > 0)
         {
             // 仅溅射弹道写入扩展列，普通箭矢保持原有列集合，避免无谓地改变校验和构成。
-            world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileSource, attacker);
-            world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileImpactX, impactX);
-            world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileImpactY, impactY);
-            world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileRadius, splashRadius);
-            world.SetValue(
-                id,
-                SimComponents.Projectile,
-                SimComponents.ProjectileRawDamage,
-                world.GetValue(attacker, SimComponents.Combat, SimComponents.Damage));
-            world.SetValue(
-                id,
-                SimComponents.Projectile,
-                SimComponents.ProjectileAttackClass,
-                world.GetValue(attacker, SimComponents.Combat, SimComponents.AttackClass));
-            world.SetValue(
-                id,
-                SimComponents.Projectile,
-                SimComponents.ProjectileUnitType,
-                world.GetValue(attacker, SimComponents.Combat, SimComponents.UnitType));
+            l.Projectile.Set(id, l.Projectile_ProjectileSource, attacker);
+            l.Projectile.Set(id, l.Projectile_ProjectileImpactX, impactX);
+            l.Projectile.Set(id, l.Projectile_ProjectileImpactY, impactY);
+            l.Projectile.Set(id, l.Projectile_ProjectileRadius, splashRadius);
+            l.Projectile.Set(id, l.Projectile_ProjectileRawDamage, l.Combat.Get(attacker, l.Combat_Damage));
+            l.Projectile.Set(id, l.Projectile_ProjectileAttackClass, l.Combat.Get(attacker, l.Combat_AttackClass));
+            l.Projectile.Set(id, l.Projectile_ProjectileUnitType, l.Combat.Get(attacker, l.Combat_UnitType));
         }
-        long travelTicks = TravelTicks(world, attacker, impactX, impactY);
-        if (HasBallistics(world, attacker))
+        long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
+        if (HasBallistics(world, l, attacker))
         {
             // 弹道学：远程单位提前预判，箭矢飞行时间缩短一 tick（至少 1）。
             travelTicks = Math.Max(1, travelTicks - 1);
         }
-        world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileTicksLeft, travelTicks);
+        l.Projectile.Set(id, l.Projectile_ProjectileTicksLeft, travelTicks);
         // 记录发射方阵营，命中时用于击杀归属；发射者可能在弹道飞行中阵亡。
-        if (world.HasComponent(attacker, SimComponents.Team))
+        if (l.Team.Has(attacker))
         {
-            world.Attach(id, SimComponents.Team);
-            world.SetValue(
-                id,
-                SimComponents.Team,
-                SimComponents.TeamId,
-                world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId));
+            l.Team.Attach(id);
+            l.Team.Set(id, l.Team_TeamId, l.Team.Get(attacker, l.Team_TeamId));
         }
         return id;
     }
 
     public static List<long> Step(SimWorld world, List<KillEvent>? kills = null)
     {
+        var l = new ProjectileLayout(world);
         var dead = new List<long>();
-        ComponentStore store = world.Store(SimComponents.Projectile);
+        ComponentStore store = l.Projectile.Store;
         if (store.Count == 0)
         {
             return dead;
@@ -96,36 +163,36 @@ public static class ProjectileSystem
         var deadSet = new HashSet<long>();
         foreach (long id in store.ActiveIds())
         {
-            long ticksLeft = store.GetValue(id, SimComponents.ProjectileTicksLeft) - 1;
+            long ticksLeft = l.Projectile.Get(id, l.Projectile_ProjectileTicksLeft) - 1;
             if (ticksLeft > 0)
             {
-                store.SetValue(id, SimComponents.ProjectileTicksLeft, ticksLeft);
+                l.Projectile.Set(id, l.Projectile_ProjectileTicksLeft, ticksLeft);
                 continue;
             }
-            long splashRadius = store.GetValue(id, SimComponents.ProjectileRadius);
+            long splashRadius = l.Projectile.Get(id, l.Projectile_ProjectileRadius);
             if (splashRadius > 0)
             {
-                ApplySplash(world, store, id, splashRadius, dead, deadSet, kills);
+                ApplySplash(world, l, store, id, splashRadius, dead, deadSet, kills);
                 spent.Add(id);
                 continue;
             }
-            long target = store.GetValue(id, SimComponents.ProjectileTarget);
-            long damage = store.GetValue(id, SimComponents.ProjectileDamage);
-            if (world.IsAlive(target) && world.HasComponent(target, SimComponents.Health))
+            long target = l.Projectile.Get(id, l.Projectile_ProjectileTarget);
+            long damage = l.Projectile.Get(id, l.Projectile_ProjectileDamage);
+            if (world.IsAlive(target) && l.Health.Has(target))
             {
-                long hp = world.GetValue(target, SimComponents.Health, SimComponents.Hp) - damage;
-                world.SetValue(target, SimComponents.Health, SimComponents.Hp, hp);
+                long hp = l.Health.Get(target, l.Health_Hp) - damage;
+                l.Health.Set(target, l.Health_Hp, hp);
                 if (hp <= 0 && deadSet.Add(target))
                 {
                     dead.Add(target);
                     if (kills != null
-                        && world.HasComponent(id, SimComponents.Team)
-                        && world.HasComponent(target, SimComponents.Team))
+                        && l.Team.Has(id)
+                        && l.Team.Has(target))
                     {
                         kills.Add(new KillEvent(
                             target,
-                            world.GetValue(id, SimComponents.Team, SimComponents.TeamId),
-                            world.GetValue(target, SimComponents.Team, SimComponents.TeamId)));
+                            l.Team.Get(id, l.Team_TeamId),
+                            l.Team.Get(target, l.Team_TeamId)));
                     }
                 }
             }
@@ -143,7 +210,7 @@ public static class ProjectileSystem
     /// 对同样队目标也造成伤害（友军误伤），但不伤及发射者自身。
     /// </summary>
     private static void ApplySplash(
-        SimWorld world,
+        SimWorld world, in ProjectileLayout l,
         ComponentStore store,
         long projectile,
         long splashRadius,
@@ -151,14 +218,14 @@ public static class ProjectileSystem
         HashSet<long> deadSet,
         List<KillEvent>? kills)
     {
-        long source = store.GetValue(projectile, SimComponents.ProjectileSource);
-        int impactX = (int)Fixed.ToInt(store.GetValue(projectile, SimComponents.ProjectileImpactX));
-        int impactY = (int)Fixed.ToInt(store.GetValue(projectile, SimComponents.ProjectileImpactY));
-        long rawDamage = store.GetValue(projectile, SimComponents.ProjectileRawDamage);
-        long attackClass = store.GetValue(projectile, SimComponents.ProjectileAttackClass);
-        long unitType = store.GetValue(projectile, SimComponents.ProjectileUnitType);
-        long killerTeam = world.HasComponent(projectile, SimComponents.Team)
-            ? world.GetValue(projectile, SimComponents.Team, SimComponents.TeamId)
+        long source = l.Projectile.Get(projectile, l.Projectile_ProjectileSource);
+        int impactX = (int)Fixed.ToInt(l.Projectile.Get(projectile, l.Projectile_ProjectileImpactX));
+        int impactY = (int)Fixed.ToInt(l.Projectile.Get(projectile, l.Projectile_ProjectileImpactY));
+        long rawDamage = l.Projectile.Get(projectile, l.Projectile_ProjectileRawDamage);
+        long attackClass = l.Projectile.Get(projectile, l.Projectile_ProjectileAttackClass);
+        long unitType = l.Projectile.Get(projectile, l.Projectile_ProjectileUnitType);
+        long killerTeam = l.Team.Has(projectile)
+            ? l.Team.Get(projectile, l.Team_TeamId)
             : -1;
         foreach (long victim in world.Entities())
         {
@@ -166,30 +233,30 @@ public static class ProjectileSystem
             {
                 continue;
             }
-            if (!world.IsAlive(victim) || !IsDamageable(world, victim))
+            if (!world.IsAlive(victim) || !IsDamageable(world, l, victim))
             {
                 continue;
             }
-            long distance = FootprintCellDistance(world, victim, impactX, impactY);
+            long distance = FootprintCellDistance(world, l, victim, impactX, impactY);
             if (distance > splashRadius)
             {
                 continue;
             }
-            long damage = ResolveDamage(world, victim, rawDamage, attackClass, unitType);
+            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
             long scaled = damage * (splashRadius + 1 - distance) / (splashRadius + 1);
             if (scaled < 1)
             {
                 scaled = 1;
             }
-            long hp = world.GetValue(victim, SimComponents.Health, SimComponents.Hp) - scaled;
-            world.SetValue(victim, SimComponents.Health, SimComponents.Hp, hp);
+            long hp = l.Health.Get(victim, l.Health_Hp) - scaled;
+            l.Health.Set(victim, l.Health_Hp, hp);
             if (hp <= 0 && deadSet.Add(victim))
             {
                 dead.Add(victim);
                 if (kills != null && killerTeam >= 0)
                 {
-                    long victimTeam = world.HasComponent(victim, SimComponents.Team)
-                        ? world.GetValue(victim, SimComponents.Team, SimComponents.TeamId)
+                    long victimTeam = l.Team.Has(victim)
+                        ? l.Team.Get(victim, l.Team_TeamId)
                         : -1;
                     kills.Add(new KillEvent(victim, killerTeam, victimTeam));
                 }
@@ -197,33 +264,33 @@ public static class ProjectileSystem
         }
     }
 
-    private static bool IsDamageable(SimWorld world, long id)
+    private static bool IsDamageable(SimWorld world, in ProjectileLayout l, long id)
     {
-        if (!world.HasComponent(id, SimComponents.Health))
+        if (!l.Health.Has(id))
         {
             return false;
         }
-        if (!world.HasComponent(id, SimComponents.Combat)
-            && !world.HasComponent(id, SimComponents.Building))
+        if (!l.Combat.Has(id)
+            && !l.Building.Has(id))
         {
             return false;
         }
         // 驻军与船上乘员已移出世界占位，不参与范围结算。
-        return !world.HasComponent(id, SimComponents.Garrisoned)
-            && !world.HasComponent(id, SimComponents.Aboard);
+        return !l.Garrisoned.Has(id)
+            && !l.Aboard.Has(id);
     }
 
     /// <summary>落点格到目标 footprint 边缘的切比雪夫距离；落在占地内为 0。</summary>
-    private static long FootprintCellDistance(SimWorld world, long target, int impactX, int impactY)
+    private static long FootprintCellDistance(SimWorld world, in ProjectileLayout l, long target, int impactX, int impactY)
     {
-        int originX = (int)Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.X));
-        int originY = (int)Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.Y));
+        int originX = (int)Fixed.ToInt(l.Position.Get(target, l.Position_X));
+        int originY = (int)Fixed.ToInt(l.Position.Get(target, l.Position_Y));
         int width = 1;
         int height = 1;
-        if (world.HasComponent(target, SimComponents.Footprint))
+        if (l.Footprint.Has(target))
         {
-            width = Math.Max(1, (int)world.GetValue(target, SimComponents.Footprint, SimComponents.FootprintWidth));
-            height = Math.Max(1, (int)world.GetValue(target, SimComponents.Footprint, SimComponents.FootprintHeight));
+            width = Math.Max(1, (int)l.Footprint.Get(target, l.Footprint_FootprintWidth));
+            height = Math.Max(1, (int)l.Footprint.Get(target, l.Footprint_FootprintHeight));
         }
         int deltaX = Math.Max(0, Math.Max(originX - impactX, impactX - (originX + width - 1)));
         int deltaY = Math.Max(0, Math.Max(originY - impactY, impactY - (originY + height - 1)));
@@ -231,7 +298,7 @@ public static class ProjectileSystem
     }
 
     private static long ResolveDamage(
-        SimWorld world,
+        SimWorld world, in ProjectileLayout l,
         long victim,
         long rawDamage,
         long attackClass,
@@ -239,60 +306,60 @@ public static class ProjectileSystem
     {
         long armor;
         long targetArmorClass;
-        if (world.HasComponent(victim, SimComponents.Building))
+        if (l.Building.Has(victim))
         {
             armor = 0;
             targetArmorClass = UnitArmorClass.Building;
         }
         else
         {
-            string column = attackClass switch
+            ColumnSlot column = attackClass switch
             {
-                UnitAttackClass.Pierce => SimComponents.ArmorPierce,
-                UnitAttackClass.Siege => SimComponents.ArmorSiege,
-                _ => SimComponents.ArmorMelee,
+                UnitAttackClass.Pierce => l.Combat_ArmorPierce,
+                UnitAttackClass.Siege => l.Combat_ArmorSiege,
+                _ => l.Combat_ArmorMelee,
             };
-            armor = world.GetValue(victim, SimComponents.Combat, column);
-            targetArmorClass = world.GetValue(victim, SimComponents.Combat, SimComponents.ArmorClass);
+            armor = l.Combat.Get(victim, column);
+            targetArmorClass = l.Combat.Get(victim, l.Combat_ArmorClass);
         }
         long damage = Math.Max(rawDamage - armor, 1);
         damage += UnitDefs.BonusDamage(unitType, targetArmorClass);
         return Math.Max(damage, 1);
     }
 
-    private static long SplashRadius(SimWorld world, long attacker)
+    private static long SplashRadius(SimWorld world, in ProjectileLayout l, long attacker)
     {
-        if (!world.HasComponent(attacker, SimComponents.Combat))
+        if (!l.Combat.Has(attacker))
         {
             return 0;
         }
-        long unitType = world.GetValue(attacker, SimComponents.Combat, SimComponents.UnitType);
+        long unitType = l.Combat.Get(attacker, l.Combat_UnitType);
         return UnitDefs.SplashRadiusCells(unitType);
     }
 
     /// <summary>发射方是否已研究弹道学且属于非建筑的远程单位。</summary>
-    private static bool HasBallistics(SimWorld world, long attacker)
+    private static bool HasBallistics(SimWorld world, in ProjectileLayout l, long attacker)
     {
-        if (!world.HasComponent(attacker, SimComponents.Combat)
-            || world.HasComponent(attacker, SimComponents.Building)
-            || !world.HasComponent(attacker, SimComponents.Team)
-            || world.GetValue(attacker, SimComponents.Combat, SimComponents.IsRanged) == 0)
+        if (!l.Combat.Has(attacker)
+            || l.Building.Has(attacker)
+            || !l.Team.Has(attacker)
+            || l.Combat.Get(attacker, l.Combat_IsRanged) == 0)
         {
             return false;
         }
-        long team = world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId);
+        long team = l.Team.Get(attacker, l.Team_TeamId);
         if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
         {
             return false;
         }
-        long research = world.GetValue(progress, SimComponents.PlayerProgress, SimComponents.Research);
+        long research = l.PlayerProgress.Get(progress, l.PlayerProgress_Research);
         return TechCatalog.IsResearched(research, TechCatalog.TechBallistics);
     }
 
-    private static long TravelTicks(SimWorld world, long attacker, long targetX, long targetY)
+    private static long TravelTicks(SimWorld world, in ProjectileLayout l, long attacker, long targetX, long targetY)
     {
-        int attackerX = (int)Fixed.ToInt(world.GetValue(attacker, SimComponents.Position, SimComponents.X));
-        int attackerY = (int)Fixed.ToInt(world.GetValue(attacker, SimComponents.Position, SimComponents.Y));
+        int attackerX = (int)Fixed.ToInt(l.Position.Get(attacker, l.Position_X));
+        int attackerY = (int)Fixed.ToInt(l.Position.Get(attacker, l.Position_Y));
         int impactX = (int)Fixed.ToInt(targetX);
         int impactY = (int)Fixed.ToInt(targetY);
         int distance = Math.Max(Math.Abs(impactX - attackerX), Math.Abs(impactY - attackerY));

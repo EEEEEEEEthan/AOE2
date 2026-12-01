@@ -7,26 +7,64 @@ namespace AoeSim;
 /// </summary>
 public static class ResearchSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct ResearchLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess ResearchSlot;
+        public readonly ComponentAccess Team;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot ResearchSlot_ResearchKind;
+        public readonly ColumnSlot ResearchSlot_ResearchMaxProgress;
+        public readonly ColumnSlot ResearchSlot_ResearchPaidFood;
+        public readonly ColumnSlot ResearchSlot_ResearchPaidGold;
+        public readonly ColumnSlot ResearchSlot_ResearchProgress;
+        public readonly ColumnSlot ResearchSlot_ResearchTarget;
+        public readonly ColumnSlot Team_TeamId;
+
+        public ResearchLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            ResearchSlot = world.Access(SimComponents.ResearchSlot);
+            Team = world.Access(SimComponents.Team);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_State = Building.Slot(SimComponents.State);
+            ResearchSlot_ResearchKind = ResearchSlot.Slot(SimComponents.ResearchKind);
+            ResearchSlot_ResearchMaxProgress = ResearchSlot.Slot(SimComponents.ResearchMaxProgress);
+            ResearchSlot_ResearchPaidFood = ResearchSlot.Slot(SimComponents.ResearchPaidFood);
+            ResearchSlot_ResearchPaidGold = ResearchSlot.Slot(SimComponents.ResearchPaidGold);
+            ResearchSlot_ResearchProgress = ResearchSlot.Slot(SimComponents.ResearchProgress);
+            ResearchSlot_ResearchTarget = ResearchSlot.Slot(SimComponents.ResearchTarget);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+        }
+    }
+
     public const long KindNone = 0;
     public const long KindAge = 1;
     public const long KindTech = 2;
 
     /// <summary>承载实体当前是否正在研究。</summary>
-    public static bool IsResearching(SimWorld world, long entity) =>
-        entity >= 0 && world.IsAlive(entity) && world.HasComponent(entity, SimComponents.ResearchSlot);
+    public static bool IsResearching(SimWorld world, long entity)
+    {
+        var l = new ResearchLayout(world);
+        return entity >= 0 && world.IsAlive(entity) && l.ResearchSlot.Has(entity);
+    }
 
     /// <summary>玩家第一项进行中研究的类别；没有则返回 KindNone。用于单槽时代的兼容查询。</summary>
     public static long ActiveKind(SimWorld world, long team)
     {
-        long entity = FirstActiveEntity(world, team);
-        return entity < 0 ? KindNone : Read(world, entity, SimComponents.ResearchKind);
+        var l = new ResearchLayout(world);
+        long entity = FirstActiveEntity(world, l, team);
+        return entity < 0 ? KindNone : Read(world, l, entity, l.ResearchSlot_ResearchKind);
     }
 
     /// <summary>玩家第一项进行中研究的目标；没有则返回 -1。</summary>
     public static long ActiveTarget(SimWorld world, long team)
     {
-        long entity = FirstActiveEntity(world, team);
-        return entity < 0 ? -1 : Read(world, entity, SimComponents.ResearchTarget);
+        var l = new ResearchLayout(world);
+        long entity = FirstActiveEntity(world, l, team);
+        return entity < 0 ? -1 : Read(world, l, entity, l.ResearchSlot_ResearchTarget);
     }
 
     /// <summary>玩家第一项进行中研究的完整状态，供快照按玩家聚合展示。</summary>
@@ -38,7 +76,8 @@ public static class ResearchSystem
         out long progress,
         out long maxProgress)
     {
-        long entity = FirstActiveEntity(world, team);
+        var l = new ResearchLayout(world);
+        long entity = FirstActiveEntity(world, l, team);
         if (entity < 0)
         {
             kind = KindNone;
@@ -47,18 +86,19 @@ public static class ResearchSystem
             maxProgress = 0;
             return false;
         }
-        kind = Read(world, entity, SimComponents.ResearchKind);
-        target = Read(world, entity, SimComponents.ResearchTarget);
-        progress = Read(world, entity, SimComponents.ResearchProgress);
-        maxProgress = Read(world, entity, SimComponents.ResearchMaxProgress);
+        kind = Read(world, l, entity, l.ResearchSlot_ResearchKind);
+        target = Read(world, l, entity, l.ResearchSlot_ResearchTarget);
+        progress = Read(world, l, entity, l.ResearchSlot_ResearchProgress);
+        maxProgress = Read(world, l, entity, l.ResearchSlot_ResearchMaxProgress);
         return true;
     }
 
     public static bool TryStartAge(GameSim sim, long team, long targetAge)
     {
         SimWorld world = sim.World;
+        var l = new ResearchLayout(world);
         long progressEntity = sim.Progress(team).Entity;
-        if (HasActiveKind(world, team, KindAge))
+        if (HasActiveKind(world, l, team, KindAge))
         {
             return false;
         }
@@ -81,6 +121,7 @@ public static class ResearchSystem
         }
         Begin(
             world,
+            l,
             carrier,
             KindAge,
             targetAge,
@@ -93,6 +134,7 @@ public static class ResearchSystem
     public static bool TryStartTech(GameSim sim, long team, long techId)
     {
         SimWorld world = sim.World;
+        var l = new ResearchLayout(world);
         if (TechCatalog.IsResearched(sim.PlayerResearch(team), techId)
             || !TechCatalog.IsAvailable(sim.Civ(team), techId)
             || sim.PlayerAge(team) < TechCatalog.RequiredAge(techId))
@@ -100,7 +142,7 @@ public static class ResearchSystem
             return false;
         }
         // 同一科技不能在两处并行研究：完成位图只挡已完成，挡不住重复进行。
-        if (HasActiveTech(world, team, techId))
+        if (HasActiveTech(world, l, team, techId))
         {
             return false;
         }
@@ -115,14 +157,15 @@ public static class ResearchSystem
         {
             return false;
         }
-        Begin(world, building, KindTech, techId, TechCatalog.TechResearchTicksFor(techId), food, gold);
+        Begin(world, l, building, KindTech, techId, TechCatalog.TechResearchTicksFor(techId), food, gold);
         return true;
     }
 
     /// <summary>取消玩家第一项进行中的研究（承载实体 id 升序），供无目标的旧指令使用。</summary>
     public static bool Cancel(GameSim sim, long team)
     {
-        long carrier = FirstActiveEntity(sim.World, team);
+        var l = new ResearchLayout(sim.World);
+        long carrier = FirstActiveEntity(sim.World, l, team);
         return carrier >= 0 && CancelAt(sim, team, carrier);
     }
 
@@ -130,12 +173,13 @@ public static class ResearchSystem
     public static bool CancelAt(GameSim sim, long team, long carrier)
     {
         SimWorld world = sim.World;
-        if (!IsResearching(world, carrier) || TeamOf(world, carrier) != team)
+        var l = new ResearchLayout(world);
+        if (!IsResearching(world, carrier) || TeamOf(world, l, carrier) != team)
         {
             return false;
         }
         Refund(sim, carrier);
-        world.Detach(carrier, SimComponents.ResearchSlot);
+        l.ResearchSlot.Detach(carrier);
         return true;
     }
 
@@ -147,13 +191,15 @@ public static class ResearchSystem
             return;
         }
         Refund(sim, carrier);
-        sim.World.Detach(carrier, SimComponents.ResearchSlot);
+        var l = new ResearchLayout(sim.World);
+        l.ResearchSlot.Detach(carrier);
     }
 
     public static void Step(GameSim sim)
     {
         SimWorld world = sim.World;
-        ComponentStore store = world.Store(SimComponents.ResearchSlot);
+        var l = new ResearchLayout(world);
+        ComponentStore store = l.ResearchSlot.Store;
         if (store.Count == 0)
         {
             return;
@@ -165,31 +211,31 @@ public static class ResearchSystem
                 continue;
             }
             // 承载建筑转废墟或失去完工状态即中止并退款；玩家进度实体不参与该判定。
-            if (world.HasComponent(entity, SimComponents.Building)
-                && world.GetValue(entity, SimComponents.Building, SimComponents.State)
+            if (l.Building.Has(entity)
+                && l.Building.Get(entity, l.Building_State)
                     != BuildingSystem.StateComplete)
             {
                 Refund(sim, entity);
-                world.Detach(entity, SimComponents.ResearchSlot);
+                l.ResearchSlot.Detach(entity);
                 continue;
             }
-            long progress = Read(world, entity, SimComponents.ResearchProgress) + 1;
-            long maxProgress = Read(world, entity, SimComponents.ResearchMaxProgress);
+            long progress = Read(world, l, entity, l.ResearchSlot_ResearchProgress) + 1;
+            long maxProgress = Read(world, l, entity, l.ResearchSlot_ResearchMaxProgress);
             if (progress < maxProgress)
             {
-                world.SetValue(
-                    entity, SimComponents.ResearchSlot, SimComponents.ResearchProgress, progress);
+                l.ResearchSlot.Set(entity, l.ResearchSlot_ResearchProgress, progress);
                 continue;
             }
-            Complete(sim, entity, Read(world, entity, SimComponents.ResearchKind));
+            Complete(sim, entity, Read(world, l, entity, l.ResearchSlot_ResearchKind));
         }
     }
 
     private static void Complete(GameSim sim, long carrier, long kind)
     {
         SimWorld world = sim.World;
-        long team = TeamOf(world, carrier);
-        long target = Read(world, carrier, SimComponents.ResearchTarget);
+        var l = new ResearchLayout(world);
+        long team = TeamOf(world, l, carrier);
+        long target = Read(world, l, carrier, l.ResearchSlot_ResearchTarget);
         PlayerProgress progress = sim.Progress(team);
         long oldResearch = progress.Research;
         long newResearch = oldResearch;
@@ -202,7 +248,7 @@ public static class ResearchSystem
             newResearch = oldResearch | TechCatalog.ResearchBit(target);
             progress.Research = newResearch;
         }
-        world.Detach(carrier, SimComponents.ResearchSlot);
+        l.ResearchSlot.Detach(carrier);
         sim.ApplyProgressDelta(team, oldResearch, newResearch);
         if (kind == KindTech)
         {
@@ -212,7 +258,7 @@ public static class ResearchSystem
     }
 
     private static void Begin(
-        SimWorld world,
+        SimWorld world, in ResearchLayout l,
         long carrier,
         long kind,
         long target,
@@ -220,16 +266,16 @@ public static class ResearchSystem
         long paidFood,
         long paidGold)
     {
-        if (!world.HasComponent(carrier, SimComponents.ResearchSlot))
+        if (!l.ResearchSlot.Has(carrier))
         {
-            world.Attach(carrier, SimComponents.ResearchSlot);
+            l.ResearchSlot.Attach(carrier);
         }
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchKind, kind);
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchTarget, target);
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchProgress, 0);
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchMaxProgress, maxProgress);
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchPaidFood, paidFood);
-        world.SetValue(carrier, SimComponents.ResearchSlot, SimComponents.ResearchPaidGold, paidGold);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchKind, kind);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchTarget, target);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchProgress, 0);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchMaxProgress, maxProgress);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchPaidFood, paidFood);
+        l.ResearchSlot.Set(carrier, l.ResearchSlot_ResearchPaidGold, paidGold);
     }
 
     private static bool Pay(GameSim sim, long team, long food, long gold)
@@ -247,23 +293,24 @@ public static class ResearchSystem
     private static void Refund(GameSim sim, long carrier)
     {
         SimWorld world = sim.World;
-        long team = TeamOf(world, carrier);
-        long paidFood = Read(world, carrier, SimComponents.ResearchPaidFood);
-        long paidGold = Read(world, carrier, SimComponents.ResearchPaidGold);
+        var l = new ResearchLayout(world);
+        long team = TeamOf(world, l, carrier);
+        long paidFood = Read(world, l, carrier, l.ResearchSlot_ResearchPaidFood);
+        long paidGold = Read(world, l, carrier, l.ResearchSlot_ResearchPaidGold);
         sim.AddResource(team, GameSim.ResourceFood, paidFood);
         sim.AddResource(team, GameSim.ResourceGold, paidGold);
     }
 
-    private static long FirstActiveEntity(SimWorld world, long team)
+    private static long FirstActiveEntity(SimWorld world, in ResearchLayout l, long team)
     {
-        ComponentStore store = world.Store(SimComponents.ResearchSlot);
+        ComponentStore store = l.ResearchSlot.Store;
         if (store.Count == 0)
         {
             return -1;
         }
         foreach (long id in world.Entities())
         {
-            if (!store.Has(id) || !world.IsAlive(id) || TeamOf(world, id) != team)
+            if (!store.Has(id) || !world.IsAlive(id) || TeamOf(world, l, id) != team)
             {
                 continue;
             }
@@ -272,20 +319,20 @@ public static class ResearchSystem
         return -1;
     }
 
-    private static bool HasActiveKind(SimWorld world, long team, long kind)
+    private static bool HasActiveKind(SimWorld world, in ResearchLayout l, long team, long kind)
     {
-        ComponentStore store = world.Store(SimComponents.ResearchSlot);
+        ComponentStore store = l.ResearchSlot.Store;
         if (store.Count == 0)
         {
             return false;
         }
         foreach (long id in store.ActiveIds())
         {
-            if (!world.IsAlive(id) || TeamOf(world, id) != team)
+            if (!world.IsAlive(id) || TeamOf(world, l, id) != team)
             {
                 continue;
             }
-            if (Read(world, id, SimComponents.ResearchKind) == kind)
+            if (Read(world, l, id, l.ResearchSlot_ResearchKind) == kind)
             {
                 return true;
             }
@@ -293,21 +340,21 @@ public static class ResearchSystem
         return false;
     }
 
-    private static bool HasActiveTech(SimWorld world, long team, long techId)
+    private static bool HasActiveTech(SimWorld world, in ResearchLayout l, long team, long techId)
     {
-        ComponentStore store = world.Store(SimComponents.ResearchSlot);
+        ComponentStore store = l.ResearchSlot.Store;
         if (store.Count == 0)
         {
             return false;
         }
         foreach (long id in store.ActiveIds())
         {
-            if (!world.IsAlive(id) || TeamOf(world, id) != team)
+            if (!world.IsAlive(id) || TeamOf(world, l, id) != team)
             {
                 continue;
             }
-            if (Read(world, id, SimComponents.ResearchKind) == KindTech
-                && Read(world, id, SimComponents.ResearchTarget) == techId)
+            if (Read(world, l, id, l.ResearchSlot_ResearchKind) == KindTech
+                && Read(world, l, id, l.ResearchSlot_ResearchTarget) == techId)
             {
                 return true;
             }
@@ -318,16 +365,17 @@ public static class ResearchSystem
     private static long CompletedBuildingsOfAge(GameSim sim, long team, long age)
     {
         SimWorld world = sim.World;
-        ComponentStore store = world.Store(SimComponents.Building);
+        var l = new ResearchLayout(world);
+        ComponentStore store = l.Building.Store;
         long count = 0;
         foreach (long id in store.ActiveIds())
         {
-            if (!IsCompleteBuilding(world, id)
-                || world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (!IsCompleteBuilding(world, l, id)
+                || l.Team.Get(id, l.Team_TeamId) != team)
             {
                 continue;
             }
-            if (BuildingTypes.AgeOf(world.GetValue(id, SimComponents.Building, SimComponents.BuildingType)) == age)
+            if (BuildingTypes.AgeOf(l.Building.Get(id, l.Building_BuildingType)) == age)
             {
                 count += 1;
             }
@@ -339,13 +387,14 @@ public static class ResearchSystem
     private static long FindFreeBuilding(GameSim sim, long team, long type)
     {
         SimWorld world = sim.World;
-        ComponentStore store = world.Store(SimComponents.Building);
+        var l = new ResearchLayout(world);
+        ComponentStore store = l.Building.Store;
         foreach (long id in store.ActiveIds())
         {
-            if (!IsCompleteBuilding(world, id)
-                || world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team
-                || world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != type
-                || world.HasComponent(id, SimComponents.ResearchSlot))
+            if (!IsCompleteBuilding(world, l, id)
+                || l.Team.Get(id, l.Team_TeamId) != team
+                || l.Building.Get(id, l.Building_BuildingType) != type
+                || l.ResearchSlot.Has(id))
             {
                 continue;
             }
@@ -354,16 +403,16 @@ public static class ResearchSystem
         return -1;
     }
 
-    private static long TeamOf(SimWorld world, long entity) =>
-        world.HasComponent(entity, SimComponents.Team)
-            ? world.GetValue(entity, SimComponents.Team, SimComponents.TeamId)
+    private static long TeamOf(SimWorld world, in ResearchLayout l, long entity) =>
+        l.Team.Has(entity)
+            ? l.Team.Get(entity, l.Team_TeamId)
             : -1;
 
-    private static bool IsCompleteBuilding(SimWorld world, long id) =>
+    private static bool IsCompleteBuilding(SimWorld world, in ResearchLayout l, long id) =>
         world.IsAlive(id)
-        && world.HasComponent(id, SimComponents.Building)
-        && world.GetValue(id, SimComponents.Building, SimComponents.State) == BuildingSystem.StateComplete;
+        && l.Building.Has(id)
+        && l.Building.Get(id, l.Building_State) == BuildingSystem.StateComplete;
 
-    private static long Read(SimWorld world, long entity, string column) =>
-        world.GetValue(entity, SimComponents.ResearchSlot, column);
+    private static long Read(SimWorld world, in ResearchLayout l, long entity, ColumnSlot column) =>
+        l.ResearchSlot.Get(entity, column);
 }

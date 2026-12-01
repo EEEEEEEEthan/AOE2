@@ -7,6 +7,41 @@ namespace AoeSim;
 /// </summary>
 public static class TradeSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct TradeLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Position;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Trade;
+        public readonly ColumnSlot Building_BuildingType;
+        public readonly ColumnSlot Building_SizeHeight;
+        public readonly ColumnSlot Building_SizeWidth;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot Position_X;
+        public readonly ColumnSlot Position_Y;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Trade_TradeHome;
+        public readonly ColumnSlot Trade_TradeTarget;
+
+        public TradeLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            Position = world.Access(SimComponents.Position);
+            Team = world.Access(SimComponents.Team);
+            Trade = world.Access(SimComponents.Trade);
+            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
+            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
+            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
+            Building_State = Building.Slot(SimComponents.State);
+            Position_X = Position.Slot(SimComponents.X);
+            Position_Y = Position.Slot(SimComponents.Y);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Trade_TradeHome = Trade.Slot(SimComponents.TradeHome);
+            Trade_TradeTarget = Trade.Slot(SimComponents.TradeTarget);
+        }
+    }
+
     public const long GoldPerDistanceCell = 2;
     public const long PriceDivisor = 10;
     public const double CartSpeedTilesPerTick = 0.2;
@@ -14,7 +49,8 @@ public static class TradeSystem
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim)
     {
-        ComponentStore tradeStore = world.Store(SimComponents.Trade);
+        var l = new TradeLayout(world);
+        ComponentStore tradeStore = l.Trade.Store;
         if (tradeStore.Count == 0)
         {
             return;
@@ -23,30 +59,36 @@ public static class TradeSystem
         {
             if (world.IsAlive(id))
             {
-                StepTradeUnit(world, grid, terrain, sim, id);
+                StepTradeUnit(world, l, grid, terrain, sim, id);
             }
         }
     }
 
-    public static bool IsCompletedMarket(SimWorld world, long id) =>
-        IsCompletedStop(world, id, MovementDomain.Land);
+    public static bool IsCompletedMarket(SimWorld world, long id)
+    {
+        var l = new TradeLayout(world);
+        return IsCompletedStop(world, l, id, MovementDomain.Land);
+    }
 
-    public static bool IsCompletedDock(SimWorld world, long id) =>
-        IsCompletedStop(world, id, MovementDomain.Water);
+    public static bool IsCompletedDock(SimWorld world, long id)
+    {
+        var l = new TradeLayout(world);
+        return IsCompletedStop(world, l, id, MovementDomain.Water);
+    }
 
     /// <summary>按通行域判断停靠建筑：陆路要求完工市场，水面要求完工码头。</summary>
-    private static bool IsCompletedStop(SimWorld world, long id, long domain)
+    private static bool IsCompletedStop(SimWorld world, in TradeLayout l, long id, long domain)
     {
-        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+        if (!world.IsAlive(id) || !l.Building.Has(id))
         {
             return false;
         }
         long expected = domain == MovementDomain.Water ? BuildingTypes.Dock : BuildingTypes.Market;
-        if (world.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != expected)
+        if (l.Building.Get(id, l.Building_BuildingType) != expected)
         {
             return false;
         }
-        return world.GetValue(id, SimComponents.Building, SimComponents.State) == BuildingSystem.StateComplete;
+        return l.Building.Get(id, l.Building_State) == BuildingSystem.StateComplete;
     }
 
     /// <summary>
@@ -55,12 +97,13 @@ public static class TradeSystem
     /// </summary>
     public static bool IssueRoute(SimWorld world, long unit, long home, long target)
     {
-        if (!world.IsAlive(unit) || !world.HasComponent(unit, SimComponents.Trade))
+        var l = new TradeLayout(world);
+        if (!world.IsAlive(unit) || !l.Trade.Has(unit))
         {
             return false;
         }
         long domain = Traversal.DomainOf(world, unit);
-        if (!IsCompletedStop(world, home, domain) || !IsCompletedStop(world, target, domain))
+        if (!IsCompletedStop(world, l, home, domain) || !IsCompletedStop(world, l, target, domain))
         {
             return false;
         }
@@ -68,13 +111,13 @@ public static class TradeSystem
         {
             return false;
         }
-        long team = world.GetValue(unit, SimComponents.Team, SimComponents.TeamId);
-        if (world.GetValue(home, SimComponents.Team, SimComponents.TeamId) != team)
+        long team = l.Team.Get(unit, l.Team_TeamId);
+        if (l.Team.Get(home, l.Team_TeamId) != team)
         {
             return false;
         }
-        world.SetValue(unit, SimComponents.Trade, SimComponents.TradeHome, home);
-        world.SetValue(unit, SimComponents.Trade, SimComponents.TradeTarget, target);
+        l.Trade.Set(unit, l.Trade_TradeHome, home);
+        l.Trade.Set(unit, l.Trade_TradeTarget, target);
         return true;
     }
 
@@ -84,33 +127,34 @@ public static class TradeSystem
     /// </summary>
     public static bool IssueRouteToTarget(SimWorld world, long unit, long target)
     {
-        if (!world.IsAlive(unit) || !world.HasComponent(unit, SimComponents.Trade))
+        var l = new TradeLayout(world);
+        if (!world.IsAlive(unit) || !l.Trade.Has(unit))
         {
             return false;
         }
         long domain = Traversal.DomainOf(world, unit);
-        if (!IsCompletedStop(world, target, domain))
+        if (!IsCompletedStop(world, l, target, domain))
         {
             return false;
         }
-        long team = world.GetValue(unit, SimComponents.Team, SimComponents.TeamId);
-        long unitX = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.X));
-        long unitY = (int)Fixed.ToInt(world.GetValue(unit, SimComponents.Position, SimComponents.Y));
+        long team = l.Team.Get(unit, l.Team_TeamId);
+        long unitX = (int)Fixed.ToInt(l.Position.Get(unit, l.Position_X));
+        long unitY = (int)Fixed.ToInt(l.Position.Get(unit, l.Position_Y));
         long best = -1;
         long bestDistance = long.MaxValue;
-        ComponentStore buildings = world.Store(SimComponents.Building);
+        ComponentStore buildings = l.Building.Store;
         foreach (long id in buildings.ActiveIds())
         {
-            if (id == target || !IsCompletedStop(world, id, domain))
+            if (id == target || !IsCompletedStop(world, l, id, domain))
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (l.Team.Get(id, l.Team_TeamId) != team)
             {
                 continue;
             }
-            long x = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-            long y = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+            long x = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+            long y = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
             long distance = System.Math.Abs(x - unitX) + System.Math.Abs(y - unitY);
             if (distance < bestDistance || (distance == bestDistance && id < best))
             {
@@ -126,44 +170,44 @@ public static class TradeSystem
     }
 
     private static void StepTradeUnit(
-        SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
+        SimWorld world, in TradeLayout l, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
     {
-        long home = world.GetValue(id, SimComponents.Trade, SimComponents.TradeHome);
-        long target = world.GetValue(id, SimComponents.Trade, SimComponents.TradeTarget);
+        long home = l.Trade.Get(id, l.Trade_TradeHome);
+        long target = l.Trade.Get(id, l.Trade_TradeTarget);
         if (home < 0 || target < 0)
         {
             return;
         }
         long domain = Traversal.DomainOf(world, id);
-        if (!IsCompletedStop(world, home, domain)
-            || !IsCompletedStop(world, target, domain)
+        if (!IsCompletedStop(world, l, home, domain)
+            || !IsCompletedStop(world, l, target, domain)
             || home == target)
         {
-            world.Detach(id, SimComponents.Trade);
+            l.Trade.Detach(id);
             BuildingSystem.StopWorker(world, id);
             return;
         }
-        if (!world.HasComponent(id, SimComponents.Position))
+        if (!l.Position.Has(id))
         {
             return;
         }
-        int targetX = (int)Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.X));
-        int targetY = (int)Fixed.ToInt(world.GetValue(target, SimComponents.Position, SimComponents.Y));
-        int sizeWidth = (int)world.GetValue(target, SimComponents.Building, SimComponents.SizeWidth);
-        int sizeHeight = (int)world.GetValue(target, SimComponents.Building, SimComponents.SizeHeight);
-        int unitX = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.X));
-        int unitY = (int)Fixed.ToInt(world.GetValue(id, SimComponents.Position, SimComponents.Y));
+        int targetX = (int)Fixed.ToInt(l.Position.Get(target, l.Position_X));
+        int targetY = (int)Fixed.ToInt(l.Position.Get(target, l.Position_Y));
+        int sizeWidth = (int)l.Building.Get(target, l.Building_SizeWidth);
+        int sizeHeight = (int)l.Building.Get(target, l.Building_SizeHeight);
+        int unitX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
+        int unitY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
         if (BuildingSystem.IsAdjacent(unitX, unitY, targetX, targetY, sizeWidth, sizeHeight))
         {
             BuildingSystem.StopWorker(world, id);
-            long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-            long gold = TripGold(world, home, target);
+            long team = l.Team.Get(id, l.Team_TeamId);
+            long gold = TripGold(world, l, home, target);
             if (gold > 0)
             {
                 sim.AddResource(team, GameSim.ResourceGold, gold);
             }
-            world.SetValue(id, SimComponents.Trade, SimComponents.TradeHome, target);
-            world.SetValue(id, SimComponents.Trade, SimComponents.TradeTarget, home);
+            l.Trade.Set(id, l.Trade_TradeHome, target);
+            l.Trade.Set(id, l.Trade_TradeTarget, home);
             return;
         }
         if (domain == MovementDomain.Water)
@@ -178,15 +222,15 @@ public static class TradeSystem
         }
     }
 
-    private static long TripGold(SimWorld world, long first, long second)
+    private static long TripGold(SimWorld world, in TradeLayout l, long first, long second)
     {
-        int firstX = (int)Fixed.ToInt(world.GetValue(first, SimComponents.Position, SimComponents.X));
-        int firstY = (int)Fixed.ToInt(world.GetValue(first, SimComponents.Position, SimComponents.Y));
-        int secondX = (int)Fixed.ToInt(world.GetValue(second, SimComponents.Position, SimComponents.X));
-        int secondY = (int)Fixed.ToInt(world.GetValue(second, SimComponents.Position, SimComponents.Y));
+        int firstX = (int)Fixed.ToInt(l.Position.Get(first, l.Position_X));
+        int firstY = (int)Fixed.ToInt(l.Position.Get(first, l.Position_Y));
+        int secondX = (int)Fixed.ToInt(l.Position.Get(second, l.Position_X));
+        int secondY = (int)Fixed.ToInt(l.Position.Get(second, l.Position_Y));
         long distance = System.Math.Abs(firstX - secondX) + System.Math.Abs(firstY - secondY);
-        long firstTeam = world.GetValue(first, SimComponents.Team, SimComponents.TeamId);
-        long secondTeam = world.GetValue(second, SimComponents.Team, SimComponents.TeamId);
+        long firstTeam = l.Team.Get(first, l.Team_TeamId);
+        long secondTeam = l.Team.Get(second, l.Team_TeamId);
         long priceGap = System.Math.Abs(
             MarketSystem.Rate(world, firstTeam, GameSim.ResourceFood)
             - MarketSystem.Rate(world, secondTeam, GameSim.ResourceFood));

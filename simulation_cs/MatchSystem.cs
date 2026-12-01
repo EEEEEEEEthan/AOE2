@@ -3,8 +3,51 @@ namespace AoeSim;
 /// <summary>每 tick 末尾做一次确定性胜负结算：统计存活、判定淘汰、检查各胜利条件。</summary>
 public static class MatchSystem
 {
+    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    private readonly struct MatchLayout
+    {
+        public readonly ComponentAccess Building;
+        public readonly ComponentAccess Combat;
+        public readonly ComponentAccess Gather;
+        public readonly ComponentAccess King;
+        public readonly ComponentAccess PlayerProgress;
+        public readonly ComponentAccess Relic;
+        public readonly ComponentAccess Resource;
+        public readonly ComponentAccess Team;
+        public readonly ComponentAccess Wonder;
+        public readonly ColumnSlot Building_State;
+        public readonly ColumnSlot PlayerProgress_Age;
+        public readonly ColumnSlot PlayerProgress_Research;
+        public readonly ColumnSlot Relic_HolderTeam;
+        public readonly ColumnSlot Team_TeamId;
+        public readonly ColumnSlot Wonder_Complete;
+
+        public readonly ColumnSlot[] Resource_ResourceColumns;
+
+        public MatchLayout(SimWorld world)
+        {
+            Building = world.Access(SimComponents.Building);
+            Combat = world.Access(SimComponents.Combat);
+            Gather = world.Access(SimComponents.Gather);
+            King = world.Access(SimComponents.King);
+            PlayerProgress = world.Access(SimComponents.PlayerProgress);
+            Relic = world.Access(SimComponents.Relic);
+            Resource = world.Access(SimComponents.Resource);
+            Team = world.Access(SimComponents.Team);
+            Wonder = world.Access(SimComponents.Wonder);
+            Building_State = Building.Slot(SimComponents.State);
+            PlayerProgress_Age = PlayerProgress.Slot(SimComponents.Age);
+            PlayerProgress_Research = PlayerProgress.Slot(SimComponents.Research);
+            Relic_HolderTeam = Relic.Slot(SimComponents.HolderTeam);
+            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            Wonder_Complete = Wonder.Slot(SimComponents.Complete);
+                    Resource_ResourceColumns = new[] { Resource.Slot(SimComponents.Wood), Resource.Slot(SimComponents.Food), Resource.Slot(SimComponents.Gold), Resource.Slot(SimComponents.Stone) };
+}
+    }
+
     public static void Step(SimWorld world, MatchState match)
     {
+        var l = new MatchLayout(world);
         if (match.Ended)
         {
             return;
@@ -30,41 +73,41 @@ public static class MatchSystem
             {
                 continue;
             }
-            long owner = TeamOf(world, id);
+            long owner = TeamOf(world, l, id);
             bool hasTeam = owner >= 0 && owner < playerCount;
             if (hasTeam)
             {
-                if (IsParticipant(world, id))
+                if (IsParticipant(world, l, id))
                 {
                     participants[owner] += 1;
                 }
-                if (world.HasComponent(id, SimComponents.King))
+                if (l.King.Has(id))
                 {
                     kingsAlive[owner] = true;
                 }
-                if (world.HasComponent(id, SimComponents.Wonder)
-                    && world.GetValue(id, SimComponents.Wonder, SimComponents.Complete) != 0)
+                if (l.Wonder.Has(id)
+                    && l.Wonder.Get(id, l.Wonder_Complete) != 0)
                 {
                     wondersComplete[owner] = true;
                 }
-                if (world.HasComponent(id, SimComponents.Resource))
+                if (l.Resource.Has(id))
                 {
-                    foreach (string column in SimComponents.ResourceColumns)
+                    foreach (ColumnSlot column in l.Resource_ResourceColumns)
                     {
-                        resources[owner] += world.GetValue(id, SimComponents.Resource, column);
+                        resources[owner] += l.Resource.Get(id, column);
                     }
                 }
-                if (world.HasComponent(id, SimComponents.PlayerProgress))
+                if (l.PlayerProgress.Has(id))
                 {
-                    ages[owner] = world.GetValue(id, SimComponents.PlayerProgress, SimComponents.Age);
-                    research[owner] = world.GetValue(id, SimComponents.PlayerProgress, SimComponents.Research);
+                    ages[owner] = l.PlayerProgress.Get(id, l.PlayerProgress_Age);
+                    research[owner] = l.PlayerProgress.Get(id, l.PlayerProgress_Research);
                 }
             }
             // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
-            if (world.HasComponent(id, SimComponents.Relic))
+            if (l.Relic.Has(id))
             {
                 relicTotal += 1;
-                long holder = world.GetValue(id, SimComponents.Relic, SimComponents.HolderTeam);
+                long holder = l.Relic.Get(id, l.Relic_HolderTeam);
                 if (holder >= 0 && holder < playerCount)
                 {
                     relicsHeld[holder] += 1;
@@ -311,20 +354,20 @@ public static class MatchSystem
         }
     }
 
-    private static long TeamOf(SimWorld world, long id) =>
-        world.HasComponent(id, SimComponents.Team)
-            ? world.GetValue(id, SimComponents.Team, SimComponents.TeamId)
+    private static long TeamOf(SimWorld world, in MatchLayout l, long id) =>
+        l.Team.Has(id)
+            ? l.Team.Get(id, l.Team_TeamId)
             : -1;
 
-    private static bool IsParticipant(SimWorld world, long id)
+    private static bool IsParticipant(SimWorld world, in MatchLayout l, long id)
     {
-        if (world.HasComponent(id, SimComponents.Building))
+        if (l.Building.Has(id))
         {
-            return world.GetValue(id, SimComponents.Building, SimComponents.State)
+            return l.Building.Get(id, l.Building_State)
                 != BuildingSystem.StateRuins;
         }
-        return world.HasComponent(id, SimComponents.Combat)
-            || world.HasComponent(id, SimComponents.Gather)
-            || world.HasComponent(id, SimComponents.King);
+        return l.Combat.Has(id)
+            || l.Gather.Has(id)
+            || l.King.Has(id);
     }
 }
