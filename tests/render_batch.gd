@@ -14,6 +14,7 @@ func run() -> void:
 	_batch_columns_match_snapshot()
 	_连续快照复用缓冲()
 	_快照不分配托管数组()
+	_快照只转换变化列()
 	_world_batches_units_and_caches_fog()
 	_units_interpolate_between_snapshots()
 	_interpolation_scales_to_many_units()
@@ -86,6 +87,34 @@ func _快照不分配托管数组() -> void:
 	print("SNAPSHOT_ALLOC per_call=%d old_batch_bytes=%d entities=%d" % [per_call, old_batch_bytes, max_count])
 	check_true(old_batch_bytes > 0, "a batch has entities to measure against")
 	check_true(per_call < old_batch_bytes, "each snapshot skips per-entity managed arrays")
+	bridge.queue_free()
+
+
+## 稳定态快照只为值变化的列生成新的 Packed 数组：统计每 tick 实际转换列数并打印耗时。
+func _快照只转换变化列() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	bridge.SnapshotBatch()
+	var rounds := 400
+	var total_usec := 0
+	var count := 0
+	var 起始列 := int(bridge.快照列转换次数)
+	var 起始帧 := int(bridge.快照帧数)
+	for step in rounds:
+		bridge.FastForward(1)
+		var 开始计时 := Time.get_ticks_usec()
+		var batch := bridge.SnapshotBatch()
+		total_usec += Time.get_ticks_usec() - 开始计时
+		count = int(batch["count"])
+	var 帧数 := maxi(1, int(bridge.快照帧数) - 起始帧)
+	var 列数 := float(int(bridge.快照列转换次数) - 起始列) / float(帧数)
+	var per_tick_usec := float(total_usec) / float(rounds)
+	var 每列字节 := float(count) * 176.0 / 38.0
+	print("SNAPSHOT_BENCH entities=%d us_per_tick=%.2f columns_per_tick=%.2f before_columns_per_tick=38 before_native_bytes_per_tick=%d after_native_bytes_per_tick=%.0f"
+		% [count, per_tick_usec, 列数, count * 176, 列数 * 每列字节])
+	check_true(count > 0, "demo has entities to benchmark")
+	check_true(列数 < 38.0, "steady-state snapshots convert fewer than all columns")
 	bridge.queue_free()
 
 

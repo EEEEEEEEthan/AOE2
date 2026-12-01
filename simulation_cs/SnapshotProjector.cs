@@ -48,13 +48,23 @@ internal sealed class SnapshotProjector
     private int[] _冷却 = System.Array.Empty<int>();
     private float[] _移速 = System.Array.Empty<float>();
 
+    // 整批列都要重新转换（首次、Reset 或容量重建后）。
+    private bool _全部转换 = true;
+
     /// <summary>列缓冲累计重建次数，供测试断言连续快照不再按实体数重复分配。</summary>
     public long 分配次数 { get; private set; }
+
+    /// <summary>累计把 C# 数组转换成 Godot Packed 数组的列数，供基准测算每 tick 原生分配。</summary>
+    public long 列转换次数 { get; private set; }
+
+    /// <summary>累计生成的快照帧数（不含同 tick 缓存命中的复用返回）。</summary>
+    public long 快照次数 { get; private set; }
 
     public void Reset()
     {
         _batch.Clear();
         _batchTick = long.MinValue;
+        _全部转换 = true;
     }
 
     public Godot.Collections.Array<Godot.Collections.Dictionary> Project(AoeSim.SnapshotFrame? frame)
@@ -115,8 +125,8 @@ internal sealed class SnapshotProjector
     }
 
     /// <summary>
-    /// 批量快照：复用常驻列数组，只在实体数超出一倍容量或回落到不足一半时重建，
-    /// 其余 tick 原地写入，避免每个快照整批分配；同一 tick 复用上次结果。
+    /// 批量快照：复用常驻列数组，只原地改写列值；只有值真正变化的列才重新赋给字典，
+    /// 让 Godot 只把变化列转换成 Packed 数组，稳定态下大幅减少每 tick 的原生整段拷贝。
     /// </summary>
     public Godot.Collections.Dictionary ProjectBatch(AoeSim.SnapshotFrame? frame)
     {
@@ -174,92 +184,247 @@ internal sealed class SnapshotProjector
             _冷却 = new int[容量];
             _移速 = new float[容量];
             分配次数++;
+            _全部转换 = true;
         }
-        // 先清空上一轮的列引用，再原地写入列值。
-        _batch.Clear();
+        bool 编号脏 = _全部转换;
+        bool 横脏 = _全部转换;
+        bool 纵脏 = _全部转换;
+        bool 阵营脏 = _全部转换;
+        bool 类别脏 = _全部转换;
+        bool 生命脏 = _全部转换;
+        bool 生命上限脏 = _全部转换;
+        bool 兵种脏 = _全部转换;
+        bool 资源类型脏 = _全部转换;
+        bool 资源子类脏 = _全部转换;
+        bool 资源剩余脏 = _全部转换;
+        bool 建筑类型脏 = _全部转换;
+        bool 占地宽脏 = _全部转换;
+        bool 占地高脏 = _全部转换;
+        bool 建筑状态脏 = _全部转换;
+        bool 建造进度脏 = _全部转换;
+        bool 建造总进度脏 = _全部转换;
+        bool 驻军数量脏 = _全部转换;
+        bool 驻军容量脏 = _全部转换;
+        bool 维修状态脏 = _全部转换;
+        bool 维修目标脏 = _全部转换;
+        bool 城门状态脏 = _全部转换;
+        bool 生产兵种脏 = _全部转换;
+        bool 生产剩余脏 = _全部转换;
+        bool 生产总脏 = _全部转换;
+        bool 生产队列脏 = _全部转换;
+        bool 生产循环脏 = _全部转换;
+        bool 运输数量脏 = _全部转换;
+        bool 运输容量脏 = _全部转换;
+        bool 投石机脏 = _全部转换;
+        bool 攻击脏 = _全部转换;
+        bool 近战甲脏 = _全部转换;
+        bool 穿刺甲脏 = _全部转换;
+        bool 攻城甲脏 = _全部转换;
+        bool 最小射程脏 = _全部转换;
+        bool 最大射程脏 = _全部转换;
+        bool 冷却脏 = _全部转换;
+        bool 移速脏 = _全部转换;
+        // 原地写入列值，同时按「与上一 tick 的值是否相同」标记脏列。
         for (int 下标 = 0; 下标 < 数量; 下标++)
         {
             AoeSim.EntitySnapshot 项 = 实体[下标];
-            _实体编号[下标] = 项.Id;
-            _横坐标[下标] = (float)AoeSim.Fixed.ToFloat(项.X);
-            _纵坐标[下标] = (float)AoeSim.Fixed.ToFloat(项.Y);
-            _阵营[下标] = (int)项.Team;
-            _类别[下标] = (int)项.Kind;
-            _生命值[下标] = (int)项.Hp;
-            _生命上限[下标] = (int)项.MaxHp;
-            _兵种类[下标] = (int)项.UnitType;
-            _资源类型[下标] = (int)项.NodeType;
-            _资源子类[下标] = (int)项.NodeSubtype;
-            _资源剩余[下标] = (int)项.NodeRemaining;
-            _建筑类型[下标] = (int)项.BuildingType;
-            _占地宽[下标] = (int)项.Width;
-            _占地高[下标] = (int)项.Height;
-            _建筑状态[下标] = (int)项.BuildingState;
-            _建造进度[下标] = (float)AoeSim.Fixed.ToFloat(项.BuildingProgress);
-            _建造总进度[下标] = (float)AoeSim.Fixed.ToFloat(项.BuildingMaxProgress);
-            _驻军数量[下标] = (int)项.GarrisonCount;
-            _驻军容量[下标] = (int)项.GarrisonCapacity;
-            _维修状态[下标] = (int)项.RepairState;
-            _维修目标[下标] = (int)项.RepairTarget;
-            _城门状态[下标] = (int)项.GateState;
-            _生产兵种[下标] = 项.ProdUnitType;
-            _生产剩余刻[下标] = 项.ProdTicksLeft;
-            _生产总刻[下标] = 项.ProdTicksTotal;
-            _生产队列[下标] = 项.ProdQueueCount;
-            _生产循环[下标] = 项.ProdRepeat;
-            _运输数量[下标] = (int)项.TransportCount;
-            _运输容量[下标] = (int)项.TransportCapacity;
-            _投石机状态[下标] = (int)项.TrebuchetState;
-            _攻击力[下标] = (int)项.Damage;
-            _近战护甲[下标] = (int)项.ArmorMelee;
-            _穿刺护甲[下标] = (int)项.ArmorPierce;
-            _攻城护甲[下标] = (int)项.ArmorSiege;
-            _最小射程[下标] = (int)项.RangeMin;
-            _最大射程[下标] = (int)项.RangeMax;
-            _冷却[下标] = (int)项.Cooldown;
-            _移速[下标] = (float)AoeSim.Fixed.ToFloat(项.Speed);
+
+            long 编号 = 项.Id;
+            编号脏 |= _实体编号[下标] != 编号;
+            _实体编号[下标] = 编号;
+
+            float 横 = (float)AoeSim.Fixed.ToFloat(项.X);
+            横脏 |= _横坐标[下标] != 横;
+            _横坐标[下标] = 横;
+
+            float 纵 = (float)AoeSim.Fixed.ToFloat(项.Y);
+            纵脏 |= _纵坐标[下标] != 纵;
+            _纵坐标[下标] = 纵;
+
+            int 阵营 = (int)项.Team;
+            阵营脏 |= _阵营[下标] != 阵营;
+            _阵营[下标] = 阵营;
+
+            int 类别 = (int)项.Kind;
+            类别脏 |= _类别[下标] != 类别;
+            _类别[下标] = 类别;
+
+            int 生命 = (int)项.Hp;
+            生命脏 |= _生命值[下标] != 生命;
+            _生命值[下标] = 生命;
+
+            int 生命上限 = (int)项.MaxHp;
+            生命上限脏 |= _生命上限[下标] != 生命上限;
+            _生命上限[下标] = 生命上限;
+
+            int 兵种 = (int)项.UnitType;
+            兵种脏 |= _兵种类[下标] != 兵种;
+            _兵种类[下标] = 兵种;
+
+            int 资源类型 = (int)项.NodeType;
+            资源类型脏 |= _资源类型[下标] != 资源类型;
+            _资源类型[下标] = 资源类型;
+
+            int 资源子类 = (int)项.NodeSubtype;
+            资源子类脏 |= _资源子类[下标] != 资源子类;
+            _资源子类[下标] = 资源子类;
+
+            int 资源剩余 = (int)项.NodeRemaining;
+            资源剩余脏 |= _资源剩余[下标] != 资源剩余;
+            _资源剩余[下标] = 资源剩余;
+
+            int 建筑类型 = (int)项.BuildingType;
+            建筑类型脏 |= _建筑类型[下标] != 建筑类型;
+            _建筑类型[下标] = 建筑类型;
+
+            int 占地宽 = (int)项.Width;
+            占地宽脏 |= _占地宽[下标] != 占地宽;
+            _占地宽[下标] = 占地宽;
+
+            int 占地高 = (int)项.Height;
+            占地高脏 |= _占地高[下标] != 占地高;
+            _占地高[下标] = 占地高;
+
+            int 建筑状态 = (int)项.BuildingState;
+            建筑状态脏 |= _建筑状态[下标] != 建筑状态;
+            _建筑状态[下标] = 建筑状态;
+
+            float 建造进度 = (float)AoeSim.Fixed.ToFloat(项.BuildingProgress);
+            建造进度脏 |= _建造进度[下标] != 建造进度;
+            _建造进度[下标] = 建造进度;
+
+            float 建造总进度 = (float)AoeSim.Fixed.ToFloat(项.BuildingMaxProgress);
+            建造总进度脏 |= _建造总进度[下标] != 建造总进度;
+            _建造总进度[下标] = 建造总进度;
+
+            int 驻军数量 = (int)项.GarrisonCount;
+            驻军数量脏 |= _驻军数量[下标] != 驻军数量;
+            _驻军数量[下标] = 驻军数量;
+
+            int 驻军容量 = (int)项.GarrisonCapacity;
+            驻军容量脏 |= _驻军容量[下标] != 驻军容量;
+            _驻军容量[下标] = 驻军容量;
+
+            int 维修状态 = (int)项.RepairState;
+            维修状态脏 |= _维修状态[下标] != 维修状态;
+            _维修状态[下标] = 维修状态;
+
+            int 维修目标 = (int)项.RepairTarget;
+            维修目标脏 |= _维修目标[下标] != 维修目标;
+            _维修目标[下标] = 维修目标;
+
+            int 城门状态 = (int)项.GateState;
+            城门状态脏 |= _城门状态[下标] != 城门状态;
+            _城门状态[下标] = 城门状态;
+
+            long 生产兵种 = 项.ProdUnitType;
+            生产兵种脏 |= _生产兵种[下标] != 生产兵种;
+            _生产兵种[下标] = 生产兵种;
+
+            long 生产剩余 = 项.ProdTicksLeft;
+            生产剩余脏 |= _生产剩余刻[下标] != 生产剩余;
+            _生产剩余刻[下标] = 生产剩余;
+
+            long 生产总 = 项.ProdTicksTotal;
+            生产总脏 |= _生产总刻[下标] != 生产总;
+            _生产总刻[下标] = 生产总;
+
+            long 生产队列 = 项.ProdQueueCount;
+            生产队列脏 |= _生产队列[下标] != 生产队列;
+            _生产队列[下标] = 生产队列;
+
+            long 生产循环 = 项.ProdRepeat;
+            生产循环脏 |= _生产循环[下标] != 生产循环;
+            _生产循环[下标] = 生产循环;
+
+            int 运输数量 = (int)项.TransportCount;
+            运输数量脏 |= _运输数量[下标] != 运输数量;
+            _运输数量[下标] = 运输数量;
+
+            int 运输容量 = (int)项.TransportCapacity;
+            运输容量脏 |= _运输容量[下标] != 运输容量;
+            _运输容量[下标] = 运输容量;
+
+            int 投石机 = (int)项.TrebuchetState;
+            投石机脏 |= _投石机状态[下标] != 投石机;
+            _投石机状态[下标] = 投石机;
+
+            int 攻击 = (int)项.Damage;
+            攻击脏 |= _攻击力[下标] != 攻击;
+            _攻击力[下标] = 攻击;
+
+            int 近战甲 = (int)项.ArmorMelee;
+            近战甲脏 |= _近战护甲[下标] != 近战甲;
+            _近战护甲[下标] = 近战甲;
+
+            int 穿刺甲 = (int)项.ArmorPierce;
+            穿刺甲脏 |= _穿刺护甲[下标] != 穿刺甲;
+            _穿刺护甲[下标] = 穿刺甲;
+
+            int 攻城甲 = (int)项.ArmorSiege;
+            攻城甲脏 |= _攻城护甲[下标] != 攻城甲;
+            _攻城护甲[下标] = 攻城甲;
+
+            int 最小射程 = (int)项.RangeMin;
+            最小射程脏 |= _最小射程[下标] != 最小射程;
+            _最小射程[下标] = 最小射程;
+
+            int 最大射程 = (int)项.RangeMax;
+            最大射程脏 |= _最大射程[下标] != 最大射程;
+            _最大射程[下标] = 最大射程;
+
+            int 冷却 = (int)项.Cooldown;
+            冷却脏 |= _冷却[下标] != 冷却;
+            _冷却[下标] = 冷却;
+
+            float 移速 = (float)AoeSim.Fixed.ToFloat(项.Speed);
+            移速脏 |= _移速[下标] != 移速;
+            _移速[下标] = 移速;
         }
         _batch["tick"] = frame.Tick;
         _batch["count"] = 数量;
-        _batch["ids"] = _实体编号;
-        _batch["x"] = _横坐标;
-        _batch["y"] = _纵坐标;
-        _batch["team"] = _阵营;
-        _batch["kind"] = _类别;
-        _batch["hp"] = _生命值;
-        _batch["max_hp"] = _生命上限;
-        _batch["unit_type"] = _兵种类;
-        _batch["node_type"] = _资源类型;
-        _batch["node_subtype"] = _资源子类;
-        _batch["node_remaining"] = _资源剩余;
-        _batch["building_type"] = _建筑类型;
-        _batch["width"] = _占地宽;
-        _batch["height"] = _占地高;
-        _batch["building_state"] = _建筑状态;
-        _batch["building_progress"] = _建造进度;
-        _batch["building_max_progress"] = _建造总进度;
-        _batch["garrison_count"] = _驻军数量;
-        _batch["garrison_capacity"] = _驻军容量;
-        _batch["repair_state"] = _维修状态;
-        _batch["repair_target"] = _维修目标;
-        _batch["gate_state"] = _城门状态;
-        _batch["prod_unit"] = _生产兵种;
-        _batch["prod_ticks_left"] = _生产剩余刻;
-        _batch["prod_ticks_total"] = _生产总刻;
-        _batch["prod_queue"] = _生产队列;
-        _batch["prod_repeat"] = _生产循环;
-        _batch["transport_count"] = _运输数量;
-        _batch["transport_capacity"] = _运输容量;
-        _batch["trebuchet_state"] = _投石机状态;
-        _batch["damage"] = _攻击力;
-        _batch["armor_melee"] = _近战护甲;
-        _batch["armor_pierce"] = _穿刺护甲;
-        _batch["armor_siege"] = _攻城护甲;
-        _batch["range_min"] = _最小射程;
-        _batch["range_max"] = _最大射程;
-        _batch["cooldown"] = _冷却;
-        _batch["speed"] = _移速;
+        // 只重新转换真正变化的列；其余键沿用上一帧已转换好的 Packed 数组，避免每 tick 全量整段拷贝。
+        if (编号脏) { _batch["ids"] = _实体编号; 列转换次数++; }
+        if (横脏) { _batch["x"] = _横坐标; 列转换次数++; }
+        if (纵脏) { _batch["y"] = _纵坐标; 列转换次数++; }
+        if (阵营脏) { _batch["team"] = _阵营; 列转换次数++; }
+        if (类别脏) { _batch["kind"] = _类别; 列转换次数++; }
+        if (生命脏) { _batch["hp"] = _生命值; 列转换次数++; }
+        if (生命上限脏) { _batch["max_hp"] = _生命上限; 列转换次数++; }
+        if (兵种脏) { _batch["unit_type"] = _兵种类; 列转换次数++; }
+        if (资源类型脏) { _batch["node_type"] = _资源类型; 列转换次数++; }
+        if (资源子类脏) { _batch["node_subtype"] = _资源子类; 列转换次数++; }
+        if (资源剩余脏) { _batch["node_remaining"] = _资源剩余; 列转换次数++; }
+        if (建筑类型脏) { _batch["building_type"] = _建筑类型; 列转换次数++; }
+        if (占地宽脏) { _batch["width"] = _占地宽; 列转换次数++; }
+        if (占地高脏) { _batch["height"] = _占地高; 列转换次数++; }
+        if (建筑状态脏) { _batch["building_state"] = _建筑状态; 列转换次数++; }
+        if (建造进度脏) { _batch["building_progress"] = _建造进度; 列转换次数++; }
+        if (建造总进度脏) { _batch["building_max_progress"] = _建造总进度; 列转换次数++; }
+        if (驻军数量脏) { _batch["garrison_count"] = _驻军数量; 列转换次数++; }
+        if (驻军容量脏) { _batch["garrison_capacity"] = _驻军容量; 列转换次数++; }
+        if (维修状态脏) { _batch["repair_state"] = _维修状态; 列转换次数++; }
+        if (维修目标脏) { _batch["repair_target"] = _维修目标; 列转换次数++; }
+        if (城门状态脏) { _batch["gate_state"] = _城门状态; 列转换次数++; }
+        if (生产兵种脏) { _batch["prod_unit"] = _生产兵种; 列转换次数++; }
+        if (生产剩余脏) { _batch["prod_ticks_left"] = _生产剩余刻; 列转换次数++; }
+        if (生产总脏) { _batch["prod_ticks_total"] = _生产总刻; 列转换次数++; }
+        if (生产队列脏) { _batch["prod_queue"] = _生产队列; 列转换次数++; }
+        if (生产循环脏) { _batch["prod_repeat"] = _生产循环; 列转换次数++; }
+        if (运输数量脏) { _batch["transport_count"] = _运输数量; 列转换次数++; }
+        if (运输容量脏) { _batch["transport_capacity"] = _运输容量; 列转换次数++; }
+        if (投石机脏) { _batch["trebuchet_state"] = _投石机状态; 列转换次数++; }
+        if (攻击脏) { _batch["damage"] = _攻击力; 列转换次数++; }
+        if (近战甲脏) { _batch["armor_melee"] = _近战护甲; 列转换次数++; }
+        if (穿刺甲脏) { _batch["armor_pierce"] = _穿刺护甲; 列转换次数++; }
+        if (攻城甲脏) { _batch["armor_siege"] = _攻城护甲; 列转换次数++; }
+        if (最小射程脏) { _batch["range_min"] = _最小射程; 列转换次数++; }
+        if (最大射程脏) { _batch["range_max"] = _最大射程; 列转换次数++; }
+        if (冷却脏) { _batch["cooldown"] = _冷却; 列转换次数++; }
+        if (移速脏) { _batch["speed"] = _移速; 列转换次数++; }
+        _全部转换 = false;
         _batchTick = frame.Tick;
+        快照次数++;
         return _batch;
     }
 }
