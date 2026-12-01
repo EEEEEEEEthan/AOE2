@@ -59,6 +59,7 @@ func setup(value: GameBridge) -> void:
 	hud.setup(bridge)
 	hud.build_requested.connect(_start_placement)
 	hud.train_requested.connect(_train_unit)
+	hud.production_cancel_requested.connect(_cancel_training)
 	hud.research_requested.connect(_research_tech)
 	hud.age_up_requested.connect(_age_up)
 	hud.stop_requested.connect(_stop_units)
@@ -105,6 +106,11 @@ func refresh() -> void:
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
+	var prod_units: PackedInt64Array = batch["prod_unit"]
+	var prod_ticks_lefts: PackedInt64Array = batch["prod_ticks_left"]
+	var prod_ticks_totals: PackedInt64Array = batch["prod_ticks_total"]
+	var prod_queues: PackedInt64Array = batch["prod_queue"]
+	var prod_repeats: PackedInt64Array = batch["prod_repeat"]
 	for index in int(batch["count"]):
 		var entry := {
 			"id": int(ids[index]),
@@ -123,6 +129,11 @@ func refresh() -> void:
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
+			"prod_unit": prod_units[index],
+			"prod_ticks_left": prod_ticks_lefts[index],
+			"prod_ticks_total": prod_ticks_totals[index],
+			"prod_queue": prod_queues[index],
+			"prod_repeat": prod_repeats[index],
 		}
 		entry["name"] = _entity_name(entry)
 		_entities.append(entry)
@@ -548,6 +559,12 @@ func _train_unit(unit_type: int) -> void:
 		return
 	bridge.Train(int(building["id"]), unit_type)
 	hud.set_notice("已下达训练指令")
+
+
+func _cancel_training(building_id: int, slot: int) -> void:
+	bridge.CancelTraining(building_id, slot)
+	hud.set_notice("已取消训练，资源已退还")
+	_push_hud()
 
 
 func _research_tech(tech_id: int) -> void:
