@@ -80,7 +80,13 @@ func setup(value: GameBridge) -> void:
 	hud.town_bell_toggled.connect(_toggle_town_bell)
 	hud.formation_requested.connect(_set_formation)
 	minimap.setup(camera)
-	minimap.set_map_size(bridge.GridWidth, bridge.GridHeight)
+	var map_width: int = bridge.TerrainWidth
+	var map_height: int = bridge.TerrainHeight
+	if map_width <= 0 or map_height <= 0:
+		map_width = bridge.GridWidth
+		map_height = bridge.GridHeight
+	minimap.set_map_size(map_width, map_height)
+	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(_jump_to)
 	refresh()
 	_focus_on_start()
