@@ -12,6 +12,7 @@ func run() -> void:
 	_flank_formation_reports_itself()
 	_formation_move_reaches_simulation()
 	_action_buttons_follow_selection()
+	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
 	_delete_removes_unit_and_releases_population()
 
@@ -118,6 +119,36 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
 	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
 	check_true(not (scene.get_node("%FormationRow") as Control).visible, "villager selection hides formations")
+	scene.queue_free()
+
+
+## 按钮角标与设置页同源；热键激活走按钮信号并遵守 disabled，不绕过校验。
+func _hotkey_labels_match_settings_and_activate() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var store := get_node("/root/Settings") as SettingsStore
+	store.reset_defaults()
+	store.apply()
+	hud._refresh_hotkey_labels()
+	var house: Button = null
+	for child in hud.get_node("%BuildGrid").get_children():
+		if int(child.get_meta("building_type", -1)) == 2:
+			house = child as Button
+	check_true(house != null, "build grid exposes the house button")
+	if house == null:
+		scene.queue_free()
+		return
+	check_true(house.text.contains("房屋") and house.text.contains("[E]"),
+			"hotkey corner label follows the settings binding")
+	var built := [-1]
+	hud.build_requested.connect(func(building_type: int) -> void: built[0] = building_type)
+	check_true(hud.activate_hotkey("build_2"), "enabled hotkey activates its button")
+	check_eq(built[0], 2, "hotkey activation emits the build request")
+	house.disabled = true
+	built[0] = -1
+	check_true(not hud.activate_hotkey("build_2"), "disabled button ignores its hotkey")
+	check_eq(built[0], -1, "disabled hotkey does not emit a request")
 	scene.queue_free()
 
 

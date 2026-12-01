@@ -4,6 +4,7 @@ extends Node
 ## 并把画面/音频/快捷键落到 DisplayServer、AudioServer 与 InputMap。
 
 signal locale_changed(locale_code: String)
+signal bindings_changed
 
 const SETTINGS_PATH := "user://settings.cfg"
 const DEFAULT_LOCALE := "zh"
@@ -17,6 +18,20 @@ const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
 const SECTION_GAME := "game"
 const SECTION_KEYBOARD := "keyboard"
+
+## OS.get_keycode_string 会把标点读成 BracketLeft 这类引擎名，这里改回键帽符号。
+const KEY_LABEL_OVERRIDES := {
+	KEY_BRACKETLEFT: "[",
+	KEY_BRACKETRIGHT: "]",
+	KEY_SEMICOLON: ";",
+	KEY_APOSTROPHE: "'",
+	KEY_COMMA: ",",
+	KEY_PERIOD: ".",
+	KEY_SLASH: "/",
+	KEY_BACKSLASH: "\\",
+	KEY_MINUS: "-",
+	KEY_EQUAL: "=",
+}
 
 const RESOLUTIONS := [
 	Vector2i(0, 0),
@@ -102,10 +117,47 @@ const ACTION_DEFINITIONS := [
 	},
 ]
 
+## 命令热键：避开镜头 WASD / 方向键与编队数字，建造按 7×3 网格排布，其余按功能分组。
+## 所有命令按钮共用同一份定义，按钮角标与设置页重绑定都从这里读取，避免两处漂移。
+const BUILD_HOTKEY_KEYCODES := [
+	KEY_Q, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_U, KEY_I,
+	KEY_O, KEY_P, KEY_F, KEY_G, KEY_H, KEY_J, KEY_K,
+	KEY_L, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_B, KEY_N,
+]
+const BUILD_HOTKEY_NAMES := [
+	"城镇中心", "房屋", "兵营", "石墙", "箭塔", "市场", "农田",
+	"码头", "伐木场", "磨坊", "采矿营", "木栅栏", "城门", "加固墙",
+	"靶场", "马厩", "铁匠铺", "修道院", "大学", "城堡", "攻城武器工厂",
+]
+const TRAIN_HOTKEY_KEYCODES := [
+	KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8,
+]
+const AGE_HOTKEY_KEYCODES := [KEY_F9, KEY_F10, KEY_F11]
+const AGE_HOTKEY_LABELS := ["升级到封建时代", "升级到城堡时代", "升级到帝王时代"]
+const RESEARCH_HOTKEY_KEYCODES := [KEY_F12, KEY_INSERT, KEY_DELETE]
+const RESEARCH_HOTKEY_LABELS := ["研究 锻造", "研究 鳞甲", "研究 锥形箭"]
+const FORMATION_HOTKEY_KEYCODES := [KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_KP_0]
+const FORMATION_HOTKEY_LABELS := ["阵型 线列", "阵型 楔形", "阵型 方阵", "阵型 散开", "阵型 侧翼"]
+const COMMAND_HOTKEY_DEFINITIONS := [
+	["command_idle_villager", "闲置村民", KEY_BRACKETLEFT],
+	["command_town_bell", "城镇警钟", KEY_BRACKETRIGHT],
+	["command_stop", "停止", KEY_SEMICOLON],
+	["command_attack_move", "攻击移动", KEY_APOSTROPHE],
+	["command_patrol", "巡逻", KEY_COMMA],
+	["command_guard", "守卫", KEY_PERIOD],
+	["command_repair", "修理", KEY_SLASH],
+	["command_delete", "删除", KEY_BACKSLASH],
+	["command_return_work", "返回工作", KEY_MINUS],
+	["command_cancel_placement", "取消放置", KEY_EQUAL],
+	["command_unload", "卸载", KEY_BACKSPACE],
+	["command_garrison_release", "放出全部", KEY_KP_1],
+]
+
 var _display: Dictionary = {}
 var _audio: Dictionary = {}
 var _game: Dictionary = {}
 var _bindings: Dictionary = {}
+var _definitions_cache: Array = []
 
 
 func _ready() -> void:
@@ -125,7 +177,7 @@ func reload() -> void:
 	_load_section(config, SECTION_AUDIO, _audio)
 	_load_section(config, SECTION_GAME, _game)
 	_game["locale"] = _normalize_locale(str(_game["locale"]))
-	for definition: Dictionary in ACTION_DEFINITIONS:
+	for definition: Dictionary in action_definitions():
 		var action: String = definition["action"]
 		_bindings[action] = _normalize_bindings(
 			config.get_value(SECTION_KEYBOARD, action, null), definition["bindings"])
@@ -146,6 +198,7 @@ func apply() -> void:
 	_apply_display()
 	_apply_audio()
 	_apply_locale()
+	bindings_changed.emit()
 
 
 func locale() -> String:
@@ -258,11 +311,28 @@ func set_bindings(action: String, bindings: Array) -> void:
 
 
 func action_definitions() -> Array:
-	return ACTION_DEFINITIONS
+	if _definitions_cache.is_empty():
+		_definitions_cache = _build_action_definitions()
+	return _definitions_cache
+
+
+func command_action_definitions() -> Array:
+	var result: Array = []
+	for definition: Dictionary in action_definitions():
+		if str(definition.get("group", "")) == "command":
+			result.append(definition)
+	return result
+
+
+## 按钮角标与设置页共用：取该动作第一个绑定的显示名，未绑定返回空串。
+func primary_binding_label(action: String) -> String:
+	for binding: Dictionary in _bindings.get(action, []):
+		return binding_label(binding)
+	return ""
 
 
 func binding_conflict(action: String, binding: Dictionary) -> String:
-	for definition: Dictionary in ACTION_DEFINITIONS:
+	for definition: Dictionary in action_definitions():
 		var other: String = definition["action"]
 		if other == action:
 			continue
@@ -292,7 +362,9 @@ func binding_label(binding: Dictionary) -> String:
 			_:
 				return "鼠标 %d" % int(binding.get("button", -1))
 	var keycode := int(binding.get("keycode", 0))
-	return OS.get_keycode_string(keycode) if keycode != 0 else "未绑定"
+	if keycode == 0:
+		return "未绑定"
+	return str(KEY_LABEL_OVERRIDES.get(keycode, OS.get_keycode_string(keycode)))
 
 
 func _section(section: String) -> Dictionary:
@@ -316,9 +388,50 @@ func _store_section(config: ConfigFile, section: String, source: Dictionary) -> 
 		config.set_value(section, key, source[key])
 
 
+func _build_action_definitions() -> Array:
+	var result: Array = ACTION_DEFINITIONS.duplicate(true)
+	for index in BUILD_HOTKEY_NAMES.size():
+		result.append(_command_definition(
+			"build_%d" % (index + 1),
+			"建造 %s" % BUILD_HOTKEY_NAMES[index],
+			BUILD_HOTKEY_KEYCODES[index]))
+	for index in TRAIN_HOTKEY_KEYCODES.size():
+		result.append(_command_definition(
+			"train_%d" % (index + 1),
+			"训练栏 %d" % (index + 1),
+			TRAIN_HOTKEY_KEYCODES[index]))
+	for index in AGE_HOTKEY_KEYCODES.size():
+		result.append(_command_definition(
+			"age_up_%d" % (index + 1),
+			AGE_HOTKEY_LABELS[index],
+			AGE_HOTKEY_KEYCODES[index]))
+	for index in RESEARCH_HOTKEY_KEYCODES.size():
+		result.append(_command_definition(
+			"research_%d" % index,
+			RESEARCH_HOTKEY_LABELS[index],
+			RESEARCH_HOTKEY_KEYCODES[index]))
+	for index in FORMATION_HOTKEY_KEYCODES.size():
+		result.append(_command_definition(
+			"formation_%d" % index,
+			FORMATION_HOTKEY_LABELS[index],
+			FORMATION_HOTKEY_KEYCODES[index]))
+	for entry: Array in COMMAND_HOTKEY_DEFINITIONS:
+		result.append(_command_definition(str(entry[0]), str(entry[1]), int(entry[2])))
+	return result
+
+
+func _command_definition(action: String, label: String, keycode: int) -> Dictionary:
+	return {
+		"action": action,
+		"label": label,
+		"group": "command",
+		"bindings": [{"type": "key", "keycode": keycode}],
+	}
+
+
 func _default_bindings() -> Dictionary:
 	var result := {}
-	for definition: Dictionary in ACTION_DEFINITIONS:
+	for definition: Dictionary in action_definitions():
 		result[definition["action"]] = (definition["bindings"] as Array).duplicate(true)
 	return result
 
@@ -339,7 +452,7 @@ func _normalize_bindings(stored: Variant, fallback: Array) -> Array:
 
 
 func _apply_input_map() -> void:
-	for definition: Dictionary in ACTION_DEFINITIONS:
+	for definition: Dictionary in action_definitions():
 		var action: String = definition["action"]
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)

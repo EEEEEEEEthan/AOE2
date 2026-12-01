@@ -45,6 +45,7 @@ const TRIBUTE_RESOURCES := [RESOURCE_WOOD, RESOURCE_FOOD, RESOURCE_GOLD, RESOURC
 const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
 const PROD_NONE := -1000000
+const TRAIN_SLOT_COUNT := 8
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
@@ -60,6 +61,8 @@ var _production_building_id := -1
 var _train_signature := ""
 var _objectives_dialog: AcceptDialog
 var _objectives_text: RichTextLabel
+var _settings: SettingsStore
+var _hotkey_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -78,9 +81,12 @@ func _ready() -> void:
 	%ProductionCancelButton.pressed.connect(_on_production_cancel_pressed)
 	_translate_market_resources()
 	%ChatInput.placeholder_text = tr("输入消息…")
-	var settings := get_node_or_null("/root/Settings") as SettingsStore
-	if settings != null:
-		settings.locale_changed.connect(_on_locale_changed)
+	_settings = get_node_or_null("/root/Settings") as SettingsStore
+	if _settings != null:
+		_settings.locale_changed.connect(_on_locale_changed)
+		_settings.bindings_changed.connect(_refresh_hotkey_labels)
+	_map_hotkey_buttons()
+	_refresh_hotkey_labels()
 
 
 func _on_locale_changed(_locale_code: String) -> void:
@@ -109,6 +115,74 @@ func setup(bridge: GameBridge) -> void:
 		_unit_costs[int(option["id"])] = option
 	_apply_build_tooltips()
 	_apply_unit_tooltips()
+	_refresh_hotkey_labels()
+
+
+## 命令按钮与 SettingsStore 的动作一一对应；按钮角标与设置页重绑定共用同一绑定表。
+func _map_hotkey_buttons() -> void:
+	for child in %BuildGrid.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "build_%d" % int(button.get_meta("building_type", -1)))
+	for child in %AgeRow.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "age_up_%d" % int(button.get_meta("target_age", -1)))
+	for child in %TechRow.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "research_%d" % int(button.get_meta("tech_id", -1)))
+	var formation_index := 0
+	for child in %FormationRow.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		_bind_hotkey(button, "formation_%d" % formation_index)
+		formation_index += 1
+	_bind_hotkey(%AttackMoveButton, "command_attack_move")
+	_bind_hotkey(%PatrolButton, "command_patrol")
+	_bind_hotkey(%GuardButton, "command_guard")
+	_bind_hotkey(%RepairButton, "command_repair")
+	_bind_hotkey(%StopButton, "command_stop")
+	_bind_hotkey(%ReturnWorkButton, "command_return_work")
+	_bind_hotkey(%DeleteButton, "command_delete")
+	_bind_hotkey(%UnloadButton, "command_unload")
+	_bind_hotkey(%GarrisonReleaseButton, "command_garrison_release")
+	_bind_hotkey(%CancelPlacementButton, "command_cancel_placement")
+	_bind_hotkey(%TownBellButton, "command_town_bell")
+	var idle_button := find_child("IdleVillagerButton", true, false) as Button
+	if idle_button != null:
+		_bind_hotkey(idle_button, "command_idle_villager")
+
+
+func _bind_hotkey(button: Button, action: String) -> void:
+	button.set_meta("hotkey_action", action)
+	if not button.has_meta("hotkey_base"):
+		button.set_meta("hotkey_base", button.text)
+	_hotkey_buttons[action] = button
+
+
+## 文本后缀显示当前绑定键位；重绑定后由 bindings_changed 触发整体刷新。
+func _refresh_hotkey_labels() -> void:
+	for action: String in _hotkey_buttons.keys():
+		var button: Button = _hotkey_buttons[action]
+		if not is_instance_valid(button):
+			_hotkey_buttons.erase(action)
+			continue
+		var base := str(button.get_meta("hotkey_base", button.text))
+		var key_label := _settings.primary_binding_label(action) if _settings != null else ""
+		button.text = base if key_label.is_empty() else "%s  [%s]" % [base, key_label]
+
+
+## 键盘热键入口：与鼠标点击走同一按钮信号，因此自动遵守 disabled / 可见性校验。
+func activate_hotkey(action: String) -> bool:
+	var button: Button = _hotkey_buttons.get(action)
+	if button == null or not is_instance_valid(button):
+		return false
+	if not button.is_visible_in_tree() or button.disabled:
+		return false
+	button.pressed.emit()
+	return true
 
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
@@ -221,20 +295,28 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 
 
 func _rebuild_train_buttons(building_type: int) -> void:
+	for index in TRAIN_SLOT_COUNT:
+		_hotkey_buttons.erase("train_%d" % (index + 1))
 	for child in %TrainRow.get_children():
 		%TrainRow.remove_child(child)
 		child.queue_free()
 	if building_type < 0 or _bridge == null:
 		return
+	var slot := 0
 	for option: Dictionary in _bridge.TrainableUnits(building_type):
 		var unit_type := int(option["id"])
 		_unit_costs[unit_type] = option
 		var button := Button.new()
 		button.text = str(option["name"])
 		button.set_meta("unit_type", unit_type)
+		button.set_meta("hotkey_base", str(option["name"]))
 		button.tooltip_text = _cost_text(option)
 		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
 		%TrainRow.add_child(button)
+		slot += 1
+		if slot <= TRAIN_SLOT_COUNT:
+			_bind_hotkey(button, "train_%d" % slot)
+	_refresh_hotkey_labels()
 
 
 func _update_transport_unload(selection: Array, my_team: int) -> void:

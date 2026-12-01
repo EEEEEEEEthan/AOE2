@@ -13,6 +13,7 @@ func run() -> void:
 	if store == null:
 		return
 	_check_input_map(store)
+	_check_command_hotkeys(store)
 	_check_conflict(store)
 	_check_persistence(store)
 	_check_default_difficulty(store)
@@ -32,13 +33,30 @@ func _check_input_map(store: SettingsStore) -> void:
 		check_true(InputMap.action_get_events(action).size() > 0, "%s has a default binding" % action)
 
 
+## 命令热键必须进入 InputMap 且避开镜头与编队数字，按钮与设置页共用同一绑定表。
+func _check_command_hotkeys(store: SettingsStore) -> void:
+	var command_actions: Array = store.command_action_definitions()
+	check_true(command_actions.size() >= 42, "build/train/research/command hotkeys are defined")
+	var commands := {}
+	for definition: Dictionary in command_actions:
+		commands[str(definition["action"])] = definition
+	for action: String in ["build_2", "train_1", "age_up_1", "research_0", "formation_4", "command_stop"]:
+		check_true(commands.has(action), "hotkey action %s is defined" % action)
+		check_true(InputMap.has_action(action), "InputMap registers %s" % action)
+		check_true(InputMap.action_get_events(action).size() > 0, "%s has a default binding" % action)
+	check_true(store.primary_binding_label("build_2") == "E", "house build hotkey defaults to E")
+	check_true(store.primary_binding_label("build_4") == "T", "stone wall hotkey defaults to T")
+
+
 func _check_conflict(store: SettingsStore) -> void:
 	var forward: Dictionary = {"type": "key", "keycode": KEY_W}
 	check_true(store.binding_conflict("camera_pan_back", forward) != "",
 			"W is reported as a conflict for camera_pan_back")
-	var free_binding: Dictionary = {"type": "key", "keycode": KEY_Q}
+	var free_binding: Dictionary = {"type": "key", "keycode": KEY_KP_9}
 	check(store.binding_conflict("camera_pan_back", free_binding) == "",
 			"an unused key is not a conflict")
+	check_true(store.binding_conflict("build_2", {"type": "key", "keycode": KEY_Q}) != "",
+			"build hotkeys participate in conflict detection")
 	check_true(store.binding_conflict("camera_pan_back", {"type": "mouse", "button": MOUSE_BUTTON_WHEEL_UP}) != "",
 			"wheel-up conflicts with the zoom-in action")
 
