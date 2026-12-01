@@ -6,36 +6,24 @@ namespace AoeSim;
 /// </summary>
 public static class HuntingSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct HuntingLayout
     {
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Corpse;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess HuntingAnimal;
-        public readonly ComponentAccess ResourceNode;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Corpse_RotTicks;
-        public readonly ColumnSlot HuntingAnimal_Meat;
-        public readonly ColumnSlot HuntingAnimal_Species;
-        public readonly ColumnSlot ResourceNode_NodeType;
-        public readonly ColumnSlot ResourceNode_Remaining;
-        public readonly ColumnSlot ResourceNode_Subtype;
+        public readonly 战斗列 战斗;
+        public readonly 尸体列 尸体;
+        public readonly 生命列 生命;
+        public readonly 猎物列 猎物;
+        public readonly 资源节点列 资源节点;
+        public readonly 阵营列 阵营;
 
         public HuntingLayout(SimWorld world)
         {
-            Combat = world.Access(SimComponents.Combat);
-            Corpse = world.Access(SimComponents.Corpse);
-            Health = world.Access(SimComponents.Health);
-            HuntingAnimal = world.Access(SimComponents.HuntingAnimal);
-            ResourceNode = world.Access(SimComponents.ResourceNode);
-            Team = world.Access(SimComponents.Team);
-            Corpse_RotTicks = Corpse.Slot(SimComponents.RotTicks);
-            HuntingAnimal_Meat = HuntingAnimal.Slot(SimComponents.Meat);
-            HuntingAnimal_Species = HuntingAnimal.Slot(SimComponents.Species);
-            ResourceNode_NodeType = ResourceNode.Slot(SimComponents.NodeType);
-            ResourceNode_Remaining = ResourceNode.Slot(SimComponents.Remaining);
-            ResourceNode_Subtype = ResourceNode.Slot(SimComponents.Subtype);
+            战斗 = new 战斗列(world);
+            尸体 = new 尸体列(world);
+            生命 = new 生命列(world);
+            猎物 = new 猎物列(world);
+            资源节点 = new 资源节点列(world);
+            阵营 = new 阵营列(world);
         }
     }
 
@@ -43,42 +31,42 @@ public static class HuntingSystem
     public static void TurnIntoCorpse(SimWorld world, long id)
     {
         var l = new HuntingLayout(world);
-        if (!world.IsAlive(id) || !l.HuntingAnimal.Has(id))
+        if (!world.IsAlive(id) || !l.猎物.组件.Has(id))
         {
             return;
         }
-        long species = l.HuntingAnimal.Get(id, l.HuntingAnimal_Species);
-        long meat = l.HuntingAnimal.Get(id, l.HuntingAnimal_Meat);
+        long species = l.猎物.组件.Get(id, l.猎物.Species);
+        long meat = l.猎物.组件.Get(id, l.猎物.Meat);
         if (meat <= 0)
         {
             meat = AnimalSpecies.Meat(species);
         }
-        l.HuntingAnimal.Detach(id);
-        if (l.Combat.Has(id))
+        l.猎物.组件.Detach(id);
+        if (l.战斗.组件.Has(id))
         {
-            l.Combat.Detach(id);
+            l.战斗.组件.Detach(id);
         }
-        if (l.Health.Has(id))
+        if (l.生命.组件.Has(id))
         {
-            l.Health.Detach(id);
+            l.生命.组件.Detach(id);
         }
-        if (l.Team.Has(id))
+        if (l.阵营.组件.Has(id))
         {
-            l.Team.Detach(id);
+            l.阵营.组件.Detach(id);
         }
-        l.ResourceNode.Attach(id);
-        l.ResourceNode.Set(id, l.ResourceNode_NodeType, GameSim.ResourceFood);
-        l.ResourceNode.Set(id, l.ResourceNode_Subtype, ResourceSubtype.Corpse);
-        l.ResourceNode.Set(id, l.ResourceNode_Remaining, meat);
-        l.Corpse.Attach(id);
-        l.Corpse.Set(id, l.Corpse_RotTicks, AnimalSpecies.RotTicks(species));
+        l.资源节点.组件.Attach(id);
+        l.资源节点.组件.Set(id, l.资源节点.NodeType, GameSim.ResourceFood);
+        l.资源节点.组件.Set(id, l.资源节点.Subtype, ResourceSubtype.Corpse);
+        l.资源节点.组件.Set(id, l.资源节点.Remaining, meat);
+        l.尸体.组件.Attach(id);
+        l.尸体.组件.Set(id, l.尸体.RotTicks, AnimalSpecies.RotTicks(species));
     }
 
     /// <summary>每 tick 推进尸体腐烂；采空或腐烂归零就移除。</summary>
     public static void Step(SimWorld world)
     {
         var l = new HuntingLayout(world);
-        ComponentStore corpses = l.Corpse.Store;
+        ComponentStore corpses = l.尸体.组件.Store;
         if (corpses.Count == 0)
         {
             return;
@@ -90,16 +78,16 @@ public static class HuntingSystem
             {
                 continue;
             }
-            long remaining = l.ResourceNode.Has(id)
-                ? l.ResourceNode.Get(id, l.ResourceNode_Remaining)
+            long remaining = l.资源节点.组件.Has(id)
+                ? l.资源节点.组件.Get(id, l.资源节点.Remaining)
                 : 0;
-            long rot = l.Corpse.Get(id, l.Corpse_RotTicks) - 1;
+            long rot = l.尸体.组件.Get(id, l.尸体.RotTicks) - 1;
             if (rot <= 0 || remaining <= 0)
             {
                 expired.Add(id);
                 continue;
             }
-            l.Corpse.Set(id, l.Corpse_RotTicks, rot);
+            l.尸体.组件.Set(id, l.尸体.RotTicks, rot);
         }
         foreach (long id in expired)
         {

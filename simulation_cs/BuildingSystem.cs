@@ -8,104 +8,44 @@ namespace AoeSim;
 /// </summary>
 public static class BuildingSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct BuildingLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Construct;
-        public readonly ComponentAccess DropSite;
-        public readonly ComponentAccess Footprint;
-        public readonly ComponentAccess Garrison;
-        public readonly ComponentAccess Gather;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess Move;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Production;
-        public readonly ComponentAccess Repair;
-        public readonly ComponentAccess ResourceNode;
-        public readonly ComponentAccess Team;
-        public readonly ComponentAccess Velocity;
-        public readonly ComponentAccess Wonder;
-        public readonly ColumnSlot Building_BuildingType;
-        public readonly ColumnSlot Building_GateState;
-        public readonly ColumnSlot Building_MaxProgress;
-        public readonly ColumnSlot Building_Progress;
-        public readonly ColumnSlot Building_SizeHeight;
-        public readonly ColumnSlot Building_SizeWidth;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot Construct_State;
-        public readonly ColumnSlot Construct_TargetBase;
-        public readonly ColumnSlot DropSite_AcceptMask;
-        public readonly ColumnSlot Footprint_FootprintHeight;
-        public readonly ColumnSlot Footprint_FootprintWidth;
-        public readonly ColumnSlot Gather_GatherState;
-        public readonly ColumnSlot Gather_NodeEntity;
-        public readonly ColumnSlot Gather_Progress;
-        public readonly ColumnSlot Health_Hp;
-        public readonly ColumnSlot Health_MaxHp;
-        public readonly ColumnSlot Move_Active;
-        public readonly ColumnSlot Move_TargetX;
-        public readonly ColumnSlot Move_TargetY;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot Repair_State;
-        public readonly ColumnSlot Repair_TargetBase;
-        public readonly ColumnSlot ResourceNode_NodeType;
-        public readonly ColumnSlot ResourceNode_Remaining;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot Velocity_X;
-        public readonly ColumnSlot Velocity_Y;
-        public readonly ColumnSlot Wonder_Complete;
+        public readonly 建筑列 建筑;
+        public readonly 战斗列 战斗;
+        public readonly 施工列 施工;
+        public readonly 投放点列 投放点;
+        public readonly 占地列 占地;
+        public readonly 驻军列 驻军;
+        public readonly 采集列 采集;
+        public readonly 生命列 生命;
+        public readonly 移动列 移动;
+        public readonly 位置列 位置;
+        public readonly 生产列 生产;
+        public readonly 修理列 修理;
+        public readonly 资源节点列 资源节点;
+        public readonly 阵营列 阵营;
+        public readonly 速度列 速度;
+        public readonly 奇观列 奇观;
 
         public BuildingLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            Combat = world.Access(SimComponents.Combat);
-            Construct = world.Access(SimComponents.Construct);
-            DropSite = world.Access(SimComponents.DropSite);
-            Footprint = world.Access(SimComponents.Footprint);
-            Garrison = world.Access(SimComponents.Garrison);
-            Gather = world.Access(SimComponents.Gather);
-            Health = world.Access(SimComponents.Health);
-            Move = world.Access(SimComponents.Move);
-            Position = world.Access(SimComponents.Position);
-            Production = world.Access(SimComponents.Production);
-            Repair = world.Access(SimComponents.Repair);
-            ResourceNode = world.Access(SimComponents.ResourceNode);
-            Team = world.Access(SimComponents.Team);
-            Velocity = world.Access(SimComponents.Velocity);
-            Wonder = world.Access(SimComponents.Wonder);
-            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
-            Building_GateState = Building.Slot(SimComponents.GateState);
-            Building_MaxProgress = Building.Slot(SimComponents.MaxProgress);
-            Building_Progress = Building.Slot(SimComponents.Progress);
-            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
-            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
-            Building_State = Building.Slot(SimComponents.State);
-            Construct_State = Construct.Slot(SimComponents.State);
-            Construct_TargetBase = Construct.Slot(SimComponents.TargetBase);
-            DropSite_AcceptMask = DropSite.Slot(SimComponents.AcceptMask);
-            Footprint_FootprintHeight = Footprint.Slot(SimComponents.FootprintHeight);
-            Footprint_FootprintWidth = Footprint.Slot(SimComponents.FootprintWidth);
-            Gather_GatherState = Gather.Slot(SimComponents.GatherState);
-            Gather_NodeEntity = Gather.Slot(SimComponents.NodeEntity);
-            Gather_Progress = Gather.Slot(SimComponents.Progress);
-            Health_Hp = Health.Slot(SimComponents.Hp);
-            Health_MaxHp = Health.Slot(SimComponents.MaxHp);
-            Move_Active = Move.Slot(SimComponents.Active);
-            Move_TargetX = Move.Slot(SimComponents.TargetX);
-            Move_TargetY = Move.Slot(SimComponents.TargetY);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            Repair_State = Repair.Slot(SimComponents.State);
-            Repair_TargetBase = Repair.Slot(SimComponents.TargetBase);
-            ResourceNode_NodeType = ResourceNode.Slot(SimComponents.NodeType);
-            ResourceNode_Remaining = ResourceNode.Slot(SimComponents.Remaining);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            Velocity_X = Velocity.Slot(SimComponents.X);
-            Velocity_Y = Velocity.Slot(SimComponents.Y);
-            Wonder_Complete = Wonder.Slot(SimComponents.Complete);
+            建筑 = new 建筑列(world);
+            战斗 = new 战斗列(world);
+            施工 = new 施工列(world);
+            投放点 = new 投放点列(world);
+            占地 = new 占地列(world);
+            驻军 = new 驻军列(world);
+            采集 = new 采集列(world);
+            生命 = new 生命列(world);
+            移动 = new 移动列(world);
+            位置 = new 位置列(world);
+            生产 = new 生产列(world);
+            修理 = new 修理列(world);
+            资源节点 = new 资源节点列(world);
+            阵营 = new 阵营列(world);
+            速度 = new 速度列(world);
+            奇观 = new 奇观列(world);
         }
     }
 
@@ -190,38 +130,38 @@ public static class BuildingSystem
             return -1;
         }
         long id = world.Spawn();
-        l.Position.Attach(id);
-        l.Health.Attach(id);
-        l.Team.Attach(id);
-        l.Building.Attach(id);
-        l.Footprint.Attach(id);
+        l.位置.组件.Attach(id);
+        l.生命.组件.Attach(id);
+        l.阵营.组件.Attach(id);
+        l.建筑.组件.Attach(id);
+        l.占地.组件.Attach(id);
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
-        l.Position.Set(id, l.Position_X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
-        l.Position.Set(id, l.Position_Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
+        l.位置.组件.Set(id, l.位置.X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
+        l.位置.组件.Set(id, l.位置.Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
         long maxHp = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatMaxHp, BuildingTypes.MaxHp(type), TechCatalog.TargetBuilding);
-        l.Health.Set(id, l.Health_Hp, maxHp);
-        l.Health.Set(id, l.Health_MaxHp, maxHp);
-        l.Team.Set(id, l.Team_TeamId, team);
-        l.Building.Set(id, l.Building_BuildingType, type);
-        l.Building.Set(id, l.Building_SizeWidth, sizeWidth);
-        l.Building.Set(id, l.Building_SizeHeight, sizeHeight);
-        l.Building.Set(id, l.Building_Progress, 0);
-        l.Building.Set(id, l.Building_MaxProgress, BuildingTypes.BuildTicks(type));
-        l.Building.Set(id, l.Building_State, StateFoundation);
+        l.生命.组件.Set(id, l.生命.Hp, maxHp);
+        l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
+        l.阵营.组件.Set(id, l.阵营.TeamId, team);
+        l.建筑.组件.Set(id, l.建筑.BuildingType, type);
+        l.建筑.组件.Set(id, l.建筑.SizeWidth, sizeWidth);
+        l.建筑.组件.Set(id, l.建筑.SizeHeight, sizeHeight);
+        l.建筑.组件.Set(id, l.建筑.Progress, 0);
+        l.建筑.组件.Set(id, l.建筑.MaxProgress, BuildingTypes.BuildTicks(type));
+        l.建筑.组件.Set(id, l.建筑.State, StateFoundation);
         if (BuildingTypes.IsGate(type))
         {
-            l.Building.Set(id, l.Building_GateState, GateClosed);
+            l.建筑.组件.Set(id, l.建筑.GateState, GateClosed);
         }
         if (type == BuildingTypes.Wonder)
         {
             // 奇观在落地时即挂载进度组件，完工后才把 Complete 置 1 开始胜利倒计时。
-            l.Wonder.Attach(id);
-            l.Wonder.Set(id, l.Wonder_Complete, 0);
+            l.奇观.组件.Attach(id);
+            l.奇观.组件.Set(id, l.奇观.Complete, 0);
         }
-        l.Footprint.Set(id, l.Footprint_FootprintWidth, sizeWidth);
-        l.Footprint.Set(id, l.Footprint_FootprintHeight, sizeHeight);
+        l.占地.组件.Set(id, l.占地.FootprintWidth, sizeWidth);
+        l.占地.组件.Set(id, l.占地.FootprintHeight, sizeHeight);
         SetBlock(world, l, grid, id, true);
         return id;
     }
@@ -229,7 +169,7 @@ public static class BuildingSystem
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain)
     {
         var l = new BuildingLayout(world);
-        ComponentStore constructStore = l.Construct.Store;
+        ComponentStore constructStore = l.施工.组件.Store;
         if (constructStore.Count == 0)
         {
             return;
@@ -244,24 +184,24 @@ public static class BuildingSystem
     public static void Complete(SimWorld world, long id)
     {
         var l = new BuildingLayout(world);
-        if (!l.Building.Has(id))
+        if (!l.建筑.组件.Has(id))
         {
             return;
         }
-        if (l.Building.Get(id, l.Building_State) == StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) == StateComplete)
         {
             return;
         }
-        long maxProgress = l.Building.Get(id, l.Building_MaxProgress);
-        l.Building.Set(id, l.Building_Progress, maxProgress);
-        l.Building.Set(id, l.Building_State, StateComplete);
+        long maxProgress = l.建筑.组件.Get(id, l.建筑.MaxProgress);
+        l.建筑.组件.Set(id, l.建筑.Progress, maxProgress);
+        l.建筑.组件.Set(id, l.建筑.State, StateComplete);
         AddPopulationCap(world, l, id);
         AttachDropSite(world, l, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
-        long type = l.Building.Get(id, l.Building_BuildingType);
-        if (type == BuildingTypes.Wonder && l.Wonder.Has(id))
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+        if (type == BuildingTypes.Wonder && l.奇观.组件.Has(id))
         {
-            l.Wonder.Set(id, l.Wonder_Complete, 1);
+            l.奇观.组件.Set(id, l.奇观.Complete, 1);
         }
     }
 
@@ -272,11 +212,11 @@ public static class BuildingSystem
     public static bool SetGateState(SimWorld world, NavGrid grid, long id, long state)
     {
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(id) || !l.Building.Has(id))
+        if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
         }
-        long type = l.Building.Get(id, l.Building_BuildingType);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         if (!BuildingTypes.IsGate(type))
         {
             return false;
@@ -285,15 +225,15 @@ public static class BuildingSystem
         {
             return false;
         }
-        if (l.Building.Get(id, l.Building_State) != StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) != StateComplete)
         {
             return false;
         }
-        l.Building.Set(id, l.Building_GateState, state);
-        int originX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        int originY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
-        int sizeWidth = (int)l.Building.Get(id, l.Building_SizeWidth);
-        int sizeHeight = (int)l.Building.Get(id, l.Building_SizeHeight);
+        l.建筑.组件.Set(id, l.建筑.GateState, state);
+        int originX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int originY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+        int sizeWidth = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
+        int sizeHeight = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
         grid.SetStructurePassableRect(
             originX, originY, sizeWidth, sizeHeight, state == GateOpen);
         return true;
@@ -302,32 +242,32 @@ public static class BuildingSystem
     public static void Ruin(SimWorld world, NavGrid grid, long id)
     {
         var l = new BuildingLayout(world);
-        if (!l.Building.Has(id))
+        if (!l.建筑.组件.Has(id))
         {
             return;
         }
-        if (l.Building.Get(id, l.Building_State) == StateRuins)
+        if (l.建筑.组件.Get(id, l.建筑.State) == StateRuins)
         {
             return;
         }
-        if (l.Building.Get(id, l.Building_State) == StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) == StateComplete)
         {
             AddPopulationCap(world, l, id, -1);
         }
-        l.Building.Set(id, l.Building_State, StateRuins);
-        l.Health.Set(id, l.Health_Hp, 0);
-        l.Health.Detach(id);
-        l.Footprint.Detach(id);
-        l.ResourceNode.Detach(id);
-        l.DropSite.Detach(id);
-        l.Combat.Detach(id);
-        l.Garrison.Detach(id);
+        l.建筑.组件.Set(id, l.建筑.State, StateRuins);
+        l.生命.组件.Set(id, l.生命.Hp, 0);
+        l.生命.组件.Detach(id);
+        l.占地.组件.Detach(id);
+        l.资源节点.组件.Detach(id);
+        l.投放点.组件.Detach(id);
+        l.战斗.组件.Detach(id);
+        l.驻军.组件.Detach(id);
         // 建筑被摧毁时生产队列随之丢失。
-        l.Production.Detach(id);
-        if (l.Wonder.Has(id))
+        l.生产.组件.Detach(id);
+        if (l.奇观.组件.Has(id))
         {
             // 奇观被摧毁则胜利倒计时清零，残存的废墟不计入奇观胜利。
-            l.Wonder.Set(id, l.Wonder_Complete, 0);
+            l.奇观.组件.Set(id, l.奇观.Complete, 0);
         }
         SetBlock(world, l, grid, id, false);
     }
@@ -341,12 +281,12 @@ public static class BuildingSystem
     {
         SimWorld world = sim.World;
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(id) || !l.Building.Has(id))
+        if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
         }
-        long state = l.Building.Get(id, l.Building_State);
-        long type = l.Building.Get(id, l.Building_BuildingType);
+        long state = l.建筑.组件.Get(id, l.建筑.State);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         GarrisonSystem.ReleaseAll(world, sim.Grid, sim.Terrain, id);
         if (state == StateComplete)
         {
@@ -369,10 +309,10 @@ public static class BuildingSystem
     {
         SimWorld world = sim.World;
         var l = new BuildingLayout(world);
-        long maxProgress = l.Building.Get(id, l.Building_MaxProgress);
-        long progress = l.Building.Get(id, l.Building_Progress);
+        long maxProgress = l.建筑.组件.Get(id, l.建筑.MaxProgress);
+        long progress = l.建筑.组件.Get(id, l.建筑.Progress);
         long remaining = maxProgress > progress ? maxProgress - progress : 0;
-        long team = l.Team.Get(id, l.Team_TeamId);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
         ResourceCost cost = BuildingTypes.Cost(type);
         for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
         {
@@ -392,7 +332,7 @@ public static class BuildingSystem
     /// <summary>解绑所有正在施工这座地基的村民，避免他们继续对着已删除的目标推进。</summary>
     private static void DetachBuilders(SimWorld world, in BuildingLayout l, long buildingId)
     {
-        ComponentStore store = l.Construct.Store;
+        ComponentStore store = l.施工.组件.Store;
         if (store.Count == 0)
         {
             return;
@@ -400,31 +340,31 @@ public static class BuildingSystem
         var builders = new List<long>();
         foreach (long worker in store.ActiveIds())
         {
-            if (l.Construct.Get(worker, l.Construct_TargetBase) == buildingId)
+            if (l.施工.组件.Get(worker, l.施工.TargetBase) == buildingId)
             {
                 builders.Add(worker);
             }
         }
         foreach (long worker in builders)
         {
-            l.Construct.Detach(worker);
+            l.施工.组件.Detach(worker);
         }
     }
 
     /// <summary>完工后按建筑类型挂载投放能力；未完工的施工现场不提供投放点。</summary>
     private static void AttachDropSite(SimWorld world, in BuildingLayout l, long id)
     {
-        long type = l.Building.Get(id, l.Building_BuildingType);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         long mask = BuildingTypes.DropMask(type);
         if (mask == 0)
         {
             return;
         }
-        if (!l.DropSite.Has(id))
+        if (!l.投放点.组件.Has(id))
         {
-            l.DropSite.Attach(id);
+            l.投放点.组件.Attach(id);
         }
-        l.DropSite.Set(id, l.DropSite_AcceptMask, mask);
+        l.投放点.组件.Set(id, l.投放点.AcceptMask, mask);
     }
 
     /// <summary>
@@ -434,20 +374,20 @@ public static class BuildingSystem
     public static bool ReseedFarm(SimWorld world, long id)
     {
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(id) || !l.Building.Has(id))
+        if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
         }
-        if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Farm)
+        if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Farm)
         {
             return false;
         }
-        if (l.Building.Get(id, l.Building_State) != StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) != StateComplete)
         {
             return false;
         }
-        if (l.ResourceNode.Has(id)
-            && l.ResourceNode.Get(id, l.ResourceNode_Remaining) > 0)
+        if (l.资源节点.组件.Has(id)
+            && l.资源节点.组件.Get(id, l.资源节点.Remaining) > 0)
         {
             return false;
         }
@@ -457,38 +397,38 @@ public static class BuildingSystem
 
     private static void AttachFoodNode(SimWorld world, in BuildingLayout l, long id)
     {
-        if (l.Building.Get(id, l.Building_BuildingType) != BuildingTypes.Farm)
+        if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Farm)
         {
             return;
         }
-        if (!l.ResourceNode.Has(id))
+        if (!l.资源节点.组件.Has(id))
         {
-            l.ResourceNode.Attach(id);
+            l.资源节点.组件.Attach(id);
         }
-        l.ResourceNode.Set(id, l.ResourceNode_NodeType, GameSim.ResourceFood);
-        l.ResourceNode.Set(id, l.ResourceNode_Remaining, BuildingTypes.FarmFoodAmount);
+        l.资源节点.组件.Set(id, l.资源节点.NodeType, GameSim.ResourceFood);
+        l.资源节点.组件.Set(id, l.资源节点.Remaining, BuildingTypes.FarmFoodAmount);
     }
 
     private static void StepWorker(SimWorld world, in BuildingLayout l, NavGrid grid, TerrainGrid terrain, long id)
     {
-        long buildingId = l.Construct.Get(id, l.Construct_TargetBase);
+        long buildingId = l.施工.组件.Get(id, l.施工.TargetBase);
         if (!IsConstructable(world, l, buildingId))
         {
-            l.Construct.Detach(id);
+            l.施工.组件.Detach(id);
             return;
         }
-        if (!l.Position.Has(id))
+        if (!l.位置.组件.Has(id))
         {
             return;
         }
         int originX = (int)Fixed.ToInt(
-            l.Position.Get(buildingId, l.Position_X));
+            l.位置.组件.Get(buildingId, l.位置.X));
         int originY = (int)Fixed.ToInt(
-            l.Position.Get(buildingId, l.Position_Y));
-        int sizeWidth = (int)l.Building.Get(buildingId, l.Building_SizeWidth);
-        int sizeHeight = (int)l.Building.Get(buildingId, l.Building_SizeHeight);
-        int workerX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        int workerY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+            l.位置.组件.Get(buildingId, l.位置.Y));
+        int sizeWidth = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeWidth);
+        int sizeHeight = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeHeight);
+        int workerX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int workerY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
         if (IsAdjacent(workerX, workerY, originX, originY, sizeWidth, sizeHeight))
         {
             StopWorker(world, id);
@@ -500,11 +440,11 @@ public static class BuildingSystem
 
     private static bool IsConstructable(SimWorld world, in BuildingLayout l, long buildingId)
     {
-        if (!world.IsAlive(buildingId) || !l.Building.Has(buildingId))
+        if (!world.IsAlive(buildingId) || !l.建筑.组件.Has(buildingId))
         {
             return false;
         }
-        return l.Building.Get(buildingId, l.Building_State) == StateFoundation;
+        return l.建筑.组件.Get(buildingId, l.建筑.State) == StateFoundation;
     }
 
     internal static bool IsAdjacent(
@@ -523,27 +463,27 @@ public static class BuildingSystem
 
     private static void AdvanceProgress(SimWorld world, in BuildingLayout l, long workerId, long buildingId)
     {
-        long progress = l.Building.Get(buildingId, l.Building_Progress) + 1;
-        long maxProgress = l.Building.Get(buildingId, l.Building_MaxProgress);
+        long progress = l.建筑.组件.Get(buildingId, l.建筑.Progress) + 1;
+        long maxProgress = l.建筑.组件.Get(buildingId, l.建筑.MaxProgress);
         if (progress >= maxProgress)
         {
             Complete(world, buildingId);
-            l.Construct.Detach(workerId);
+            l.施工.组件.Detach(workerId);
             AttachFoodNode(world, l, buildingId);
             return;
         }
-        l.Building.Set(buildingId, l.Building_Progress, progress);
+        l.建筑.组件.Set(buildingId, l.建筑.Progress, progress);
     }
 
     private static void AddPopulationCap(SimWorld world, in BuildingLayout l, long id, long sign = 1)
     {
-        long type = l.Building.Get(id, l.Building_BuildingType);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         long cap = BuildingTypes.PopulationCap(type);
         if (cap == 0)
         {
             return;
         }
-        long team = l.Team.Get(id, l.Team_TeamId);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
         PopulationSystem.AddCap(world, team, cap * sign);
     }
 
@@ -560,7 +500,7 @@ public static class BuildingSystem
         int sizeHeight)
     {
         var l = new BuildingLayout(world);
-        if (!l.Move.Has(workerId))
+        if (!l.移动.组件.Has(workerId))
         {
             return;
         }
@@ -570,9 +510,9 @@ public static class BuildingSystem
         {
             return;
         }
-        l.Move.Set(workerId, l.Move_TargetX, approachX);
-        l.Move.Set(workerId, l.Move_TargetY, approachY);
-        l.Move.Set(workerId, l.Move_Active, 1);
+        l.移动.组件.Set(workerId, l.移动.TargetX, approachX);
+        l.移动.组件.Set(workerId, l.移动.TargetY, approachY);
+        l.移动.组件.Set(workerId, l.移动.Active, 1);
     }
 
     private static (int, int) ApproachCell(
@@ -637,7 +577,7 @@ public static class BuildingSystem
         int sizeHeight)
     {
         var l = new BuildingLayout(world);
-        if (!l.Move.Has(shipId))
+        if (!l.移动.组件.Has(shipId))
         {
             return;
         }
@@ -647,9 +587,9 @@ public static class BuildingSystem
         {
             return;
         }
-        l.Move.Set(shipId, l.Move_TargetX, approachX);
-        l.Move.Set(shipId, l.Move_TargetY, approachY);
-        l.Move.Set(shipId, l.Move_Active, 1);
+        l.移动.组件.Set(shipId, l.移动.TargetX, approachX);
+        l.移动.组件.Set(shipId, l.移动.TargetY, approachY);
+        l.移动.组件.Set(shipId, l.移动.Active, 1);
     }
 
     private static (int, int) ApproachCellInDomain(
@@ -702,9 +642,9 @@ public static class BuildingSystem
     internal static void StopWorker(SimWorld world, long id)
     {
         var l = new BuildingLayout(world);
-        l.Move.Set(id, l.Move_Active, 0);
-        l.Velocity.Set(id, l.Velocity_X, 0);
-        l.Velocity.Set(id, l.Velocity_Y, 0);
+        l.移动.组件.Set(id, l.移动.Active, 0);
+        l.速度.组件.Set(id, l.速度.X, 0);
+        l.速度.组件.Set(id, l.速度.Y, 0);
     }
 
     /// <summary>
@@ -807,11 +747,11 @@ public static class BuildingSystem
     {
         SimWorld world = sim.World;
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(gate) || !l.Building.Has(gate))
+        if (!world.IsAlive(gate) || !l.建筑.组件.Has(gate))
         {
             return false;
         }
-        if (l.Team.Get(gate, l.Team_TeamId) != player)
+        if (l.阵营.组件.Get(gate, l.阵营.TeamId) != player)
         {
             return false;
         }
@@ -826,10 +766,10 @@ public static class BuildingSystem
         }
         else
         {
-            int gateX = (int)Fixed.ToInt(l.Position.Get(gate, l.Position_X));
-            int gateY = (int)Fixed.ToInt(l.Position.Get(gate, l.Position_Y));
-            int gateWidth = (int)l.Building.Get(gate, l.Building_SizeWidth);
-            int gateHeight = (int)l.Building.Get(gate, l.Building_SizeHeight);
+            int gateX = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.X));
+            int gateY = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.Y));
+            int gateWidth = (int)l.建筑.组件.Get(gate, l.建筑.SizeWidth);
+            int gateHeight = (int)l.建筑.组件.Get(gate, l.建筑.SizeHeight);
             sim.InvalidateFieldsForBlockedRect(gateX, gateY, gateWidth, gateHeight);
         }
         return true;
@@ -840,28 +780,28 @@ public static class BuildingSystem
     {
         SimWorld world = sim.World;
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(building) || !l.Building.Has(building))
+        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return false;
         }
-        if (l.Building.Get(building, l.Building_BuildingType)
+        if (l.建筑.组件.Get(building, l.建筑.BuildingType)
             != BuildingTypes.Farm)
         {
             return false;
         }
-        if (l.Building.Get(building, l.Building_State) != StateComplete)
+        if (l.建筑.组件.Get(building, l.建筑.State) != StateComplete)
         {
             return false;
         }
-        if (l.Team.Get(building, l.Team_TeamId) != player)
+        if (l.阵营.组件.Get(building, l.阵营.TeamId) != player)
         {
             return false;
         }
-        if (!l.ResourceNode.Has(building))
+        if (!l.资源节点.组件.Has(building))
         {
             return false;
         }
-        if (l.ResourceNode.Get(building, l.ResourceNode_Remaining) > 0)
+        if (l.资源节点.组件.Get(building, l.资源节点.Remaining) > 0)
         {
             return false;
         }
@@ -881,39 +821,39 @@ public static class BuildingSystem
     public static void IssueConstruct(SimWorld world, long villager, long building)
     {
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(villager) || !l.Move.Has(villager))
+        if (!world.IsAlive(villager) || !l.移动.组件.Has(villager))
         {
             return;
         }
-        if (!world.IsAlive(building) || !l.Building.Has(building))
+        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return;
         }
-        if (l.Building.Get(building, l.Building_State) != StateFoundation)
+        if (l.建筑.组件.Get(building, l.建筑.State) != StateFoundation)
         {
             return;
         }
-        if (l.Gather.Has(villager))
+        if (l.采集.组件.Has(villager))
         {
-            l.Gather.Set(villager, l.Gather_GatherState, GatherSystem.GatherStateIdle);
-            l.Gather.Set(villager, l.Gather_NodeEntity, -1);
-            l.Gather.Set(villager, l.Gather_Progress, 0);
+            l.采集.组件.Set(villager, l.采集.GatherState, GatherSystem.GatherStateIdle);
+            l.采集.组件.Set(villager, l.采集.NodeEntity, -1);
+            l.采集.组件.Set(villager, l.采集.Progress, 0);
         }
-        l.Construct.Attach(villager);
-        l.Construct.Set(villager, l.Construct_TargetBase, building);
-        l.Construct.Set(villager, l.Construct_State, ConstructActive);
-        l.Repair.Detach(villager);
+        l.施工.组件.Attach(villager);
+        l.施工.组件.Set(villager, l.施工.TargetBase, building);
+        l.施工.组件.Set(villager, l.施工.State, ConstructActive);
+        l.修理.组件.Detach(villager);
     }
 
     /// <summary>村民修理受损友方建筑：校验归属与目标状态后挂载 Repair 组件。</summary>
     public static bool IssueRepair(SimWorld world, long villager, long building, long player)
     {
         var l = new BuildingLayout(world);
-        if (!world.IsAlive(villager) || !l.Gather.Has(villager))
+        if (!world.IsAlive(villager) || !l.采集.组件.Has(villager))
         {
             return false;
         }
-        if (l.Team.Get(villager, l.Team_TeamId) != player)
+        if (l.阵营.组件.Get(villager, l.阵营.TeamId) != player)
         {
             return false;
         }
@@ -921,22 +861,22 @@ public static class BuildingSystem
         {
             return false;
         }
-        l.Gather.Set(villager, l.Gather_GatherState, GatherSystem.GatherStateIdle);
-        l.Gather.Set(villager, l.Gather_NodeEntity, -1);
-        l.Gather.Set(villager, l.Gather_Progress, 0);
-        l.Construct.Detach(villager);
-        l.Repair.Attach(villager);
-        l.Repair.Set(villager, l.Repair_TargetBase, building);
-        l.Repair.Set(villager, l.Repair_State, RepairSystem.StateActive);
+        l.采集.组件.Set(villager, l.采集.GatherState, GatherSystem.GatherStateIdle);
+        l.采集.组件.Set(villager, l.采集.NodeEntity, -1);
+        l.采集.组件.Set(villager, l.采集.Progress, 0);
+        l.施工.组件.Detach(villager);
+        l.修理.组件.Attach(villager);
+        l.修理.组件.Set(villager, l.修理.TargetBase, building);
+        l.修理.组件.Set(villager, l.修理.State, RepairSystem.StateActive);
         return true;
     }
 
     private static void SetBlock(SimWorld world, in BuildingLayout l, NavGrid grid, long id, bool value)
     {
-        int originX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        int originY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
-        int sizeWidth = (int)l.Building.Get(id, l.Building_SizeWidth);
-        int sizeHeight = (int)l.Building.Get(id, l.Building_SizeHeight);
+        int originX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int originY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+        int sizeWidth = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
+        int sizeHeight = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
         grid.SetBuildingBlockedRect(originX, originY, sizeWidth, sizeHeight, value);
         if (!value)
         {

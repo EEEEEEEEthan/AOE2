@@ -9,84 +9,33 @@ namespace AoeSim;
 /// </summary>
 public static class ProjectileSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct ProjectileLayout
     {
-        public readonly ComponentAccess Aboard;
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Footprint;
-        public readonly ComponentAccess Garrisoned;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess PlayerProgress;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Projectile;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Combat_ArmorClass;
-        public readonly ColumnSlot Combat_Damage;
-        public readonly ColumnSlot Combat_IsRanged;
-        public readonly ColumnSlot Combat_UnitType;
-        public readonly ColumnSlot Footprint_FootprintHeight;
-        public readonly ColumnSlot Footprint_FootprintWidth;
-        public readonly ColumnSlot Health_Hp;
-        public readonly ColumnSlot PlayerProgress_Research;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot Projectile_ProjectileAttackClass;
-        public readonly ColumnSlot Projectile_ProjectileDamage;
-        public readonly ColumnSlot Projectile_ProjectileImpactX;
-        public readonly ColumnSlot Projectile_ProjectileImpactY;
-        public readonly ColumnSlot Projectile_ProjectileRadius;
-        public readonly ColumnSlot Projectile_ProjectileRawDamage;
-        public readonly ColumnSlot Projectile_ProjectileSource;
-        public readonly ColumnSlot Projectile_ProjectileTarget;
-        public readonly ColumnSlot Projectile_ProjectileTicksLeft;
-        public readonly ColumnSlot Projectile_ProjectileUnitType;
-        public readonly ColumnSlot Team_TeamId;
-
-        public readonly ColumnSlot Combat_ArmorMelee;
-        public readonly ColumnSlot Combat_ArmorPierce;
-        public readonly ColumnSlot Combat_ArmorSiege;
-        public readonly ColumnSlot Combat_AttackClass;
+        public readonly 乘载列 乘载;
+        public readonly 建筑列 建筑;
+        public readonly 战斗列 战斗;
+        public readonly 占地列 占地;
+        public readonly 驻守列 驻守;
+        public readonly 生命列 生命;
+        public readonly 玩家进度列 玩家进度;
+        public readonly 位置列 位置;
+        public readonly 弹道列 弹道;
+        public readonly 阵营列 阵营;
 
         public ProjectileLayout(SimWorld world)
         {
-            Aboard = world.Access(SimComponents.Aboard);
-            Building = world.Access(SimComponents.Building);
-            Combat = world.Access(SimComponents.Combat);
-            Footprint = world.Access(SimComponents.Footprint);
-            Garrisoned = world.Access(SimComponents.Garrisoned);
-            Health = world.Access(SimComponents.Health);
-            PlayerProgress = world.Access(SimComponents.PlayerProgress);
-            Position = world.Access(SimComponents.Position);
-            Projectile = world.Access(SimComponents.Projectile);
-            Team = world.Access(SimComponents.Team);
-            Combat_ArmorClass = Combat.Slot(SimComponents.ArmorClass);
-            Combat_Damage = Combat.Slot(SimComponents.Damage);
-            Combat_IsRanged = Combat.Slot(SimComponents.IsRanged);
-            Combat_UnitType = Combat.Slot(SimComponents.UnitType);
-            Footprint_FootprintHeight = Footprint.Slot(SimComponents.FootprintHeight);
-            Footprint_FootprintWidth = Footprint.Slot(SimComponents.FootprintWidth);
-            Health_Hp = Health.Slot(SimComponents.Hp);
-            PlayerProgress_Research = PlayerProgress.Slot(SimComponents.Research);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            Projectile_ProjectileAttackClass = Projectile.Slot(SimComponents.ProjectileAttackClass);
-            Projectile_ProjectileDamage = Projectile.Slot(SimComponents.ProjectileDamage);
-            Projectile_ProjectileImpactX = Projectile.Slot(SimComponents.ProjectileImpactX);
-            Projectile_ProjectileImpactY = Projectile.Slot(SimComponents.ProjectileImpactY);
-            Projectile_ProjectileRadius = Projectile.Slot(SimComponents.ProjectileRadius);
-            Projectile_ProjectileRawDamage = Projectile.Slot(SimComponents.ProjectileRawDamage);
-            Projectile_ProjectileSource = Projectile.Slot(SimComponents.ProjectileSource);
-            Projectile_ProjectileTarget = Projectile.Slot(SimComponents.ProjectileTarget);
-            Projectile_ProjectileTicksLeft = Projectile.Slot(SimComponents.ProjectileTicksLeft);
-            Projectile_ProjectileUnitType = Projectile.Slot(SimComponents.ProjectileUnitType);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-                    Combat_ArmorMelee = Combat.Slot(SimComponents.ArmorMelee);
-            Combat_ArmorPierce = Combat.Slot(SimComponents.ArmorPierce);
-            Combat_ArmorSiege = Combat.Slot(SimComponents.ArmorSiege);
-            Combat_AttackClass = Combat.Slot(SimComponents.AttackClass);
-}
+            乘载 = new 乘载列(world);
+            建筑 = new 建筑列(world);
+            战斗 = new 战斗列(world);
+            占地 = new 占地列(world);
+            驻守 = new 驻守列(world);
+            生命 = new 生命列(world);
+            玩家进度 = new 玩家进度列(world);
+            位置 = new 位置列(world);
+            弹道 = new 弹道列(world);
+            阵营 = new 阵营列(world);
+        }
     }
 
     public const long SpeedCellsPerTick = 2;
@@ -100,8 +49,8 @@ public static class ProjectileSystem
     public static long Launch(SimWorld world, long attacker, long target, long damage)
     {
         var l = new ProjectileLayout(world);
-        long impactX = l.Position.Get(target, l.Position_X);
-        long impactY = l.Position.Get(target, l.Position_Y);
+        long impactX = l.位置.组件.Get(target, l.位置.X);
+        long impactY = l.位置.组件.Get(target, l.位置.Y);
         return Spawn(world, l, attacker, target, impactX, impactY, damage);
     }
 
@@ -111,7 +60,7 @@ public static class ProjectileSystem
         var l = new ProjectileLayout(world);
         long impactX = Fixed.FromInt(cellX);
         long impactY = Fixed.FromInt(cellY);
-        long damage = l.Combat.Get(attacker, l.Combat_Damage);
+        long damage = l.战斗.组件.Get(attacker, l.战斗.Damage);
         return Spawn(world, l, attacker, -1, impactX, impactY, damage);
     }
 
@@ -124,20 +73,20 @@ public static class ProjectileSystem
         long damage)
     {
         long id = world.Spawn();
-        l.Projectile.Attach(id);
-        l.Projectile.Set(id, l.Projectile_ProjectileTarget, target);
-        l.Projectile.Set(id, l.Projectile_ProjectileDamage, damage);
+        l.弹道.组件.Attach(id);
+        l.弹道.组件.Set(id, l.弹道.ProjectileTarget, target);
+        l.弹道.组件.Set(id, l.弹道.ProjectileDamage, damage);
         long splashRadius = SplashRadius(world, l, attacker);
         if (splashRadius > 0)
         {
             // 仅溅射弹道写入扩展列，普通箭矢保持原有列集合，避免无谓地改变校验和构成。
-            l.Projectile.Set(id, l.Projectile_ProjectileSource, attacker);
-            l.Projectile.Set(id, l.Projectile_ProjectileImpactX, impactX);
-            l.Projectile.Set(id, l.Projectile_ProjectileImpactY, impactY);
-            l.Projectile.Set(id, l.Projectile_ProjectileRadius, splashRadius);
-            l.Projectile.Set(id, l.Projectile_ProjectileRawDamage, l.Combat.Get(attacker, l.Combat_Damage));
-            l.Projectile.Set(id, l.Projectile_ProjectileAttackClass, l.Combat.Get(attacker, l.Combat_AttackClass));
-            l.Projectile.Set(id, l.Projectile_ProjectileUnitType, l.Combat.Get(attacker, l.Combat_UnitType));
+            l.弹道.组件.Set(id, l.弹道.ProjectileSource, attacker);
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
+            l.弹道.组件.Set(id, l.弹道.ProjectileRadius, splashRadius);
+            l.弹道.组件.Set(id, l.弹道.ProjectileRawDamage, l.战斗.组件.Get(attacker, l.战斗.Damage));
+            l.弹道.组件.Set(id, l.弹道.ProjectileAttackClass, l.战斗.组件.Get(attacker, l.战斗.AttackClass));
+            l.弹道.组件.Set(id, l.弹道.ProjectileUnitType, l.战斗.组件.Get(attacker, l.战斗.UnitType));
         }
         long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
         if (HasBallistics(world, l, attacker))
@@ -145,12 +94,12 @@ public static class ProjectileSystem
             // 弹道学：远程单位提前预判，箭矢飞行时间缩短一 tick（至少 1）。
             travelTicks = Math.Max(1, travelTicks - 1);
         }
-        l.Projectile.Set(id, l.Projectile_ProjectileTicksLeft, travelTicks);
+        l.弹道.组件.Set(id, l.弹道.ProjectileTicksLeft, travelTicks);
         // 记录发射方阵营，命中时用于击杀归属；发射者可能在弹道飞行中阵亡。
-        if (l.Team.Has(attacker))
+        if (l.阵营.组件.Has(attacker))
         {
-            l.Team.Attach(id);
-            l.Team.Set(id, l.Team_TeamId, l.Team.Get(attacker, l.Team_TeamId));
+            l.阵营.组件.Attach(id);
+            l.阵营.组件.Set(id, l.阵营.TeamId, l.阵营.组件.Get(attacker, l.阵营.TeamId));
         }
         return id;
     }
@@ -164,7 +113,7 @@ public static class ProjectileSystem
         List<KillEvent> killEvents)
     {
         var l = new ProjectileLayout(world);
-        ComponentStore store = l.Projectile.Store;
+        ComponentStore store = l.弹道.组件.Store;
         if (store.Count == 0)
         {
             return;
@@ -173,35 +122,35 @@ public static class ProjectileSystem
         var splashCandidates = new List<long>();
         foreach (long id in store.ActiveIds())
         {
-            long ticksLeft = l.Projectile.Get(id, l.Projectile_ProjectileTicksLeft) - 1;
+            long ticksLeft = l.弹道.组件.Get(id, l.弹道.ProjectileTicksLeft) - 1;
             if (ticksLeft > 0)
             {
-                l.Projectile.Set(id, l.Projectile_ProjectileTicksLeft, ticksLeft);
+                l.弹道.组件.Set(id, l.弹道.ProjectileTicksLeft, ticksLeft);
                 continue;
             }
-            long splashRadius = l.Projectile.Get(id, l.Projectile_ProjectileRadius);
+            long splashRadius = l.弹道.组件.Get(id, l.弹道.ProjectileRadius);
             if (splashRadius > 0)
             {
                 ApplySplash(world, l, spatial, splashCandidates, id, splashRadius, deaths, deathSet, killEvents);
                 spentProjectiles.Add(id);
                 continue;
             }
-            long target = l.Projectile.Get(id, l.Projectile_ProjectileTarget);
-            long damage = l.Projectile.Get(id, l.Projectile_ProjectileDamage);
-            if (world.IsAlive(target) && l.Health.Has(target))
+            long target = l.弹道.组件.Get(id, l.弹道.ProjectileTarget);
+            long damage = l.弹道.组件.Get(id, l.弹道.ProjectileDamage);
+            if (world.IsAlive(target) && l.生命.组件.Has(target))
             {
-                long hp = l.Health.Get(target, l.Health_Hp) - damage;
-                l.Health.Set(target, l.Health_Hp, hp);
+                long hp = l.生命.组件.Get(target, l.生命.Hp) - damage;
+                l.生命.组件.Set(target, l.生命.Hp, hp);
                 if (hp <= 0 && deathSet.Add(target))
                 {
                     deaths.Add(target);
-                    if (l.Team.Has(id)
-                        && l.Team.Has(target))
+                    if (l.阵营.组件.Has(id)
+                        && l.阵营.组件.Has(target))
                     {
                         killEvents.Add(new KillEvent(
                             target,
-                            l.Team.Get(id, l.Team_TeamId),
-                            l.Team.Get(target, l.Team_TeamId)));
+                            l.阵营.组件.Get(id, l.阵营.TeamId),
+                            l.阵营.组件.Get(target, l.阵营.TeamId)));
                     }
                 }
             }
@@ -227,16 +176,16 @@ public static class ProjectileSystem
         HashSet<long> deathSet,
         List<KillEvent> killEvents)
     {
-        long source = l.Projectile.Get(projectile, l.Projectile_ProjectileSource);
-        long impactXFixed = l.Projectile.Get(projectile, l.Projectile_ProjectileImpactX);
-        long impactYFixed = l.Projectile.Get(projectile, l.Projectile_ProjectileImpactY);
+        long source = l.弹道.组件.Get(projectile, l.弹道.ProjectileSource);
+        long impactXFixed = l.弹道.组件.Get(projectile, l.弹道.ProjectileImpactX);
+        long impactYFixed = l.弹道.组件.Get(projectile, l.弹道.ProjectileImpactY);
         int impactX = (int)Fixed.ToInt(impactXFixed);
         int impactY = (int)Fixed.ToInt(impactYFixed);
-        long rawDamage = l.Projectile.Get(projectile, l.Projectile_ProjectileRawDamage);
-        long attackClass = l.Projectile.Get(projectile, l.Projectile_ProjectileAttackClass);
-        long unitType = l.Projectile.Get(projectile, l.Projectile_ProjectileUnitType);
-        long killerTeam = l.Team.Has(projectile)
-            ? l.Team.Get(projectile, l.Team_TeamId)
+        long rawDamage = l.弹道.组件.Get(projectile, l.弹道.ProjectileRawDamage);
+        long attackClass = l.弹道.组件.Get(projectile, l.弹道.ProjectileAttackClass);
+        long unitType = l.弹道.组件.Get(projectile, l.弹道.ProjectileUnitType);
+        long killerTeam = l.阵营.组件.Has(projectile)
+            ? l.阵营.组件.Get(projectile, l.阵营.TeamId)
             : -1;
         // 哈希以实体 origin 建桶，大建筑 origin 可能在溅射半径外而占地仍覆盖落点，
         // 故查询半径按最大占地 5×5 放大 4 格，再用 FootprintCellDistance 精确过滤。
@@ -266,15 +215,15 @@ public static class ProjectileSystem
             {
                 scaled = 1;
             }
-            long hp = l.Health.Get(victim, l.Health_Hp) - scaled;
-            l.Health.Set(victim, l.Health_Hp, hp);
+            long hp = l.生命.组件.Get(victim, l.生命.Hp) - scaled;
+            l.生命.组件.Set(victim, l.生命.Hp, hp);
             if (hp <= 0 && deathSet.Add(victim))
             {
                 deaths.Add(victim);
                 if (killerTeam >= 0)
                 {
-                    long victimTeam = l.Team.Has(victim)
-                        ? l.Team.Get(victim, l.Team_TeamId)
+                    long victimTeam = l.阵营.组件.Has(victim)
+                        ? l.阵营.组件.Get(victim, l.阵营.TeamId)
                         : -1;
                     killEvents.Add(new KillEvent(victim, killerTeam, victimTeam));
                 }
@@ -284,31 +233,31 @@ public static class ProjectileSystem
 
     private static bool IsDamageable(SimWorld world, in ProjectileLayout l, long id)
     {
-        if (!l.Health.Has(id))
+        if (!l.生命.组件.Has(id))
         {
             return false;
         }
-        if (!l.Combat.Has(id)
-            && !l.Building.Has(id))
+        if (!l.战斗.组件.Has(id)
+            && !l.建筑.组件.Has(id))
         {
             return false;
         }
         // 驻军与船上乘员已移出世界占位，不参与范围结算。
-        return !l.Garrisoned.Has(id)
-            && !l.Aboard.Has(id);
+        return !l.驻守.组件.Has(id)
+            && !l.乘载.组件.Has(id);
     }
 
     /// <summary>落点格到目标 footprint 边缘的切比雪夫距离；落在占地内为 0。</summary>
     private static long FootprintCellDistance(SimWorld world, in ProjectileLayout l, long target, int impactX, int impactY)
     {
-        int originX = (int)Fixed.ToInt(l.Position.Get(target, l.Position_X));
-        int originY = (int)Fixed.ToInt(l.Position.Get(target, l.Position_Y));
+        int originX = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
+        int originY = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
         int width = 1;
         int height = 1;
-        if (l.Footprint.Has(target))
+        if (l.占地.组件.Has(target))
         {
-            width = Math.Max(1, (int)l.Footprint.Get(target, l.Footprint_FootprintWidth));
-            height = Math.Max(1, (int)l.Footprint.Get(target, l.Footprint_FootprintHeight));
+            width = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintWidth));
+            height = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintHeight));
         }
         int deltaX = Math.Max(0, Math.Max(originX - impactX, impactX - (originX + width - 1)));
         int deltaY = Math.Max(0, Math.Max(originY - impactY, impactY - (originY + height - 1)));
@@ -324,7 +273,7 @@ public static class ProjectileSystem
     {
         long armor;
         long targetArmorClass;
-        if (l.Building.Has(victim))
+        if (l.建筑.组件.Has(victim))
         {
             armor = 0;
             targetArmorClass = UnitArmorClass.Building;
@@ -333,12 +282,12 @@ public static class ProjectileSystem
         {
             ColumnSlot column = attackClass switch
             {
-                UnitAttackClass.Pierce => l.Combat_ArmorPierce,
-                UnitAttackClass.Siege => l.Combat_ArmorSiege,
-                _ => l.Combat_ArmorMelee,
+                UnitAttackClass.Pierce => l.战斗.ArmorPierce,
+                UnitAttackClass.Siege => l.战斗.ArmorSiege,
+                _ => l.战斗.ArmorMelee,
             };
-            armor = l.Combat.Get(victim, column);
-            targetArmorClass = l.Combat.Get(victim, l.Combat_ArmorClass);
+            armor = l.战斗.组件.Get(victim, column);
+            targetArmorClass = l.战斗.组件.Get(victim, l.战斗.ArmorClass);
         }
         long damage = Math.Max(rawDamage - armor, 1);
         damage += UnitDefs.BonusDamage(unitType, targetArmorClass);
@@ -347,37 +296,37 @@ public static class ProjectileSystem
 
     private static long SplashRadius(SimWorld world, in ProjectileLayout l, long attacker)
     {
-        if (!l.Combat.Has(attacker))
+        if (!l.战斗.组件.Has(attacker))
         {
             return 0;
         }
-        long unitType = l.Combat.Get(attacker, l.Combat_UnitType);
+        long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
         return UnitDefs.SplashRadiusCells(unitType);
     }
 
     /// <summary>发射方是否已研究弹道学且属于非建筑的远程单位。</summary>
     private static bool HasBallistics(SimWorld world, in ProjectileLayout l, long attacker)
     {
-        if (!l.Combat.Has(attacker)
-            || l.Building.Has(attacker)
-            || !l.Team.Has(attacker)
-            || l.Combat.Get(attacker, l.Combat_IsRanged) == 0)
+        if (!l.战斗.组件.Has(attacker)
+            || l.建筑.组件.Has(attacker)
+            || !l.阵营.组件.Has(attacker)
+            || l.战斗.组件.Get(attacker, l.战斗.IsRanged) == 0)
         {
             return false;
         }
-        long team = l.Team.Get(attacker, l.Team_TeamId);
+        long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
         if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
         {
             return false;
         }
-        long research = l.PlayerProgress.Get(progress, l.PlayerProgress_Research);
+        long research = l.玩家进度.组件.Get(progress, l.玩家进度.Research);
         return TechCatalog.IsResearched(research, TechCatalog.TechBallistics);
     }
 
     private static long TravelTicks(SimWorld world, in ProjectileLayout l, long attacker, long targetX, long targetY)
     {
-        int attackerX = (int)Fixed.ToInt(l.Position.Get(attacker, l.Position_X));
-        int attackerY = (int)Fixed.ToInt(l.Position.Get(attacker, l.Position_Y));
+        int attackerX = (int)Fixed.ToInt(l.位置.组件.Get(attacker, l.位置.X));
+        int attackerY = (int)Fixed.ToInt(l.位置.组件.Get(attacker, l.位置.Y));
         int impactX = (int)Fixed.ToInt(targetX);
         int impactY = (int)Fixed.ToInt(targetY);
         int distance = Math.Max(Math.Abs(impactX - attackerX), Math.Abs(impactY - attackerY));

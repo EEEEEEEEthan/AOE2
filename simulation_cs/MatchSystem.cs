@@ -3,46 +3,31 @@ namespace AoeSim;
 /// <summary>每 tick 末尾做一次确定性胜负结算：统计存活、判定淘汰、检查各胜利条件。</summary>
 public static class MatchSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct MatchLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Combat;
-        public readonly ComponentAccess Gather;
-        public readonly ComponentAccess King;
-        public readonly ComponentAccess PlayerProgress;
-        public readonly ComponentAccess Relic;
-        public readonly ComponentAccess Resource;
-        public readonly ComponentAccess Team;
-        public readonly ComponentAccess Wonder;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot PlayerProgress_Age;
-        public readonly ColumnSlot PlayerProgress_Research;
-        public readonly ColumnSlot Relic_HolderTeam;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot Wonder_Complete;
-
-        public readonly ColumnSlot[] Resource_ResourceColumns;
+        public readonly 建筑列 建筑;
+        public readonly 战斗列 战斗;
+        public readonly 采集列 采集;
+        public readonly 国王列 国王;
+        public readonly 玩家进度列 玩家进度;
+        public readonly 圣物列 圣物;
+        public readonly 资源列 资源;
+        public readonly 阵营列 阵营;
+        public readonly 奇观列 奇观;
 
         public MatchLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            Combat = world.Access(SimComponents.Combat);
-            Gather = world.Access(SimComponents.Gather);
-            King = world.Access(SimComponents.King);
-            PlayerProgress = world.Access(SimComponents.PlayerProgress);
-            Relic = world.Access(SimComponents.Relic);
-            Resource = world.Access(SimComponents.Resource);
-            Team = world.Access(SimComponents.Team);
-            Wonder = world.Access(SimComponents.Wonder);
-            Building_State = Building.Slot(SimComponents.State);
-            PlayerProgress_Age = PlayerProgress.Slot(SimComponents.Age);
-            PlayerProgress_Research = PlayerProgress.Slot(SimComponents.Research);
-            Relic_HolderTeam = Relic.Slot(SimComponents.HolderTeam);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            Wonder_Complete = Wonder.Slot(SimComponents.Complete);
-                    Resource_ResourceColumns = new[] { Resource.Slot(SimComponents.Wood), Resource.Slot(SimComponents.Food), Resource.Slot(SimComponents.Gold), Resource.Slot(SimComponents.Stone) };
-}
+            建筑 = new 建筑列(world);
+            战斗 = new 战斗列(world);
+            采集 = new 采集列(world);
+            国王 = new 国王列(world);
+            玩家进度 = new 玩家进度列(world);
+            圣物 = new 圣物列(world);
+            资源 = new 资源列(world);
+            阵营 = new 阵营列(world);
+            奇观 = new 奇观列(world);
+        }
     }
 
     public static void Step(SimWorld world, MatchState match)
@@ -81,33 +66,33 @@ public static class MatchSystem
                 {
                     participants[owner] += 1;
                 }
-                if (l.King.Has(id))
+                if (l.国王.组件.Has(id))
                 {
                     kingsAlive[owner] = true;
                 }
-                if (l.Wonder.Has(id)
-                    && l.Wonder.Get(id, l.Wonder_Complete) != 0)
+                if (l.奇观.组件.Has(id)
+                    && l.奇观.组件.Get(id, l.奇观.Complete) != 0)
                 {
                     wondersComplete[owner] = true;
                 }
-                if (l.Resource.Has(id))
+                if (l.资源.组件.Has(id))
                 {
-                    foreach (ColumnSlot column in l.Resource_ResourceColumns)
+                    foreach (ColumnSlot column in l.资源.ResourceColumns)
                     {
-                        resources[owner] += l.Resource.Get(id, column);
+                        resources[owner] += l.资源.组件.Get(id, column);
                     }
                 }
-                if (l.PlayerProgress.Has(id))
+                if (l.玩家进度.组件.Has(id))
                 {
-                    ages[owner] = l.PlayerProgress.Get(id, l.PlayerProgress_Age);
-                    research[owner] = l.PlayerProgress.Get(id, l.PlayerProgress_Research);
+                    ages[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Age);
+                    research[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Research);
                 }
             }
             // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
-            if (l.Relic.Has(id))
+            if (l.圣物.组件.Has(id))
             {
                 relicTotal += 1;
-                long holder = l.Relic.Get(id, l.Relic_HolderTeam);
+                long holder = l.圣物.组件.Get(id, l.圣物.HolderTeam);
                 if (holder >= 0 && holder < playerCount)
                 {
                     relicsHeld[holder] += 1;
@@ -355,19 +340,19 @@ public static class MatchSystem
     }
 
     private static long TeamOf(SimWorld world, in MatchLayout l, long id) =>
-        l.Team.Has(id)
-            ? l.Team.Get(id, l.Team_TeamId)
+        l.阵营.组件.Has(id)
+            ? l.阵营.组件.Get(id, l.阵营.TeamId)
             : -1;
 
     private static bool IsParticipant(SimWorld world, in MatchLayout l, long id)
     {
-        if (l.Building.Has(id))
+        if (l.建筑.组件.Has(id))
         {
-            return l.Building.Get(id, l.Building_State)
+            return l.建筑.组件.Get(id, l.建筑.State)
                 != BuildingSystem.StateRuins;
         }
-        return l.Combat.Has(id)
-            || l.Gather.Has(id)
-            || l.King.Has(id);
+        return l.战斗.组件.Has(id)
+            || l.采集.组件.Has(id)
+            || l.国王.组件.Has(id);
     }
 }
