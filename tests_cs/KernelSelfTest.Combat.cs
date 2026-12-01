@@ -192,6 +192,53 @@ public static partial class KernelSelfTest
         Expect(failures, Hp(repack, wallA) < 60 && Hp(repack, wallB) < 60,
             "trebuchet unpacks then splashes the ground target");
 
+        // 两台投石车同一 tick 命中同一落点：两条溅射都要结算。
+        var volley = new GameSim(new NavGrid(32, 32), 424);
+        long gunA = volley.SpawnUnit(2, 5, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long gunB = volley.SpawnUnit(2, 8, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long volleyVictimA = volley.SpawnUnit(6, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long volleyVictimB = volley.SpawnUnit(7, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        volley.IssueAttackGround(gunA, 6, 6);
+        volley.IssueAttackGround(gunB, 6, 6);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            volley.SimulateTick();
+        }
+        Expect(failures, Hp(volley, volleyVictimA) < 60 && Hp(volley, volleyVictimB) < 60,
+            "multiple siege landing on the same tick all resolve their splash");
+
+        // 5×5 建筑 origin 距落点 6 格，但占地右缘仍落在溅射半径内，必须被命中。
+        var bigEdge = new GameSim(new NavGrid(32, 32), 425);
+        long edgeGun = bigEdge.SpawnUnit(10, 4, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long bigHall = bigEdge.SpawnBuilding(10, 10, 1, 1000);
+        bigEdge.World.SetValue(bigHall, SimComponents.Footprint, SimComponents.FootprintWidth, 5);
+        bigEdge.World.SetValue(bigHall, SimComponents.Footprint, SimComponents.FootprintHeight, 5);
+        bigEdge.IssueAttackGround(edgeGun, 16, 10);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            bigEdge.SimulateTick();
+        }
+        Expect(failures, Hp(bigEdge, bigHall) < 1000,
+            "splash reaches a large building whose origin lies beyond the radius");
+
+        // 大量远处无关实体时，溅射只查空间哈希邻域，不再全量扫描。
+        var sparse = new GameSim(new NavGrid(64, 64), 426);
+        long farGun = sparse.SpawnUnit(20, 20, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long nearVictim = sparse.SpawnUnit(24, 20, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        for (int index = 0; index < 400; index++)
+        {
+            sparse.SpawnUnit(36 + index % 24, 36 + index / 24, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        }
+        sparse.IssueAttackGround(farGun, 24, 20);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            sparse.SimulateTick();
+        }
+        Expect(failures, Hp(sparse, nearVictim) < 60, "splash still damages a nearby unit");
+        Expect(failures,
+            ProjectileSystem.LastSplashCandidates < sparse.World.Entities().Length / 4,
+            "splash query only scans the spatial-hash neighbourhood");
+
         Expect(failures, SiegeSplashChecksum() == SiegeSplashChecksum(),
             "splash result reproducible across identical runs");
         Expect(failures, SiegeSplashChecksum() != 0, "splash checksum populated");
