@@ -20,6 +20,14 @@ public static class MapSetup
         MapType type, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
         BuildGeneratedMatch(MapGenerator.Generate(type, seed, playerCount), seed, playerCount, civIds, playerTeams);
 
+    /// <summary>带对局节奏与胜利条件的地图类型入口，供大厅按房主设置开局。</summary>
+    public static GameSim BuildGeneratedMatch(
+        MapType type, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
+        long[]? civIds = null, long[]? playerTeams = null) =>
+        BuildGeneratedMatch(
+            MapGenerator.Generate(type, seed, playerCount), seed, playerCount, ticksPerTurn, config,
+            civIds, playerTeams);
+
     public static GameSim BuildGeneratedMatch(
         MapData map, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
         BuildGeneratedMatch(map, seed, playerCount, 6, MatchConfig.Standard, civIds, playerTeams);

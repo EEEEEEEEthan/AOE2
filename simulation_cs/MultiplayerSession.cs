@@ -115,6 +115,25 @@ public partial class MultiplayerSession : Node
     public void RequestStart() =>
         _client?.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindStart });
 
+    /// <summary>改某座位的队伍与文明；非房主只能改自己，越权由服务器拒绝。</summary>
+    public void SetSeat(long seat, long team, long civ) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindSeat,
+            Seat = seat,
+            Team = team,
+            Civ = civ,
+        });
+
+    /// <summary>房主改地图与胜利条件位掩码。</summary>
+    public void SetRules(long mapType, long ruleMask) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindRules,
+            MapType = mapType,
+            RuleMask = ruleMask,
+        });
+
     /// <summary>从节点上摘下来、交给对局场景持有；期间离开场景树不触发断线清理。</summary>
     public void PrepareHandoff() => _handoff = true;
 
@@ -162,6 +181,8 @@ public partial class MultiplayerSession : Node
                     { "name", slot.Name },
                     { "color", slot.Color },
                     { "ready", slot.Ready },
+                    { "team", slot.Team },
+                    { "civ", slot.Civ },
                     { "host", slot.Seat == room.HostSeat },
                     { "mine", slot.Seat == MySeat },
                 });
@@ -176,6 +197,8 @@ public partial class MultiplayerSession : Node
             { "started", MatchStarted },
             { "error", error },
             { "map_name", room?.MapName ?? "" },
+            { "map_type", room?.MapType ?? 0 },
+            { "rule_mask", room?.RuleMask ?? 0 },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },
             { "version", LobbyVersion },

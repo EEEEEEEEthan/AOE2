@@ -2,6 +2,7 @@ extends TestBase
 
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
+const KIND_BUILDING := 8
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 
@@ -15,6 +16,7 @@ func run() -> void:
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
 	_delete_removes_unit_and_releases_population()
+	_delete_removes_building()
 
 
 func _start_bridge() -> GameBridge:
@@ -119,6 +121,10 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
 	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
 	check_true(not (scene.get_node("%FormationRow") as Control).visible, "villager selection hides formations")
+	hud.refresh(player, [{"id": -1, "name": "房屋", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": -1, "building_state": 1, "building_progress": 1, "building_max_progress": 1}], 0)
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
+	check_true(not (scene.get_node("%ReturnWorkButton") as Button).visible, "building selection hides return to work")
 	scene.queue_free()
 
 
@@ -197,6 +203,29 @@ func _delete_removes_unit_and_releases_population() -> void:
 			still_alive = true
 	check_true(not still_alive, "delete removes the selected unit")
 	check_true(_population_used(bridge, 0) < population_before, "delete releases population")
+	bridge.queue_free()
+
+
+func _delete_removes_building() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	bridge.FastForward(3)
+	var building := _find_entity(bridge, KIND_BUILDING, bridge.MyTeam)
+	check_true(not building.is_empty(), "demo has a building for delete tests")
+	if building.is_empty():
+		bridge.queue_free()
+		return
+	var building_id := int(building["id"])
+	var accepted_before: int = bridge.AcceptedCommands
+	bridge.DeleteEntities(PackedInt64Array([building_id]))
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > accepted_before, "building delete reaches the simulation")
+	var still_alive := false
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["id"]) == building_id:
+			still_alive = true
+	check_true(not still_alive, "delete removes the selected building")
 	bridge.queue_free()
 
 

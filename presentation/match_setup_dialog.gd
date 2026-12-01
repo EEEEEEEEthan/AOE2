@@ -13,8 +13,10 @@ const MAP_TYPE_NAMES := ["阿拉伯", "群岛"]
 const MAP_SIZES := [Vector2i(48, 48), Vector2i(64, 64), Vector2i(96, 96)]
 const MAP_SIZE_NAMES := ["小（48×48）", "中（64×64）", "大（96×96）"]
 const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
-const VICTORY_RULES := [31, 1, 2, 4, 8, 16]
-const VICTORY_NAMES := ["标准（全部）", "征服", "弑君", "奇观", "圣物", "分数"]
+const VICTORY_NAMES := ["标准（全部）", "征服", "奇观", "分数"]
+## 标准项的数值来自后端 MatchConfig.Standard，其余为单选条件：征服 1、奇观 4、分数 16。
+## 弑君 / 圣物 暂无生成国王、圣物的完整链路，选中会永远无法判定胜负，故不提供。
+const VICTORY_SINGLE_RULES := [1, 4, 16]
 const STARTING_RESOURCE_PRESETS := [
 	[500, 200, 100, 200],
 	[200, 100, 50, 100],
@@ -25,6 +27,7 @@ const STARTING_AGES := [0, 1, 2, 3]
 const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 
 var _civ_names: PackedStringArray = PackedStringArray()
+var _victory_rules: Array[int] = []
 var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3])
 var _player_count: OptionButton
@@ -41,6 +44,7 @@ var _civ_rows: VBoxContainer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_civ_names = _load_civ_names()
+	_victory_rules.assign([MatchSetup.standard_victory_rules()] + VICTORY_SINGLE_RULES)
 	_load_selections()
 	_build_ui()
 	_rebuild_civ_rows()
@@ -114,7 +118,7 @@ func _build_ui() -> void:
 	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1))
 	_seed = _seed_row(content)
 	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption", VICTORY_NAMES)
-	_victory.select(_matching_index(VICTORY_RULES, int(MatchSetup.config.get("victory_rules", MatchSetup.DEFAULT_VICTORY_RULES))))
+	_victory.select(_matching_index(_victory_rules, int(MatchSetup.config.get("victory_rules", MatchSetup.standard_victory_rules()))))
 	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", STARTING_RESOURCE_NAMES)
 	_starting_resources.select(_resource_index())
 	_starting_age = _option_row(content, "起始时代", "AgeRow", "AgeOption", STARTING_AGE_NAMES)
@@ -261,7 +265,7 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["player_teams"] = teams
 	MatchSetup.config["seed"] = _seed_value()
 	MatchSetup.config["ai_difficulty"] = _difficulty.selected
-	MatchSetup.config["victory_rules"] = VICTORY_RULES[_victory.selected]
+	MatchSetup.config["victory_rules"] = _victory_rules[_victory.selected]
 	var size: Vector2i = MAP_SIZES[_map_size.selected]
 	MatchSetup.config["map_width"] = size.x
 	MatchSetup.config["map_height"] = size.y

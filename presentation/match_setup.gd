@@ -11,7 +11,6 @@ const ARABIA_MAP_NAME := "阿拉伯"
 const ISLANDS_MAP_NAME := "群岛"
 const DEFAULT_MAP_WIDTH := 64
 const DEFAULT_MAP_HEIGHT := 64
-const DEFAULT_VICTORY_RULES := 31
 const DEFAULT_STARTING_WOOD := 500
 const DEFAULT_STARTING_FOOD := 200
 const DEFAULT_STARTING_GOLD := 100
@@ -29,13 +28,14 @@ var config: Dictionary = {
 	"ai_difficulty": 1,
 	"civ_ids": PackedInt32Array([0, 0]),
 	"player_teams": PackedInt32Array([0, 1, 2, 3]),
-	"victory_rules": DEFAULT_VICTORY_RULES,
+	"victory_rules": 1,
 	"starting_wood": DEFAULT_STARTING_WOOD,
 	"starting_food": DEFAULT_STARTING_FOOD,
 	"starting_gold": DEFAULT_STARTING_GOLD,
 	"starting_stone": DEFAULT_STARTING_STONE,
 	"starting_age": DEFAULT_STARTING_AGE,
 }
+var _standard_victory_rules := -1
 
 var _prepared_bridge: Node = null
 var _prepared_world: Node = null
@@ -60,13 +60,22 @@ func reset_config() -> void:
 		"ai_difficulty": _settings_difficulty(),
 		"civ_ids": PackedInt32Array([0, 0]),
 		"player_teams": PackedInt32Array([0, 1, 2, 3]),
-		"victory_rules": DEFAULT_VICTORY_RULES,
+		"victory_rules": standard_victory_rules(),
 		"starting_wood": DEFAULT_STARTING_WOOD,
 		"starting_food": DEFAULT_STARTING_FOOD,
 		"starting_gold": DEFAULT_STARTING_GOLD,
 		"starting_stone": DEFAULT_STARTING_STONE,
 		"starting_age": DEFAULT_STARTING_AGE,
 	}
+
+
+## 后端「标准」胜利条件的位掩码。表现层不写死，避免与 MatchConfig.Standard 漂移。
+func standard_victory_rules() -> int:
+	if _standard_victory_rules < 0:
+		var bridge := GameBridge.new()
+		_standard_victory_rules = bridge.StandardVictoryRules
+		bridge.free()
+	return _standard_victory_rules
 
 
 ## 读档入口：记录待加载的对局存档路径，由对局场景在启动时消费。

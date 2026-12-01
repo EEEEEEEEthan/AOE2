@@ -28,6 +28,10 @@ func _capture() -> void:
 		await get_tree().process_frame
 	guest.SetProfile("客人", 3)
 	guest.SetReady(true)
+	# 演示新增的队伍/文明编辑与房主地图设置：客人并入队伍 1、选不列颠，房主改用岛屿地图。
+	guest.SetSeat(1, 0, 1)
+	lobby._map_option.select(1)
+	lobby._map_option.item_selected.emit(1)
 	for frame in 40:
 		await get_tree().process_frame
 	await _save("multiplayer_lobby.png")

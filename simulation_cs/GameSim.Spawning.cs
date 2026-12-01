@@ -36,6 +36,12 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, def.ArmorMelee);
         World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, def.ArmorPierce);
         World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, def.ArmorSiege);
+        if (unitType == UnitDefs.Trebuchet)
+        {
+            World.Attach(id, SimComponents.Trebuchet);
+            World.SetValue(id, SimComponents.Trebuchet, SimComponents.State, TrebuchetSystem.StatePacked);
+            World.SetValue(id, SimComponents.Trebuchet, SimComponents.SetupTicksLeft, 0);
+        }
         return id;
     }
 

@@ -21,7 +21,9 @@ public static partial class KernelSelfTest
         CheckFlowFieldCache(failures);
         CheckCombat(failures);
         CheckUnitTypes(failures);
+        CheckSnapshotCombatStats(failures);
         CheckSiege(failures);
+        CheckTrebuchet(failures);
         CheckOccupancy(failures);
         CheckIncrementalSpatial(failures);
         CheckGridRange(failures);

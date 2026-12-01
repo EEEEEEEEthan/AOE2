@@ -14,10 +14,19 @@ const COLOR_VALUES := [
 	Color(0.25, 0.75, 0.78),
 	Color(0.7, 0.7, 0.72),
 ]
+const MAP_IDS := [0, 1]
+const MAP_NAMES := ["阿拉伯", "岛屿"]
+const RULE_IDS := [1, 4, 8, 16]
+const RULE_NAMES := ["征服", "奇迹", "圣物", "分数"]
 
 var _network: MultiplayerSession
 var _room_version := -1
 var _handing_off := false
+var _civ_names := PackedStringArray()
+var _map_option: OptionButton
+var _rule_checks: Array = []
+var _slot_teams: Dictionary = {}
+var _slot_civs: Dictionary = {}
 
 
 func _ready() -> void:
@@ -28,8 +37,51 @@ func _ready() -> void:
 	%StartButton.hide()
 	for index in COLOR_NAMES.size():
 		%ColorOption.add_item(COLOR_NAMES[index], index)
+	_civ_names = _load_civ_names()
+	_build_host_settings()
 	_set_status("输入名称后创建房间，或填写房主地址加入。")
 	%NameEdit.text = "玩家"
+
+
+func _load_civ_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	var probe := GameBridge.new()
+	for civ in probe.CivilizationCount:
+		names.append(probe.CivilizationName(civ))
+	probe.free()
+	return names
+
+
+## 房主设置区：地图与胜利条件。放在槽位列表下方，非房主只读显示。
+func _build_host_settings() -> void:
+	var room_content := %SlotsList.get_parent()
+	var title := Label.new()
+	title.text = "房主设置"
+	room_content.add_child(title)
+	room_content.move_child(title, %SlotsList.get_index() + 1)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	room_content.add_child(row)
+	room_content.move_child(row, title.get_index() + 1)
+	var map_caption := Label.new()
+	map_caption.text = "地图"
+	row.add_child(map_caption)
+	_map_option = OptionButton.new()
+	for index in MAP_IDS.size():
+		_map_option.add_item(MAP_NAMES[index], MAP_IDS[index])
+	row.add_child(_map_option)
+	var rule_caption := Label.new()
+	rule_caption.text = "胜利条件"
+	row.add_child(rule_caption)
+	for index in RULE_IDS.size():
+		var check := CheckButton.new()
+		check.text = RULE_NAMES[index]
+		check.set_pressed_no_signal(true)
+		row.add_child(check)
+		_rule_checks.append(check)
+	_map_option.item_selected.connect(_on_map_selected)
+	for check: CheckButton in _rule_checks:
+		check.toggled.connect(_on_rule_toggled)
 
 
 func _process(_delta: float) -> void:
@@ -70,11 +122,17 @@ func _refresh_room(room: Dictionary) -> void:
 			host_name = str(slot["name"])
 	%RoomInfo.text = "地图：%s　　房主：%s　　玩家：%d 人" % [
 		str(room.get("map_name", "阿拉伯")), host_name, slots.size()]
+	_slot_teams.clear()
+	_slot_civs.clear()
+	for slot: Dictionary in slots:
+		_slot_teams[int(slot["seat"])] = int(slot["team"])
+		_slot_civs[int(slot["seat"])] = int(slot["civ"])
+	_refresh_host_settings(room)
 	for child in %SlotsList.get_children():
 		child.queue_free()
 	var all_ready := true
 	for slot: Dictionary in slots:
-		%SlotsList.add_child(_slot_row(slot))
+		%SlotsList.add_child(_slot_row(slot, slots.size()))
 		if int(slot["seat"]) != host_seat and not bool(slot["ready"]):
 			all_ready = false
 	%StartButton.visible = _network.IsHost
@@ -83,18 +141,44 @@ func _refresh_room(room: Dictionary) -> void:
 	_set_status("已连接到房间，等待房主开始。" if not _network.IsHost else "房间已创建，等待其他玩家准备。")
 
 
-func _slot_row(slot: Dictionary) -> HBoxContainer:
+func _refresh_host_settings(room: Dictionary) -> void:
+	var map_type := int(room.get("map_type", 0))
+	var map_index := MAP_IDS.find(map_type)
+	_map_option.select(map_index if map_index >= 0 else 0)
+	_map_option.disabled = not _network.IsHost
+	var rule_mask := int(room.get("rule_mask", 0))
+	for index in _rule_checks.size():
+		var check: CheckButton = _rule_checks[index]
+		check.set_pressed_no_signal((rule_mask & RULE_IDS[index]) != 0)
+		check.disabled = not _network.IsHost
+
+
+func _slot_row(slot: Dictionary, player_count: int) -> HBoxContainer:
+	var seat_id := int(slot["seat"])
+	var editable: bool = _network.IsHost or bool(slot["mine"])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	var seat := Label.new()
-	seat.text = "玩家 %d" % (int(slot["seat"]) + 1)
+	seat.text = "玩家 %d" % (seat_id + 1)
 	seat.custom_minimum_size = Vector2(90, 0)
 	var name_label := Label.new()
 	name_label.text = str(slot["name"])
-	name_label.custom_minimum_size = Vector2(160, 0)
-	var team_label := Label.new()
-	team_label.text = "队伍 %d" % (int(slot["seat"]) + 1)
-	team_label.custom_minimum_size = Vector2(80, 0)
+	name_label.custom_minimum_size = Vector2(150, 0)
+	var team_option := OptionButton.new()
+	team_option.custom_minimum_size = Vector2(110, 0)
+	var team_count := maxi(player_count, int(slot["team"]) + 1)
+	for team in team_count:
+		team_option.add_item("队伍 %d" % (team + 1), team)
+	team_option.select(int(slot["team"]))
+	team_option.disabled = not editable
+	team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
+	var civ_option := OptionButton.new()
+	civ_option.custom_minimum_size = Vector2(110, 0)
+	for civ in _civ_names.size():
+		civ_option.add_item(_civ_names[civ], civ)
+	civ_option.select(clampi(int(slot["civ"]), 0, maxi(_civ_names.size() - 1, 0)))
+	civ_option.disabled = not editable
+	civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id))
 	var swatch := ColorRect.new()
 	swatch.custom_minimum_size = Vector2(18, 18)
 	swatch.color = COLOR_VALUES[int(slot["color"]) % COLOR_VALUES.size()]
@@ -109,7 +193,8 @@ func _slot_row(slot: Dictionary) -> HBoxContainer:
 	tag_label.text = " ".join(tags)
 	row.add_child(seat)
 	row.add_child(name_label)
-	row.add_child(team_label)
+	row.add_child(team_option)
+	row.add_child(civ_option)
 	row.add_child(swatch)
 	row.add_child(state)
 	row.add_child(tag_label)
@@ -149,6 +234,33 @@ func _on_join_pressed() -> void:
 
 func _on_color_selected(index: int) -> void:
 	_network.SetProfile(_player_name(), int(%ColorOption.get_item_id(index)))
+
+
+func _on_slot_team_selected(index: int, seat: int) -> void:
+	_slot_teams[seat] = index
+	_network.SetSeat(seat, index, int(_slot_civs.get(seat, 0)))
+
+
+func _on_slot_civ_selected(index: int, seat: int) -> void:
+	_slot_civs[seat] = index
+	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), index)
+
+
+func _on_map_selected(index: int) -> void:
+	_push_rules(int(_map_option.get_item_id(index)))
+
+
+func _on_rule_toggled(_pressed: bool) -> void:
+	_push_rules(int(_map_option.get_item_id(_map_option.selected)))
+
+
+func _push_rules(map_type: int) -> void:
+	var mask := 0
+	for index in _rule_checks.size():
+		var check: CheckButton = _rule_checks[index]
+		if check.button_pressed:
+			mask |= RULE_IDS[index]
+	_network.SetRules(map_type, mask)
 
 
 func _on_ready_toggled(pressed: bool) -> void:

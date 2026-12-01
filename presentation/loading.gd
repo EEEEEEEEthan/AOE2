@@ -79,7 +79,7 @@ func _run_loading() -> void:
 	var starting_food := int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
 	var starting_gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
 	var starting_stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
-	var victory_rules := int(config.get("victory_rules", MatchSetup.DEFAULT_VICTORY_RULES))
+	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
 	if map_path.is_empty():
 		_bridge.StartGeneratedMatch(
 			int(config.get("seed", MatchSetup.DEFAULT_SEED)),

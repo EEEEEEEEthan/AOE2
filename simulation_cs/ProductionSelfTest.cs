@@ -14,6 +14,7 @@ public static class ProductionSelfTest
         var failures = new List<string>();
         CheckEnqueueDeduct(failures);
         CheckBuildingUnitMapping(failures);
+        CheckTrebuchetProduction(failures);
         CheckExtendedUnitMapping(failures);
         CheckExtendedSpawn(failures);
         CheckUniqueUnitTraining(failures);
@@ -121,7 +122,38 @@ public static class ProductionSelfTest
         Expect(failures, !sim.Train(stable, UnitDefs.Archer), "stable cannot train archer");
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop trains battering ram");
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "siege workshop trains mangonel");
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop trains trebuchet");
         Expect(failures, !sim.Train(siege, UnitDefs.Archer), "siege workshop cannot train archer");
+    }
+
+    private static void CheckTrebuchetProduction(List<string> failures)
+    {
+        var sim = NewSim(617);
+        long siege = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.SiegeWorkshop);
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop accepts trebuchet");
+        for (int tick = 0; tick <= UnitCatalog.Ticks(UnitDefs.Trebuchet); tick++)
+        {
+            sim.SimulateTick();
+        }
+        long spawned = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == UnitDefs.Trebuchet)
+            {
+                spawned = id;
+                break;
+            }
+        }
+        Expect(failures, spawned >= 0, "trebuchet spawned from siege workshop");
+        Expect(failures,
+            spawned >= 0 && sim.World.HasComponent(spawned, SimComponents.Trebuchet),
+            "spawned trebuchet carries its state component");
+        Expect(failures,
+            spawned >= 0
+                && TrebuchetSystem.StateOf(sim.World, spawned) == TrebuchetSystem.StatePacked,
+            "spawned trebuchet starts packed");
     }
 
     private static void CheckExtendedUnitMapping(List<string> failures)
@@ -152,14 +184,42 @@ public static class ProductionSelfTest
         long monastery = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Monastery);
         long market = sim.SpawnCompletedBuilding(10, 4, 0, BuildingTypes.Market);
         Expect(failures, monastery >= 0 && market >= 0, "monastery and market placed");
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
         Expect(failures, sim.Train(monastery, UnitDefs.Monk), "monk training accepted");
         Expect(failures, sim.Train(market, UnitDefs.TradeCart), "trade cart training accepted");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceGold)
+                == goldBefore - Cost(sim, UnitDefs.Monk, GameSim.ResourceGold) - Cost(sim, UnitDefs.TradeCart, GameSim.ResourceGold),
+            "monk and trade cart paid their gold on enqueue");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood)
+                == woodBefore - Cost(sim, UnitDefs.TradeCart, GameSim.ResourceWood),
+            "trade cart paid its wood on enqueue");
         for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Monk); tick++)
         {
             sim.SimulateTick();
         }
         Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Monk), "monk spawned with monk component");
         Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Trade), "trade cart spawned with trade component");
+
+        SnapshotFrame decoded = SnapshotFrame.Decode(
+            SnapshotFrame.Build(sim.World, sim.Lockstep.Turn).Encode());
+        bool monkInSnapshot = false;
+        bool cartInSnapshot = false;
+        foreach (EntitySnapshot entity in decoded.Entities)
+        {
+            if (entity.Kind == EntityKind.Monk)
+            {
+                monkInSnapshot = true;
+            }
+            else if (entity.Kind == EntityKind.TradeCart)
+            {
+                cartInSnapshot = true;
+            }
+        }
+        Expect(failures, monkInSnapshot, "trained monk appears in snapshot");
+        Expect(failures, cartInSnapshot, "trained trade cart appears in snapshot");
     }
 
     private static void CheckUniqueUnitTraining(List<string> failures)
