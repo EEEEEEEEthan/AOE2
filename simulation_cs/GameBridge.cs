@@ -436,6 +436,39 @@ public partial class GameBridge : Node
         ResetBatchCache();
         _session.Step();
     }
+    /// <summary>攻城演示局：投石车对敌军队列下达攻击地面，命中后展示范围溅射与友军误伤。</summary>
+    public void StartSiegeShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = AoeSim.TerrainGrid.Flat(40, 24);
+        var sim = new AoeSim.GameSim(
+            grid, 20261202, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        long mangonel = sim.SpawnUnit(
+            10, 12, 0, AoeSim.UnitDefs.Mangonel, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 12, 1, AoeSim.UnitDefs.Archer, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 13, 1, AoeSim.UnitDefs.Spearman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 12, 0, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        if (mangonel >= 0)
+        {
+            sim.IssueAttackGround(mangonel, 15, 11);
+        }
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
 
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
@@ -1068,12 +1101,12 @@ public partial class GameBridge : Node
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ)
     {
-        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
             long requiredAge = AoeSim.TechCatalog.RequiredAge(techId);
             long requiredBuilding = AoeSim.TechCatalog.RequiredBuilding(techId);
-            result.Add(new Godot.Collections.Dictionary
+            entries.Add(new Godot.Collections.Dictionary
             {
                 { "id", techId },
                 { "name", AoeSim.TechCatalog.TechName(techId) },
@@ -1087,6 +1120,22 @@ public partial class GameBridge : Node
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
                 { "available", AoeSim.TechCatalog.IsAvailable(civ, techId) },
             });
+        }
+        // 科技树界面按「时代 → 建筑」顺序连续分组，先稳定排序，避免相邻同组被拆成多列。
+        entries.Sort((left, right) =>
+        {
+            int byAge = ((long)left["required_age"]).CompareTo((long)right["required_age"]);
+            if (byAge != 0)
+            {
+                return byAge;
+            }
+            int byBuilding = ((long)left["required_building"]).CompareTo((long)right["required_building"]);
+            return byBuilding != 0 ? byBuilding : ((long)left["id"]).CompareTo((long)right["id"]);
+        });
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (Godot.Collections.Dictionary entry in entries)
+        {
+            result.Add(entry);
         }
         return result;
     }
@@ -1224,6 +1273,17 @@ public partial class GameBridge : Node
         {
             commands[index] = new AoeSim.LockstepCommand(
                 MyTeam, AoeSim.LockstepCommand.KindAttack, ids[index], 0, 0, target);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void AttackGroundUnits(long[] ids, long cellX, long cellY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindAttackGround, ids[index], cellX, cellY);
         }
         SubmitCommands(commands);
     }

@@ -183,6 +183,165 @@ public static partial class KernelSelfTest
             "tech progression participates in checksum");
     }
 
+    /// <summary>多建筑并行研究：不同建筑各自计时、同建筑单槽、同科技去重、按建筑取消只退该项。</summary>
+    private static void CheckParallelResearch(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 411, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        sim.AddResource(0, GameSim.ResourceWood, 5000);
+        long blacksmith = SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 4, 4, 0);
+        Expect(failures, sim.Research(0, TechCatalog.TechForging), "parallel: first research starts");
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechMailArmor),
+            "parallel: one blacksmith cannot host a second research");
+        long secondBlacksmith = SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 12, 4, 0);
+        Expect(failures,
+            sim.Research(0, TechCatalog.TechMailArmor),
+            "parallel: second blacksmith starts a different research");
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechForging),
+            "parallel: same tech cannot be researched in two buildings");
+        AdvanceTicks(sim, 40);
+        Expect(failures,
+            !sim.IsResearched(0, TechCatalog.TechForging)
+            && !sim.IsResearched(0, TechCatalog.TechMailArmor),
+            "parallel: both researches still in progress");
+
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        Expect(failures, SnapshotCarries(frame, blacksmith, TechCatalog.TechForging), "parallel: snapshot carries first building research");
+        Expect(failures, SnapshotCarries(frame, secondBlacksmith, TechCatalog.TechMailArmor), "parallel: snapshot carries second building research");
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures, SnapshotCarries(decoded, blacksmith, TechCatalog.TechForging), "parallel: roundtrip keeps first research");
+
+        long foodBeforeCancel = sim.Resource(0, GameSim.ResourceFood);
+        Expect(failures, sim.CancelResearch(0, blacksmith), "parallel: cancel targets one building");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceFood)
+                == foodBeforeCancel + TechCatalog.TechFoodCostOf(TechCatalog.TechForging),
+            "parallel: cancel refunds only that research");
+        Expect(failures,
+            ResearchSystem.IsResearching(sim.World, secondBlacksmith),
+            "parallel: cancel leaves the other research running");
+        AdvanceTicks(sim, 80);
+        Expect(failures,
+            sim.IsResearched(0, TechCatalog.TechMailArmor)
+            && !sim.IsResearched(0, TechCatalog.TechForging),
+            "parallel: surviving research completes independently");
+        Expect(failures,
+            !ResearchSystem.IsResearching(sim.World, blacksmith)
+            && !ResearchSystem.IsResearching(sim.World, secondBlacksmith),
+            "parallel: slots clear after cancel and completion");
+    }
+
+    private static bool SnapshotCarries(SnapshotFrame frame, long entityId, long techId)
+    {
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id == entityId)
+            {
+                return entity.ResearchKind == ResearchSystem.KindTech
+                    && entity.ResearchTarget == techId
+                    && entity.ResearchMaxProgress > 0;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>数据驱动科技：经济采集、按作用对象的攻防、建筑血量与确定性。</summary>
+    private static void CheckTechEffects(List<string> failures)
+    {
+        var economy = new GameSim(new NavGrid(16, 16), 501, 2, 6);
+        economy.Progress(0).Age = TechCatalog.AgeFeudal;
+        economy.AddResource(0, GameSim.ResourceFood, 2000);
+        economy.AddResource(0, GameSim.ResourceGold, 2000);
+        long lumberCamp = SpawnCompleteBuilding(economy, BuildingTypes.LumberCamp, 8, 8, 0);
+        long existingVillager = economy.SpawnVillager(2, 2, 0, 0.10, 10, 0.45);
+        long baseGatherRate = economy.World.GetValue(
+            existingVillager, SimComponents.Gather, SimComponents.Rate);
+        Expect(failures, lumberCamp >= 0, "economy tech carrier placed");
+        Expect(failures, economy.Research(0, TechCatalog.TechDoubleBitAxe), "gather tech starts");
+        AdvanceTicks(economy, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDoubleBitAxe) + 5);
+        Expect(failures, economy.IsResearched(0, TechCatalog.TechDoubleBitAxe), "gather tech completes");
+        long expectedRate = baseGatherRate + TechCatalog.EffectAmountOf(TechCatalog.TechDoubleBitAxe);
+        Expect(failures,
+            economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
+            "gather tech applies to existing villagers");
+        long freshVillager = economy.SpawnVillager(3, 2, 0, 0.10, 10, 0.45);
+        Expect(failures,
+            economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
+            "gather tech applies to new villagers");
+
+        var defense = new GameSim(new NavGrid(16, 16), 502, 2, 6);
+        defense.Progress(0).Age = TechCatalog.AgeFeudal;
+        defense.AddResource(0, GameSim.ResourceFood, 2000);
+        defense.AddResource(0, GameSim.ResourceGold, 2000);
+        SpawnCompleteBuilding(defense, BuildingTypes.Blacksmith, 8, 8, 0);
+        long swordsman = defense.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        long baseArmor = defense.World.GetValue(swordsman, SimComponents.Combat, SimComponents.ArmorMelee);
+        Expect(failures, defense.Research(0, TechCatalog.TechMailArmor), "armor tech starts");
+        AdvanceTicks(defense, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechMailArmor) + 5);
+        Expect(failures, defense.IsResearched(0, TechCatalog.TechMailArmor), "armor tech completes");
+        Expect(failures,
+            defense.World.GetValue(swordsman, SimComponents.Combat, SimComponents.ArmorMelee) == baseArmor + 1,
+            "armor tech applies to existing infantry");
+        long freshSwordsman = defense.SpawnUnit(3, 2, 0, UnitDefs.Swordsman);
+        Expect(failures,
+            defense.World.GetValue(freshSwordsman, SimComponents.Combat, SimComponents.ArmorMelee) == baseArmor + 1,
+            "armor tech applies to new infantry");
+        long archer = defense.SpawnUnit(4, 2, 0, UnitDefs.Archer);
+        Expect(failures,
+            defense.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
+                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
+            "infantry armor tech leaves archers unchanged");
+
+        var builder = new GameSim(new NavGrid(16, 16), 503, 2, 6);
+        builder.Progress(0).Age = TechCatalog.AgeCastle;
+        builder.AddResource(0, GameSim.ResourceFood, 2000);
+        builder.AddResource(0, GameSim.ResourceGold, 2000);
+        SpawnCompleteBuilding(builder, BuildingTypes.University, 8, 8, 0);
+        long house = builder.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.House);
+        long baseHouseMax = builder.World.GetValue(house, SimComponents.Health, SimComponents.MaxHp);
+        Expect(failures, builder.Research(0, TechCatalog.TechMasonry), "building hp tech starts");
+        AdvanceTicks(builder, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechMasonry) + 5);
+        Expect(failures,
+            builder.World.GetValue(house, SimComponents.Health, SimComponents.MaxHp)
+                == baseHouseMax + TechCatalog.EffectAmountOf(TechCatalog.TechMasonry),
+            "building hp tech applies to existing buildings");
+        long freshHouse = builder.SpawnCompletedBuilding(6, 2, 0, BuildingTypes.House);
+        long expectedHouseMax = BuildingTypes.MaxHp(BuildingTypes.House)
+            + TechCatalog.EffectAmountOf(TechCatalog.TechMasonry);
+        Expect(failures,
+            builder.World.GetValue(freshHouse, SimComponents.Health, SimComponents.MaxHp) == expectedHouseMax,
+            "building hp tech applies to new buildings");
+
+        Expect(failures,
+            TechEffectChecksum() == TechEffectChecksum(),
+            "new tech effects deterministic and checksum-stable");
+    }
+
+    private static long TechEffectChecksum()
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 504, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 2000);
+        sim.AddResource(0, GameSim.ResourceGold, 2000);
+        sim.SpawnUnit(3, 3, 0, UnitDefs.Swordsman);
+        sim.SpawnVillager(5, 5, 0, 0.10, 10, 0.45);
+        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.Mill, 2, 8, 0);
+        sim.Research(0, TechCatalog.TechMailArmor);
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechMailArmor) + 5);
+        sim.Research(0, TechCatalog.TechHorseCollar);
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHorseCollar) + 5);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static long SpawnCompleteBuilding(GameSim sim, long type, int cellX, int cellY, long team)
     {
         ResourceCost cost = BuildingTypes.Cost(type);

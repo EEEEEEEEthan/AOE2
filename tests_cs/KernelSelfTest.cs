@@ -22,7 +22,8 @@ public static partial class KernelSelfTest
         CheckCombat(failures);
         CheckUnitTypes(failures);
         CheckSnapshotCombatStats(failures);
-        CheckSiege(failures);
+        CheckSiege(failures);              
+        CheckSiegeSplash(failures);
         CheckTrebuchet(failures);
         CheckOccupancy(failures);
         CheckIncrementalSpatial(failures);
@@ -38,6 +39,8 @@ public static partial class KernelSelfTest
         CheckVision(failures);
         CheckTeams(failures);
         CheckTech(failures);
+        CheckParallelResearch(failures);
+        CheckTechEffects(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
         return failures;

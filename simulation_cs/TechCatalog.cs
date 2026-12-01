@@ -37,13 +37,80 @@ public static class TechCatalog
     // 侦察线：侦察骑兵 → 轻骑兵
     public const long TechLightCavalry = 14;
 
-    public const long TechCount = 15;
+    // 经济科技：采集速度
+    public const long TechDoubleBitAxe = 15;
+    public const long TechBowSaw = 16;
+    public const long TechTwoManSaw = 17;
+    public const long TechHorseCollar = 18;
+    public const long TechHeavyPlow = 19;
+    public const long TechCropRotation = 20;
+    public const long TechWheelbarrow = 21;
+    public const long TechHandCart = 22;
+    public const long TechGoldMining = 23;
+    public const long TechGoldShaftMining = 24;
+    public const long TechStoneMining = 25;
+    public const long TechStoneShaftMining = 26;
 
+    // 铁匠铺攻防线
+    public const long TechIronCasting = 27;
+    public const long TechBlastFurnace = 28;
+    public const long TechBodkinArrow = 29;
+    public const long TechBracer = 30;
+    public const long TechMailArmor = 31;
+    public const long TechPlateArmor = 32;
+    public const long TechPaddedArcherArmor = 33;
+    public const long TechLeatherArcherArmor = 34;
+    public const long TechScaleBardingArmor = 35;
+    public const long TechPlateBardingArmor = 36;
+
+    // 大学科技：弹道、建筑与远程强化
+    public const long TechBallistics = 37;
+    public const long TechMasonry = 38;
+    public const long TechArchitecture = 39;
+    public const long TechTownWatch = 40;
+    public const long TechChemistry = 41;
+    public const long TechHeatedShot = 42;
+    public const long TechBombardTower = 43;
+
+    // 修道院科技
+    public const long TechRedemption = 44;
+    public const long TechAtonement = 45;
+    public const long TechSanctity = 46;
+    public const long TechFervor = 47;
+    public const long TechFaith = 48;
+    public const long TechHerbalMedicine = 49;
+    public const long TechTheocracy = 50;
+    public const long TechIllumination = 51;
+    public const long TechBlockPrinting = 52;
+
+    public const long TechCount = 53;
+
+    // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
     public const long StatDamage = 1;
     public const long StatRangeMax = 2;
     public const long StatCooldown = 3;
-    public const long StatCount = 4;
+    public const long StatGatherRate = 4;
+    public const long StatArmorMelee = 5;
+    public const long StatArmorPierce = 6;
+    public const long StatArmorSiege = 7;
+    public const long StatSpeed = 8;
+    public const long StatConvertRate = 9;
+    public const long StatHealRate = 10;
+    public const long StatConversionResistance = 11;
+    public const long StatBallistics = 12;
+    public const long StatCount = 13;
+    public const long StatNone = -1;
+
+    // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
+    public const long TargetAll = 0;
+    public const long TargetInfantry = 1;
+    public const long TargetArcher = 2;
+    public const long TargetCavalry = 3;
+    public const long TargetSiege = 4;
+    public const long TargetVillager = 5;
+    public const long TargetBuilding = 6;
+    public const long TargetMonk = 7;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -54,15 +121,95 @@ public static class TechCatalog
         AgeCastle,
         AgeCastle, AgeImperial,
         AgeCastle,
+        // 经济
+        AgeFeudal, AgeCastle, AgeImperial,
+        AgeFeudal, AgeFeudal, AgeCastle,
+        AgeFeudal, AgeCastle,
+        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle,
+        // 铁匠铺
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle, AgeFeudal, AgeCastle,
+        // 大学
+        AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 修道院
+        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeImperial,
     };
 
-    /// <summary>升级科技只替换兵种，不提供全局属性加成，因此全部为 0。</summary>
-    private static readonly long[][] TechStatBonus =
+    /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
+    private static readonly long[] TechEffectStat =
     {
-        new long[] { 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        new long[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        new long[] { 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-        new long[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+        StatDamage, StatMaxHp, StatRangeMax,
+        StatNone, StatNone, StatNone, StatNone,
+        StatNone, StatNone,
+        StatNone, StatNone,
+        StatNone,
+        StatNone, StatNone,
+        StatNone,
+        // 经济
+        StatGatherRate, StatGatherRate, StatGatherRate,
+        StatGatherRate, StatGatherRate, StatGatherRate,
+        StatGatherRate, StatGatherRate,
+        StatGatherRate, StatGatherRate, StatGatherRate, StatGatherRate,
+        // 铁匠铺
+        StatDamage, StatDamage, StatDamage, StatDamage,
+        StatArmorMelee, StatArmorMelee, StatArmorPierce, StatArmorPierce,
+        StatArmorMelee, StatArmorPierce,
+        // 大学
+        StatBallistics, StatMaxHp, StatMaxHp, StatRangeMax, StatDamage, StatDamage, StatRangeMax,
+        // 修道院
+        StatConvertRate, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
+        StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
+    };
+
+    /// <summary>每项科技的单一效果作用对象。</summary>
+    private static readonly long[] TechEffectTarget =
+    {
+        TargetAll, TargetAll, TargetAll,
+        TargetAll, TargetAll, TargetAll, TargetAll,
+        TargetAll, TargetAll,
+        TargetAll, TargetAll,
+        TargetAll,
+        TargetAll, TargetAll,
+        TargetAll,
+        // 经济
+        TargetVillager, TargetVillager, TargetVillager,
+        TargetVillager, TargetVillager, TargetVillager,
+        TargetVillager, TargetVillager,
+        TargetVillager, TargetVillager, TargetVillager, TargetVillager,
+        // 铁匠铺
+        TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
+        TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
+        TargetCavalry, TargetCavalry,
+        // 大学
+        TargetArcher, TargetBuilding, TargetBuilding, TargetBuilding, TargetAll, TargetBuilding, TargetBuilding,
+        // 修道院
+        TargetMonk, TargetMonk, TargetMonk, TargetMonk, TargetMonk,
+        TargetMonk, TargetMonk, TargetMonk, TargetMonk,
+    };
+
+    /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
+    private static readonly long[] TechEffectAmount =
+    {
+        2, 10, 1,
+        0, 0, 0, 0,
+        0, 0,
+        0, 0,
+        0,
+        0, 0,
+        0,
+        // 经济
+        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
+        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
+        Fixed.FromFloat(0.05), Fixed.FromFloat(0.05),
+        Fixed.FromFloat(0.05), Fixed.FromFloat(0.06), Fixed.FromFloat(0.05), Fixed.FromFloat(0.06),
+        // 铁匠铺
+        1, 2, 1, 1,
+        1, 1, 1, 1,
+        1, 1,
+        // 大学
+        1, 200, 300, 2, 1, 2, 1,
+        // 修道院
+        1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
     };
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
@@ -78,6 +225,18 @@ public static class TechCatalog
         230,
         300, 500,
         150,
+        // 经济
+        100, 150, 300,
+        75, 125, 250,
+        175, 300,
+        100, 200, 100, 200,
+        // 铁匠铺
+        220, 275, 200, 300,
+        100, 200, 100, 150, 150, 250,
+        // 大学
+        300, 175, 300, 100, 300, 200, 400,
+        // 修道院
+        200, 150, 150, 150, 250, 150, 200, 200, 250,
     };
 
     private static readonly long[] TechGoldCost =
@@ -89,6 +248,18 @@ public static class TechCatalog
         100,
         200, 350,
         100,
+        // 经济
+        0, 100, 200,
+        0, 40, 100,
+        0, 100,
+        75, 150, 75, 150,
+        // 铁匠铺
+        120, 225, 100, 200,
+        0, 100, 0, 100, 0, 150,
+        // 大学
+        175, 150, 200, 0, 200, 100, 300,
+        // 修道院
+        150, 100, 100, 100, 200, 100, 150, 150, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -100,6 +271,18 @@ public static class TechCatalog
         140,
         150, 180,
         120,
+        // 经济
+        60, 70, 80,
+        60, 70, 80,
+        75, 80,
+        60, 75, 60, 75,
+        // 铁匠铺
+        100, 130, 100, 130,
+        80, 100, 80, 100, 80, 110,
+        // 大学
+        120, 100, 130, 80, 120, 100, 140,
+        // 修道院
+        100, 90, 90, 90, 120, 90, 110, 110, 120,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -111,6 +294,19 @@ public static class TechCatalog
         "精锐散兵",
         "重装骑士", "圣骑士",
         "轻骑兵",
+        // 经济
+        "双刃斧", "弓锯", "二人锯",
+        "挽具", "重犁", "作物轮作",
+        "手推车", "大粮车",
+        "金矿开采", "矿井开采", "石矿开采", "露天石矿",
+        // 铁匠铺
+        "铸铁", "高炉", "锥头箭", "护腕",
+        "锁甲", "板甲", "射手皮甲", "射手锁甲",
+        "骑兵鳞甲", "骑兵板甲",
+        // 大学
+        "弹道学", "石匠", "建筑学", "城镇瞭望", "化学", "加热射击", "炮塔",
+        // 修道院
+        "救赎", "赎罪", "圣洁", "狂热", "信念", "草药", "神权", "启发", "印刷术",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -130,17 +326,51 @@ public static class TechCatalog
         "骑士升级为重装骑士。",
         "重装骑士升级为圣骑士。",
         "侦察骑兵升级为轻骑兵。",
+        // 经济
+        "村民木材采集速度提升。",
+        "村民木材采集速度进一步提升。",
+        "村民木材采集速度大幅提升。",
+        "村民食物采集速度提升。",
+        "村民食物采集速度进一步提升。",
+        "村民食物采集速度大幅提升。",
+        "手推车：村民全资源采集速度提升。",
+        "大粮车：村民全资源采集速度进一步提升。",
+        "村民金矿采集速度提升。",
+        "村民金矿采集速度进一步提升。",
+        "村民石矿采集速度提升。",
+        "村民石矿采集速度进一步提升。",
+        // 铁匠铺
+        "步兵近战攻击 +1。",
+        "步兵近战攻击 +2。",
+        "弓兵攻击 +1。",
+        "弓兵攻击 +1。",
+        "步兵近战护甲 +1。",
+        "步兵近战护甲 +1。",
+        "弓兵远程护甲 +1。",
+        "弓兵远程护甲 +1。",
+        "骑兵近战护甲 +1。",
+        "骑兵远程护甲 +1。",
+        // 大学
+        "弓兵弹道预判，箭矢飞行更快。",
+        "建筑最大生命 +200。",
+        "建筑最大生命 +300。",
+        "建筑攻击射程 +2。",
+        "所有单位攻击 +1。",
+        "建筑攻击 +2。",
+        "建筑攻击射程 +1。",
+        // 修道院
+        "僧侣转化速度 +1。",
+        "僧侣转化速度 +1。",
+        "僧侣最大生命 +15。",
+        "僧侣移动速度提升。",
+        "僧侣转化抗性 +2。",
+        "僧侣治疗速度 +2。",
+        "僧侣转化速度 +1。",
+        "僧侣转化速度 +1。",
+        "僧侣转化速度 +1。",
     };
 
-    private static readonly string[] AgeDisplayNames =
-    {
-        "黑暗时代",
-        "封建时代",
-        "城堡时代",
-        "帝王时代",
-    };
-
-    /// <summary>科技承载建筑：锻造/鳞甲在铁匠铺，锥形箭、弓兵/散兵升级在靶场，步兵升级在兵营，骑兵升级在马厩。</summary>
+    /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
     private static readonly long[] TechRequiredBuilding =
     {
         BuildingTypes.Blacksmith,
@@ -158,6 +388,34 @@ public static class TechCatalog
         BuildingTypes.Stable,
         BuildingTypes.Stable,
         BuildingTypes.Stable,
+        // 经济
+        BuildingTypes.LumberCamp, BuildingTypes.LumberCamp, BuildingTypes.LumberCamp,
+        BuildingTypes.Mill, BuildingTypes.Mill, BuildingTypes.Mill,
+        BuildingTypes.TownCenter, BuildingTypes.TownCenter,
+        BuildingTypes.MiningCamp, BuildingTypes.MiningCamp,
+        BuildingTypes.MiningCamp, BuildingTypes.MiningCamp,
+        // 铁匠铺
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
+        BuildingTypes.Stable, BuildingTypes.Stable,
+        // 大学
+        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
+        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
+        BuildingTypes.University,
+        // 修道院
+        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
+        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
+        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
+    };
+
+    private static readonly string[] AgeDisplayNames =
+    {
+        "黑暗时代",
+        "封建时代",
+        "城堡时代",
+        "帝王时代",
     };
 
     public static bool IsValidAge(long age) => age >= AgeDark && age <= MaxAge;
@@ -179,6 +437,36 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
 
+    /// <summary>该科技修改的属性；升级类科技返回 StatNone。</summary>
+    public static long EffectStatOf(long techId) =>
+        IsValidTech(techId) ? TechEffectStat[(int)techId] : StatNone;
+
+    /// <summary>该科技效果作用的对象。</summary>
+    public static long EffectTargetOf(long techId) =>
+        IsValidTech(techId) ? TechEffectTarget[(int)techId] : TargetAll;
+
+    /// <summary>该科技的效果数值（采集/移速为定点）。</summary>
+    public static long EffectAmountOf(long techId) =>
+        IsValidTech(techId) ? TechEffectAmount[(int)techId] : 0;
+
+    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
+    public static long TargetOfUnit(long unitType, long armorClass)
+    {
+        if (unitType == UnitDefs.BatteringRam
+            || unitType == UnitDefs.Mangonel
+            || unitType == UnitDefs.Trebuchet)
+        {
+            return TargetSiege;
+        }
+        return armorClass switch
+        {
+            UnitArmorClass.Archer => TargetArcher,
+            UnitArmorClass.Cavalry => TargetCavalry,
+            UnitArmorClass.Building => TargetBuilding,
+            _ => TargetInfantry,
+        };
+    }
+
     /// <summary>升到目标时代所需的上一时代已完成建筑数；黑暗升封建无建筑门槛。</summary>
     public static long RequiredBuildings(long targetAge) => targetAge >= AgeCastle ? 2 : 0;
 
@@ -199,14 +487,24 @@ public static class TechCatalog
     public static bool IsResearched(long researchMask, long techId) =>
         (researchMask & ResearchBit(techId)) != 0;
 
-    public static long TechBonus(long researchMask, long stat)
+    /// <summary>全局科技加成（只统计作用于所有对象的科技）。</summary>
+    public static long TechBonus(long researchMask, long stat) =>
+        TechBonus(researchMask, stat, TargetAll);
+
+    /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效。</summary>
+    public static long TechBonus(long researchMask, long stat, long target)
     {
         long bonus = 0;
         for (long techId = 0; techId < TechCount; techId++)
         {
-            if (IsResearched(researchMask, techId))
+            if (!IsResearched(researchMask, techId) || EffectStatOf(techId) != stat)
             {
-                bonus += TechStatBonus[stat][techId];
+                continue;
+            }
+            long techTarget = EffectTargetOf(techId);
+            if (techTarget == TargetAll || techTarget == target)
+            {
+                bonus += EffectAmountOf(techId);
             }
         }
         return bonus;
@@ -216,9 +514,44 @@ public static class TechCatalog
     public static long EffectiveStat(long researchMask, long stat, long baseValue) =>
         baseValue + TechBonus(researchMask, stat);
 
+    public static long EffectiveStatFor(
+        long researchMask, long stat, long baseValue, long target) =>
+        baseValue + TechBonus(researchMask, stat, target);
+
     /// <summary>在科技加成之上再叠加文明全局加成。</summary>
     public static long EffectiveStat(
         long civ, long researchMask, long stat, long baseValue) =>
         EffectiveStat(researchMask, stat, baseValue)
         + CivilizationCatalog.StatBonus(civ, stat);
+
+    /// <summary>面向指定对象时同时叠加文明全局加成。</summary>
+    public static long EffectiveStat(
+        long civ, long researchMask, long stat, long baseValue, long target) =>
+        EffectiveStatFor(researchMask, stat, baseValue, target)
+        + CivilizationCatalog.StatBonus(civ, stat);
+
+    /// <summary>只叠加目标科技加成；建筑落成时沿用它，新增建筑科技仍能立即生效。</summary>
+    public static long TeamTechStat(
+        SimWorld world, long team, long stat, long baseValue, long target)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return baseValue;
+        }
+        long research = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
+        return baseValue + TechBonus(research, stat, target);
+    }
+
+    /// <summary>按玩家进度实体读取科技/文明后计算属性，供无 GameSim 引用的建筑系统使用。</summary>
+    public static long TeamEffectiveStat(
+        SimWorld world, long team, long stat, long baseValue, long target)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return baseValue;
+        }
+        long research = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
+        long civ = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Civ);
+        return EffectiveStat(civ, research, stat, baseValue, target);
+    }
 }

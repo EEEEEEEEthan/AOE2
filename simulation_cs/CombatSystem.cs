@@ -18,6 +18,7 @@ public static class CombatSystem
         public readonly ComponentAccess Team;
         public readonly ComponentAccess Health;
         public readonly ComponentAccess AttackTarget;
+        public readonly ComponentAccess AttackGround;
         public readonly ComponentAccess Engage;
         public readonly ComponentAccess Garrisoned;
         public readonly ComponentAccess Aboard;
@@ -49,6 +50,8 @@ public static class CombatSystem
         public readonly int TeamId;
         public readonly int HealthHp;
         public readonly int AttackTargetEntity;
+        public readonly int AttackGroundX;
+        public readonly int AttackGroundY;
         public readonly int EngageAutoTarget;
         public readonly int EngageOriginX;
         public readonly int EngageOriginY;
@@ -63,6 +66,7 @@ public static class CombatSystem
             Team = world.Access(SimComponents.Team);
             Health = world.Access(SimComponents.Health);
             AttackTarget = world.Access(SimComponents.AttackTarget);
+            AttackGround = world.Access(SimComponents.AttackGround);
             Engage = world.Access(SimComponents.Engage);
             Garrisoned = world.Access(SimComponents.Garrisoned);
             Aboard = world.Access(SimComponents.Aboard);
@@ -94,6 +98,8 @@ public static class CombatSystem
             TeamId = Team.Column(SimComponents.TeamId);
             HealthHp = Health.ColumnForWrite(SimComponents.Hp);
             AttackTargetEntity = AttackTarget.Column(SimComponents.TargetEntity);
+            AttackGroundX = AttackGround.Column(SimComponents.X);
+            AttackGroundY = AttackGround.Column(SimComponents.Y);
             EngageAutoTarget = Engage.ColumnForWrite(SimComponents.AutoTarget);
             EngageOriginX = Engage.ColumnForWrite(SimComponents.OriginX);
             EngageOriginY = Engage.ColumnForWrite(SimComponents.OriginY);
@@ -141,6 +147,11 @@ public static class CombatSystem
                 }
                 continue;
             }
+            if (layout.AttackGround.Has(id))
+            {
+                StepAttackGround(world, layout, id);
+                continue;
+            }
             AutoEngage(world, layout, spatial, id, dead, deadSet, kills);
         }
         return dead;
@@ -172,6 +183,52 @@ public static class CombatSystem
             Chase(layout, attacker, target);
         }
         return target;
+    }
+
+    /// <summary>
+    /// 攻击地面：射程外先移动到落点，进入射程后按投石机架设规则开火。
+    /// 落点是固定格坐标，命中由 <see cref="ProjectileSystem.LaunchGround"/> 统一做范围结算。
+    /// </summary>
+    private static void StepAttackGround(SimWorld world, in CombatLayout layout, long attacker)
+    {
+        long cellX = layout.AttackGround.Get(attacker, layout.AttackGroundX);
+        long cellY = layout.AttackGround.Get(attacker, layout.AttackGroundY);
+        int attackerX = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionX));
+        int attackerY = (int)Fixed.ToInt(layout.Position.Get(attacker, layout.PositionY));
+        long distance = Math.Max(Math.Abs(attackerX - cellX), Math.Abs(attackerY - cellY));
+        if (distance > layout.Combat.Get(attacker, layout.CombatRangeMax))
+        {
+            ChaseCell(layout, attacker, cellX, cellY);
+            return;
+        }
+        StopMoving(layout, attacker);
+        if (layout.Trebuchet.Has(attacker))
+        {
+            long trebuchetState = layout.Trebuchet.Get(attacker, layout.TrebuchetState);
+            if (trebuchetState != TrebuchetSystem.StateUnpacked)
+            {
+                if (trebuchetState == TrebuchetSystem.StatePacked)
+                {
+                    TrebuchetSystem.BeginUnpack(world, attacker);
+                }
+                return;
+            }
+        }
+        long cooldown = layout.Combat.Get(attacker, layout.CombatCooldown);
+        layout.Combat.Set(attacker, layout.CombatCooldownLeft, Math.Max(1, cooldown));
+        ProjectileSystem.LaunchGround(world, attacker, cellX, cellY);
+        layout.AttackGround.Detach(attacker);
+    }
+
+    private static void ChaseCell(in CombatLayout layout, long attacker, long cellX, long cellY)
+    {
+        if (!layout.Move.Has(attacker))
+        {
+            return;
+        }
+        layout.Move.Set(attacker, layout.MoveTargetX, cellX);
+        layout.Move.Set(attacker, layout.MoveTargetY, cellY);
+        layout.Move.Set(attacker, layout.MoveActive, 1);
     }
 
     /// <summary>

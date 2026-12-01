@@ -15,6 +15,7 @@ public static class SimComponents
     public const string Health = "health";
     public const string Combat = "combat";
     public const string AttackTarget = "attack_target";
+    public const string AttackGround = "attack_ground";
     public const string Engage = "engage";
     public const string Team = "team";
     public const string Gather = "gather";
@@ -85,6 +86,13 @@ public static class SimComponents
     public const string ProjectileTarget = "projectile_target";
     public const string ProjectileDamage = "projectile_damage";
     public const string ProjectileTicksLeft = "projectile_ticks_left";
+    public const string ProjectileSource = "projectile_source";
+    public const string ProjectileImpactX = "projectile_impact_x";
+    public const string ProjectileImpactY = "projectile_impact_y";
+    public const string ProjectileRadius = "projectile_radius";
+    public const string ProjectileRawDamage = "projectile_raw_damage";
+    public const string ProjectileAttackClass = "projectile_attack_class";
+    public const string ProjectileUnitType = "projectile_unit_type";
 
     public const string Wood = "wood";
     public const string Food = "food";
@@ -129,6 +137,8 @@ public static class SimComponents
     public const string Age = "age";
     public const string Research = "research";
     public const string Civ = "civ";
+    /// <summary>研究槽组件：挂在承载建筑或玩家进度实体上，每个承载实体同时只容纳一项研究。</summary>
+    public const string ResearchSlot = "research_slot";
     public const string ResearchKind = "research_kind";
     public const string ResearchTarget = "research_target";
     public const string ResearchProgress = "research_progress";

@@ -97,8 +97,10 @@ public static class BuildingSystem
         int sizeHeight = BuildingTypes.SizeHeight(type);
         world.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
         world.SetValue(id, SimComponents.Position, SimComponents.Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
-        world.SetValue(id, SimComponents.Health, SimComponents.Hp, BuildingTypes.MaxHp(type));
-        world.SetValue(id, SimComponents.Health, SimComponents.MaxHp, BuildingTypes.MaxHp(type));
+        long maxHp = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatMaxHp, BuildingTypes.MaxHp(type), TechCatalog.TargetBuilding);
+        world.SetValue(id, SimComponents.Health, SimComponents.Hp, maxHp);
+        world.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
         world.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
         world.SetValue(id, SimComponents.Building, SimComponents.BuildingType, type);
         world.SetValue(id, SimComponents.Building, SimComponents.SizeWidth, sizeWidth);
@@ -248,6 +250,7 @@ public static class BuildingSystem
             RefundFoundationCost(sim, id, type);
         }
         DetachBuilders(world, id);
+        ResearchSystem.RefundBeforeRemoval(sim, id);
         SetBlock(world, sim.Grid, id, false);
         world.Despawn(id);
         sim.InvalidateFields();

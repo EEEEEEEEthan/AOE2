@@ -145,6 +145,77 @@ public static partial class KernelSelfTest
             "melee attacks a building from its footprint edge, not its center");
     }
 
+    private static void CheckSiegeSplash(List<string> failures)
+    {
+        var splash = new GameSim(new NavGrid(24, 24), 420);
+        long mangonel = splash.SpawnUnit(2, 5, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long center = splash.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long beside = splash.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long below = splash.SpawnUnit(8, 7, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long far = splash.SpawnUnit(8, 12, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        splash.IssueAttack(mangonel, center);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            splash.SimulateTick();
+        }
+        Expect(failures, Hp(splash, center) < 60, "mangonel splash hits its direct target");
+        Expect(failures, Hp(splash, beside) < 60, "mangonel splash hits a nearby unit");
+        Expect(failures, Hp(splash, below) < 60, "mangonel splash hits another nearby unit");
+        Expect(failures, Hp(splash, far) == 60, "mangonel splash leaves distant units untouched");
+
+        var ground = new GameSim(new NavGrid(24, 24), 421);
+        long gun = ground.SpawnUnit(2, 5, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long victimA = ground.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long victimB = ground.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long ally = ground.SpawnUnit(6, 6, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        ground.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindAttackGround, gun, 6, 5));
+        Expect(failures, ground.World.HasComponent(gun, SimComponents.AttackGround),
+            "attack ground command locks a ground order");
+        for (int tick = 0; tick < 8; tick++)
+        {
+            ground.SimulateTick();
+        }
+        Expect(failures, Hp(ground, victimA) < 60 && Hp(ground, victimB) < 60,
+            "attack ground damages multiple enemies at the target cell");
+        Expect(failures, Hp(ground, ally) < 60, "attack ground causes friendly fire");
+
+        var repack = new GameSim(new NavGrid(32, 32), 422);
+        long trebuchet = repack.SpawnUnit(2, 5, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        long wallA = repack.SpawnUnit(12, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long wallB = repack.SpawnUnit(13, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        repack.IssueAttackGround(trebuchet, 12, 5);
+        for (int tick = 0; tick < TrebuchetSystem.SetupTicks + 12; tick++)
+        {
+            repack.SimulateTick();
+        }
+        Expect(failures, Hp(repack, wallA) < 60 && Hp(repack, wallB) < 60,
+            "trebuchet unpacks then splashes the ground target");
+
+        Expect(failures, SiegeSplashChecksum() == SiegeSplashChecksum(),
+            "splash result reproducible across identical runs");
+        Expect(failures, SiegeSplashChecksum() != 0, "splash checksum populated");
+    }
+
+    private static long Hp(GameSim sim, long id) =>
+        sim.World.GetValue(id, SimComponents.Health, SimComponents.Hp);
+
+    /// <summary>同一初始状态 + 同一落点指令，两次运行的校验和必须一致，确保范围结算确定性。</summary>
+    private static long SiegeSplashChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 423, 2, 6);
+        long mangonel = sim.SpawnUnit(2, 5, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        sim.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.SpawnUnit(8, 7, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.SpawnUnit(7, 6, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.IssueAttackGround(mangonel, 8, 6);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckTrebuchet(List<string> failures)
     {
         var pack = new GameSim(new NavGrid(32, 32), 411);

@@ -19,7 +19,7 @@ public static class TechTreeSelfTest
 
     private static void CheckCatalog(List<string> failures)
     {
-        Expect(failures, TechCatalog.TechCount == 15, "fifteen techs in catalog");
+        Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
         Expect(failures,
             TechCatalog.TechCount <= 62,
             "tech bits fit inside the long research mask");

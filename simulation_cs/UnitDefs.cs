@@ -82,6 +82,14 @@ public static class UnitDefs
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
     public const long Count = 23;
 
+    /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
+    public static long SplashRadiusCells(long unitType) => unitType switch
+    {
+        Mangonel => 2,
+        Trebuchet => 1,
+        _ => 0,
+    };
+
     private static readonly UnitDef[] Table =
     {
         new UnitDef
