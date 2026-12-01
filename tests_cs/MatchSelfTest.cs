@@ -11,6 +11,7 @@ public static class MatchSelfTest
     public static List<string> Run()
     {
         var failures = new List<string>();
+        CheckStandardRules(failures);
         CheckPhases(failures);
         CheckConquest(failures);
         CheckRegicide(failures);
@@ -30,6 +31,20 @@ public static class MatchSelfTest
         RelicHoldTicks = holdTicks,
         ScoreTickLimit = scoreLimit,
     };
+
+    private static void CheckStandardRules(List<string> failures)
+    {
+        MatchConfig standard = MatchConfig.Standard;
+        Expect(failures,
+            !standard.Rules.HasFlag(VictoryCondition.Regicide),
+            "standard rules exclude unreachable regicide");
+        Expect(failures,
+            standard.Rules.HasFlag(VictoryCondition.Conquest)
+                && standard.Rules.HasFlag(VictoryCondition.Wonder)
+                && standard.Rules.HasFlag(VictoryCondition.Relic)
+                && standard.Rules.HasFlag(VictoryCondition.Score),
+            "standard rules keep reachable victory conditions");
+    }
 
     private static void CheckPhases(List<string> failures)
     {
