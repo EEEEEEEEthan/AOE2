@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://presentation/unit_overlay.gd" id="8_overlay"]
 [ext_resource type="Script" path="res://presentation/pause_menu.gd" id="9_pause"]
 [ext_resource type="Script" path="res://presentation/score_chart.gd" id="10_chart"]
+[ext_resource type="Script" path="res://presentation/资源图标.gd" id="11_resource_icon"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -129,8 +130,8 @@ popup/item_3/id = 3
 [node name="TopBar" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
 offset_top = 60.0
-offset_right = 700.0
-offset_bottom = 96.0
+offset_right = 840.0
+offset_bottom = 100.0
 
 [node name="Margin" type="MarginContainer" parent="Hud/TopBar"]
 layout_mode = 2
@@ -141,19 +142,121 @@ theme_override_constants/margin_bottom = 4
 
 [node name="Row" type="HBoxContainer" parent="Hud/TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 
-[node name="ResourceLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="木材组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="木材图标" type="Control" parent="Hud/TopBar/Margin/Row/木材组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 0
+
+[node name="木材数值" type="Label" parent="Hud/TopBar/Margin/Row/木材组"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "木 0　食 0　金 0　石 0"
+text = "0"
 
-[node name="PopulationLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="食物组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="食物图标" type="Control" parent="Hud/TopBar/Margin/Row/食物组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 1
+
+[node name="食物数值" type="Label" parent="Hud/TopBar/Margin/Row/食物组"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "人口 0 / 0"
+text = "0"
 
-[node name="AgeLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="金币组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="金币图标" type="Control" parent="Hud/TopBar/Margin/Row/金币组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 2
+
+[node name="金币数值" type="Label" parent="Hud/TopBar/Margin/Row/金币组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="石料组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="石料图标" type="Control" parent="Hud/TopBar/Margin/Row/石料组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 3
+
+[node name="石料数值" type="Label" parent="Hud/TopBar/Margin/Row/石料组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="人口组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="人口图标" type="Control" parent="Hud/TopBar/Margin/Row/人口组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 4
+
+[node name="人口数值" type="Label" parent="Hud/TopBar/Margin/Row/人口组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 / 0"
+
+[node name="时钟组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="时钟图标" type="Control" parent="Hud/TopBar/Margin/Row/时钟组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 5
+
+[node name="时钟数值" type="Label" parent="Hud/TopBar/Margin/Row/时钟组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0:00"
+
+[node name="分数组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="分数图标" type="Control" parent="Hud/TopBar/Margin/Row/分数组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 6
+
+[node name="分数数值" type="Label" parent="Hud/TopBar/Margin/Row/分数组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="时代标签" type="Label" parent="Hud/TopBar/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "黑暗时代"
