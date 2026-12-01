@@ -67,6 +67,18 @@ public sealed partial class GameSim
         return ResearchSystem.Cancel(this, team);
     }
 
+    /// <summary>取消指定承载建筑上的研究；carrier 小于 0 时退回取消该玩家第一项进行中研究。</summary>
+    public bool CancelResearch(long team, long carrier)
+    {
+        if (team < 0 || team >= Lockstep.PlayerCount)
+        {
+            return false;
+        }
+        return carrier >= 0
+            ? ResearchSystem.CancelAt(this, team, carrier)
+            : ResearchSystem.Cancel(this, team);
+    }
+
     /// <summary>
     /// 时代推进或科技完成时，按「属性 + 作用对象」对玩家现存单位、建筑、村民、僧侣逐项补差，
     /// 只把前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。

@@ -129,6 +129,8 @@ public static class SimComponents
     public const string Age = "age";
     public const string Research = "research";
     public const string Civ = "civ";
+    /// <summary>研究槽组件：挂在承载建筑或玩家进度实体上，每个承载实体同时只容纳一项研究。</summary>
+    public const string ResearchSlot = "research_slot";
     public const string ResearchKind = "research_kind";
     public const string ResearchTarget = "research_target";
     public const string ResearchProgress = "research_progress";

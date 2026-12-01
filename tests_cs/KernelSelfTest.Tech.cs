@@ -184,6 +184,72 @@ public static partial class KernelSelfTest
             "tech progression participates in checksum");
     }
 
+    /// <summary>多建筑并行研究：不同建筑各自计时、同建筑单槽、同科技去重、按建筑取消只退该项。</summary>
+    private static void CheckParallelResearch(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 411, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        sim.AddResource(0, GameSim.ResourceWood, 5000);
+        long blacksmith = SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 4, 4, 0);
+        Expect(failures, sim.Research(0, TechCatalog.TechForging), "parallel: first research starts");
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechMailArmor),
+            "parallel: one blacksmith cannot host a second research");
+        long secondBlacksmith = SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 12, 4, 0);
+        Expect(failures,
+            sim.Research(0, TechCatalog.TechMailArmor),
+            "parallel: second blacksmith starts a different research");
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechForging),
+            "parallel: same tech cannot be researched in two buildings");
+        AdvanceTicks(sim, 40);
+        Expect(failures,
+            !sim.IsResearched(0, TechCatalog.TechForging)
+            && !sim.IsResearched(0, TechCatalog.TechMailArmor),
+            "parallel: both researches still in progress");
+
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        Expect(failures, SnapshotCarries(frame, blacksmith, TechCatalog.TechForging), "parallel: snapshot carries first building research");
+        Expect(failures, SnapshotCarries(frame, secondBlacksmith, TechCatalog.TechMailArmor), "parallel: snapshot carries second building research");
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures, SnapshotCarries(decoded, blacksmith, TechCatalog.TechForging), "parallel: roundtrip keeps first research");
+
+        long foodBeforeCancel = sim.Resource(0, GameSim.ResourceFood);
+        Expect(failures, sim.CancelResearch(0, blacksmith), "parallel: cancel targets one building");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceFood)
+                == foodBeforeCancel + TechCatalog.TechFoodCostOf(TechCatalog.TechForging),
+            "parallel: cancel refunds only that research");
+        Expect(failures,
+            ResearchSystem.IsResearching(sim.World, secondBlacksmith),
+            "parallel: cancel leaves the other research running");
+        AdvanceTicks(sim, 80);
+        Expect(failures,
+            sim.IsResearched(0, TechCatalog.TechMailArmor)
+            && !sim.IsResearched(0, TechCatalog.TechForging),
+            "parallel: surviving research completes independently");
+        Expect(failures,
+            !ResearchSystem.IsResearching(sim.World, blacksmith)
+            && !ResearchSystem.IsResearching(sim.World, secondBlacksmith),
+            "parallel: slots clear after cancel and completion");
+    }
+
+    private static bool SnapshotCarries(SnapshotFrame frame, long entityId, long techId)
+    {
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id == entityId)
+            {
+                return entity.ResearchKind == ResearchSystem.KindTech
+                    && entity.ResearchTarget == techId
+                    && entity.ResearchMaxProgress > 0;
+            }
+        }
+        return false;
+    }
+
     /// <summary>数据驱动科技：经济采集、按作用对象的攻防、建筑血量与确定性。</summary>
     private static void CheckTechEffects(List<string> failures)
     {
