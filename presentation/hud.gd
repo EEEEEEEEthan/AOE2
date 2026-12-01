@@ -48,6 +48,8 @@ const RESOURCE_NAMES := {0: "木材", 1: "食物", 2: "金币", 3: "石料"}
 const TRIBUTE_RESOURCES := [RESOURCE_WOOD, RESOURCE_FOOD, RESOURCE_GOLD, RESOURCE_STONE]
 const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
+const TICKS_PER_SECOND := 30.0
+const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
 
@@ -243,8 +245,12 @@ func show_selection(selection: Array) -> void:
 		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 		if int(entry["kind"]) == KIND_BUILDING:
 			lines.append(_building_state_text(entry))
+			var training := _building_training_text(entry)
+			if not training.is_empty():
+				lines.append(training)
 		elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
 			lines.append(_transport_crew_text(entry))
+		lines.append_array(_attribute_lines(entry))
 		%SelectionDetail.text = "\n".join(lines)
 		return
 	var counts: Dictionary = {}
@@ -267,6 +273,45 @@ func _building_state_text(entry: Dictionary) -> String:
 	if capacity > 0:
 		text += "\n" + tr("驻军 %d / %d") % [entry.get("garrison_count", 0), capacity]
 	return text
+
+
+func _building_training_text(entry: Dictionary) -> String:
+	var unit_type := int(entry.get("prod_unit", -1))
+	if unit_type < 0:
+		return ""
+	var unit_name: String = _bridge.UnitName(unit_type) if _bridge != null else str(unit_type)
+	var seconds := float(entry.get("prod_ticks_left", 0)) / TICKS_PER_SECOND
+	var text := "训练 %s 剩余 %.1f 秒" % [unit_name, seconds]
+	var queue := int(entry.get("prod_queue", 0))
+	if queue > 0:
+		text += "（排队 %d）" % queue
+	return text
+
+
+func _attribute_lines(entry: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var attack := int(entry.get("damage", 0))
+	if attack > 0:
+		lines.append("攻击 %d　近防 %d" % [attack, int(entry.get("armor_melee", 0))])
+		lines.append("远防 %d　攻城防 %d" % [int(entry.get("armor_pierce", 0)), int(entry.get("armor_siege", 0))])
+		var range_max := int(entry.get("range_max", 0))
+		if range_max > 0:
+			lines.append("射程 %s 格" % _range_text(int(entry.get("range_min", 0)), range_max))
+		var cooldown := float(entry.get("cooldown", 0)) / TICKS_PER_SECOND
+		if cooldown > 0.0:
+			lines.append("攻击间隔 %.1f 秒" % cooldown)
+	var speed := float(entry.get("speed", 0.0)) * TICKS_PER_SECOND
+	if speed > 0.0:
+		lines.append("移速 %.2f 格/秒" % speed)
+	if not lines.is_empty():
+		lines.append("视野 %.0f 格" % VISION_TILES)
+	return lines
+
+
+func _range_text(range_min: int, range_max: int) -> String:
+	if range_min > 1 and range_min < range_max:
+		return "%d-%d" % [range_min, range_max]
+	return str(range_max)
 
 
 func _update_build_buttons(player: Dictionary) -> void:
@@ -693,10 +738,14 @@ func _tooltip_body(entry: Dictionary) -> String:
 	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 	if int(entry["kind"]) == KIND_BUILDING:
 		lines.append(_building_state_text(entry))
+		var training := _building_training_text(entry)
+		if not training.is_empty():
+			lines.append(training)
 	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
 		lines.append(_transport_crew_text(entry))
 	elif int(entry.get("unit_type", -1)) == TREBUCHET_UNIT:
 		lines.append(_trebuchet_state_text(entry))
+	lines.append_array(_attribute_lines(entry))
 	return "\n".join(lines)
 
 

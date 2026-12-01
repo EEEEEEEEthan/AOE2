@@ -22,7 +22,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 12;
+    public const int Version = 13;
 }
 
 /// <summary>
@@ -193,6 +193,14 @@ public readonly struct EntitySnapshot
     public readonly long TransportCount;
     public readonly long TransportCapacity;
     public readonly long TrebuchetState;
+    public readonly long Damage;
+    public readonly long ArmorMelee;
+    public readonly long ArmorPierce;
+    public readonly long ArmorSiege;
+    public readonly long RangeMin;
+    public readonly long RangeMax;
+    public readonly long Cooldown;
+    public readonly long Speed;
 
     public EntitySnapshot(
         long id,
@@ -227,7 +235,15 @@ public readonly struct EntitySnapshot
         long prodRepeat,
         long transportCount,
         long transportCapacity,
-        long trebuchetState)
+        long trebuchetState,
+        long damage,
+        long armorMelee,
+        long armorPierce,
+        long armorSiege,
+        long rangeMin,
+        long rangeMax,
+        long cooldown,
+        long speed)
     {
         Id = id;
         X = x;
@@ -262,6 +278,14 @@ public readonly struct EntitySnapshot
         TransportCount = transportCount;
         TransportCapacity = transportCapacity;
         TrebuchetState = trebuchetState;
+        Damage = damage;
+        ArmorMelee = armorMelee;
+        ArmorPierce = armorPierce;
+        ArmorSiege = armorSiege;
+        RangeMin = rangeMin;
+        RangeMax = rangeMax;
+        Cooldown = cooldown;
+        Speed = speed;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -298,7 +322,15 @@ public readonly struct EntitySnapshot
         && ProdRepeat == other.ProdRepeat
         && TransportCount == other.TransportCount
         && TransportCapacity == other.TransportCapacity
-        && TrebuchetState == other.TrebuchetState;
+        && TrebuchetState == other.TrebuchetState
+        && Damage == other.Damage
+        && ArmorMelee == other.ArmorMelee
+        && ArmorPierce == other.ArmorPierce
+        && ArmorSiege == other.ArmorSiege
+        && RangeMin == other.RangeMin
+        && RangeMax == other.RangeMax
+        && Cooldown == other.Cooldown
+        && Speed == other.Speed;
 }
 
 public readonly struct PlayerSnapshot
@@ -430,7 +462,7 @@ public sealed class SnapshotFrame
     /// <summary>为 true 时 Entities 只含新增/变化实体，RemovedEntities 含本帧消失的实体 id。</summary>
     public bool Delta;
     /// <summary>与 <see cref="Entities"/> 一一对应的字段掩码：仅这些字段被编码，其余沿用客户端上一帧的值。</summary>
-    public uint[] EntityMasks = System.Array.Empty<uint>();
+    public ulong[] EntityMasks = System.Array.Empty<ulong>();
     public long[] RemovedEntities = System.Array.Empty<long>();
 
     /// <summary>分数曲线样本（与 Players 同队伍顺序），仅在变化或关键帧下发。</summary>
@@ -448,6 +480,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Resource;
         public readonly ComponentAccess Team;
         public readonly ComponentAccess Position;
+        public readonly ComponentAccess Move;
         public readonly ComponentAccess Health;
         public readonly ComponentAccess Combat;
         public readonly ComponentAccess ResourceNode;
@@ -477,6 +510,14 @@ public sealed class SnapshotFrame
         public readonly int HealthHp;
         public readonly int HealthMaxHp;
         public readonly int CombatUnitType;
+        public readonly int CombatDamage;
+        public readonly int CombatArmorMelee;
+        public readonly int CombatArmorPierce;
+        public readonly int CombatArmorSiege;
+        public readonly int CombatRangeMin;
+        public readonly int CombatRangeMax;
+        public readonly int CombatCooldown;
+        public readonly int MoveSpeed;
         public readonly int NodeType;
         public readonly int NodeSubtype;
         public readonly int NodeRemaining;
@@ -515,6 +556,7 @@ public sealed class SnapshotFrame
             Resource = world.Access(SimComponents.Resource);
             Team = world.Access(SimComponents.Team);
             Position = world.Access(SimComponents.Position);
+            Move = world.Access(SimComponents.Move);
             Health = world.Access(SimComponents.Health);
             Combat = world.Access(SimComponents.Combat);
             ResourceNode = world.Access(SimComponents.ResourceNode);
@@ -544,6 +586,14 @@ public sealed class SnapshotFrame
             HealthHp = Health.Column(SimComponents.Hp);
             HealthMaxHp = Health.Column(SimComponents.MaxHp);
             CombatUnitType = Combat.Column(SimComponents.UnitType);
+            CombatDamage = Combat.Column(SimComponents.Damage);
+            CombatArmorMelee = Combat.Column(SimComponents.ArmorMelee);
+            CombatArmorPierce = Combat.Column(SimComponents.ArmorPierce);
+            CombatArmorSiege = Combat.Column(SimComponents.ArmorSiege);
+            CombatRangeMin = Combat.Column(SimComponents.RangeMin);
+            CombatRangeMax = Combat.Column(SimComponents.RangeMax);
+            CombatCooldown = Combat.Column(SimComponents.Cooldown);
+            MoveSpeed = Move.Column(SimComponents.Speed);
             NodeType = ResourceNode.Column(SimComponents.NodeType);
             NodeSubtype = ResourceNode.Column(SimComponents.Subtype);
             NodeRemaining = ResourceNode.Column(SimComponents.Remaining);
@@ -623,6 +673,27 @@ public sealed class SnapshotFrame
             long unitType = layout.Combat.Has(id)
                 ? layout.Combat.Get(id, layout.CombatUnitType)
                 : -1;
+            // 战斗与移动属性取实体上的生效值（已叠加文明/时代/科技加成），与模拟层结算一致。
+            long damage = 0;
+            long armorMelee = 0;
+            long armorPierce = 0;
+            long armorSiege = 0;
+            long rangeMin = 0;
+            long rangeMax = 0;
+            long cooldown = 0;
+            if (layout.Combat.Has(id))
+            {
+                damage = layout.Combat.Get(id, layout.CombatDamage);
+                armorMelee = layout.Combat.Get(id, layout.CombatArmorMelee);
+                armorPierce = layout.Combat.Get(id, layout.CombatArmorPierce);
+                armorSiege = layout.Combat.Get(id, layout.CombatArmorSiege);
+                rangeMin = layout.Combat.Get(id, layout.CombatRangeMin);
+                rangeMax = layout.Combat.Get(id, layout.CombatRangeMax);
+                cooldown = layout.Combat.Get(id, layout.CombatCooldown);
+            }
+            long speed = layout.Move.Has(id)
+                ? layout.Move.Get(id, layout.MoveSpeed)
+                : 0;
             long nodeType = 0;
             long nodeSubtype = 0;
             long nodeRemaining = 0;
@@ -737,7 +808,15 @@ public sealed class SnapshotFrame
                 prodRepeat,
                 transportCount,
                 transportCapacity,
-                trebuchetState));
+                trebuchetState,
+                damage,
+                armorMelee,
+                armorPierce,
+                armorSiege,
+                rangeMin,
+                rangeMax,
+                cooldown,
+                speed));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -1059,47 +1138,55 @@ public sealed class SnapshotFrame
     }
 
     /// <summary>按掩码写实体：Id 恒写，其余字段仅写掩码位为 1 的部分，掩码为全量时等价于完整字段。</summary>
-    private static void WriteEntity(BinaryWriter writer, in EntitySnapshot entity, uint mask)
+    private static void WriteEntity(BinaryWriter writer, in EntitySnapshot entity, ulong mask)
     {
         writer.Write(entity.Id);
         writer.Write(mask);
-        if ((mask & 1u) != 0) writer.Write(entity.X);
-        if ((mask & (1u << 1)) != 0) writer.Write(entity.Y);
-        if ((mask & (1u << 2)) != 0) writer.Write(entity.Team);
-        if ((mask & (1u << 3)) != 0) writer.Write(entity.Kind);
-        if ((mask & (1u << 4)) != 0) writer.Write(entity.Hp);
-        if ((mask & (1u << 5)) != 0) writer.Write(entity.NodeType);
-        if ((mask & (1u << 6)) != 0) writer.Write(entity.NodeSubtype);
-        if ((mask & (1u << 7)) != 0) writer.Write(entity.NodeRemaining);
-        if ((mask & (1u << 8)) != 0) writer.Write(entity.GatherState);
-        if ((mask & (1u << 9)) != 0) writer.Write(entity.CarryType);
-        if ((mask & (1u << 10)) != 0) writer.Write(entity.CarryAmount);
-        if ((mask & (1u << 11)) != 0) writer.Write(entity.BuildingType);
-        if ((mask & (1u << 12)) != 0) writer.Write(entity.Width);
-        if ((mask & (1u << 13)) != 0) writer.Write(entity.Height);
-        if ((mask & (1u << 14)) != 0) writer.Write(entity.BuildingState);
-        if ((mask & (1u << 15)) != 0) writer.Write(entity.BuildingProgress);
-        if ((mask & (1u << 16)) != 0) writer.Write(entity.BuildingMaxProgress);
-        if ((mask & (1u << 17)) != 0) writer.Write(entity.GarrisonCount);
-        if ((mask & (1u << 18)) != 0) writer.Write(entity.GarrisonCapacity);
-        if ((mask & (1u << 19)) != 0) writer.Write(entity.RepairState);
-        if ((mask & (1u << 20)) != 0) writer.Write(entity.RepairTarget);
-        if ((mask & (1u << 21)) != 0) writer.Write(entity.GateState);
-        if ((mask & (1u << 22)) != 0) writer.Write(entity.UnitType);
-        if ((mask & (1u << 23)) != 0) writer.Write(entity.MaxHp);
-        if ((mask & (1u << 24)) != 0) writer.Write(entity.ProdUnitType);
-        if ((mask & (1u << 25)) != 0) writer.Write(entity.ProdTicksLeft);
-        if ((mask & (1u << 26)) != 0) writer.Write(entity.ProdTicksTotal);
-        if ((mask & (1u << 27)) != 0) writer.Write(entity.ProdQueueCount);
-        if ((mask & (1u << 28)) != 0) writer.Write(entity.ProdRepeat);
-        if ((mask & (1u << 29)) != 0) writer.Write(entity.TransportCount);
-        if ((mask & (1u << 30)) != 0) writer.Write(entity.TransportCapacity);
-        if ((mask & (1u << 31)) != 0) writer.Write(entity.TrebuchetState);
+        if ((mask & 1ul) != 0) writer.Write(entity.X);
+        if ((mask & (1ul << 1)) != 0) writer.Write(entity.Y);
+        if ((mask & (1ul << 2)) != 0) writer.Write(entity.Team);
+        if ((mask & (1ul << 3)) != 0) writer.Write(entity.Kind);
+        if ((mask & (1ul << 4)) != 0) writer.Write(entity.Hp);
+        if ((mask & (1ul << 5)) != 0) writer.Write(entity.NodeType);
+        if ((mask & (1ul << 6)) != 0) writer.Write(entity.NodeSubtype);
+        if ((mask & (1ul << 7)) != 0) writer.Write(entity.NodeRemaining);
+        if ((mask & (1ul << 8)) != 0) writer.Write(entity.GatherState);
+        if ((mask & (1ul << 9)) != 0) writer.Write(entity.CarryType);
+        if ((mask & (1ul << 10)) != 0) writer.Write(entity.CarryAmount);
+        if ((mask & (1ul << 11)) != 0) writer.Write(entity.BuildingType);
+        if ((mask & (1ul << 12)) != 0) writer.Write(entity.Width);
+        if ((mask & (1ul << 13)) != 0) writer.Write(entity.Height);
+        if ((mask & (1ul << 14)) != 0) writer.Write(entity.BuildingState);
+        if ((mask & (1ul << 15)) != 0) writer.Write(entity.BuildingProgress);
+        if ((mask & (1ul << 16)) != 0) writer.Write(entity.BuildingMaxProgress);
+        if ((mask & (1ul << 17)) != 0) writer.Write(entity.GarrisonCount);
+        if ((mask & (1ul << 18)) != 0) writer.Write(entity.GarrisonCapacity);
+        if ((mask & (1ul << 19)) != 0) writer.Write(entity.RepairState);
+        if ((mask & (1ul << 20)) != 0) writer.Write(entity.RepairTarget);
+        if ((mask & (1ul << 21)) != 0) writer.Write(entity.GateState);
+        if ((mask & (1ul << 22)) != 0) writer.Write(entity.UnitType);
+        if ((mask & (1ul << 23)) != 0) writer.Write(entity.MaxHp);
+        if ((mask & (1ul << 24)) != 0) writer.Write(entity.ProdUnitType);
+        if ((mask & (1ul << 25)) != 0) writer.Write(entity.ProdTicksLeft);
+        if ((mask & (1ul << 26)) != 0) writer.Write(entity.ProdTicksTotal);
+        if ((mask & (1ul << 27)) != 0) writer.Write(entity.ProdQueueCount);
+        if ((mask & (1ul << 28)) != 0) writer.Write(entity.ProdRepeat);
+        if ((mask & (1ul << 29)) != 0) writer.Write(entity.TransportCount);
+        if ((mask & (1ul << 30)) != 0) writer.Write(entity.TransportCapacity);
+        if ((mask & (1ul << 31)) != 0) writer.Write(entity.TrebuchetState);
+        if ((mask & (1ul << 32)) != 0) writer.Write(entity.Damage);
+        if ((mask & (1ul << 33)) != 0) writer.Write(entity.ArmorMelee);
+        if ((mask & (1ul << 34)) != 0) writer.Write(entity.ArmorPierce);
+        if ((mask & (1ul << 35)) != 0) writer.Write(entity.ArmorSiege);
+        if ((mask & (1ul << 36)) != 0) writer.Write(entity.RangeMin);
+        if ((mask & (1ul << 37)) != 0) writer.Write(entity.RangeMax);
+        if ((mask & (1ul << 38)) != 0) writer.Write(entity.Cooldown);
+        if ((mask & (1ul << 39)) != 0) writer.Write(entity.Speed);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
     {
-        uint mask = reader.ReadUInt32();
+        ulong mask = reader.ReadUInt64();
         long x = baseline.X;
         long y = baseline.Y;
         long team = baseline.Team;
@@ -1132,45 +1219,62 @@ public sealed class SnapshotFrame
         long transportCount = baseline.TransportCount;
         long transportCapacity = baseline.TransportCapacity;
         long trebuchetState = baseline.TrebuchetState;
-        if ((mask & 1u) != 0) x = reader.ReadInt64();
-        if ((mask & (1u << 1)) != 0) y = reader.ReadInt64();
-        if ((mask & (1u << 2)) != 0) team = reader.ReadInt64();
-        if ((mask & (1u << 3)) != 0) kind = reader.ReadInt64();
-        if ((mask & (1u << 4)) != 0) hp = reader.ReadInt64();
-        if ((mask & (1u << 5)) != 0) nodeType = reader.ReadInt64();
-        if ((mask & (1u << 6)) != 0) nodeSubtype = reader.ReadInt64();
-        if ((mask & (1u << 7)) != 0) nodeRemaining = reader.ReadInt64();
-        if ((mask & (1u << 8)) != 0) gatherState = reader.ReadInt64();
-        if ((mask & (1u << 9)) != 0) carryType = reader.ReadInt64();
-        if ((mask & (1u << 10)) != 0) carryAmount = reader.ReadInt64();
-        if ((mask & (1u << 11)) != 0) buildingType = reader.ReadInt64();
-        if ((mask & (1u << 12)) != 0) width = reader.ReadInt64();
-        if ((mask & (1u << 13)) != 0) height = reader.ReadInt64();
-        if ((mask & (1u << 14)) != 0) buildingState = reader.ReadInt64();
-        if ((mask & (1u << 15)) != 0) buildingProgress = reader.ReadInt64();
-        if ((mask & (1u << 16)) != 0) buildingMaxProgress = reader.ReadInt64();
-        if ((mask & (1u << 17)) != 0) garrisonCount = reader.ReadInt64();
-        if ((mask & (1u << 18)) != 0) garrisonCapacity = reader.ReadInt64();
-        if ((mask & (1u << 19)) != 0) repairState = reader.ReadInt64();
-        if ((mask & (1u << 20)) != 0) repairTarget = reader.ReadInt64();
-        if ((mask & (1u << 21)) != 0) gateState = reader.ReadInt64();
-        if ((mask & (1u << 22)) != 0) unitType = reader.ReadInt64();
-        if ((mask & (1u << 23)) != 0) maxHp = reader.ReadInt64();
-        if ((mask & (1u << 24)) != 0) prodUnitType = reader.ReadInt64();
-        if ((mask & (1u << 25)) != 0) prodTicksLeft = reader.ReadInt64();
-        if ((mask & (1u << 26)) != 0) prodTicksTotal = reader.ReadInt64();
-        if ((mask & (1u << 27)) != 0) prodQueueCount = reader.ReadInt64();
-        if ((mask & (1u << 28)) != 0) prodRepeat = reader.ReadInt64();
-        if ((mask & (1u << 29)) != 0) transportCount = reader.ReadInt64();
-        if ((mask & (1u << 30)) != 0) transportCapacity = reader.ReadInt64();
-        if ((mask & (1u << 31)) != 0) trebuchetState = reader.ReadInt64();
+        long damage = baseline.Damage;
+        long armorMelee = baseline.ArmorMelee;
+        long armorPierce = baseline.ArmorPierce;
+        long armorSiege = baseline.ArmorSiege;
+        long rangeMin = baseline.RangeMin;
+        long rangeMax = baseline.RangeMax;
+        long cooldown = baseline.Cooldown;
+        long speed = baseline.Speed;
+        if ((mask & 1ul) != 0) x = reader.ReadInt64();
+        if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
+        if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
+        if ((mask & (1ul << 3)) != 0) kind = reader.ReadInt64();
+        if ((mask & (1ul << 4)) != 0) hp = reader.ReadInt64();
+        if ((mask & (1ul << 5)) != 0) nodeType = reader.ReadInt64();
+        if ((mask & (1ul << 6)) != 0) nodeSubtype = reader.ReadInt64();
+        if ((mask & (1ul << 7)) != 0) nodeRemaining = reader.ReadInt64();
+        if ((mask & (1ul << 8)) != 0) gatherState = reader.ReadInt64();
+        if ((mask & (1ul << 9)) != 0) carryType = reader.ReadInt64();
+        if ((mask & (1ul << 10)) != 0) carryAmount = reader.ReadInt64();
+        if ((mask & (1ul << 11)) != 0) buildingType = reader.ReadInt64();
+        if ((mask & (1ul << 12)) != 0) width = reader.ReadInt64();
+        if ((mask & (1ul << 13)) != 0) height = reader.ReadInt64();
+        if ((mask & (1ul << 14)) != 0) buildingState = reader.ReadInt64();
+        if ((mask & (1ul << 15)) != 0) buildingProgress = reader.ReadInt64();
+        if ((mask & (1ul << 16)) != 0) buildingMaxProgress = reader.ReadInt64();
+        if ((mask & (1ul << 17)) != 0) garrisonCount = reader.ReadInt64();
+        if ((mask & (1ul << 18)) != 0) garrisonCapacity = reader.ReadInt64();
+        if ((mask & (1ul << 19)) != 0) repairState = reader.ReadInt64();
+        if ((mask & (1ul << 20)) != 0) repairTarget = reader.ReadInt64();
+        if ((mask & (1ul << 21)) != 0) gateState = reader.ReadInt64();
+        if ((mask & (1ul << 22)) != 0) unitType = reader.ReadInt64();
+        if ((mask & (1ul << 23)) != 0) maxHp = reader.ReadInt64();
+        if ((mask & (1ul << 24)) != 0) prodUnitType = reader.ReadInt64();
+        if ((mask & (1ul << 25)) != 0) prodTicksLeft = reader.ReadInt64();
+        if ((mask & (1ul << 26)) != 0) prodTicksTotal = reader.ReadInt64();
+        if ((mask & (1ul << 27)) != 0) prodQueueCount = reader.ReadInt64();
+        if ((mask & (1ul << 28)) != 0) prodRepeat = reader.ReadInt64();
+        if ((mask & (1ul << 29)) != 0) transportCount = reader.ReadInt64();
+        if ((mask & (1ul << 30)) != 0) transportCapacity = reader.ReadInt64();
+        if ((mask & (1ul << 31)) != 0) trebuchetState = reader.ReadInt64();
+        if ((mask & (1ul << 32)) != 0) damage = reader.ReadInt64();
+        if ((mask & (1ul << 33)) != 0) armorMelee = reader.ReadInt64();
+        if ((mask & (1ul << 34)) != 0) armorPierce = reader.ReadInt64();
+        if ((mask & (1ul << 35)) != 0) armorSiege = reader.ReadInt64();
+        if ((mask & (1ul << 36)) != 0) rangeMin = reader.ReadInt64();
+        if ((mask & (1ul << 37)) != 0) rangeMax = reader.ReadInt64();
+        if ((mask & (1ul << 38)) != 0) cooldown = reader.ReadInt64();
+        if ((mask & (1ul << 39)) != 0) speed = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
             buildingState, buildingProgress, buildingMaxProgress, garrisonCount,
             garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
-            transportCount, transportCapacity, trebuchetState);
+            transportCount, transportCapacity, trebuchetState, damage, armorMelee,
+            armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1421,13 +1525,13 @@ public sealed class SnapshotFrame
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const uint AllFields = 0xFFFFFFFFu;
+    /// <summary>实体全部 40 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 40) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
     private readonly List<EntitySnapshot> _changed = new();
-    private readonly List<uint> _masks = new();
+    private readonly List<ulong> _masks = new();
     private readonly List<long> _removed = new();
     private byte[]? _vision;
     private int _historyCount = -1;
@@ -1532,41 +1636,49 @@ public sealed class SnapshotDelta
         };
     }
 
-    private static uint DiffMask(in EntitySnapshot previous, in EntitySnapshot current)
+    private static ulong DiffMask(in EntitySnapshot previous, in EntitySnapshot current)
     {
-        uint mask = 0;
-        if (current.X != previous.X) mask |= 1u;
-        if (current.Y != previous.Y) mask |= 1u << 1;
-        if (current.Team != previous.Team) mask |= 1u << 2;
-        if (current.Kind != previous.Kind) mask |= 1u << 3;
-        if (current.Hp != previous.Hp) mask |= 1u << 4;
-        if (current.NodeType != previous.NodeType) mask |= 1u << 5;
-        if (current.NodeSubtype != previous.NodeSubtype) mask |= 1u << 6;
-        if (current.NodeRemaining != previous.NodeRemaining) mask |= 1u << 7;
-        if (current.GatherState != previous.GatherState) mask |= 1u << 8;
-        if (current.CarryType != previous.CarryType) mask |= 1u << 9;
-        if (current.CarryAmount != previous.CarryAmount) mask |= 1u << 10;
-        if (current.BuildingType != previous.BuildingType) mask |= 1u << 11;
-        if (current.Width != previous.Width) mask |= 1u << 12;
-        if (current.Height != previous.Height) mask |= 1u << 13;
-        if (current.BuildingState != previous.BuildingState) mask |= 1u << 14;
-        if (current.BuildingProgress != previous.BuildingProgress) mask |= 1u << 15;
-        if (current.BuildingMaxProgress != previous.BuildingMaxProgress) mask |= 1u << 16;
-        if (current.GarrisonCount != previous.GarrisonCount) mask |= 1u << 17;
-        if (current.GarrisonCapacity != previous.GarrisonCapacity) mask |= 1u << 18;
-        if (current.RepairState != previous.RepairState) mask |= 1u << 19;
-        if (current.RepairTarget != previous.RepairTarget) mask |= 1u << 20;
-        if (current.GateState != previous.GateState) mask |= 1u << 21;
-        if (current.UnitType != previous.UnitType) mask |= 1u << 22;
-        if (current.MaxHp != previous.MaxHp) mask |= 1u << 23;
-        if (current.ProdUnitType != previous.ProdUnitType) mask |= 1u << 24;
-        if (current.ProdTicksLeft != previous.ProdTicksLeft) mask |= 1u << 25;
-        if (current.ProdTicksTotal != previous.ProdTicksTotal) mask |= 1u << 26;
-        if (current.ProdQueueCount != previous.ProdQueueCount) mask |= 1u << 27;
-        if (current.ProdRepeat != previous.ProdRepeat) mask |= 1u << 28;
-        if (current.TransportCount != previous.TransportCount) mask |= 1u << 29;
-        if (current.TransportCapacity != previous.TransportCapacity) mask |= 1u << 30;
-        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1u << 31;
+        ulong mask = 0;
+        if (current.X != previous.X) mask |= 1ul;
+        if (current.Y != previous.Y) mask |= 1ul << 1;
+        if (current.Team != previous.Team) mask |= 1ul << 2;
+        if (current.Kind != previous.Kind) mask |= 1ul << 3;
+        if (current.Hp != previous.Hp) mask |= 1ul << 4;
+        if (current.NodeType != previous.NodeType) mask |= 1ul << 5;
+        if (current.NodeSubtype != previous.NodeSubtype) mask |= 1ul << 6;
+        if (current.NodeRemaining != previous.NodeRemaining) mask |= 1ul << 7;
+        if (current.GatherState != previous.GatherState) mask |= 1ul << 8;
+        if (current.CarryType != previous.CarryType) mask |= 1ul << 9;
+        if (current.CarryAmount != previous.CarryAmount) mask |= 1ul << 10;
+        if (current.BuildingType != previous.BuildingType) mask |= 1ul << 11;
+        if (current.Width != previous.Width) mask |= 1ul << 12;
+        if (current.Height != previous.Height) mask |= 1ul << 13;
+        if (current.BuildingState != previous.BuildingState) mask |= 1ul << 14;
+        if (current.BuildingProgress != previous.BuildingProgress) mask |= 1ul << 15;
+        if (current.BuildingMaxProgress != previous.BuildingMaxProgress) mask |= 1ul << 16;
+        if (current.GarrisonCount != previous.GarrisonCount) mask |= 1ul << 17;
+        if (current.GarrisonCapacity != previous.GarrisonCapacity) mask |= 1ul << 18;
+        if (current.RepairState != previous.RepairState) mask |= 1ul << 19;
+        if (current.RepairTarget != previous.RepairTarget) mask |= 1ul << 20;
+        if (current.GateState != previous.GateState) mask |= 1ul << 21;
+        if (current.UnitType != previous.UnitType) mask |= 1ul << 22;
+        if (current.MaxHp != previous.MaxHp) mask |= 1ul << 23;
+        if (current.ProdUnitType != previous.ProdUnitType) mask |= 1ul << 24;
+        if (current.ProdTicksLeft != previous.ProdTicksLeft) mask |= 1ul << 25;
+        if (current.ProdTicksTotal != previous.ProdTicksTotal) mask |= 1ul << 26;
+        if (current.ProdQueueCount != previous.ProdQueueCount) mask |= 1ul << 27;
+        if (current.ProdRepeat != previous.ProdRepeat) mask |= 1ul << 28;
+        if (current.TransportCount != previous.TransportCount) mask |= 1ul << 29;
+        if (current.TransportCapacity != previous.TransportCapacity) mask |= 1ul << 30;
+        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1ul << 31;
+        if (current.Damage != previous.Damage) mask |= 1ul << 32;
+        if (current.ArmorMelee != previous.ArmorMelee) mask |= 1ul << 33;
+        if (current.ArmorPierce != previous.ArmorPierce) mask |= 1ul << 34;
+        if (current.ArmorSiege != previous.ArmorSiege) mask |= 1ul << 35;
+        if (current.RangeMin != previous.RangeMin) mask |= 1ul << 36;
+        if (current.RangeMax != previous.RangeMax) mask |= 1ul << 37;
+        if (current.Cooldown != previous.Cooldown) mask |= 1ul << 38;
+        if (current.Speed != previous.Speed) mask |= 1ul << 39;
         return mask;
     }
 

@@ -129,6 +129,14 @@ func refresh() -> void:
 	var prod_ticks_totals: PackedInt64Array = batch["prod_ticks_total"]
 	var prod_queues: PackedInt64Array = batch["prod_queue"]
 	var prod_repeats: PackedInt64Array = batch["prod_repeat"]
+	var damages: PackedInt32Array = batch["damage"]
+	var armor_melees: PackedInt32Array = batch["armor_melee"]
+	var armor_pierces: PackedInt32Array = batch["armor_pierce"]
+	var armor_sieges: PackedInt32Array = batch["armor_siege"]
+	var range_mins: PackedInt32Array = batch["range_min"]
+	var range_maxes: PackedInt32Array = batch["range_max"]
+	var cooldowns: PackedInt32Array = batch["cooldown"]
+	var speeds: PackedFloat32Array = batch["speed"]
 	for index in int(batch["count"]):
 		var entry := {
 			"id": int(ids[index]),
@@ -155,6 +163,14 @@ func refresh() -> void:
 			"prod_ticks_total": prod_ticks_totals[index],
 			"prod_queue": prod_queues[index],
 			"prod_repeat": prod_repeats[index],
+			"damage": damages[index],
+			"armor_melee": armor_melees[index],
+			"armor_pierce": armor_pierces[index],
+			"armor_siege": armor_sieges[index],
+			"range_min": range_mins[index],
+			"range_max": range_maxes[index],
+			"cooldown": cooldowns[index],
+			"speed": speeds[index],
 		}
 		entry["name"] = _entity_name(entry)
 		_entities.append(entry)

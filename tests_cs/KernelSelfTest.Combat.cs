@@ -446,4 +446,46 @@ public static partial class KernelSelfTest
         sim.SpawnUnit(6, 5, 1, 100, 10, 1.0, 1.0, 0.0, stance);
         return sim.World.Checksum();
     }
+
+    /// <summary>选中面板依赖的快照战斗/移动列必须与实体上的生效值一致，且经增量编码往返不丢。</summary>
+    private static void CheckSnapshotCombatStats(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(12, 12), 403);
+        long archer = sim.SpawnUnit(5, 5, 0, UnitDefs.Archer, CombatStance.NoAttack);
+        long knight = sim.SpawnUnit(6, 5, 0, UnitDefs.Knight, CombatStance.NoAttack);
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures, ContainsStat(decoded, sim, archer), "archer combat stats survive snapshot round-trip");
+        Expect(failures, ContainsStat(decoded, sim, knight), "knight combat stats survive snapshot round-trip");
+
+        var delta = new SnapshotDelta();
+        SnapshotFrame key = delta.Build(frame);
+        SetStat(sim, archer, SimComponents.Damage, 99);
+        SnapshotFrame outgoing = delta.Build(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn));
+        SnapshotFrame merged = SnapshotFrame.Decode(outgoing.Encode(), key).Merge(key);
+        Expect(failures, ContainsStat(merged, sim, archer), "damage change survives delta snapshot round-trip");
+    }
+
+    private static bool ContainsStat(SnapshotFrame frame, GameSim sim, long id)
+    {
+        if (!sim.World.HasComponent(id, SimComponents.Combat) || !sim.World.HasComponent(id, SimComponents.Move))
+        {
+            return false;
+        }
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id != id)
+            {
+                continue;
+            }
+            return entity.Damage == sim.World.GetValue(id, SimComponents.Combat, SimComponents.Damage)
+                && entity.ArmorMelee == sim.World.GetValue(id, SimComponents.Combat, SimComponents.ArmorMelee)
+                && entity.ArmorPierce == sim.World.GetValue(id, SimComponents.Combat, SimComponents.ArmorPierce)
+                && entity.ArmorSiege == sim.World.GetValue(id, SimComponents.Combat, SimComponents.ArmorSiege)
+                && entity.RangeMax == sim.World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax)
+                && entity.Cooldown == sim.World.GetValue(id, SimComponents.Combat, SimComponents.Cooldown)
+                && entity.Speed == sim.World.GetValue(id, SimComponents.Move, SimComponents.Speed);
+        }
+        return false;
+    }
 }
