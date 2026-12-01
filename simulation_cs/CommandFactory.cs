@@ -110,6 +110,10 @@ internal static class CommandFactory
         Single(new AoeSim.LockstepCommand(
             team, AoeSim.LockstepCommand.KindTribute, -1, resource, amount, -1, -1, -1, 0, 0, target));
 
+    public static AoeSim.LockstepCommand[] ToggleGate(long team, long[] ids, long state) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindToggleGate, id, 0, 0, -1, -1, -1, 0, 0, state));
+
     public static AoeSim.LockstepCommand[] Surrender(long team) =>
         Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindSurrender));
 }

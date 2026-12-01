@@ -80,6 +80,7 @@ public partial class GameBridge
     public long BuildingStateComplete => AoeSim.BuildingSystem.StateComplete;
     public long BuildingStateRuins => AoeSim.BuildingSystem.StateRuins;
 
+    public long GateStateClosed => AoeSim.BuildingSystem.GateClosed;
     public long GateStateOpen => AoeSim.BuildingSystem.GateOpen;
     public long GateStateLocked => AoeSim.BuildingSystem.GateLocked;
 
