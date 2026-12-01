@@ -436,6 +436,39 @@ public partial class GameBridge : Node
         ResetBatchCache();
         _session.Step();
     }
+    /// <summary>攻城演示局：投石车对敌军队列下达攻击地面，命中后展示范围溅射与友军误伤。</summary>
+    public void StartSiegeShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = AoeSim.TerrainGrid.Flat(40, 24);
+        var sim = new AoeSim.GameSim(
+            grid, 20261202, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        long mangonel = sim.SpawnUnit(
+            10, 12, 0, AoeSim.UnitDefs.Mangonel, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 12, 1, AoeSim.UnitDefs.Archer, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 13, 1, AoeSim.UnitDefs.Spearman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 12, 0, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        if (mangonel >= 0)
+        {
+            sim.IssueAttackGround(mangonel, 15, 11);
+        }
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
 
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
