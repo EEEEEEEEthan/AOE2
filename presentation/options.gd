@@ -87,7 +87,7 @@ func _build_ui() -> void:
 	margin.add_child(content)
 
 	var title := Label.new()
-	title.text = "选项"
+	title.text = tr("选项")
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
@@ -101,10 +101,10 @@ func _build_ui() -> void:
 	tabs.add_child(_build_audio_tab())
 	tabs.add_child(_build_game_tab())
 	tabs.add_child(_build_keyboard_tab())
-	tabs.set_tab_title(0, "画面")
-	tabs.set_tab_title(1, "音频")
-	tabs.set_tab_title(2, "游戏")
-	tabs.set_tab_title(3, "快捷键")
+	tabs.set_tab_title(0, tr("画面"))
+	tabs.set_tab_title(1, tr("音频"))
+	tabs.set_tab_title(2, tr("游戏"))
+	tabs.set_tab_title(3, tr("快捷键"))
 
 	_status = Label.new()
 	_status.name = "StatusLabel"
@@ -118,15 +118,15 @@ func _build_ui() -> void:
 func _build_display_tab() -> Control:
 	var body := _tab_body("DisplayTab")
 	var grid := _grid(body)
-	_window_mode = _option(grid, "窗口模式", SettingsStore.WINDOW_MODE_LABELS)
-	_resolution = _option(grid, "分辨率", SettingsStore.RESOLUTION_LABELS)
-	_vsync = _check(grid, "垂直同步")
-	_quality = _option(grid, "画质（抗锯齿）", SettingsStore.QUALITY_LABELS)
-	var ui_scale_row := _slider_row(grid, "UI 缩放", 80, 150, 10)
+	_window_mode = _option(grid, tr("窗口模式"), SettingsStore.WINDOW_MODE_LABELS)
+	_resolution = _option(grid, tr("分辨率"), SettingsStore.RESOLUTION_LABELS)
+	_vsync = _check(grid, tr("垂直同步"))
+	_quality = _option(grid, tr("画质（抗锯齿）"), SettingsStore.QUALITY_LABELS)
+	var ui_scale_row := _slider_row(grid, tr("UI 缩放"), 80, 150, 10)
 	_ui_scale = ui_scale_row[0]
 	_ui_scale_label = ui_scale_row[1]
-	_color_blind = _option(grid, "色盲配色（预留）", SettingsStore.COLOR_BLIND_LABELS)
-	_subtitles = _check(grid, "字幕（预留）")
+	_color_blind = _option(grid, tr("色盲配色（预留）"), SettingsStore.COLOR_BLIND_LABELS)
+	_subtitles = _check(grid, tr("字幕（预留）"))
 
 	_window_mode.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "window_mode"))
 	_resolution.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "resolution"))
@@ -141,13 +141,13 @@ func _build_display_tab() -> Control:
 func _build_audio_tab() -> Control:
 	var body := _tab_body("AudioTab")
 	var grid := _grid(body)
-	var master_row := _slider_row(grid, "主音量", 0, 100, 5)
+	var master_row := _slider_row(grid, tr("主音量"), 0, 100, 5)
 	_master = master_row[0]
 	_master_label = master_row[1]
-	var sfx_row := _slider_row(grid, "音效音量", 0, 100, 5)
+	var sfx_row := _slider_row(grid, tr("音效音量"), 0, 100, 5)
 	_sfx = sfx_row[0]
 	_sfx_label = sfx_row[1]
-	var music_row := _slider_row(grid, "音乐音量", 0, 100, 5)
+	var music_row := _slider_row(grid, tr("音乐音量"), 0, 100, 5)
 	_music = music_row[0]
 	_music_label = music_row[1]
 	_master.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_AUDIO, "master"))
@@ -159,10 +159,10 @@ func _build_audio_tab() -> Control:
 func _build_game_tab() -> Control:
 	var body := _tab_body("GameTab")
 	var grid := _grid(body)
-	_difficulty = _option(grid, "默认难度", SettingsStore.DIFFICULTY_LABELS)
-	_game_speed = _option(grid, "默认游戏速度", SettingsStore.GAME_SPEED_LABELS)
-	_tips = _check(grid, "提示与教程")
-	_edge_scroll = _check(grid, "镜头边缘滚屏")
+	_difficulty = _option(grid, tr("默认难度"), SettingsStore.DIFFICULTY_LABELS)
+	_game_speed = _option(grid, tr("默认游戏速度"), SettingsStore.GAME_SPEED_LABELS)
+	_tips = _check(grid, tr("提示与教程"))
+	_edge_scroll = _check(grid, tr("镜头边缘滚屏"))
 	_difficulty.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "difficulty"))
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
@@ -177,7 +177,7 @@ func _build_keyboard_tab() -> Control:
 	body.add_child(column)
 
 	var hint := Label.new()
-	hint.text = "点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。"
+	hint.text = tr("点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 
@@ -198,7 +198,7 @@ func _build_keyboard_tab() -> Control:
 		row.add_child(binding_label)
 
 		var rebind := Button.new()
-		rebind.text = "重新绑定"
+		rebind.text = tr("重新绑定")
 		rebind.pressed.connect(_begin_capture.bind(action))
 		row.add_child(rebind)
 	return body
@@ -212,19 +212,19 @@ func _build_button_row() -> Control:
 
 	var reset := Button.new()
 	reset.name = "ResetButton"
-	reset.text = "恢复默认"
+	reset.text = tr("恢复默认")
 	reset.pressed.connect(_on_reset_pressed)
 	row.add_child(reset)
 
 	var cancel := Button.new()
 	cancel.name = "CancelButton"
-	cancel.text = "取消"
+	cancel.text = tr("取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	row.add_child(cancel)
 
 	var apply := Button.new()
 	apply.name = "ApplyButton"
-	apply.text = "应用"
+	apply.text = tr("应用")
 	apply.pressed.connect(_on_apply_pressed)
 	row.add_child(apply)
 	return row
@@ -327,7 +327,7 @@ func _refresh_binding_labels() -> void:
 		var parts: PackedStringArray = []
 		for binding: Dictionary in _pending_bindings.get(action, []):
 			parts.append(_store().binding_label(binding))
-		label.text = " / ".join(parts) if not parts.is_empty() else "未绑定"
+		label.text = " / ".join(parts) if not parts.is_empty() else tr("未绑定")
 
 
 func _on_option(index: int, section: String, key: String) -> void:
@@ -345,7 +345,7 @@ func _on_slider(value: float, section: String, key: String) -> void:
 
 func _begin_capture(action: String) -> void:
 	_capture_action = action
-	_status.text = "请按下新的按键或鼠标滚轮，Esc 取消。"
+	_status.text = tr("请按下新的按键或鼠标滚轮，Esc 取消。")
 
 
 func _input(event: InputEvent) -> void:
@@ -382,12 +382,12 @@ func _input(event: InputEvent) -> void:
 func _commit_capture(binding: Dictionary) -> void:
 	var conflict := _pending_conflict(_capture_action, binding)
 	if conflict != "":
-		_status.text = "冲突：该按键已被「%s」使用，请换一个。" % conflict
+		_status.text = tr("冲突：该按键已被「%s」使用，请换一个。") % conflict
 		_capture_action = ""
 		return
 	_pending_bindings[_capture_action] = [binding]
 	_refresh_binding_labels()
-	_status.text = "「%s」已改为 %s，点击“应用”后生效。" % [
+	_status.text = tr("「%s」已改为 %s，点击“应用”后生效。") % [
 		_action_label(_capture_action), _store().binding_label(binding),
 	]
 	_capture_action = ""
@@ -395,7 +395,7 @@ func _commit_capture(binding: Dictionary) -> void:
 
 func _cancel_capture() -> void:
 	_capture_action = ""
-	_status.text = "已取消本次按键绑定。"
+	_status.text = tr("已取消本次按键绑定。")
 
 
 func _pending_conflict(action: String, binding: Dictionary) -> String:
@@ -424,7 +424,7 @@ func _on_reset_pressed() -> void:
 	}
 	_pending_bindings = _store().default_bindings()
 	_refresh_widgets()
-	_status.text = "已恢复默认值，点击“应用”后生效。"
+	_status.text = tr("已恢复默认值，点击“应用”后生效。")
 
 
 func _on_apply_pressed() -> void:

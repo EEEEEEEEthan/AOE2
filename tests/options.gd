@@ -17,6 +17,7 @@ func run() -> void:
 	_check_persistence(store)
 	_check_default_difficulty(store)
 	_check_options_scene()
+	_check_locale(store)
 	store.reset_defaults()
 	store.apply()
 	store.save()
@@ -101,3 +102,22 @@ func _check_options_scene() -> void:
 	check_true(options.get_node("Center/Panel/Margin/Content/ButtonRow/ResetButton") is Button,
 			"options has a reset button")
 	options.queue_free()
+
+
+func _check_locale(store: SettingsStore) -> void:
+	store.reset_defaults()
+	store.apply()
+	check(store.locale() == "zh", "default locale is Chinese")
+	check(TranslationServer.get_locale() == "zh", "translation server starts in Chinese")
+	store.set_locale("en")
+	check(store.locale() == "en", "switching locale updates the store")
+	check(TranslationServer.get_locale() == "en", "switching locale updates the translation server")
+	check(tr("选项") == "Options", "English translation is registered")
+	store.save()
+	store.reload()
+	store.apply()
+	check(store.locale() == "en", "selected locale survives a save/reload")
+	check(TranslationServer.get_locale() == "en", "reloaded locale is applied to the translation server")
+	store.set_locale("zh")
+	check(tr("选项") == "选项", "Chinese falls back to the source text")
+	check(TranslationServer.get_locale() == "zh", "switching back restores Chinese")

@@ -70,7 +70,7 @@ func _build_ui() -> void:
 	margin.add_child(content)
 
 	var title := Label.new()
-	title.text = "对局设置"
+	title.text = tr("对局设置")
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
@@ -79,18 +79,18 @@ func _build_ui() -> void:
 	count_row.add_theme_constant_override("separation", 8)
 	content.add_child(count_row)
 	var count_label := Label.new()
-	count_label.text = "玩家人数"
+	count_label.text = tr("玩家人数")
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_row.add_child(count_label)
 	_player_count = OptionButton.new()
 	for count: int in PLAYER_CHOICES:
-		_player_count.add_item("%d 人" % count)
+		_player_count.add_item(tr("%d 人") % count)
 	_player_count.select(clampi(int(MatchSetup.config.get("player_count", 2)) - PLAYER_CHOICES[0], 0, PLAYER_CHOICES.size() - 1))
 	_player_count.item_selected.connect(_on_player_count_selected)
 	count_row.add_child(_player_count)
 
 	var civ_title := Label.new()
-	civ_title.text = "文明选择"
+	civ_title.text = tr("文明选择")
 	content.add_child(civ_title)
 
 	_civ_rows = VBoxContainer.new()
@@ -103,11 +103,11 @@ func _build_ui() -> void:
 	button_row.add_theme_constant_override("separation", 8)
 	content.add_child(button_row)
 	var cancel := Button.new()
-	cancel.text = "取消"
+	cancel.text = tr("取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	button_row.add_child(cancel)
 	var start := Button.new()
-	start.text = "开始对局"
+	start.text = tr("开始对局")
 	start.pressed.connect(_on_confirm_pressed)
 	button_row.add_child(start)
 

@@ -32,8 +32,8 @@ func _tips_enabled() -> bool:
 
 func _populate_info() -> void:
 	var config: Dictionary = MatchSetup.config
-	%MapNameLabel.text = "地图：%s" % config.get("map_name", "阿拉伯")
-	%TipLabel.text = TIPS[randi() % TIPS.size()] if _tips_enabled() else ""
+	%MapNameLabel.text = tr("地图：%s") % tr(str(config.get("map_name", "阿拉伯")))
+	%TipLabel.text = tr(TIPS[randi() % TIPS.size()]) if _tips_enabled() else ""
 	%ErrorLabel.hide()
 	%BackButton.hide()
 	for child in %PlayersList.get_children():
@@ -47,8 +47,8 @@ func _populate_info() -> void:
 		swatch.color = PlayerColors.color_of(team)
 		var label := Label.new()
 		var civ := int(civ_ids[team]) if team < civ_ids.size() else 0
-		var civ_name := civ_names[civ] if civ >= 0 and civ < civ_names.size() else "通用"
-		label.text = "%s　文明：%s" % [PlayerColors.name_of(team), civ_name]
+		var civ_name := civ_names[civ] if civ >= 0 and civ < civ_names.size() else tr("通用")
+		label.text = tr("%s　文明：%s") % [PlayerColors.name_of(team), civ_name]
 		row.add_child(swatch)
 		row.add_child(label)
 		%PlayersList.add_child(row)
@@ -65,7 +65,7 @@ func _civilization_names() -> PackedStringArray:
 
 func _run_loading() -> void:
 	await get_tree().process_frame
-	_set_progress(0.08, "生成地图…")
+	_set_progress(0.08, tr("生成地图…"))
 	await get_tree().process_frame
 
 	var config: Dictionary = MatchSetup.config
@@ -84,10 +84,10 @@ func _run_loading() -> void:
 		_bridge.StartFromMap(map_path, int(config.get("ai_difficulty", 1)), civ_ids)
 
 	if not _bridge.HasSession or _bridge.TerrainWidth <= 0 or _bridge.TerrainHeight <= 0:
-		_fail("生成地图失败：%s" % _map_error_text())
+		_fail(tr("生成地图失败：%s") % _map_error_text())
 		return
 
-	_set_progress(0.45, "生成地形…")
+	_set_progress(0.45, tr("生成地形…"))
 	await get_tree().process_frame
 
 	_world = WORLD_VIEW.new() as WorldView
@@ -95,10 +95,10 @@ func _run_loading() -> void:
 	await _world.build_terrain_staged(_bridge, _on_terrain_progress)
 
 	if not _world.is_terrain_ready():
-		_fail("生成地形失败：地形数据不完整。")
+		_fail(tr("生成地形失败：地形数据不完整。"))
 		return
 
-	_set_progress(0.94, "准备战场…")
+	_set_progress(0.94, tr("准备战场…"))
 	await get_tree().process_frame
 
 	remove_child(_bridge)
@@ -110,12 +110,12 @@ func _run_loading() -> void:
 
 
 func _on_terrain_progress(value: float) -> void:
-	_set_progress(lerpf(0.45, 0.9, clampf(value, 0.0, 1.0)), "生成地形…")
+	_set_progress(lerpf(0.45, 0.9, clampf(value, 0.0, 1.0)), tr("生成地形…"))
 
 
 func _map_error_text() -> String:
 	var error := String(_bridge.LastMapError)
-	return error if not error.is_empty() else "未能建立对局会话。"
+	return error if not error.is_empty() else tr("未能建立对局会话。")
 
 
 func _set_progress(value: float, text: String) -> void:
@@ -124,7 +124,7 @@ func _set_progress(value: float, text: String) -> void:
 
 
 func _fail(message: String) -> void:
-	%ProgressLabel.text = "加载失败"
+	%ProgressLabel.text = tr("加载失败")
 	%ErrorLabel.text = message
 	%ErrorLabel.show()
 	%BackButton.show()

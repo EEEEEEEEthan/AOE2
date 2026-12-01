@@ -33,6 +33,11 @@ ignore_warning_pattern=""
 
 theme/custom="res://presentation/ui_theme.tres"
 
+[internationalization]
+
+locale/fallback="zh"
+locale/translations=PackedStringArray("res://presentation/localization.en.translation", "res://presentation/localization.zh.translation")
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

@@ -99,12 +99,12 @@ func setup(bridge: GameBridge) -> void:
 
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
-	%ResourceLabel.text = "木 %d　食 %d　金 %d　石 %d" % [
+	%ResourceLabel.text = tr("木 %d　食 %d　金 %d　石 %d") % [
 		player["wood"], player["food"], player["gold"], player["stone"],
 	]
-	%PopulationLabel.text = "人口 %d / %d" % [player["population_used"], player["population_cap"]]
+	%PopulationLabel.text = tr("人口 %d / %d") % [player["population_used"], player["population_cap"]]
 	var age: int = player["age"]
-	%AgeLabel.text = AGE_NAMES[age] if age >= 0 and age < AGE_NAMES.size() else "未知时代"
+	%AgeLabel.text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
 	_update_build_buttons(player)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player)
@@ -117,13 +117,13 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 
 func show_selection(selection: Array) -> void:
 	if selection.is_empty():
-		%SelectionTitle.text = "未选择单位"
+		%SelectionTitle.text = tr("未选择单位")
 		%SelectionDetail.text = "左键点选或拖拽框选己方单位\n右键下达移动、攻击或采集指令"
 		return
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]
 		%SelectionTitle.text = str(entry["name"])
-		var lines: PackedStringArray = ["生命 %d / %d" % [entry["hp"], entry["max_hp"]]]
+		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 		if int(entry["kind"]) == KIND_BUILDING:
 			lines.append(_building_state_text(entry))
 		elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
@@ -137,15 +137,15 @@ func show_selection(selection: Array) -> void:
 	var parts: PackedStringArray = []
 	for name: String in counts:
 		parts.append("%s × %d" % [name, counts[name]])
-	%SelectionTitle.text = "已选择 %d 个" % selection.size()
+	%SelectionTitle.text = tr("已选择 %d 个") % selection.size()
 	%SelectionDetail.text = "　".join(parts)
 
 
 func _building_state_text(entry: Dictionary) -> String:
 	var state: int = entry["building_state"]
 	if state == BUILDING_STATE_FOUNDATION:
-		return "建造进度 %d / %d" % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
-	return "已完工"
+		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
+	return tr("已完工")
 
 
 func _update_build_buttons(player: Dictionary) -> void:
@@ -198,7 +198,7 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 		return
 	_selected_transport_id = int(entry["id"])
 	button.visible = true
-	button.text = "卸载 %d/%d" % [entry["transport_count"], entry["transport_capacity"]]
+	button.text = tr("卸载 %d/%d") % [entry["transport_count"], entry["transport_capacity"]]
 	button.disabled = not _bridge.CanTransportUnload(_selected_transport_id)
 
 
@@ -247,7 +247,7 @@ func _update_production_queue(selection: Array, my_team: int) -> void:
 	var left := int(current["ticks_left"])
 	%ProductionProgress.max_value = maxi(1, total)
 	%ProductionProgress.value = clampi(total - left, 0, total)
-	%ProductionCurrentLabel.text = "%s · 剩余 %d 秒" % [
+	%ProductionCurrentLabel.text = tr("%s · 剩余 %d 秒") % [
 		_queue_item_name(int(current["unit_type"])), ceili(left / 30.0),
 	]
 
@@ -278,7 +278,7 @@ func _snapshot_queue_items(entry: Dictionary) -> Array:
 
 
 func _queue_item_name(unit_type: int) -> String:
-	return "排队中" if unit_type == PROD_NONE else _bridge.UnitName(unit_type)
+	return tr("排队中") if unit_type == PROD_NONE else _bridge.UnitName(unit_type)
 
 
 func _queue_slot_signature(items: Array) -> String:
@@ -295,8 +295,8 @@ func _rebuild_queue_buttons(items: Array) -> void:
 	for index in range(1, items.size()):
 		var item: Dictionary = items[index]
 		var button := Button.new()
-		button.text = "%s（排队）" % _queue_item_name(int(item["unit_type"]))
-		button.tooltip_text = "点击取消并退还资源"
+		button.text = tr("%s（排队）") % _queue_item_name(int(item["unit_type"]))
+		button.tooltip_text = tr("点击取消并退还资源")
 		button.pressed.connect(_on_production_queue_slot_pressed.bind(int(item["slot"])))
 		%ProductionQueueRow.add_child(button)
 
@@ -333,8 +333,8 @@ func _update_market(player: Dictionary, selection: Array, my_team: int) -> void:
 	for row in %TradeRows.get_children():
 		var resource := int(row.get_meta("market_resource", -1))
 		var amount := int(row.get_child(2).value)
-		row.get_child(1).text = "买价 %d 金/100" % _bridge.MarketBuyRate(resource)
-		row.get_child(4).text = "卖价 %d 金/100" % _bridge.MarketSellRate(resource)
+		row.get_child(1).text = tr("买价 %d 金/100") % _bridge.MarketBuyRate(resource)
+		row.get_child(4).text = tr("卖价 %d 金/100") % _bridge.MarketSellRate(resource)
 		var buy_button: Button = row.get_child(3)
 		var sell_button: Button = row.get_child(5)
 		buy_button.disabled = not _bridge.CanMarketBuy(resource, amount)
@@ -378,35 +378,35 @@ func _update_tribute_button() -> void:
 	var button: Button = %MarketTributeButton
 	if %MarketTargetOption.item_count == 0:
 		button.disabled = true
-		button.tooltip_text = "没有可进贡的玩家"
+		button.tooltip_text = tr("没有可进贡的玩家")
 		return
 	var target_index: int = %MarketTargetOption.selected
 	if target_index < 0:
 		button.disabled = true
-		button.tooltip_text = "请选择进贡目标"
+		button.tooltip_text = tr("请选择进贡目标")
 		return
 	var target := int(%MarketTargetOption.get_item_id(target_index))
 	var resource_index: int = %MarketResourceOption.selected
 	var resource := int(%MarketResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%MarketTributeAmount)
 	button.disabled = not _bridge.CanTribute(target, resource, amount)
-	button.tooltip_text = "资源不足或目标无效" if button.disabled \
-		else "向玩家 %d 进贡 %d %s" % [target + 1, amount, RESOURCE_NAMES[resource]]
+	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
+		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
 
 
 func _market_trade_hint(resource: int, amount: int, buying: bool) -> String:
 	var name: String = RESOURCE_NAMES[resource]
 	if not _bridge.HasCompletedMarket:
-		return "需要已完工市场"
+		return tr("需要已完工市场")
 	if buying:
 		if not _bridge.CanMarketBuy(resource, amount):
-			return "金币不足"
-		return "花费 %d 金买入 %d %s" % [
+			return tr("金币不足")
+		return tr("花费 %d 金买入 %d %s") % [
 			_bridge.MarketBuyRate(resource) * amount / 100, amount, name,
 		]
 	if not _bridge.CanMarketSell(resource, amount):
-		return "%s不足" % name
-	return "卖出 %d %s 获得 %d 金" % [amount, name, _bridge.MarketSellRate(resource) * amount / 100]
+		return tr("%s不足") % name
+	return tr("卖出 %d %s 获得 %d 金") % [amount, name, _bridge.MarketSellRate(resource) * amount / 100]
 
 
 func _trade_amount(spin: SpinBox) -> int:
@@ -452,12 +452,12 @@ func _cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for key: String in ["wood", "food", "gold", "stone"]:
 		if int(cost[key]) > 0:
-			parts.append("%s %d" % [{"wood": "木", "food": "食", "gold": "金", "stone": "石"}[key], cost[key]])
-	return "造价：%s" % "　".join(parts)
+			parts.append("%s %d" % [tr({"wood": "木", "food": "食", "gold": "金", "stone": "石"}[key]), cost[key]])
+	return tr("造价：%s") % "　".join(parts)
 
 
 func set_placement_hint(building_name: String) -> void:
-	%PlacementHint.text = "放置 %s：左键确认，右键或 Esc 取消" % building_name
+	%PlacementHint.text = tr("放置 %s：左键确认，右键或 Esc 取消") % building_name
 	%PlacementHint.show()
 
 
@@ -519,7 +519,7 @@ func close_pause_menu() -> void:
 
 
 func _tooltip_body(entry: Dictionary) -> String:
-	var lines: PackedStringArray = ["生命 %d / %d" % [entry["hp"], entry["max_hp"]]]
+	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 	if int(entry["kind"]) == KIND_BUILDING:
 		lines.append(_building_state_text(entry))
 	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
@@ -528,14 +528,14 @@ func _tooltip_body(entry: Dictionary) -> String:
 
 
 func _transport_crew_text(entry: Dictionary) -> String:
-	return "乘员 %d / %d" % [entry["transport_count"], entry["transport_capacity"]]
+	return tr("乘员 %d / %d") % [entry["transport_count"], entry["transport_capacity"]]
 
 
 func _on_chat_submitted(text: String) -> void:
 	var trimmed := text.strip_edges()
 	if trimmed.is_empty():
 		return
-	push_chat_line("[你] %s" % trimmed)
+	push_chat_line(tr("[你] %s") % trimmed)
 	%ChatInput.text = ""
 
 
@@ -563,7 +563,7 @@ func apply_default_speed(index: int) -> void:
 
 func _on_speed_selected(index: int) -> void:
 	Engine.time_scale = GAME_SPEEDS[index]
-	push_notification("游戏速度：%s" % %SpeedOption.get_item_text(index))
+	push_notification(tr("游戏速度：%s") % %SpeedOption.get_item_text(index))
 
 
 func _on_menu_pressed() -> void:
@@ -584,7 +584,7 @@ func _on_idle_villager_pressed() -> void:
 
 func _on_town_bell_pressed() -> void:
 	_town_bell_enabled = not _town_bell_enabled
-	%TownBellButton.text = "解除警钟" if _town_bell_enabled else "城镇警钟"
+	%TownBellButton.text = tr("解除警钟") if _town_bell_enabled else tr("城镇警钟")
 	town_bell_toggled.emit(_town_bell_enabled)
 
 

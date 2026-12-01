@@ -3,7 +3,11 @@ extends Node
 ## 玩家设置的唯一来源：内存值 + ConfigFile 持久化到 user://settings.cfg，
 ## 并把画面/音频/快捷键落到 DisplayServer、AudioServer 与 InputMap。
 
+signal locale_changed(locale_code: String)
+
 const SETTINGS_PATH := "user://settings.cfg"
+const DEFAULT_LOCALE := "zh"
+const SUPPORTED_LOCALES := ["zh", "en"]
 
 const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
@@ -47,8 +51,14 @@ const DISPLAY_DEFAULTS := {
 }
 const AUDIO_DEFAULTS := {"master": 80, "sfx": 80, "music": 60}
 ## difficulty 由 MatchSetup 决定新对局 AI 难度；game_speed 由对局场景初始化
-## time_scale；tips 控制加载页提示。三者消费点见 presentation 下对应脚本。
-const GAME_DEFAULTS := {"difficulty": 1, "game_speed": 1, "tips": true, "edge_scroll": true}
+## time_scale；tips 控制加载页提示；locale 决定界面语言。消费点见 presentation 下对应脚本。
+const GAME_DEFAULTS := {
+	"difficulty": 1,
+	"game_speed": 1,
+	"tips": true,
+	"edge_scroll": true,
+	"locale": DEFAULT_LOCALE,
+}
 
 const ACTION_DEFINITIONS := [
 	{
@@ -110,6 +120,7 @@ func reload() -> void:
 	_load_section(config, SECTION_DISPLAY, _display)
 	_load_section(config, SECTION_AUDIO, _audio)
 	_load_section(config, SECTION_GAME, _game)
+	_game["locale"] = _normalize_locale(str(_game["locale"]))
 	for definition: Dictionary in ACTION_DEFINITIONS:
 		var action: String = definition["action"]
 		_bindings[action] = _normalize_bindings(
@@ -130,6 +141,29 @@ func apply() -> void:
 	_apply_input_map()
 	_apply_display()
 	_apply_audio()
+	_apply_locale()
+
+
+func locale() -> String:
+	return _normalize_locale(str(_game.get("locale", DEFAULT_LOCALE)))
+
+
+## 运行时切换界面语言：立即刷新 TranslationServer，并通知已实例化界面重取文本。
+func set_locale(locale_code: String) -> void:
+	var normalized := _normalize_locale(locale_code)
+	if normalized == locale():
+		return
+	_game["locale"] = normalized
+	_apply_locale()
+	locale_changed.emit(normalized)
+
+
+func _normalize_locale(locale_code: String) -> String:
+	return locale_code if locale_code in SUPPORTED_LOCALES else DEFAULT_LOCALE
+
+
+func _apply_locale() -> void:
+	TranslationServer.set_locale(locale())
 
 
 func reset_defaults() -> void:
@@ -146,7 +180,7 @@ func value(section: String, key: String) -> Variant:
 func set_value(section: String, key: String, new_value: Variant) -> void:
 	var target := _section(section)
 	if target.has(key):
-		target[key] = new_value
+		target[key] = _normalize_locale(str(new_value)) if key == "locale" else new_value
 
 
 func section_copy(section: String) -> Dictionary:
