@@ -17,14 +17,14 @@ internal sealed class 联机会话
 
     public AoeSim.RemoteClient? 客户端 => _联机对局?.Client;
 
-    public void SendChat(long channel, string text) => _联机对局?.SendChat(channel, text);
+    public void 发送聊天(long channel, string text) => _联机对局?.SendChat(channel, text);
 
-    public void SendMapSignal(long cellX, long cellY) => _联机对局?.SendMapSignal(cellX, cellY);
+    public void 发送地图信号(long cellX, long cellY) => _联机对局?.SendMapSignal(cellX, cellY);
 
-    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat() =>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 排空聊天() =>
         _联机对局?.DrainChat() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
 
-    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainMapSignals() =>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 排空地图信号() =>
         _联机对局?.DrainMapSignals() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
 
     public void 启动专用服务器(int port)

@@ -6,17 +6,17 @@ namespace AOE2Framework;
 public partial class GameBridge
 {
     /// <summary>上行一条聊天；非联机时为空操作，由表现层本地回显。</summary>
-    public void SendChat(long channel, string text) => _联机会话.SendChat(channel, text);
+    public void SendChat(long channel, string text) => _联机会话.发送聊天(channel, text);
 
     /// <summary>上行一次地图信号；非联机时为空操作，由表现层本地绘制。</summary>
-    public void SendMapSignal(long cellX, long cellY) => _联机会话.SendMapSignal(cellX, cellY);
+    public void SendMapSignal(long cellX, long cellY) => _联机会话.发送地图信号(cellX, cellY);
 
     /// <summary>排空已收到的聊天给表现层。</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat() => _联机会话.DrainChat();
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat() => _联机会话.排空聊天();
 
     /// <summary>排空已收到的地图信号给表现层。</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> DrainMapSignals() =>
-        _联机会话.DrainMapSignals();
+        _联机会话.排空地图信号();
 
     public void StartDedicatedServer(int port) => _联机会话.启动专用服务器(port);
 

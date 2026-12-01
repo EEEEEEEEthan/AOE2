@@ -3,14 +3,13 @@ using Godot;
 namespace AOE2Framework;
 
 /// <summary>
-/// 对局存档服务：持有最近的存档路径与自动存档计时，负责存读档、列表、删除与快速/自动存档。
+/// 对局存档服务：持有自动存档计时，负责存读档、列表、删除与快速/自动存档。
 /// 需要的地图、会话、难度等对局状态按调用从 <see cref="对局服务上下文"/> 读取，不反向持有门面。
 /// </summary>
 internal sealed class 对局存档服务
 {
     private const double 自动存档间隔秒 = 300.0;
 
-    private string _最近存档路径 = "";
     private double _自动存档秒;
 
     /// <summary>最近一次存档操作的失败原因；成功时清空。</summary>
@@ -75,7 +74,6 @@ internal sealed class 对局存档服务
             AoeSim.MatchSaveData.Build(
                 上下文.会话.Server.Sim, map, saveName, 上下文.电脑难度,
                 上下文.会话.Server.CaptureState()).Save(path);
-            _最近存档路径 = path;
             return path;
         }
         catch (System.Exception error)
@@ -242,7 +240,6 @@ internal sealed class 对局存档服务
             }
             // 不推进模拟：直接下发当前快照，保证读档后的校验和与存档一致。
             session.Client.ApplySnapshot(session.Server.Snapshot());
-            _最近存档路径 = path;
             return true;
         }
         catch (System.Exception error)
