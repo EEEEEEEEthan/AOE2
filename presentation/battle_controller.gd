@@ -24,6 +24,9 @@ const ACTION_ATTACK_MOVE := 1
 const ACTION_PATROL := 2
 const ACTION_GUARD := 3
 const ACTION_REPAIR := 4
+const ACTION_ATTACK_GROUND := 5
+const UNIT_MANGONEL := 21
+const UNIT_TREBUCHET := 22
 
 var bridge: GameBridge
 var world_view: WorldView
@@ -391,6 +394,10 @@ func _on_key(event: InputEventKey) -> void:
 	if _handle_command_hotkey(event):
 		return
 	var key := event.keycode
+	if key == KEY_M and not event.ctrl_pressed and not event.alt_pressed:
+		_begin_attack_ground()
+		get_viewport().set_input_as_handled()
+		return
 	if key == KEY_ESCAPE:
 		if _pending_action != ACTION_NONE:
 			_cancel_pending_action()
@@ -819,6 +826,23 @@ func _begin_repair() -> void:
 	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
 
 
+func _begin_attack_ground() -> void:
+	if _selected_siege_ids().is_empty():
+		hud.set_notice("攻击地面只能由投石车或投石机执行")
+		return
+	_begin_pending_action(ACTION_ATTACK_GROUND, "攻击地面：左键选择落点，右键或 Esc 取消")
+
+
+func _selected_siege_ids() -> Array:
+	var result: Array = []
+	for id in _selected_unit_ids():
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		var unit_type := int(entry.get("unit_type", -1))
+		if unit_type == UNIT_MANGONEL or unit_type == UNIT_TREBUCHET:
+			result.append(id)
+	return result
+
+
 func _begin_pending_action(action: int, hint: String) -> void:
 	if _selected_unit_ids().is_empty():
 		return
@@ -868,6 +892,16 @@ func _confirm_pending_action(position: Vector2) -> void:
 				return
 			bridge.RepairUnits(PackedInt64Array(villagers), int(target["id"]))
 			hud.set_notice("已下达修理指令")
+		ACTION_ATTACK_GROUND:
+			if cell.x < 0:
+				return
+			var siege_ids := _selected_siege_ids()
+			if siege_ids.is_empty():
+				hud.set_notice("攻击地面只能由投石车或投石机执行")
+				return
+			bridge.AttackGroundUnits(PackedInt64Array(siege_ids), cell.x, cell.y)
+			_flash(cell, Color(1.0, 0.55, 0.2))
+			hud.set_notice("已下达攻击地面指令")
 	_cancel_pending_action()
 
 
