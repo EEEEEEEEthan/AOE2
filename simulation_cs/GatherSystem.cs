@@ -4,82 +4,33 @@ namespace AoeSim;
 
 public static class GatherSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct GatherLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess DropSite;
-        public readonly ComponentAccess Gather;
-        public readonly ComponentAccess Move;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Repair;
-        public readonly ComponentAccess Resource;
-        public readonly ComponentAccess ResourceNode;
-        public readonly ComponentAccess Team;
-        public readonly ComponentAccess Velocity;
-        public readonly ColumnSlot Building_SizeHeight;
-        public readonly ColumnSlot Building_SizeWidth;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot DropSite_AcceptMask;
-        public readonly ColumnSlot Gather_CarryAmount;
-        public readonly ColumnSlot Gather_CarryCapacity;
-        public readonly ColumnSlot Gather_CarryType;
-        public readonly ColumnSlot Gather_DropEntity;
-        public readonly ColumnSlot Gather_GatherState;
-        public readonly ColumnSlot Gather_NodeEntity;
-        public readonly ColumnSlot Gather_Progress;
-        public readonly ColumnSlot Gather_Rate;
-        public readonly ColumnSlot Move_Active;
-        public readonly ColumnSlot Move_TargetX;
-        public readonly ColumnSlot Move_TargetY;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot ResourceNode_NodeType;
-        public readonly ColumnSlot ResourceNode_Remaining;
-        public readonly ColumnSlot ResourceNode_Subtype;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot Velocity_X;
-        public readonly ColumnSlot Velocity_Y;
-
-        public readonly ColumnSlot[] Resource_ResourceColumns;
+        public readonly 建筑列 建筑;
+        public readonly 投放点列 投放点;
+        public readonly 采集列 采集;
+        public readonly 移动列 移动;
+        public readonly 位置列 位置;
+        public readonly 修理列 修理;
+        public readonly 资源列 资源;
+        public readonly 资源节点列 资源节点;
+        public readonly 阵营列 阵营;
+        public readonly 速度列 速度;
 
         public GatherLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            DropSite = world.Access(SimComponents.DropSite);
-            Gather = world.Access(SimComponents.Gather);
-            Move = world.Access(SimComponents.Move);
-            Position = world.Access(SimComponents.Position);
-            Repair = world.Access(SimComponents.Repair);
-            Resource = world.Access(SimComponents.Resource);
-            ResourceNode = world.Access(SimComponents.ResourceNode);
-            Team = world.Access(SimComponents.Team);
-            Velocity = world.Access(SimComponents.Velocity);
-            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
-            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
-            Building_State = Building.Slot(SimComponents.State);
-            DropSite_AcceptMask = DropSite.Slot(SimComponents.AcceptMask);
-            Gather_CarryAmount = Gather.Slot(SimComponents.CarryAmount);
-            Gather_CarryCapacity = Gather.Slot(SimComponents.CarryCapacity);
-            Gather_CarryType = Gather.Slot(SimComponents.CarryType);
-            Gather_DropEntity = Gather.Slot(SimComponents.DropEntity);
-            Gather_GatherState = Gather.Slot(SimComponents.GatherState);
-            Gather_NodeEntity = Gather.Slot(SimComponents.NodeEntity);
-            Gather_Progress = Gather.Slot(SimComponents.Progress);
-            Gather_Rate = Gather.Slot(SimComponents.Rate);
-            Move_Active = Move.Slot(SimComponents.Active);
-            Move_TargetX = Move.Slot(SimComponents.TargetX);
-            Move_TargetY = Move.Slot(SimComponents.TargetY);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            ResourceNode_NodeType = ResourceNode.Slot(SimComponents.NodeType);
-            ResourceNode_Remaining = ResourceNode.Slot(SimComponents.Remaining);
-            ResourceNode_Subtype = ResourceNode.Slot(SimComponents.Subtype);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            Velocity_X = Velocity.Slot(SimComponents.X);
-            Velocity_Y = Velocity.Slot(SimComponents.Y);
-                    Resource_ResourceColumns = new[] { Resource.Slot(SimComponents.Wood), Resource.Slot(SimComponents.Food), Resource.Slot(SimComponents.Gold), Resource.Slot(SimComponents.Stone) };
-}
+            建筑 = new 建筑列(world);
+            投放点 = new 投放点列(world);
+            采集 = new 采集列(world);
+            移动 = new 移动列(world);
+            位置 = new 位置列(world);
+            修理 = new 修理列(world);
+            资源 = new 资源列(world);
+            资源节点 = new 资源节点列(world);
+            阵营 = new 阵营列(world);
+            速度 = new 速度列(world);
+        }
     }
 
     public const long GatherStateIdle = 0;
@@ -96,7 +47,7 @@ public static class GatherSystem
         MatchState? match = null)
     {
         var l = new GatherLayout(world);
-        ComponentStore gatherStore = l.Gather.Store;
+        ComponentStore gatherStore = l.采集.组件.Store;
         if (gatherStore.Count == 0)
         {
             return;
@@ -104,7 +55,7 @@ public static class GatherSystem
         foreach (long id in gatherStore.ActiveIds())
         {
             long domain = Traversal.DomainOf(world, id);
-            long state = l.Gather.Get(id, l.Gather_GatherState);
+            long state = l.采集.组件.Get(id, l.采集.GatherState);
             if (state == GatherStateGathering)
             {
                 StepGathering(world, l, id, grid, terrain, domain);
@@ -118,11 +69,11 @@ public static class GatherSystem
 
     private static void StepGathering(SimWorld world, in GatherLayout l, long id, NavGrid grid, TerrainGrid? terrain, long domain)
     {
-        long node = l.Gather.Get(id, l.Gather_NodeEntity);
+        long node = l.采集.组件.Get(id, l.采集.NodeEntity);
         long remaining = 0;
         if (IsResourceNode(world, l, node))
         {
-            remaining = l.ResourceNode.Get(node, l.ResourceNode_Remaining);
+            remaining = l.资源节点.组件.Get(node, l.资源节点.Remaining);
         }
         if (remaining <= 0)
         {
@@ -135,27 +86,27 @@ public static class GatherSystem
             return;
         }
         Stop(world, l, id);
-        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
-        long carryCapacity = l.Gather.Get(id, l.Gather_CarryCapacity);
+        long carryAmount = l.采集.组件.Get(id, l.采集.CarryAmount);
+        long carryCapacity = l.采集.组件.Get(id, l.采集.CarryCapacity);
         if (carryAmount == 0)
         {
-            l.Gather.Set(id, l.Gather_CarryType, l.ResourceNode.Get(node, l.ResourceNode_NodeType));
+            l.采集.组件.Set(id, l.采集.CarryType, l.资源节点.组件.Get(node, l.资源节点.NodeType));
         }
-        long subtype = l.ResourceNode.Get(node, l.ResourceNode_Subtype);
-        long progress = l.Gather.Get(id, l.Gather_Progress)
-            + ResourceSubtype.GatherRate(l.Gather.Get(id, l.Gather_Rate), subtype);
+        long subtype = l.资源节点.组件.Get(node, l.资源节点.Subtype);
+        long progress = l.采集.组件.Get(id, l.采集.Progress)
+            + ResourceSubtype.GatherRate(l.采集.组件.Get(id, l.采集.Rate), subtype);
         while (progress >= Fixed.Scale && carryAmount < carryCapacity && remaining > 0)
         {
             progress -= Fixed.Scale;
             carryAmount += 1;
             remaining -= 1;
         }
-        l.Gather.Set(id, l.Gather_Progress, progress);
-        l.Gather.Set(id, l.Gather_CarryAmount, carryAmount);
-        l.ResourceNode.Set(node, l.ResourceNode_Remaining, remaining);
+        l.采集.组件.Set(id, l.采集.Progress, progress);
+        l.采集.组件.Set(id, l.采集.CarryAmount, carryAmount);
+        l.资源节点.组件.Set(node, l.资源节点.Remaining, remaining);
         if (carryAmount >= carryCapacity || remaining <= 0)
         {
-            l.Gather.Set(id, l.Gather_GatherState, GatherStateReturning);
+            l.采集.组件.Set(id, l.采集.GatherState, GatherStateReturning);
         }
     }
 
@@ -168,16 +119,16 @@ public static class GatherSystem
         long domain,
         MatchState? match)
     {
-        long drop = l.Gather.Get(id, l.Gather_DropEntity);
+        long drop = l.采集.组件.Get(id, l.采集.DropEntity);
         if (!IsDropSite(world, l, drop))
         {
             drop = ReselectDropSite(world, l, id);
             if (drop < 0)
             {
-                l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
+                l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
                 return;
             }
-            l.Gather.Set(id, l.Gather_DropEntity, drop);
+            l.采集.组件.Set(id, l.采集.DropEntity, drop);
         }
         if (!InRange(world, l, id, drop))
         {
@@ -185,71 +136,71 @@ public static class GatherSystem
             return;
         }
         Stop(world, l, id);
-        long carryType = l.Gather.Get(id, l.Gather_CarryType);
-        long acceptMask = l.DropSite.Get(drop, l.DropSite_AcceptMask);
+        long carryType = l.采集.组件.Get(id, l.采集.CarryType);
+        long acceptMask = l.投放点.组件.Get(drop, l.投放点.AcceptMask);
         if ((acceptMask & (1L << (int)carryType)) == 0)
         {
-            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
+            l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
             return;
         }
-        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
-        long team = l.Team.Get(id, l.Team_TeamId);
+        long carryAmount = l.采集.组件.Get(id, l.采集.CarryAmount);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
         long inventory = inventoryProvider(team);
         if (inventory < 0)
         {
-            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
+            l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
             return;
         }
-        ColumnSlot column = l.Resource_ResourceColumns[(int)carryType];
-        long stored = l.Resource.Get(inventory, column);
-        l.Resource.Set(inventory, column, stored + carryAmount);
+        ColumnSlot column = l.资源.ResourceColumns[(int)carryType];
+        long stored = l.资源.组件.Get(inventory, column);
+        l.资源.组件.Set(inventory, column, stored + carryAmount);
         match?.RecordGathered(team, carryAmount);
-        l.Gather.Set(id, l.Gather_CarryAmount, 0);
-        l.Gather.Set(id, l.Gather_Progress, 0);
-        long node = l.Gather.Get(id, l.Gather_NodeEntity);
+        l.采集.组件.Set(id, l.采集.CarryAmount, 0);
+        l.采集.组件.Set(id, l.采集.Progress, 0);
+        long node = l.采集.组件.Get(id, l.采集.NodeEntity);
         if (IsResourceNode(world, l, node)
-            && l.ResourceNode.Get(node, l.ResourceNode_Remaining) > 0)
+            && l.资源节点.组件.Get(node, l.资源节点.Remaining) > 0)
         {
-            l.Gather.Set(id, l.Gather_GatherState, GatherStateGathering);
+            l.采集.组件.Set(id, l.采集.GatherState, GatherStateGathering);
         }
         else
         {
-            l.Gather.Set(id, l.Gather_GatherState, GatherStateIdle);
+            l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
         }
     }
 
     private static void LeaveGathering(SimWorld world, in GatherLayout l, long id)
     {
-        long carryAmount = l.Gather.Get(id, l.Gather_CarryAmount);
+        long carryAmount = l.采集.组件.Get(id, l.采集.CarryAmount);
         long nextState = carryAmount > 0 ? GatherStateReturning : GatherStateIdle;
-        l.Gather.Set(id, l.Gather_GatherState, nextState);
+        l.采集.组件.Set(id, l.采集.GatherState, nextState);
     }
 
     private static bool IsResourceNode(SimWorld world, in GatherLayout l, long id) =>
-        world.IsAlive(id) && l.ResourceNode.Has(id);
+        world.IsAlive(id) && l.资源节点.组件.Has(id);
 
     private static bool IsDropSite(SimWorld world, in GatherLayout l, long id) =>
-        world.IsAlive(id) && l.DropSite.Has(id) && IsUsableDropSite(world, l, id);
+        world.IsAlive(id) && l.投放点.组件.Has(id) && IsUsableDropSite(world, l, id);
 
     /// <summary>建筑投放点须已完工；独立投放点没有 Building 组件，恒可用。</summary>
     private static bool IsUsableDropSite(SimWorld world, in GatherLayout l, long id) =>
-        !l.Building.Has(id)
-        || l.Building.Get(id, l.Building_State) == BuildingSystem.StateComplete;
+        !l.建筑.组件.Has(id)
+        || l.建筑.组件.Get(id, l.建筑.State) == BuildingSystem.StateComplete;
 
     /// <summary>投放点失效后按携带资源改投最近可用建筑，找不到则返回 -1。</summary>
     private static long ReselectDropSite(SimWorld world, in GatherLayout l, long id)
     {
-        long resourceKind = l.Gather.Get(id, l.Gather_CarryType);
-        long team = l.Team.Get(id, l.Team_TeamId);
-        long x = Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        long y = Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+        long resourceKind = l.采集.组件.Get(id, l.采集.CarryType);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+        long x = Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        long y = Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
         return NearestDropSite(world, team, resourceKind, x, y);
     }
 
     public static void IssueGather(SimWorld world, long villager, long node, long drop)
     {
         var l = new GatherLayout(world);
-        if (!world.IsAlive(villager) || !l.Gather.Has(villager))
+        if (!world.IsAlive(villager) || !l.采集.组件.Has(villager))
         {
             return;
         }
@@ -257,25 +208,25 @@ public static class GatherSystem
         {
             drop = ResolveNearestDropSite(world, l, villager, node);
         }
-        l.Repair.Detach(villager);
-        l.Gather.Set(villager, l.Gather_GatherState, GatherStateGathering);
-        l.Gather.Set(villager, l.Gather_NodeEntity, node);
-        l.Gather.Set(villager, l.Gather_DropEntity, drop);
-        l.Gather.Set(villager, l.Gather_CarryAmount, 0);
-        l.Gather.Set(villager, l.Gather_Progress, 0);
+        l.修理.组件.Detach(villager);
+        l.采集.组件.Set(villager, l.采集.GatherState, GatherStateGathering);
+        l.采集.组件.Set(villager, l.采集.NodeEntity, node);
+        l.采集.组件.Set(villager, l.采集.DropEntity, drop);
+        l.采集.组件.Set(villager, l.采集.CarryAmount, 0);
+        l.采集.组件.Set(villager, l.采集.Progress, 0);
     }
 
     /// <summary>未指定投放点时，按目标资源种类在己方已完工投放建筑中就近选取。</summary>
     private static long ResolveNearestDropSite(SimWorld world, in GatherLayout l, long villager, long node)
     {
-        if (!l.ResourceNode.Has(node))
+        if (!l.资源节点.组件.Has(node))
         {
             return -1;
         }
-        long resourceKind = l.ResourceNode.Get(node, l.ResourceNode_NodeType);
-        long team = l.Team.Get(villager, l.Team_TeamId);
-        long x = Fixed.ToInt(l.Position.Get(villager, l.Position_X));
-        long y = Fixed.ToInt(l.Position.Get(villager, l.Position_Y));
+        long resourceKind = l.资源节点.组件.Get(node, l.资源节点.NodeType);
+        long team = l.阵营.组件.Get(villager, l.阵营.TeamId);
+        long x = Fixed.ToInt(l.位置.组件.Get(villager, l.位置.X));
+        long y = Fixed.ToInt(l.位置.组件.Get(villager, l.位置.Y));
         return NearestDropSite(world, team, resourceKind, x, y);
     }
 
@@ -289,10 +240,10 @@ public static class GatherSystem
         long bit = 1L << (int)resourceKind;
         long bestId = -1;
         long bestDistance = long.MaxValue;
-        ComponentStore drops = l.DropSite.Store;
+        ComponentStore drops = l.投放点.组件.Store;
         foreach (long id in drops.ActiveIds())
         {
-            if (!world.IsAlive(id) || !l.Building.Has(id))
+            if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
             {
                 continue;
             }
@@ -300,11 +251,11 @@ public static class GatherSystem
             {
                 continue;
             }
-            if (l.Team.Get(id, l.Team_TeamId) != team)
+            if (l.阵营.组件.Get(id, l.阵营.TeamId) != team)
             {
                 continue;
             }
-            if ((l.DropSite.Get(id, l.DropSite_AcceptMask) & bit) == 0)
+            if ((l.投放点.组件.Get(id, l.投放点.AcceptMask) & bit) == 0)
             {
                 continue;
             }
@@ -320,10 +271,10 @@ public static class GatherSystem
 
     private static long FootprintDistance(SimWorld world, in GatherLayout l, long building, long fromX, long fromY)
     {
-        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
-        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
-        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
-        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
+        long originX = Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
+        long originY = Fixed.ToInt(l.位置.组件.Get(building, l.位置.Y));
+        long sizeWidth = l.建筑.组件.Get(building, l.建筑.SizeWidth);
+        long sizeHeight = l.建筑.组件.Get(building, l.建筑.SizeHeight);
         long distanceX = System.Math.Max(0, System.Math.Max(originX - fromX, fromX - (originX + sizeWidth - 1)));
         long distanceY = System.Math.Max(0, System.Math.Max(originY - fromY, fromY - (originY + sizeHeight - 1)));
         return distanceX + distanceY;
@@ -331,14 +282,14 @@ public static class GatherSystem
 
     private static bool InRange(SimWorld world, in GatherLayout l, long first, long second)
     {
-        long firstX = l.Position.Get(first, l.Position_X);
-        long firstY = l.Position.Get(first, l.Position_Y);
-        if (l.Building.Has(second))
+        long firstX = l.位置.组件.Get(first, l.位置.X);
+        long firstY = l.位置.组件.Get(first, l.位置.Y);
+        if (l.建筑.组件.Has(second))
         {
             return InRangeOfFootprint(world, l, firstX, firstY, second);
         }
-        long secondX = l.Position.Get(second, l.Position_X);
-        long secondY = l.Position.Get(second, l.Position_Y);
+        long secondX = l.位置.组件.Get(second, l.位置.X);
+        long secondY = l.位置.组件.Get(second, l.位置.Y);
         long deltaX = Fixed.Sub(secondX, firstX);
         long deltaY = Fixed.Sub(secondY, firstY);
         long distanceSq = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
@@ -348,10 +299,10 @@ public static class GatherSystem
     /// <summary>农田等建筑节点：以 footprint 边缘判定，村民站在相邻格即可采集。</summary>
     private static bool InRangeOfFootprint(SimWorld world, in GatherLayout l, long firstX, long firstY, long building)
     {
-        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
-        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
-        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
-        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
+        long originX = Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
+        long originY = Fixed.ToInt(l.位置.组件.Get(building, l.位置.Y));
+        long sizeWidth = l.建筑.组件.Get(building, l.建筑.SizeWidth);
+        long sizeHeight = l.建筑.组件.Get(building, l.建筑.SizeHeight);
         long cellX = Fixed.ToInt(firstX);
         long cellY = Fixed.ToInt(firstY);
         long distanceX = System.Math.Max(0, System.Math.Max(originX - cellX, cellX - (originX + sizeWidth - 1)));
@@ -363,10 +314,10 @@ public static class GatherSystem
     {
         long targetX;
         long targetY;
-        if (l.Building.Has(target))
+        if (l.建筑.组件.Has(target))
         {
-            long workerX = Fixed.ToInt(l.Position.Get(id, l.Position_X));
-            long workerY = Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+            long workerX = Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+            long workerY = Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
             (long approachX, long approachY) = BuildingApproachCell(world, l, grid, terrain, domain, target, workerX, workerY);
             if (approachX < 0)
             {
@@ -377,21 +328,21 @@ public static class GatherSystem
         }
         else
         {
-            targetX = Fixed.ToInt(l.Position.Get(target, l.Position_X));
-            targetY = Fixed.ToInt(l.Position.Get(target, l.Position_Y));
+            targetX = Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
+            targetY = Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
         }
-        l.Move.Set(id, l.Move_TargetX, targetX);
-        l.Move.Set(id, l.Move_TargetY, targetY);
-        l.Move.Set(id, l.Move_Active, 1);
+        l.移动.组件.Set(id, l.移动.TargetX, targetX);
+        l.移动.组件.Set(id, l.移动.TargetY, targetY);
+        l.移动.组件.Set(id, l.移动.Active, 1);
     }
 
     private static (long, long) BuildingApproachCell(
         SimWorld world, in GatherLayout l, NavGrid grid, TerrainGrid? terrain, long domain, long building, long workerX, long workerY)
     {
-        long originX = Fixed.ToInt(l.Position.Get(building, l.Position_X));
-        long originY = Fixed.ToInt(l.Position.Get(building, l.Position_Y));
-        long sizeWidth = l.Building.Get(building, l.Building_SizeWidth);
-        long sizeHeight = l.Building.Get(building, l.Building_SizeHeight);
+        long originX = Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
+        long originY = Fixed.ToInt(l.位置.组件.Get(building, l.位置.Y));
+        long sizeWidth = l.建筑.组件.Get(building, l.建筑.SizeWidth);
+        long sizeHeight = l.建筑.组件.Get(building, l.建筑.SizeHeight);
         long bestX = -1;
         long bestY = -1;
         long bestDistance = 0;
@@ -427,8 +378,8 @@ public static class GatherSystem
 
     private static void Stop(SimWorld world, in GatherLayout l, long id)
     {
-        l.Move.Set(id, l.Move_Active, 0);
-        l.Velocity.Set(id, l.Velocity_X, 0);
-        l.Velocity.Set(id, l.Velocity_Y, 0);
+        l.移动.组件.Set(id, l.移动.Active, 0);
+        l.速度.组件.Set(id, l.速度.X, 0);
+        l.速度.组件.Set(id, l.速度.Y, 0);
     }
 }

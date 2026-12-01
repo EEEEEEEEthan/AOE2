@@ -6,40 +6,22 @@ namespace AoeSim;
 /// </summary>
 public static class RepairSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct RepairLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Health;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Repair;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Building_SizeHeight;
-        public readonly ColumnSlot Building_SizeWidth;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot Health_Hp;
-        public readonly ColumnSlot Health_MaxHp;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot Repair_TargetBase;
-        public readonly ColumnSlot Team_TeamId;
+        public readonly 建筑列 建筑;
+        public readonly 生命列 生命;
+        public readonly 位置列 位置;
+        public readonly 修理列 修理;
+        public readonly 阵营列 阵营;
 
         public RepairLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            Health = world.Access(SimComponents.Health);
-            Position = world.Access(SimComponents.Position);
-            Repair = world.Access(SimComponents.Repair);
-            Team = world.Access(SimComponents.Team);
-            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
-            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
-            Building_State = Building.Slot(SimComponents.State);
-            Health_Hp = Health.Slot(SimComponents.Hp);
-            Health_MaxHp = Health.Slot(SimComponents.MaxHp);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            Repair_TargetBase = Repair.Slot(SimComponents.TargetBase);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
+            建筑 = new 建筑列(world);
+            生命 = new 生命列(world);
+            位置 = new 位置列(world);
+            修理 = new 修理列(world);
+            阵营 = new 阵营列(world);
         }
     }
 
@@ -50,7 +32,7 @@ public static class RepairSystem
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim)
     {
         var l = new RepairLayout(world);
-        ComponentStore repairStore = l.Repair.Store;
+        ComponentStore repairStore = l.修理.组件.Store;
         if (repairStore.Count == 0)
         {
             return;
@@ -69,51 +51,51 @@ public static class RepairSystem
     public static bool CanRepair(SimWorld world, long villager, long building)
     {
         var l = new RepairLayout(world);
-        if (!world.IsAlive(building) || !l.Building.Has(building))
+        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return false;
         }
-        if (!l.Health.Has(building)
-            || !l.Position.Has(building))
+        if (!l.生命.组件.Has(building)
+            || !l.位置.组件.Has(building))
         {
             return false;
         }
-        if (l.Building.Get(building, l.Building_State)
+        if (l.建筑.组件.Get(building, l.建筑.State)
             != BuildingSystem.StateComplete)
         {
             return false;
         }
-        if (l.Team.Get(building, l.Team_TeamId)
-            != l.Team.Get(villager, l.Team_TeamId))
+        if (l.阵营.组件.Get(building, l.阵营.TeamId)
+            != l.阵营.组件.Get(villager, l.阵营.TeamId))
         {
             return false;
         }
-        long hp = l.Health.Get(building, l.Health_Hp);
-        long maxHp = l.Health.Get(building, l.Health_MaxHp);
+        long hp = l.生命.组件.Get(building, l.生命.Hp);
+        long maxHp = l.生命.组件.Get(building, l.生命.MaxHp);
         return hp < maxHp;
     }
 
     private static void StepWorker(
         SimWorld world, in RepairLayout l, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
     {
-        long buildingId = l.Repair.Get(id, l.Repair_TargetBase);
+        long buildingId = l.修理.组件.Get(id, l.修理.TargetBase);
         if (!CanRepair(world, id, buildingId))
         {
-            l.Repair.Detach(id);
+            l.修理.组件.Detach(id);
             return;
         }
-        if (!l.Position.Has(id))
+        if (!l.位置.组件.Has(id))
         {
             return;
         }
         int originX = (int)Fixed.ToInt(
-            l.Position.Get(buildingId, l.Position_X));
+            l.位置.组件.Get(buildingId, l.位置.X));
         int originY = (int)Fixed.ToInt(
-            l.Position.Get(buildingId, l.Position_Y));
-        int sizeWidth = (int)l.Building.Get(buildingId, l.Building_SizeWidth);
-        int sizeHeight = (int)l.Building.Get(buildingId, l.Building_SizeHeight);
-        int workerX = (int)Fixed.ToInt(l.Position.Get(id, l.Position_X));
-        int workerY = (int)Fixed.ToInt(l.Position.Get(id, l.Position_Y));
+            l.位置.组件.Get(buildingId, l.位置.Y));
+        int sizeWidth = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeWidth);
+        int sizeHeight = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeHeight);
+        int workerX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int workerY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
         if (BuildingSystem.IsAdjacent(workerX, workerY, originX, originY, sizeWidth, sizeHeight))
         {
             BuildingSystem.StopWorker(world, id);
@@ -125,19 +107,19 @@ public static class RepairSystem
 
     private static void Advance(SimWorld world, in RepairLayout l, GameSim sim, long id, long buildingId)
     {
-        long hp = l.Health.Get(buildingId, l.Health_Hp);
-        long maxHp = l.Health.Get(buildingId, l.Health_MaxHp);
-        long team = l.Team.Get(id, l.Team_TeamId);
+        long hp = l.生命.组件.Get(buildingId, l.生命.Hp);
+        long maxHp = l.生命.组件.Get(buildingId, l.生命.MaxHp);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
         if (sim.Resource(team, GameSim.ResourceWood) < WoodPerTick)
         {
             return;
         }
         sim.AddResource(team, GameSim.ResourceWood, -WoodPerTick);
         long healed = System.Math.Min(HpPerTick, maxHp - hp);
-        l.Health.Set(buildingId, l.Health_Hp, hp + healed);
+        l.生命.组件.Set(buildingId, l.生命.Hp, hp + healed);
         if (hp + healed >= maxHp)
         {
-            l.Repair.Detach(id);
+            l.修理.组件.Detach(id);
         }
     }
 }

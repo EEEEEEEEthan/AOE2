@@ -8,48 +8,20 @@ namespace AoeSim;
 /// </summary>
 public static class ProductionSystem
 {
-    /// <summary>系统入口一次性解析的组件与列句柄，内层循环只做整型访问。</summary>
+    /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct ProductionLayout
     {
-        public readonly ComponentAccess Building;
-        public readonly ComponentAccess Position;
-        public readonly ComponentAccess Production;
-        public readonly ComponentAccess Team;
-        public readonly ColumnSlot Building_BuildingType;
-        public readonly ColumnSlot Building_SizeHeight;
-        public readonly ColumnSlot Building_SizeWidth;
-        public readonly ColumnSlot Building_State;
-        public readonly ColumnSlot Position_X;
-        public readonly ColumnSlot Position_Y;
-        public readonly ColumnSlot Production_ProdCurrent;
-        public readonly ColumnSlot Production_ProdQueueCount;
-        public readonly ColumnSlot Production_ProdRepeat;
-        public readonly ColumnSlot Production_ProdRepeatType;
-        public readonly ColumnSlot Production_ProdTicksLeft;
-        public readonly ColumnSlot Production_ProdTicksTotal;
-        public readonly ColumnSlot Team_TeamId;
-        public readonly ColumnSlot[] Production_ProdQueueColumns;
+        public readonly 建筑列 建筑;
+        public readonly 位置列 位置;
+        public readonly 生产列 生产;
+        public readonly 阵营列 阵营;
 
         public ProductionLayout(SimWorld world)
         {
-            Building = world.Access(SimComponents.Building);
-            Position = world.Access(SimComponents.Position);
-            Production = world.Access(SimComponents.Production);
-            Team = world.Access(SimComponents.Team);
-            Building_BuildingType = Building.Slot(SimComponents.BuildingType);
-            Building_SizeHeight = Building.Slot(SimComponents.SizeHeight);
-            Building_SizeWidth = Building.Slot(SimComponents.SizeWidth);
-            Building_State = Building.Slot(SimComponents.State);
-            Position_X = Position.Slot(SimComponents.X);
-            Position_Y = Position.Slot(SimComponents.Y);
-            Production_ProdCurrent = Production.Slot(SimComponents.ProdCurrent);
-            Production_ProdQueueCount = Production.Slot(SimComponents.ProdQueueCount);
-            Production_ProdRepeat = Production.Slot(SimComponents.ProdRepeat);
-            Production_ProdRepeatType = Production.Slot(SimComponents.ProdRepeatType);
-            Production_ProdTicksLeft = Production.Slot(SimComponents.ProdTicksLeft);
-            Production_ProdTicksTotal = Production.Slot(SimComponents.ProdTicksTotal);
-            Team_TeamId = Team.Slot(SimComponents.TeamId);
-            Production_ProdQueueColumns = new[] { Production.Slot("prod_q0"), Production.Slot("prod_q1"), Production.Slot("prod_q2"), Production.Slot("prod_q3"), Production.Slot("prod_q4") };
+            建筑 = new 建筑列(world);
+            位置 = new 位置列(world);
+            生产 = new 生产列(world);
+            阵营 = new 阵营列(world);
         }
     }
 
@@ -60,36 +32,36 @@ public static class ProductionSystem
     public static bool Has(SimWorld world, long building)
     {
         var l = new ProductionLayout(world);
-        return world.IsAlive(building) && l.Production.Has(building);
+        return world.IsAlive(building) && l.生产.组件.Has(building);
     }
 
     /// <summary>给建筑补上生产组件；已存在则原样返回。仅对已知生产建筑生效。</summary>
     public static bool Ensure(SimWorld world, long building)
     {
         var l = new ProductionLayout(world);
-        if (!world.IsAlive(building) || !l.Building.Has(building))
+        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return false;
         }
-        if (l.Production.Has(building))
+        if (l.生产.组件.Has(building))
         {
             return true;
         }
-        long type = l.Building.Get(building, l.Building_BuildingType);
+        long type = l.建筑.组件.Get(building, l.建筑.BuildingType);
         if (!IsProductionBuilding(type))
         {
             return false;
         }
-        l.Production.Attach(building);
-        l.Production.Set(building, l.Production_ProdCurrent, None);
-        l.Production.Set(building, l.Production_ProdTicksLeft, 0);
-        l.Production.Set(building, l.Production_ProdTicksTotal, 0);
-        l.Production.Set(building, l.Production_ProdQueueCount, 0);
-        l.Production.Set(building, l.Production_ProdRepeat, 0);
-        l.Production.Set(building, l.Production_ProdRepeatType, None);
-        foreach (ColumnSlot column in l.Production_ProdQueueColumns)
+        l.生产.组件.Attach(building);
+        l.生产.组件.Set(building, l.生产.ProdCurrent, None);
+        l.生产.组件.Set(building, l.生产.ProdTicksLeft, 0);
+        l.生产.组件.Set(building, l.生产.ProdTicksTotal, 0);
+        l.生产.组件.Set(building, l.生产.ProdQueueCount, 0);
+        l.生产.组件.Set(building, l.生产.ProdRepeat, 0);
+        l.生产.组件.Set(building, l.生产.ProdRepeatType, None);
+        foreach (ColumnSlot column in l.生产.ProdQueueColumns)
         {
-            l.Production.Set(building, column, None);
+            l.生产.组件.Set(building, column, None);
         }
         return true;
     }
@@ -114,8 +86,8 @@ public static class ProductionSystem
         {
             return false;
         }
-        long buildingType = l.Building.Get(building, l.Building_BuildingType);
-        long team = l.Team.Get(building, l.Team_TeamId);
+        long buildingType = l.建筑.组件.Get(building, l.建筑.BuildingType);
+        long team = l.阵营.组件.Get(building, l.阵营.TeamId);
         if (!UnitCatalog.IsProducible(sim, team, buildingType, unitType))
         {
             return false;
@@ -133,7 +105,7 @@ public static class ProductionSystem
             return false;
         }
         Pay(sim, team, unitType);
-        if (l.Production.Get(building, l.Production_ProdCurrent) == None)
+        if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
             Start(world, l, building, unitType);
         }
@@ -153,10 +125,10 @@ public static class ProductionSystem
         {
             return false;
         }
-        long team = l.Team.Get(building, l.Team_TeamId);
+        long team = l.阵营.组件.Get(building, l.阵营.TeamId);
         if (slot == 0)
         {
-            long current = l.Production.Get(building, l.Production_ProdCurrent);
+            long current = l.生产.组件.Get(building, l.生产.ProdCurrent);
             if (current == None)
             {
                 return false;
@@ -165,20 +137,20 @@ public static class ProductionSystem
             PullFront(world, l, building);
             return true;
         }
-        long count = l.Production.Get(building, l.Production_ProdQueueCount);
+        long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         long index = slot - 1;
         if (index < 0 || index >= count)
         {
             return false;
         }
-        ColumnSlot column = l.Production_ProdQueueColumns[(int)index];
-        Refund(sim, team, l.Production.Get(building, column));
+        ColumnSlot column = l.生产.ProdQueueColumns[(int)index];
+        Refund(sim, team, l.生产.组件.Get(building, column));
         for (long from = index + 1; from < count; from++)
         {
-            l.Production.Set(building, l.Production_ProdQueueColumns[(int)from - 1], l.Production.Get(building, l.Production_ProdQueueColumns[(int)from]));
+            l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)from - 1], l.生产.组件.Get(building, l.生产.ProdQueueColumns[(int)from]));
         }
-        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count - 1], None);
-        l.Production.Set(building, l.Production_ProdQueueCount, count - 1);
+        l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
+        l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
         return true;
     }
 
@@ -189,14 +161,14 @@ public static class ProductionSystem
         {
             return false;
         }
-        l.Production.Set(building, l.Production_ProdRepeat, repeat ? 1 : 0);
+        l.生产.组件.Set(building, l.生产.ProdRepeat, repeat ? 1 : 0);
         return true;
     }
 
     public static void Step(SimWorld world, GameSim sim)
     {
         var l = new ProductionLayout(world);
-        ComponentStore store = l.Production.Store;
+        ComponentStore store = l.生产.组件.Store;
         if (store.Count == 0)
         {
             return;
@@ -213,19 +185,19 @@ public static class ProductionSystem
 
     private static void StepBuilding(SimWorld world, in ProductionLayout l, GameSim sim, long id)
     {
-        if (!l.Building.Has(id))
+        if (!l.建筑.组件.Has(id))
         {
             return;
         }
-        if (l.Building.Get(id, l.Building_State) != BuildingSystem.StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) != BuildingSystem.StateComplete)
         {
             return;
         }
-        long team = l.Team.Get(id, l.Team_TeamId);
-        long current = l.Production.Get(id, l.Production_ProdCurrent);
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+        long current = l.生产.组件.Get(id, l.生产.ProdCurrent);
         if (current == None)
         {
-            if (l.Production.Get(id, l.Production_ProdQueueCount) > 0)
+            if (l.生产.组件.Get(id, l.生产.ProdQueueCount) > 0)
             {
                 PullFront(world, l, id);
                 return;
@@ -234,10 +206,10 @@ public static class ProductionSystem
             return;
         }
         long ticksLeft =
-            l.Production.Get(id, l.Production_ProdTicksLeft) - 1;
+            l.生产.组件.Get(id, l.生产.ProdTicksLeft) - 1;
         if (ticksLeft > 0)
         {
-            l.Production.Set(id, l.Production_ProdTicksLeft, ticksLeft);
+            l.生产.组件.Set(id, l.生产.ProdTicksLeft, ticksLeft);
             return;
         }
         CompleteCurrent(world, l, sim, id, team, current);
@@ -249,25 +221,25 @@ public static class ProductionSystem
         // 人口满员时停在计时 0 等待，绝不吞掉队列项；人口归还后自然继续。
         if (!PopulationSystem.CanSpawn(world, team, pop))
         {
-            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
+            l.生产.组件.Set(id, l.生产.ProdTicksLeft, 0);
             return;
         }
         if (!TryFindSpawnCell(sim, id, unitType, out int cellX, out int cellY))
         {
-            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
+            l.生产.组件.Set(id, l.生产.ProdTicksLeft, 0);
             return;
         }
         long spawned = Spawn(sim, team, unitType, cellX, cellY, pop);
         if (spawned < 0)
         {
-            l.Production.Set(id, l.Production_ProdTicksLeft, 0);
+            l.生产.组件.Set(id, l.生产.ProdTicksLeft, 0);
             return;
         }
         sim.ApplyRallyTo(id, spawned);
-        l.Production.Set(id, l.Production_ProdCurrent, None);
-        l.Production.Set(id, l.Production_ProdTicksLeft, 0);
-        l.Production.Set(id, l.Production_ProdTicksTotal, 0);
-        l.Production.Set(id, l.Production_ProdRepeatType, unitType);
+        l.生产.组件.Set(id, l.生产.ProdCurrent, None);
+        l.生产.组件.Set(id, l.生产.ProdTicksLeft, 0);
+        l.生产.组件.Set(id, l.生产.ProdTicksTotal, 0);
+        l.生产.组件.Set(id, l.生产.ProdRepeatType, unitType);
     }
 
     private static long Spawn(GameSim sim, long team, long unitType, int cellX, int cellY, long pop)
@@ -310,12 +282,12 @@ public static class ProductionSystem
 
     private static void TryRepeat(SimWorld world, in ProductionLayout l, GameSim sim, long id, long team)
     {
-        if (l.Production.Get(id, l.Production_ProdRepeat) == 0)
+        if (l.生产.组件.Get(id, l.生产.ProdRepeat) == 0)
         {
             return;
         }
         long repeatType =
-            l.Production.Get(id, l.Production_ProdRepeatType);
+            l.生产.组件.Get(id, l.生产.ProdRepeatType);
         if (repeatType == None || !CanAfford(sim, team, repeatType))
         {
             return;
@@ -326,58 +298,58 @@ public static class ProductionSystem
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
     {
-        if (!world.IsAlive(building) || !l.Building.Has(building))
+        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return false;
         }
-        return l.Building.Get(building, l.Building_State)
+        return l.建筑.组件.Get(building, l.建筑.State)
             == BuildingSystem.StateComplete;
     }
 
     private static long QueuedTotal(SimWorld world, in ProductionLayout l, long building)
     {
-        long current = l.Production.Get(building, l.Production_ProdCurrent);
-        long count = l.Production.Get(building, l.Production_ProdQueueCount);
+        long current = l.生产.组件.Get(building, l.生产.ProdCurrent);
+        long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         return count + (current != None ? 1 : 0);
     }
 
     private static void Start(SimWorld world, in ProductionLayout l, long building, long unitType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
-        l.Production.Set(building, l.Production_ProdCurrent, unitType);
-        l.Production.Set(building, l.Production_ProdTicksLeft, ticks);
-        l.Production.Set(building, l.Production_ProdTicksTotal, ticks);
+        l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
+        l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
+        l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);
     }
 
     private static void PullFront(SimWorld world, in ProductionLayout l, long building)
     {
-        long count = l.Production.Get(building, l.Production_ProdQueueCount);
+        long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count <= 0)
         {
-            l.Production.Set(building, l.Production_ProdCurrent, None);
-            l.Production.Set(building, l.Production_ProdTicksLeft, 0);
-            l.Production.Set(building, l.Production_ProdTicksTotal, 0);
+            l.生产.组件.Set(building, l.生产.ProdCurrent, None);
+            l.生产.组件.Set(building, l.生产.ProdTicksLeft, 0);
+            l.生产.组件.Set(building, l.生产.ProdTicksTotal, 0);
             return;
         }
-        long front = l.Production.Get(building, l.Production_ProdQueueColumns[0]);
+        long front = l.生产.组件.Get(building, l.生产.ProdQueueColumns[0]);
         for (long from = 1; from < count; from++)
         {
-            l.Production.Set(building, l.Production_ProdQueueColumns[(int)from - 1], l.Production.Get(building, l.Production_ProdQueueColumns[(int)from]));
+            l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)from - 1], l.生产.组件.Get(building, l.生产.ProdQueueColumns[(int)from]));
         }
-        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count - 1], None);
-        l.Production.Set(building, l.Production_ProdQueueCount, count - 1);
+        l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
+        l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
         Start(world, l, building, front);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)
     {
-        long count = l.Production.Get(building, l.Production_ProdQueueCount);
+        long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count < 0 || count >= UnitCatalog.QueueDepth)
         {
             return;
         }
-        l.Production.Set(building, l.Production_ProdQueueColumns[(int)count], unitType);
-        l.Production.Set(building, l.Production_ProdQueueCount, count + 1);
+        l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count], unitType);
+        l.生产.组件.Set(building, l.生产.ProdQueueCount, count + 1);
     }
 
     private static bool CanAfford(GameSim sim, long team, long unitType)
@@ -430,10 +402,10 @@ public static class ProductionSystem
         long domain = IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
         SimWorld world = sim.World;
         var l = new ProductionLayout(world);
-        int originX = (int)Fixed.ToInt(l.Position.Get(building, l.Position_X));
-        int originY = (int)Fixed.ToInt(l.Position.Get(building, l.Position_Y));
-        int sizeWidth = (int)l.Building.Get(building, l.Building_SizeWidth);
-        int sizeHeight = (int)l.Building.Get(building, l.Building_SizeHeight);
+        int originX = (int)Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
+        int originY = (int)Fixed.ToInt(l.位置.组件.Get(building, l.位置.Y));
+        int sizeWidth = (int)l.建筑.组件.Get(building, l.建筑.SizeWidth);
+        int sizeHeight = (int)l.建筑.组件.Get(building, l.建筑.SizeHeight);
         for (int cellYIndex = originY - 1; cellYIndex <= originY + sizeHeight; cellYIndex++)
         {
             for (int cellXIndex = originX - 1; cellXIndex <= originX + sizeWidth; cellXIndex++)

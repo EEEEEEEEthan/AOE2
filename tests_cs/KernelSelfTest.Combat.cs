@@ -36,6 +36,63 @@ public static partial class KernelSelfTest
         Expect(failures, aliveCount == 2, "combat friendly fire disabled");
     }
 
+    /// <summary>
+    /// 空闲作战单位按 id 与 tick 错峰索敌：大批驻守单位附近无敌方时，半径查询次数应远低于
+    /// 每 tick 全量重扫；同时新出现的敌人仍能在有限 tick 内被发现，交战结果与校验和保持确定。
+    /// </summary>
+    private static void CheckAcquireThrottle(List<string> failures)
+    {
+        var idle = new GameSim(new NavGrid(64, 64), 501);
+        for (int index = 0; index < 32; index++)
+        {
+            idle.SpawnUnit(4 + index, 4 + index, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        }
+        idle.Spatial.ResetRadiusQueryCount();
+        for (int tick = 0; tick < 40; tick++)
+        {
+            idle.SimulateTick();
+        }
+        long queries = idle.Spatial.RadiusQueryCount;
+        Expect(failures, queries > 0, "idle units still rescan periodically");
+        Expect(failures, queries <= 32 * 12, $"idle acquire throttled near one scan per interval (queries={queries})");
+        Expect(failures, queries * 2 < 32 * 40, "idle acquire scans well below the every-tick baseline");
+
+        var contact = new GameSim(new NavGrid(24, 24), 502);
+        contact.SpawnUnit(2, 2, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            contact.SimulateTick();
+        }
+        long intruder = contact.SpawnUnit(3, 2, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            contact.SimulateTick();
+        }
+        Expect(failures,
+            contact.World.GetValue(intruder, SimComponents.Health, SimComponents.Hp) <
+                contact.World.GetValue(intruder, SimComponents.Health, SimComponents.MaxHp),
+            "throttled idle unit still spots and engages a newly adjacent enemy");
+
+        Expect(failures, AcquireThrottleChecksum() == AcquireThrottleChecksum(),
+            "throttled acquire lockstep deterministic");
+    }
+
+    /// <summary>错峰索敌场景的两次相同运行必须产出相同校验和，防止相位依赖不稳定输入。</summary>
+    private static long AcquireThrottleChecksum()
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 503, 2, 6);
+        for (int index = 0; index < 12; index++)
+        {
+            sim.SpawnUnit(3 + (index % 6) * 3, 3 + (index / 6) * 8, 0, UnitDefs.Swordsman, CombatStance.Aggressive);
+        }
+        sim.SpawnUnit(16, 16, 1, UnitDefs.Knight, CombatStance.Aggressive);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckUnitTypes(List<string> failures)
     {
         var armored = new GameSim(new NavGrid(12, 12), 401);
@@ -191,6 +248,53 @@ public static partial class KernelSelfTest
         }
         Expect(failures, Hp(repack, wallA) < 60 && Hp(repack, wallB) < 60,
             "trebuchet unpacks then splashes the ground target");
+
+        // 两台投石车同一 tick 命中同一落点：两条溅射都要结算。
+        var volley = new GameSim(new NavGrid(32, 32), 424);
+        long gunA = volley.SpawnUnit(2, 5, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long gunB = volley.SpawnUnit(2, 8, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long volleyVictimA = volley.SpawnUnit(6, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long volleyVictimB = volley.SpawnUnit(7, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        volley.IssueAttackGround(gunA, 6, 6);
+        volley.IssueAttackGround(gunB, 6, 6);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            volley.SimulateTick();
+        }
+        Expect(failures, Hp(volley, volleyVictimA) < 60 && Hp(volley, volleyVictimB) < 60,
+            "multiple siege landing on the same tick all resolve their splash");
+
+        // 5×5 建筑 origin 距落点 6 格，但占地右缘仍落在溅射半径内，必须被命中。
+        var bigEdge = new GameSim(new NavGrid(32, 32), 425);
+        long edgeGun = bigEdge.SpawnUnit(10, 4, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long bigHall = bigEdge.SpawnBuilding(10, 10, 1, 1000);
+        bigEdge.World.SetValue(bigHall, SimComponents.Footprint, SimComponents.FootprintWidth, 5);
+        bigEdge.World.SetValue(bigHall, SimComponents.Footprint, SimComponents.FootprintHeight, 5);
+        bigEdge.IssueAttackGround(edgeGun, 16, 10);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            bigEdge.SimulateTick();
+        }
+        Expect(failures, Hp(bigEdge, bigHall) < 1000,
+            "splash reaches a large building whose origin lies beyond the radius");
+
+        // 大量远处无关实体时，溅射只查空间哈希邻域，不再全量扫描。
+        var sparse = new GameSim(new NavGrid(64, 64), 426);
+        long farGun = sparse.SpawnUnit(20, 20, 0, UnitDefs.Mangonel, CombatStance.NoAttack);
+        long nearVictim = sparse.SpawnUnit(24, 20, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        for (int index = 0; index < 400; index++)
+        {
+            sparse.SpawnUnit(36 + index % 24, 36 + index / 24, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        }
+        sparse.IssueAttackGround(farGun, 24, 20);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            sparse.SimulateTick();
+        }
+        Expect(failures, Hp(sparse, nearVictim) < 60, "splash still damages a nearby unit");
+        Expect(failures,
+            ProjectileSystem.LastSplashCandidates < sparse.World.Entities().Length / 4,
+            "splash query only scans the spatial-hash neighbourhood");
 
         Expect(failures, SiegeSplashChecksum() == SiegeSplashChecksum(),
             "splash result reproducible across identical runs");
