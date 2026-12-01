@@ -36,6 +36,7 @@ public static class VictoryReason
     public const long Score = 4;
     public const long Surrender = 5;
     public const long Draw = 6;
+    public const long Tutorial = 7;
 }
 
 public sealed class MatchConfig

@@ -4,6 +4,7 @@ const MENU_SCENE := "res://presentation/main_menu.tscn"
 const MATCH_SCENE := "res://presentation/main.tscn"
 const MAP_EDITOR_SCENE := "res://tools/map_editor.tscn"
 const MATCH_SETUP_DIALOG_SCENE := "res://presentation/match_setup_dialog.tscn"
+const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
 
 
 func run() -> void:
@@ -15,6 +16,7 @@ func run() -> void:
 	add_child(menu)
 	check(menu is Control, "menu root is a control")
 	check(menu.get_node("%StandardGameButton") is Button, "menu offers standard game")
+	check(menu.get_node("%CampaignButton") is Button, "menu offers campaign")
 	check(menu.get_node("%MapEditorButton") is Button, "menu offers map editor")
 	check(menu.get_node("%CustomMapButton") is Button, "menu offers custom map")
 	check(menu.get_node("%CustomMapDialog") is FileDialog, "menu offers a map file picker")
@@ -33,6 +35,15 @@ func run() -> void:
 		tech_tree.call("_on_close_pressed")
 		check_true(not tech_tree.visible, "tech tree hides after close")
 	menu.queue_free()
+
+	var campaign_scene := load(CAMPAIGN_SCENE) as PackedScene
+	check(campaign_scene != null, "campaign scene loads")
+	if campaign_scene != null:
+		var campaign := campaign_scene.instantiate()
+		add_child(campaign)
+		check(campaign.get_node("%TutorialButton") is Button, "campaign offers the tutorial")
+		check(campaign.get_node("%BackButton") is Button, "campaign returns to the menu")
+		campaign.queue_free()
 
 	var match_scene := load(MATCH_SCENE) as PackedScene
 	var match_root := match_scene.instantiate()

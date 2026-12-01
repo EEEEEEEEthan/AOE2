@@ -14,6 +14,7 @@ const REASON_NAMES := {
 	4: "分数",
 	5: "投降",
 	6: "平局",
+	7: "教程完成",
 }
 
 var bridge: GameBridge
@@ -88,6 +89,8 @@ func _finish_setup() -> void:
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
 	_last_tick = bridge.ClientTick()
+	if bridge.HasTutorial:
+		(get_node("Hud") as GameHud).open_objectives()
 
 
 ## 新对局采用选项里的“默认游戏速度”，并让 HUD 速度选择器显示同一档位。
@@ -279,6 +282,8 @@ func _on_save_replay_pressed() -> void:
 
 func _result_title() -> String:
 	var winner := bridge.MatchWinnerTeam()
+	if bridge.HasTutorial:
+		return tr("教程完成") if winner == bridge.MyTeam else tr("教程失败")
 	if winner < 0:
 		return tr("平局")
 	return tr("%s 胜利") % PlayerColors.name_of(winner)
@@ -335,6 +340,7 @@ func _store_restart_config() -> void:
 		"map_type": int(restart.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
 		"map_name": map_name,
 		"map_path": map_path,
+		"tutorial_id": String(restart.get("tutorial_id", "")),
 		"ai_difficulty": int(restart.get("ai_difficulty", 1)),
 		"civ_ids": restart.get("civ_ids", PackedInt32Array()),
 		"map_width": int(restart.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),

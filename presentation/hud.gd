@@ -814,6 +814,10 @@ func _on_objectives_pressed() -> void:
 	_objectives_dialog.popup_centered(Vector2i(560, 500))
 
 
+func open_objectives() -> void:
+	_on_objectives_pressed()
+
+
 ## 目标面板：懒创建一次，之后每帧仅在可见时刷新，避免常驻开销。
 func _ensure_objectives_dialog() -> void:
 	if _objectives_dialog != null:
@@ -838,6 +842,8 @@ func _refresh_objectives() -> void:
 func _objectives_body() -> String:
 	if _bridge == null:
 		return "尚无对局数据。"
+	if _bridge.HasTutorial:
+		return _tutorial_objectives_body()
 	var rules: Dictionary = _bridge.MatchRules()
 	var players: Array = _bridge.PlayerStates()
 	if rules.is_empty() or players.is_empty():
@@ -868,6 +874,25 @@ func _objectives_body() -> String:
 		lines.append("")
 	if (mask & 16) != 0:
 		lines.append_array(_score_lines(players, tick, int(rules.get("score_tick_limit", 0))))
+	return "\n".join(lines)
+
+
+## 教程局展示脚本目标清单：已完成的打勾，未完成的标注当前进度。
+func _tutorial_objectives_body() -> String:
+	var lines: Array = []
+	lines.append("[b][font_size=20]%s[/font_size][/b]" % _bridge.TutorialTitle)
+	lines.append("")
+	for objective: Dictionary in _bridge.TutorialObjectives():
+		var done: bool = bool(objective["done"])
+		var mark := "[color=#7fd67f][b]✓[/b][/color]" if done else "•"
+		var text := str(objective["text"])
+		if done:
+			lines.append("%s %s" % [mark, text])
+		else:
+			var shown: int = mini(int(objective["progress"]), int(objective["target"]))
+			lines.append("%s %s（%d / %d）" % [mark, text, shown, int(objective["target"])])
+	lines.append("")
+	lines.append("达成全部目标即获得胜利，城镇中心被摧毁则失败。")
 	return "\n".join(lines)
 
 

@@ -9,6 +9,7 @@ const LOBBY_SCENE := "res://presentation/lobby.tscn"
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
 const TECH_TREE_SCENE := "res://presentation/tech_tree.tscn"
+const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 
@@ -86,8 +87,8 @@ func _on_tech_tree_closed() -> void:
 		_tech_tree_bridge = null
 
 
-func _on_unavailable_pressed() -> void:
-	%UnavailableDialog.popup_centered()
+func _on_campaign_pressed() -> void:
+	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
 
 
 func _on_options_pressed() -> void:

@@ -72,6 +72,7 @@ func _run_loading() -> void:
 	_bridge = GameBridge.new()
 	add_child(_bridge)
 	var map_path := String(config.get("map_path", ""))
+	var tutorial_id := String(config.get("tutorial_id", ""))
 	var civ_ids: PackedInt32Array = config.get("civ_ids", PackedInt32Array())
 	var player_teams: PackedInt32Array = config.get("player_teams", PackedInt32Array())
 	var starting_age := int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))
@@ -80,7 +81,9 @@ func _run_loading() -> void:
 	var starting_gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
 	var starting_stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
 	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
-	if map_path.is_empty():
+	if not tutorial_id.is_empty():
+		_bridge.StartTutorial(tutorial_id)
+	elif map_path.is_empty():
 		_bridge.StartGeneratedMatch(
 			int(config.get("seed", MatchSetup.DEFAULT_SEED)),
 			int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
