@@ -38,6 +38,7 @@ public static partial class KernelSelfTest
         CheckVision(failures);
         CheckTeams(failures);
         CheckTech(failures);
+        CheckTechEffects(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
         return failures;

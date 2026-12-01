@@ -15,7 +15,13 @@ public static class ProjectileSystem
         world.Attach(id, SimComponents.Projectile);
         world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileTarget, target);
         world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileDamage, damage);
-        world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileTicksLeft, TravelTicks(world, attacker, target));
+        long travelTicks = TravelTicks(world, attacker, target);
+        if (HasBallistics(world, attacker))
+        {
+            // 弹道学：远程单位提前预判，箭矢飞行时间缩短一 tick（至少 1）。
+            travelTicks = Math.Max(1, travelTicks - 1);
+        }
+        world.SetValue(id, SimComponents.Projectile, SimComponents.ProjectileTicksLeft, travelTicks);
         // 记录发射方阵营，命中时用于击杀归属；发射者可能在弹道飞行中阵亡。
         if (world.HasComponent(attacker, SimComponents.Team))
         {
@@ -74,6 +80,25 @@ public static class ProjectileSystem
             world.Despawn(id);
         }
         return dead;
+    }
+
+    /// <summary>发射方是否已研究弹道学且属于非建筑的远程单位。</summary>
+    private static bool HasBallistics(SimWorld world, long attacker)
+    {
+        if (!world.HasComponent(attacker, SimComponents.Combat)
+            || world.HasComponent(attacker, SimComponents.Building)
+            || !world.HasComponent(attacker, SimComponents.Team)
+            || world.GetValue(attacker, SimComponents.Combat, SimComponents.IsRanged) == 0)
+        {
+            return false;
+        }
+        long team = world.GetValue(attacker, SimComponents.Team, SimComponents.TeamId);
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
+        {
+            return false;
+        }
+        long research = world.GetValue(progress, SimComponents.PlayerProgress, SimComponents.Research);
+        return TechCatalog.IsResearched(research, TechCatalog.TechBallistics);
     }
 
     private static long TravelTicks(SimWorld world, long attacker, long target)
