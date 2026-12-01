@@ -87,6 +87,7 @@ func _build_host_settings() -> void:
 func _process(_delta: float) -> void:
 	if _network == null or _handing_off:
 		return
+	_排空聊天()
 	var room: Dictionary = _network.Snapshot()
 	if int(room.get("version", -1)) != _room_version:
 		_room_version = int(room.get("version", -1))
@@ -283,6 +284,31 @@ func _on_leave_pressed() -> void:
 func _on_back_pressed() -> void:
 	_network.Leave()
 	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _排空聊天() -> void:
+	for 消息: Dictionary in _network.DrainChat():
+		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
+		_追加聊天行("[%s][%s] %s" % [str(消息["sender_name"]), 频道, str(消息["text"])])
+
+
+func _追加聊天行(文本: String) -> void:
+	%聊天记录.add_text("%s\n" % 文本)
+	%聊天记录.scroll_to_line(maxi(0, %聊天记录.get_line_count() - 1))
+
+
+func _发送聊天(文本: String) -> void:
+	var 内容 := 文本.strip_edges()
+	if 内容.is_empty():
+		return
+	_network.SendChat(0, 内容)
+	_追加聊天行("[你][全体] %s" % 内容)
+	%聊天输入.clear()
+
+
+func _按下发送() -> void:
+	_发送聊天(%聊天输入.text)
+	%聊天输入.grab_focus()
 
 
 func _player_name() -> String:

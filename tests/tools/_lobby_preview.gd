@@ -18,6 +18,7 @@ func _capture() -> void:
 	for frame in 20:
 		await get_tree().process_frame
 	var lobby := get_tree().current_scene
+	get_window().size = Vector2i(1440, 900)
 	lobby.get_node("%HostButton").pressed.emit()
 	for frame in 40:
 		await get_tree().process_frame
@@ -33,6 +34,14 @@ func _capture() -> void:
 	lobby._map_option.select(1)
 	lobby._map_option.item_selected.emit(1)
 	for frame in 40:
+		await get_tree().process_frame
+	guest.SendChat(0, "大家好，我准备好了。")
+	for frame in 20:
+		await get_tree().process_frame
+	var chat_input: LineEdit = lobby.get_node("%聊天输入")
+	chat_input.text = "收到，马上开始。"
+	lobby.get_node("%聊天发送").pressed.emit()
+	for frame in 20:
 		await get_tree().process_frame
 	await _save("multiplayer_lobby.png")
 	guest.Leave()

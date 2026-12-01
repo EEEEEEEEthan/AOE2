@@ -15,6 +15,9 @@ func run() -> void:
 	check(lobby.get_node("%SlotsList") != null, "lobby shows player slots")
 	check(lobby.get_node("%ReadyCheck") is CheckButton, "lobby has a ready toggle")
 	check(lobby.get_node("%StartButton") is Button, "lobby has a host start button")
+	check(lobby.get_node("%聊天记录") is RichTextLabel, "lobby shows a chat log")
+	check(lobby.get_node("%聊天输入") is LineEdit, "lobby has a chat input")
+	check(lobby.get_node("%聊天发送") is Button, "lobby has a chat send button")
 	lobby.queue_free()
 
 	var bridge := SimulationBridge.new()
