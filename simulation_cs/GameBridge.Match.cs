@@ -1,0 +1,444 @@
+using Godot;
+
+namespace AOE2Framework;
+
+/// <summary>开局职责：本地生成局、编辑器地图、教程/演示局，以及重开所需的开局参数快照。</summary>
+public partial class GameBridge
+{
+    public void StartLocalMatch() =>
+        StartGeneratedMatch(20261127, 2, AoeSim.MapType.Arabia, 1);
+
+    /// <summary>不带文明选择的入口：保持旧调用端的默认文明路径（civIds 为 null，不写入文明列）。</summary>
+    public void StartGeneratedMatch(long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty) =>
+        StartGeneratedMatch(seed, playerCount, mapType, aiDifficulty, null);
+
+    public void StartGeneratedMatch(
+        long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds) =>
+        StartGeneratedMatch(
+            seed, playerCount, mapType, aiDifficulty, civIds,
+            AoeSim.ArabiaMapGenerator.DefaultWidth, AoeSim.ArabiaMapGenerator.DefaultHeight,
+            null, -1, AoeSim.MapSetup.StartingWood, AoeSim.MapSetup.StartingFood,
+            AoeSim.MapSetup.StartingGold, AoeSim.MapSetup.StartingStone, (int)AoeSim.TechCatalog.AgeDark);
+
+    /// <summary>启动单关新手教程：预置地图与脚本化目标，不启用标准胜利条件。</summary>
+    public bool StartTutorial(string id)
+    {
+        StopPlayback();
+        AoeSim.GameSim sim = AoeSim.TutorialScenario.Build(id);
+        _map = null;
+        _tutorialId = id;
+        _seed = 20261201;
+        _playerCount = 2;
+        _aiDifficulty = -1;
+        _mapType = AoeSim.MapType.Arabia;
+        _sourceMapPath = "";
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        _autoSaveSeconds = 0.0;
+        _recorder = null;
+        ResetBatchCache();
+        _session.Step();
+        return sim.Tutorial != null;
+    }
+
+    /// <summary>当前对局是否为教程局，供目标面板切换展示脚本目标。</summary>
+    public bool HasTutorial => _session?.Server.Sim.Tutorial != null;
+
+    public string TutorialTitle => _session?.Server.Sim.Tutorial?.Title ?? "";
+
+    /// <summary>教程目标与实时进度；非教程局返回空数组，表现层据此只渲染标准胜利条件。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> TutorialObjectives()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        AoeSim.TutorialScenario? tutorial = _session?.Server.Sim.Tutorial;
+        if (tutorial == null || _session == null)
+        {
+            return result;
+        }
+        foreach (AoeSim.TutorialObjectiveProgress progress in tutorial.Evaluate(_session.Server.Sim))
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "id", progress.Definition.Id },
+                { "text", progress.Definition.Text },
+                { "done", progress.Done },
+                { "progress", progress.Progress },
+                { "target", progress.Definition.Target },
+            });
+        }
+        return result;
+    }
+
+    public void StartLocalDemo()
+    {
+        StopPlayback();
+        _tutorialId = "";
+        AoeSim.GameSim sim = AoeSim.DemoScenario.Build();
+        _map = null;
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        _autoSaveSeconds = 0.0;
+        ResetBatchCache();
+        // 先推一帧快照，保证渲染首帧就有数据。
+        _session.Step();
+    }
+
+    /// <summary>
+    /// 生成并开始一场对局。玩家 0 始终为本地人类；aiDifficulty 为负时关闭电脑对手，
+    /// 否则玩家 1 及之后由电脑控制器接管。
+    /// </summary>
+    public void StartGeneratedMatch(
+        long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds,
+        int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge)
+    {
+        StopPlayback();
+        AoeSim.MapData map =
+            AoeSim.MapGenerator.For(mapType, mapWidth, mapHeight).Generate(seed, playerCount);
+        _map = map;
+        _tutorialId = "";
+        _seed = seed;
+        _playerCount = playerCount;
+        _aiDifficulty = aiDifficulty;
+        _mapType = mapType;
+        _sourceMapPath = "";
+        _autoSaveSeconds = 0.0;
+        long[]? matchCivs = ToLongs(civIds);
+        long[]? matchTeams = ToLongs(playerTeams);
+        _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
+        _startingAge = startingAge;
+        long[] startingResources = _startingResources;
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
+        AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
+            map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            startingResources, startingAge);
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        var session = new AoeSim.LocalSession(sim);
+        _session = session;
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _recorder = new AoeSim.ReplayRecorder(
+            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
+            sim.Teams.Snapshot(), startingResources, startingAge);
+        session.Server.Recorder = _recorder;
+        if (aiDifficulty >= 0)
+        {
+            var difficulty = (AoeSim.AiDifficulty)aiDifficulty;
+            for (long team = 1; team < playerCount; team++)
+            {
+                session.Server.AddComputerPlayer(new AoeSim.ComputerPlayer(
+                    sim, team, difficulty, map.Starts, seed));
+            }
+        }
+        _savedReplayPath = "";
+        _session.Step();
+        NoteRecordedTick(sim);
+    }
+
+    /// <summary>
+    /// 从编辑器保存的地图文件开局：地图自带起始位置、资源点、建筑与单位放置，
+    /// 玩家数由起始位置数量决定，玩家 0 为本地人类，其余交给电脑控制器。
+    /// 成功返回 true；文件损坏或没有会话时把原因写进 <see cref="LastMapError"/>。
+    /// </summary>
+    public bool StartFromMap(string path, int aiDifficulty = 1, int[]? civIds = null) =>
+        StartFromMap(
+            path, aiDifficulty, civIds, null, -1,
+            AoeSim.MapSetup.StartingWood, AoeSim.MapSetup.StartingFood,
+            AoeSim.MapSetup.StartingGold, AoeSim.MapSetup.StartingStone, (int)AoeSim.TechCatalog.AgeDark);
+
+    public bool StartFromMap(
+        string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge)
+    {
+        StopPlayback();
+        AoeSim.MapData map;
+        try
+        {
+            map = AoeSim.MapData.Load(ResolveMapPath(path));
+        }
+        catch (System.Exception error)
+        {
+            LastMapError = error.Message;
+            return false;
+        }
+        int playerCount = System.Math.Max(1, map.Starts.Count);
+        _map = map;
+        _tutorialId = "";
+        _seed = map.Seed;
+        _playerCount = playerCount;
+        _aiDifficulty = aiDifficulty;
+        _sourceMapPath = path;
+        _autoSaveSeconds = 0.0;
+        long[]? matchCivs = map.HasPlayerSettings
+            ? map.CivIdsForMatch(playerCount)
+            : ToLongs(civIds);
+        long[]? matchTeams = ToLongs(playerTeams);
+        _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
+        _startingAge = startingAge;
+        long[] startingResources = _startingResources;
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
+        AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
+            map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            startingResources, startingAge);
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        var session = new AoeSim.LocalSession(sim);
+        _session = session;
+        _accumulator = 0.0;
+        ResetBatchCache();
+        int[]? replayCivs = matchCivs == null ? null : System.Array.ConvertAll(
+            matchCivs, civ => (int)civ);
+        _recorder = new AoeSim.ReplayRecorder(
+            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs,
+            sim.Teams.Snapshot(), startingResources, startingAge);
+        session.Server.Recorder = _recorder;
+        if (aiDifficulty >= 0)
+        {
+            var difficulty = (AoeSim.AiDifficulty)aiDifficulty;
+            for (long team = 1; team < playerCount; team++)
+            {
+                session.Server.AddComputerPlayer(new AoeSim.ComputerPlayer(
+                    sim, team, difficulty, map.Starts, map.Seed));
+            }
+        }
+        _savedReplayPath = "";
+        LastMapError = "";
+        _session.Step();
+        NoteRecordedTick(sim);
+        return true;
+    }
+
+    /// <summary>预览/截图专用：把所有建筑类型按双方阵营摆成两排，验收建筑外观。</summary>
+    public void StartBuildingShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(72, 16);
+        var terrain = AoeSim.TerrainGrid.Flat(72, 16);
+        var sim = new AoeSim.GameSim(grid, 7, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        long[] types =
+        {
+            AoeSim.BuildingTypes.TownCenter,
+            AoeSim.BuildingTypes.House,
+            AoeSim.BuildingTypes.Barracks,
+            AoeSim.BuildingTypes.ArcheryRange,
+            AoeSim.BuildingTypes.Stable,
+            AoeSim.BuildingTypes.Blacksmith,
+            AoeSim.BuildingTypes.Monastery,
+            AoeSim.BuildingTypes.University,
+            AoeSim.BuildingTypes.Castle,
+            AoeSim.BuildingTypes.SiegeWorkshop,
+            AoeSim.BuildingTypes.Wall,
+            AoeSim.BuildingTypes.Tower,
+            AoeSim.BuildingTypes.Market,
+            AoeSim.BuildingTypes.Farm,
+            AoeSim.BuildingTypes.FortifiedWall,
+            AoeSim.BuildingTypes.Gate,
+            AoeSim.BuildingTypes.PalisadeWall,
+        };
+        int[] originsX = new int[types.Length];
+        int cursorX = 0;
+        for (int index = 0; index < types.Length; index++)
+        {
+            originsX[index] = cursorX;
+            cursorX += AoeSim.BuildingTypes.SizeWidth(types[index]) + 1;
+        }
+        for (int team = 0; team < 2; team++)
+        {
+            int originY = team == 0 ? 2 : 10;
+            sim.AddResource(team, AoeSim.GameSim.ResourceWood, 5000);
+            sim.AddResource(team, AoeSim.GameSim.ResourceStone, 3000);
+            for (int index = 0; index < types.Length; index++)
+            {
+                long id = sim.IssuePlaceBuilding(types[index], originsX[index], originY, team);
+                if (id >= 0)
+                {
+                    CompleteBuilding(sim, id);
+                    if (team == 1 && types[index] == AoeSim.BuildingTypes.Gate)
+                    {
+                        AoeSim.BuildingSystem.SetGateState(
+                            sim.World, grid, id, AoeSim.BuildingSystem.GateOpen);
+                    }
+                }
+            }
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>贸易演示局：一条海峡两岸各一座完工码头与两艘贸易船，供截图验收海上贸易。</summary>
+    public void StartTradeShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(44, 20);
+        var terrain = new AoeSim.TerrainGrid(44, 20);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 14; x < 28; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261201, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 20);
+        long homeDock = sim.SpawnDock(11, 6, 0);
+        long targetDock = sim.SpawnDock(28, 6, 1);
+        sim.SpawnCompletedBuilding(4, 6, 0, AoeSim.BuildingTypes.Market);
+        sim.SpawnCompletedBuilding(36, 6, 1, AoeSim.BuildingTypes.Market);
+        long firstShip = sim.SpawnTradeShip(18, 8, 0);
+        long secondShip = sim.SpawnTradeShip(22, 12, 0);
+        if (firstShip >= 0)
+        {
+            sim.IssueTradeRoute(firstShip, homeDock, targetDock);
+        }
+        if (secondShip >= 0)
+        {
+            sim.IssueTradeRoute(secondShip, homeDock, targetDock);
+        }
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>攻城演示局：投石车对敌军队列下达攻击地面，命中后展示范围溅射与友军误伤。</summary>
+    public void StartSiegeShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = AoeSim.TerrainGrid.Flat(40, 24);
+        var sim = new AoeSim.GameSim(
+            grid, 20261202, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        long mangonel = sim.SpawnUnit(
+            10, 12, 0, AoeSim.UnitDefs.Mangonel, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 12, 1, AoeSim.UnitDefs.Archer, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 13, 1, AoeSim.UnitDefs.Spearman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 12, 0, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        if (mangonel >= 0)
+        {
+            sim.IssueAttackGround(mangonel, 15, 11);
+        }
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
+    public void StartProductionDemo()
+    {
+        StopPlayback();
+        _map = null;
+        AoeSim.GameSim sim = new AoeSim.GameSim(
+            AoeSim.DemoScenario.BuildGrid(),
+            20261127,
+            2,
+            6,
+            null,
+            AoeSim.DemoScenario.BuildTerrain());
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 40);
+        long barracks = sim.SpawnCompletedBuilding(
+            12, 12, 0, AoeSim.BuildingTypes.Barracks);
+        long archeryRange = sim.SpawnCompletedBuilding(
+            16, 12, 0, AoeSim.BuildingTypes.ArcheryRange);
+        long stable = sim.SpawnCompletedBuilding(
+            20, 12, 0, AoeSim.BuildingTypes.Stable);
+        sim.IssueSetRally(barracks, 18, 16, -1);
+        sim.Train(barracks, AoeSim.UnitDefs.Spearman);
+        sim.Train(barracks, AoeSim.UnitDefs.Swordsman);
+        sim.Train(archeryRange, AoeSim.UnitDefs.Archer);
+        sim.Train(stable, AoeSim.UnitDefs.Knight);
+        sim.SetRepeatProduction(barracks, true);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>
+    /// 当前本地对局的开局参数快照，供暂停菜单「重新开始」以相同设置重开新对局。
+    /// 只读，不改变任何模拟状态；联机/录像对局返回空字典，表现层据此禁用重开。
+    /// </summary>
+    public Godot.Collections.Dictionary RestartConfig
+    {
+        get
+        {
+            if (_multiplayer != null || _isReplay || _session == null)
+            {
+                return new Godot.Collections.Dictionary();
+            }
+            var civIds = new int[_playerCount];
+            for (long team = 0; team < _playerCount; team++)
+            {
+                civIds[team] = (int)_session.Server.Sim.Civ(team);
+            }
+            return new Godot.Collections.Dictionary
+            {
+                { "seed", _seed },
+                { "player_count", _playerCount },
+                { "map_type", (int)_mapType },
+                { "map_path", _sourceMapPath },
+                { "tutorial_id", _tutorialId },
+                { "ai_difficulty", _aiDifficulty },
+                { "civ_ids", civIds },
+                { "map_width", _terrain?.Width ?? AoeSim.ArabiaMapGenerator.DefaultWidth },
+                { "map_height", _terrain?.Height ?? AoeSim.ArabiaMapGenerator.DefaultHeight },
+                { "player_teams", _session.Server.Sim.Teams.Snapshot() },
+                {
+                    "victory_rules",
+                    (int)(_session.Server.Sim.Match?.Config.Rules ?? AoeSim.MatchConfig.Standard.Rules)
+                },
+                { "starting_wood", _startingResources[0] },
+                { "starting_food", _startingResources[1] },
+                { "starting_gold", _startingResources[2] },
+                { "starting_stone", _startingResources[3] },
+                { "starting_age", _startingAge },
+            };
+        }
+    }
+}
