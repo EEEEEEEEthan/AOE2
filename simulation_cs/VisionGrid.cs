@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace AoeSim;
 
@@ -15,6 +16,9 @@ public sealed class VisionGrid
     private readonly byte[] _visible;
     private readonly byte[] _explored;
 
+    /// <summary>本 tick 处于可见状态的格子下标，供下一页差分清除，免去整图清零。</summary>
+    private readonly List<int> _revealedCells = new();
+
     public VisionGrid(int width, int height)
     {
         Width = width;
@@ -27,7 +31,15 @@ public sealed class VisionGrid
 
     public int Index(int x, int y) => y * Width + x;
 
-    public void ClearVisible() => Array.Clear(_visible, 0, _visible.Length);
+    /// <summary>只清上一 tick 揭示过的格子，代价与视野覆盖面积成正比而非整图。</summary>
+    public void ClearVisible()
+    {
+        foreach (int cell in _revealedCells)
+        {
+            _visible[cell] = 0;
+        }
+        _revealedCells.Clear();
+    }
 
     public bool IsExplored(int x, int y) => InBounds(x, y) && _explored[Index(x, y)] == 1;
 
@@ -75,8 +87,12 @@ public sealed class VisionGrid
                     continue;
                 }
                 int cell = Index(tileX, tileY);
-                _visible[cell] = 1;
                 _explored[cell] = 1;
+                if (_visible[cell] == 0)
+                {
+                    _visible[cell] = 1;
+                    _revealedCells.Add(cell);
+                }
             }
         }
     }
@@ -90,6 +106,14 @@ public sealed class VisionGrid
             byte state = states[cell];
             _visible[cell] = state == StateVisible ? (byte)1 : (byte)0;
             _explored[cell] = state != StateUnexplored ? (byte)1 : (byte)0;
+        }
+        _revealedCells.Clear();
+        for (int cell = 0; cell < _visible.Length; cell++)
+        {
+            if (_visible[cell] == 1)
+            {
+                _revealedCells.Add(cell);
+            }
         }
     }
 

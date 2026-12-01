@@ -3,8 +3,9 @@ using System.Collections.Generic;
 namespace AoeSim;
 
 /// <summary>
-/// 每 tick 清可见层，再按实体 id 升序用各玩家的视距半径揭示圆形范围。
+/// 每 tick 差分清可见层，再按实体 id 升序用各玩家的视距半径揭示圆形范围。
 /// 视野网格仍按玩家持有；同队玩家共享揭示结果，各自保留独立的已探索记录。
+/// 候选实体取「有队伍」组件的实体集合（单位/建筑/哨塔），跳过资源、弹道、尸体等。
 /// </summary>
 public static class VisionSystem
 {
@@ -14,28 +15,39 @@ public static class VisionSystem
         {
             grid.ClearVisible();
         }
-        TeamAlliance teams = world.Teams;
-        foreach (long id in world.Entities())
+        int teamComponentId = world.ComponentId(SimComponents.Team);
+        int positionComponentId = world.ComponentId(SimComponents.Position);
+        if (teamComponentId < 0 || positionComponentId < 0)
         {
-            if (!world.HasComponent(id, SimComponents.Team))
+            return;
+        }
+        ComponentAccess teamAccess = world.Access(teamComponentId);
+        ComponentAccess positionAccess = world.Access(positionComponentId);
+        int teamIdColumn = teamAccess.Column(SimComponents.TeamId);
+        int xColumn = positionAccess.Column(SimComponents.X);
+        int yColumn = positionAccess.Column(SimComponents.Y);
+        TeamAlliance teams = world.Teams;
+        var gridTeams = new long[grids.Count];
+        for (int player = 0; player < grids.Count; player++)
+        {
+            gridTeams[player] = teams.TeamOf(player);
+        }
+        foreach (long id in teamAccess.Store.ActiveIds())
+        {
+            if (!world.IsAlive(id) || !positionAccess.Has(id))
             {
                 continue;
             }
-            if (!world.HasComponent(id, SimComponents.Position))
-            {
-                continue;
-            }
-            long owner = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-            long team = teams.TeamOf(owner);
+            long team = teams.TeamOf(teamAccess.Get(id, teamIdColumn));
             if (team < 0)
             {
                 continue;
             }
-            long x = world.GetValue(id, SimComponents.Position, SimComponents.X);
-            long y = world.GetValue(id, SimComponents.Position, SimComponents.Y);
+            long x = positionAccess.Get(id, xColumn);
+            long y = positionAccess.Get(id, yColumn);
             for (int player = 0; player < grids.Count; player++)
             {
-                if (teams.TeamOf(player) == team)
+                if (gridTeams[player] == team)
                 {
                     grids[player].RevealCircle(x, y, radius);
                 }
