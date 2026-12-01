@@ -1,4 +1,4 @@
-﻿class_name GameHud
+class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
@@ -104,6 +104,7 @@ func _ready() -> void:
 	if _settings != null:
 		_settings.locale_changed.connect(_on_locale_changed)
 		_settings.bindings_changed.connect(_refresh_hotkey_labels)
+	_装饰命令卡()
 	_map_hotkey_buttons()
 	_refresh_hotkey_labels()
 
@@ -196,7 +197,118 @@ func _bind_hotkey(button: Button, action: String) -> void:
 	_hotkey_buttons[action] = button
 
 
-## 文本后缀显示当前绑定键位；重绑定后由 bindings_changed 触发整体刷新。
+## 命令卡装饰：建造/训练用纯图标方格，其余命令按钮保留文字并在左侧加图标；
+## 每个按钮统一挂一个右上角热键角标，键位文字在重绑定时刷新。
+func _装饰命令卡() -> void:
+	for child in %BuildGrid.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		button.set_meta("hotkey_base", button.text)
+		button.set_meta("icon_only", true)
+		_添加图标(button, 实体图标.图标种类.建筑, int(button.get_meta("building_type", -1)), true)
+		_附加热键角标(button)
+	for child in %AgeRow.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		var 编号: int = 实体图标.指令.升封建 + maxi(0, int(button.get_meta("target_age", 1)) - 1)
+		_装饰带文字按钮(button, 实体图标.图标种类.指令, 编号)
+	for child in %TechRow.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		var 科技编号 := int(button.get_meta("tech_id", 0))
+		var 科技图标 := [实体图标.指令.锻造, 实体图标.指令.鳞甲, 实体图标.指令.锥形箭]
+		var 编号: int = int(科技图标[clampi(科技编号, 0, 2)])
+		_装饰带文字按钮(button, 实体图标.图标种类.指令, 编号)
+	var 阵型图标 := [实体图标.指令.线列, 实体图标.指令.楔形, 实体图标.指令.方阵,
+		实体图标.指令.散开, 实体图标.指令.侧翼]
+	var 阵型序 := 0
+	for child in %FormationRow.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		_装饰带文字按钮(button, 实体图标.图标种类.指令, 阵型图标[阵型序 % 阵型图标.size()])
+		阵型序 += 1
+	_装饰带文字按钮(%AttackMoveButton, 实体图标.图标种类.指令, 实体图标.指令.攻击移动)
+	_装饰带文字按钮(%PatrolButton, 实体图标.图标种类.指令, 实体图标.指令.巡逻)
+	_装饰带文字按钮(%GuardButton, 实体图标.图标种类.指令, 实体图标.指令.守卫)
+	_装饰带文字按钮(%RepairButton, 实体图标.图标种类.指令, 实体图标.指令.修理)
+	_装饰带文字按钮(%StopButton, 实体图标.图标种类.指令, 实体图标.指令.停止)
+	_装饰带文字按钮(%ReturnWorkButton, 实体图标.图标种类.指令, 实体图标.指令.返回工作)
+	_装饰带文字按钮(%DeleteButton, 实体图标.图标种类.指令, 实体图标.指令.删除)
+	_装饰带文字按钮(%GateOpenButton, 实体图标.图标种类.指令, 实体图标.指令.开启城门)
+	_装饰带文字按钮(%GateCloseButton, 实体图标.图标种类.指令, 实体图标.指令.关闭城门)
+	_装饰带文字按钮(%GateLockButton, 实体图标.图标种类.指令, 实体图标.指令.上锁)
+	_装饰带文字按钮(%CancelPlacementButton, 实体图标.图标种类.指令, 实体图标.指令.取消放置)
+	var idle := find_child("IdleVillagerButton", true, false) as Button
+	if idle != null:
+		_装饰带文字按钮(idle, 实体图标.图标种类.指令, 实体图标.指令.闲置村民)
+
+
+func _装饰带文字按钮(button: Button, 种类: int, 编号: int) -> void:
+	button.set_meta("hotkey_base", "     " + button.text)
+	button.text = str(button.get_meta("hotkey_base"))
+	_添加图标(button, 种类, 编号, false)
+	_附加热键角标(button)
+
+
+func _装饰训练按钮(button: Button, unit_type: int) -> void:
+	button.set_meta("hotkey_base", button.text)
+	button.set_meta("icon_only", true)
+	button.text = ""
+	_添加图标(button, 实体图标.图标种类.单位, unit_type, true)
+	_附加热键角标(button)
+
+
+func _添加图标(button: Button, 种类: int, 编号: int, 居中: bool) -> void:
+	var 图标 := 实体图标.new()
+	图标.name = "图标"
+	图标.种类 = 种类
+	图标.编号 = 编号
+	button.add_child(图标)
+	if 居中:
+		图标.set_anchors_preset(Control.PRESET_FULL_RECT)
+		图标.offset_left = 3.0
+		图标.offset_top = 3.0
+		图标.offset_right = -3.0
+		图标.offset_bottom = -3.0
+	else:
+		图标.anchor_left = 0.0
+		图标.anchor_right = 0.0
+		图标.anchor_top = 0.5
+		图标.anchor_bottom = 0.5
+		图标.offset_left = 4.0
+		图标.offset_right = 22.0
+		图标.offset_top = -9.0
+		图标.offset_bottom = 9.0
+
+
+func _附加热键角标(button: Button) -> void:
+	if button.has_node("热键角标"):
+		return
+	var 角标 := Label.new()
+	角标.name = "热键角标"
+	角标.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	角标.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	角标.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	角标.add_theme_font_size_override("font_size", 11)
+	角标.add_theme_color_override("font_color", Color("f2c14e"))
+	角标.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.8))
+	角标.add_theme_constant_override("outline_size", 3)
+	button.add_child(角标)
+	角标.anchor_left = 1.0
+	角标.anchor_right = 1.0
+	角标.anchor_top = 0.0
+	角标.anchor_bottom = 0.0
+	角标.offset_left = -24.0
+	角标.offset_right = -4.0
+	角标.offset_top = 1.0
+	角标.offset_bottom = 15.0
+
+
+## 热键角标显示当前绑定键位；无角标的旧按钮继续用文字后缀，保持既有行为。
 func _refresh_hotkey_labels() -> void:
 	for action: String in _hotkey_buttons.keys():
 		var button: Button = _hotkey_buttons[action]
@@ -205,7 +317,13 @@ func _refresh_hotkey_labels() -> void:
 			continue
 		var base := str(button.get_meta("hotkey_base", button.text))
 		var key_label := _settings.primary_binding_label(action) if _settings != null else ""
-		button.text = base if key_label.is_empty() else "%s  [%s]" % [base, key_label]
+		var badge := button.get_node_or_null("热键角标") as Label
+		if badge != null:
+			badge.text = key_label
+			badge.visible = not key_label.is_empty()
+			button.text = "" if bool(button.get_meta("icon_only", false)) else base
+		else:
+			button.text = base if key_label.is_empty() else "%s  [%s]" % [base, key_label]
 
 
 ## 键盘热键入口：与鼠标点击走同一按钮信号，因此自动遵守 disabled / 可见性校验。
@@ -264,6 +382,7 @@ func _格式化时间(tick: int) -> String:
 
 
 func show_selection(selection: Array) -> void:
+	_更新选择头像(selection)
 	if selection.is_empty():
 		%SelectionTitle.text = tr("未选择单位")
 		%SelectionDetail.text = tr("左键点选或拖拽框选己方单位") + "\n" + tr("右键下达移动、攻击或采集指令")
@@ -291,6 +410,28 @@ func show_selection(selection: Array) -> void:
 		parts.append("%s × %d" % [name, counts[name]])
 	%SelectionTitle.text = tr("已选择 %d 个") % selection.size()
 	%SelectionDetail.text = "　".join(parts)
+
+
+## 选择面板头像：多选时用首项代表，空选隐藏头像。
+func _更新选择头像(selection: Array) -> void:
+	var avatar: 实体图标 = %SelectionAvatar
+	avatar.visible = not selection.is_empty()
+	if selection.is_empty():
+		return
+	var entry: Dictionary = selection[0]
+	var kind := int(entry.get("kind", _kind_unit))
+	if kind == _kind_building:
+		avatar.种类 = 实体图标.图标种类.建筑
+		avatar.编号 = int(entry.get("building_type", -1))
+	elif kind == _kind_transport_ship:
+		avatar.种类 = 实体图标.图标种类.运输船
+		avatar.编号 = 0
+	elif kind == _kind_villager:
+		avatar.种类 = 实体图标.图标种类.村民
+		avatar.编号 = 0
+	else:
+		avatar.种类 = 实体图标.图标种类.单位
+		avatar.编号 = int(entry.get("unit_type", 0))
 
 
 func _building_state_text(entry: Dictionary) -> String:
@@ -399,9 +540,9 @@ func _rebuild_train_buttons(building_type: int) -> void:
 		var button := Button.new()
 		button.text = str(option["name"])
 		button.set_meta("unit_type", unit_type)
-		button.set_meta("hotkey_base", str(option["name"]))
-		button.tooltip_text = _cost_text(option)
+		button.tooltip_text = _带名称提示(str(option["name"]), _cost_text(option))
 		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
+		_装饰训练按钮(button, unit_type)
 		%TrainRow.add_child(button)
 		slot += 1
 		if slot <= TRAIN_SLOT_COUNT:
@@ -716,6 +857,9 @@ func _apply_build_tooltips() -> void:
 ## 建造按钮提示：造价 + 该建筑所需时代（黑暗时代不标注）。
 func _build_tooltip(building_type: int) -> String:
 	var parts: PackedStringArray = []
+	var 名称 := str(_building_costs.get(building_type, {}).get("name", ""))
+	if not 名称.is_empty():
+		parts.append(名称)
 	var cost_text := _cost_text(_building_costs.get(building_type, {}))
 	if not cost_text.is_empty():
 		parts.append(cost_text)
@@ -729,7 +873,16 @@ func _apply_unit_tooltips() -> void:
 	for child in %TrainRow.get_children():
 		var button := child as Button
 		var unit_type: int = button.get_meta("unit_type", -999)
-		button.tooltip_text = _cost_text(_unit_costs.get(unit_type, {}))
+		var option: Dictionary = _unit_costs.get(unit_type, {})
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), _cost_text(option))
+
+
+func _带名称提示(名称: String, 详情: String) -> String:
+	if 名称.is_empty():
+		return 详情
+	if 详情.is_empty():
+		return 名称
+	return "%s　%s" % [名称, 详情]
 
 
 func _cost_text(cost: Dictionary) -> String:

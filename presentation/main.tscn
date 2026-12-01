@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://presentation/pause_menu.gd" id="9_pause"]
 [ext_resource type="Script" path="res://presentation/score_chart.gd" id="10_chart"]
 [ext_resource type="Script" path="res://presentation/资源图标.gd" id="11_resource_icon"]
+[ext_resource type="Script" path="res://presentation/实体图标.gd" id="12_entity_icon"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -342,12 +343,28 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="SelectionTitle" type="Label" parent="Hud/SelectionPanel/Margin/Content"]
+[node name="Header" type="HBoxContainer" parent="Hud/SelectionPanel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectionAvatar" type="Control" parent="Hud/SelectionPanel/Margin/Content/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+size_flags_vertical = 0
+script = ExtResource("12_entity_icon")
+
+[node name="Texts" type="VBoxContainer" parent="Hud/SelectionPanel/Margin/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="SelectionTitle" type="Label" parent="Hud/SelectionPanel/Margin/Content/Header/Texts"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "未选择单位"
 
-[node name="SelectionDetail" type="Label" parent="Hud/SelectionPanel/Margin/Content"]
+[node name="SelectionDetail" type="Label" parent="Hud/SelectionPanel/Margin/Content/Header/Texts"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "左键点选或拖拽框选己方单位
@@ -505,7 +522,9 @@ text = "建造"
 [node name="BuildGrid" type="GridContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
-columns = 7
+columns = 5
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 
 [node name="TownCenter" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
