@@ -85,6 +85,24 @@ func _ready() -> void:
 		row.get_child(5).pressed.connect(_on_market_sell_pressed.bind(resource))
 	%MarketTributeButton.pressed.connect(_on_tribute_pressed)
 	%ProductionCancelButton.pressed.connect(_on_production_cancel_pressed)
+	_translate_market_resources()
+	%ChatInput.placeholder_text = tr("输入消息…")
+	var settings := get_node_or_null("/root/Settings") as SettingsStore
+	if settings != null:
+		settings.locale_changed.connect(_on_locale_changed)
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	%ChatInput.placeholder_text = tr("输入消息…")
+
+
+func _translate_market_resources() -> void:
+	var names: Array = []
+	for resource: int in TRIBUTE_RESOURCES:
+		names.append(RESOURCE_NAMES[resource])
+	var settings := get_node_or_null("/root/Settings") as SettingsStore
+	if settings != null:
+		settings.bind_option_items(%MarketResourceOption, names)
 
 
 func setup(bridge: GameBridge) -> void:
@@ -122,7 +140,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 func show_selection(selection: Array) -> void:
 	if selection.is_empty():
 		%SelectionTitle.text = tr("未选择单位")
-		%SelectionDetail.text = "左键点选或拖拽框选己方单位\n右键下达移动、攻击或采集指令"
+		%SelectionDetail.text = tr("左键点选或拖拽框选己方单位") + "\n" + tr("右键下达移动、攻击或采集指令")
 		return
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]

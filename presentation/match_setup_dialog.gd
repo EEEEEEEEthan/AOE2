@@ -22,6 +22,10 @@ func _ready() -> void:
 	_rebuild_civ_rows()
 
 
+func _store() -> SettingsStore:
+	return get_node("/root/Settings") as SettingsStore
+
+
 func _load_civ_names() -> PackedStringArray:
 	var names := PackedStringArray()
 	var probe := GameBridge.new()
@@ -70,7 +74,7 @@ func _build_ui() -> void:
 	margin.add_child(content)
 
 	var title := Label.new()
-	title.text = tr("对局设置")
+	_store().bind_text(title, "对局设置")
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
@@ -79,7 +83,7 @@ func _build_ui() -> void:
 	count_row.add_theme_constant_override("separation", 8)
 	content.add_child(count_row)
 	var count_label := Label.new()
-	count_label.text = tr("玩家人数")
+	_store().bind_text(count_label, "玩家人数")
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_row.add_child(count_label)
 	_player_count = OptionButton.new()
@@ -90,7 +94,7 @@ func _build_ui() -> void:
 	count_row.add_child(_player_count)
 
 	var civ_title := Label.new()
-	civ_title.text = tr("文明选择")
+	_store().bind_text(civ_title, "文明选择")
 	content.add_child(civ_title)
 
 	_civ_rows = VBoxContainer.new()
@@ -103,11 +107,11 @@ func _build_ui() -> void:
 	button_row.add_theme_constant_override("separation", 8)
 	content.add_child(button_row)
 	var cancel := Button.new()
-	cancel.text = tr("取消")
+	_store().bind_text(cancel, "取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	button_row.add_child(cancel)
 	var start := Button.new()
-	start.text = tr("开始对局")
+	_store().bind_text(start, "开始对局")
 	start.pressed.connect(_on_confirm_pressed)
 	button_row.add_child(start)
 

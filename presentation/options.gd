@@ -37,10 +37,17 @@ func _ready() -> void:
 	_build_ui()
 	_refresh_widgets()
 	set_process_input(true)
+	_store().locale_changed.connect(_on_locale_changed)
 
 
 func _store() -> SettingsStore:
 	return get_node("/root/Settings") as SettingsStore
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	_refresh_slider_labels()
+	_refresh_binding_labels()
+	_status.text = ""
 
 
 func _load_pending() -> void:
@@ -87,7 +94,8 @@ func _build_ui() -> void:
 	margin.add_child(content)
 
 	var title := Label.new()
-	title.text = tr("选项")
+	title.name = "Title"
+	_store().bind_text(title, "选项")
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
@@ -101,10 +109,7 @@ func _build_ui() -> void:
 	tabs.add_child(_build_audio_tab())
 	tabs.add_child(_build_game_tab())
 	tabs.add_child(_build_keyboard_tab())
-	tabs.set_tab_title(0, tr("画面"))
-	tabs.set_tab_title(1, tr("音频"))
-	tabs.set_tab_title(2, tr("游戏"))
-	tabs.set_tab_title(3, tr("快捷键"))
+	_store().bind_tab_titles(tabs, ["画面", "音频", "游戏", "快捷键"])
 
 	_status = Label.new()
 	_status.name = "StatusLabel"
@@ -118,15 +123,15 @@ func _build_ui() -> void:
 func _build_display_tab() -> Control:
 	var body := _tab_body("DisplayTab")
 	var grid := _grid(body)
-	_window_mode = _option(grid, tr("窗口模式"), SettingsStore.WINDOW_MODE_LABELS)
-	_resolution = _option(grid, tr("分辨率"), SettingsStore.RESOLUTION_LABELS)
-	_vsync = _check(grid, tr("垂直同步"))
-	_quality = _option(grid, tr("画质（抗锯齿）"), SettingsStore.QUALITY_LABELS)
-	var ui_scale_row := _slider_row(grid, tr("UI 缩放"), 80, 150, 10)
+	_window_mode = _option(grid, "窗口模式", SettingsStore.WINDOW_MODE_LABELS)
+	_resolution = _option(grid, "分辨率", SettingsStore.RESOLUTION_LABELS)
+	_vsync = _check(grid, "垂直同步")
+	_quality = _option(grid, "画质（抗锯齿）", SettingsStore.QUALITY_LABELS)
+	var ui_scale_row := _slider_row(grid, "UI 缩放", 80, 150, 10)
 	_ui_scale = ui_scale_row[0]
 	_ui_scale_label = ui_scale_row[1]
-	_color_blind = _option(grid, tr("色盲配色（预留）"), SettingsStore.COLOR_BLIND_LABELS)
-	_subtitles = _check(grid, tr("字幕（预留）"))
+	_color_blind = _option(grid, "色盲配色（预留）", SettingsStore.COLOR_BLIND_LABELS)
+	_subtitles = _check(grid, "字幕（预留）")
 
 	_window_mode.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "window_mode"))
 	_resolution.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "resolution"))
@@ -141,13 +146,13 @@ func _build_display_tab() -> Control:
 func _build_audio_tab() -> Control:
 	var body := _tab_body("AudioTab")
 	var grid := _grid(body)
-	var master_row := _slider_row(grid, tr("主音量"), 0, 100, 5)
+	var master_row := _slider_row(grid, "主音量", 0, 100, 5)
 	_master = master_row[0]
 	_master_label = master_row[1]
-	var sfx_row := _slider_row(grid, tr("音效音量"), 0, 100, 5)
+	var sfx_row := _slider_row(grid, "音效音量", 0, 100, 5)
 	_sfx = sfx_row[0]
 	_sfx_label = sfx_row[1]
-	var music_row := _slider_row(grid, tr("音乐音量"), 0, 100, 5)
+	var music_row := _slider_row(grid, "音乐音量", 0, 100, 5)
 	_music = music_row[0]
 	_music_label = music_row[1]
 	_master.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_AUDIO, "master"))
@@ -159,10 +164,10 @@ func _build_audio_tab() -> Control:
 func _build_game_tab() -> Control:
 	var body := _tab_body("GameTab")
 	var grid := _grid(body)
-	_difficulty = _option(grid, tr("默认难度"), SettingsStore.DIFFICULTY_LABELS)
-	_game_speed = _option(grid, tr("默认游戏速度"), SettingsStore.GAME_SPEED_LABELS)
-	_tips = _check(grid, tr("提示与教程"))
-	_edge_scroll = _check(grid, tr("镜头边缘滚屏"))
+	_difficulty = _option(grid, "默认难度", SettingsStore.DIFFICULTY_LABELS)
+	_game_speed = _option(grid, "默认游戏速度", SettingsStore.GAME_SPEED_LABELS)
+	_tips = _check(grid, "提示与教程")
+	_edge_scroll = _check(grid, "镜头边缘滚屏")
 	_difficulty.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "difficulty"))
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
@@ -177,7 +182,7 @@ func _build_keyboard_tab() -> Control:
 	body.add_child(column)
 
 	var hint := Label.new()
-	hint.text = tr("点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。")
+	_store().bind_text(hint, "点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 
@@ -188,7 +193,7 @@ func _build_keyboard_tab() -> Control:
 		column.add_child(row)
 
 		var name_label := Label.new()
-		name_label.text = str(definition["label"])
+		_store().bind_text(name_label, str(definition["label"]))
 		name_label.custom_minimum_size = Vector2(140, 0)
 		row.add_child(name_label)
 
@@ -198,7 +203,7 @@ func _build_keyboard_tab() -> Control:
 		row.add_child(binding_label)
 
 		var rebind := Button.new()
-		rebind.text = tr("重新绑定")
+		_store().bind_text(rebind, "重新绑定")
 		rebind.pressed.connect(_begin_capture.bind(action))
 		row.add_child(rebind)
 	return body
@@ -212,19 +217,19 @@ func _build_button_row() -> Control:
 
 	var reset := Button.new()
 	reset.name = "ResetButton"
-	reset.text = tr("恢复默认")
+	_store().bind_text(reset, "恢复默认")
 	reset.pressed.connect(_on_reset_pressed)
 	row.add_child(reset)
 
 	var cancel := Button.new()
 	cancel.name = "CancelButton"
-	cancel.text = tr("取消")
+	_store().bind_text(cancel, "取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	row.add_child(cancel)
 
 	var apply := Button.new()
 	apply.name = "ApplyButton"
-	apply.text = tr("应用")
+	_store().bind_text(apply, "应用")
 	apply.pressed.connect(_on_apply_pressed)
 	row.add_child(apply)
 	return row
@@ -249,19 +254,20 @@ func _grid(parent: Control) -> GridContainer:
 
 func _option(grid: GridContainer, label_text: String, items: Array) -> OptionButton:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var option := OptionButton.new()
 	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for item in items:
 		option.add_item(str(item))
 	grid.add_child(option)
+	_store().bind_option_items(option, items)
 	return option
 
 
 func _check(grid: GridContainer, label_text: String) -> CheckButton:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var check := CheckButton.new()
 	grid.add_child(check)
@@ -271,7 +277,7 @@ func _check(grid: GridContainer, label_text: String) -> CheckButton:
 func _slider_row(grid: GridContainer, label_text: String, min_value: float, max_value: float,
 		step: float) -> Array:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -326,7 +332,7 @@ func _refresh_binding_labels() -> void:
 			continue
 		var parts: PackedStringArray = []
 		for binding: Dictionary in _pending_bindings.get(action, []):
-			parts.append(_store().binding_label(binding))
+			parts.append(TranslationServer.translate(_store().binding_label(binding)))
 		label.text = " / ".join(parts) if not parts.is_empty() else tr("未绑定")
 
 
@@ -405,14 +411,14 @@ func _pending_conflict(action: String, binding: Dictionary) -> String:
 			continue
 		for existing: Dictionary in _pending_bindings.get(other, []):
 			if _store().same_binding(existing, binding):
-				return str(definition["label"])
+				return TranslationServer.translate(str(definition["label"]))
 	return ""
 
 
 func _action_label(action: String) -> String:
 	for definition: Dictionary in _store().action_definitions():
 		if definition["action"] == action:
-			return str(definition["label"])
+			return TranslationServer.translate(str(definition["label"]))
 	return action
 
 

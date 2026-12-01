@@ -8,6 +8,10 @@ signal locale_changed(locale_code: String)
 const SETTINGS_PATH := "user://settings.cfg"
 const DEFAULT_LOCALE := "zh"
 const SUPPORTED_LOCALES := ["zh", "en"]
+const LOCALIZED_GROUP := "_localized_ui"
+const LOCALIZATION_TEXT_KEY := "localization_text_key"
+const LOCALIZATION_ITEM_KEYS := "localization_item_keys"
+const LOCALIZATION_TAB_KEYS := "localization_tab_keys"
 
 const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
@@ -164,6 +168,48 @@ func _normalize_locale(locale_code: String) -> String:
 
 func _apply_locale() -> void:
 	TranslationServer.set_locale(locale())
+	_refresh_localized_ui()
+
+
+## 把控件文本绑定到翻译键：语言变化时由本节点统一重取，已实例化界面无需重建。
+func bind_text(control: Control, key: String) -> void:
+	control.set_meta(LOCALIZATION_TEXT_KEY, key)
+	control.add_to_group(LOCALIZED_GROUP)
+	control.text = TranslationServer.translate(key)
+
+
+func bind_option_items(option: OptionButton, keys: Array) -> void:
+	option.set_meta(LOCALIZATION_ITEM_KEYS, keys)
+	option.add_to_group(LOCALIZED_GROUP)
+	_apply_option_items(option, keys)
+
+
+func bind_tab_titles(tabs: TabContainer, keys: Array) -> void:
+	tabs.set_meta(LOCALIZATION_TAB_KEYS, keys)
+	tabs.add_to_group(LOCALIZED_GROUP)
+	_apply_tab_titles(tabs, keys)
+
+
+func _refresh_localized_ui() -> void:
+	if not is_inside_tree():
+		return
+	for node: Node in get_tree().get_nodes_in_group(LOCALIZED_GROUP):
+		if node.has_meta(LOCALIZATION_TEXT_KEY):
+			(node as Control).text = TranslationServer.translate(str(node.get_meta(LOCALIZATION_TEXT_KEY)))
+		elif node.has_meta(LOCALIZATION_ITEM_KEYS):
+			_apply_option_items(node as OptionButton, node.get_meta(LOCALIZATION_ITEM_KEYS))
+		elif node.has_meta(LOCALIZATION_TAB_KEYS):
+			_apply_tab_titles(node as TabContainer, node.get_meta(LOCALIZATION_TAB_KEYS))
+
+
+func _apply_option_items(option: OptionButton, keys: Array) -> void:
+	for index in mini(option.item_count, keys.size()):
+		option.set_item_text(index, TranslationServer.translate(str(keys[index])))
+
+
+func _apply_tab_titles(tabs: TabContainer, keys: Array) -> void:
+	for index in mini(tabs.get_tab_count(), keys.size()):
+		tabs.set_tab_title(index, TranslationServer.translate(str(keys[index])))
 
 
 func reset_defaults() -> void:
