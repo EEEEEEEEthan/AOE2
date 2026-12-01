@@ -27,11 +27,11 @@ internal sealed class 录像服务
 
     public bool 有录制器 => _录制器 != null;
 
-    public bool HasRecording => _录制器 != null && _录制器.HasData;
+    public bool 有录像 => _录制器 != null && _录制器.HasData;
 
-    public bool CanSaveReplay => _录制器 != null && _录制器.HasData;
+    public bool 可保存录像 => _录制器 != null && _录制器.HasData;
 
-    public bool HasSavedReplay => _已保存路径.Length > 0;
+    public bool 已保存录像 => _已保存路径.Length > 0;
 
     public long 总刻度 => _回放数据?.FinalTick ?? 0;
 
@@ -143,10 +143,10 @@ internal sealed class 录像服务
         return result;
     }
 
-    public string SaveReplay() => SaveReplay("");
+    public string 保存录像() => 保存录像("");
 
     /// <summary>把当前对局（到此为止）保存为录像，返回可读路径；失败时最近错误给出原因。</summary>
-    public string SaveReplay(string name)
+    public string 保存录像(string name)
     {
         if (_录制器 == null || !_录制器.HasData)
         {
@@ -179,13 +179,13 @@ internal sealed class 录像服务
     }
 
     /// <summary>结算时自动落盘一次；已保存过则直接复用同一路径。</summary>
-    public string SaveReplayIfNeeded()
+    public string 按需保存录像()
     {
         if (_已保存路径.Length > 0)
         {
             return _已保存路径;
         }
-        return SaveReplay();
+        return 保存录像();
     }
 
     public bool 开始回放(对局服务上下文 上下文, string path)
