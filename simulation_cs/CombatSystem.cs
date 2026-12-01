@@ -107,14 +107,17 @@ public static class CombatSystem
         }
     }
 
-    public static List<long> Step(SimWorld world, SpatialHash spatial, List<KillEvent>? kills = null)
+    public static void Step(
+        SimWorld world,
+        SpatialHash spatial,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
     {
-        var dead = new List<long>();
-        var deadSet = new HashSet<long>();
         var layout = new CombatLayout(world);
         if (layout.Combat.Store.Count == 0)
         {
-            return dead;
+            return;
         }
         foreach (long id in layout.Combat.Store.ActiveIds())
         {
@@ -143,7 +146,7 @@ public static class CombatSystem
             {
                 if (InRange(layout, id, explicitTarget))
                 {
-                    Attack(world, layout, id, explicitTarget, dead, deadSet, kills);
+                    Attack(world, layout, id, explicitTarget, deaths, deathSet, killEvents);
                 }
                 continue;
             }
@@ -152,9 +155,8 @@ public static class CombatSystem
                 StepAttackGround(world, layout, id);
                 continue;
             }
-            AutoEngage(world, layout, spatial, id, dead, deadSet, kills);
+            AutoEngage(world, layout, spatial, id, deaths, deathSet, killEvents);
         }
-        return dead;
     }
 
     /// <summary>
@@ -240,9 +242,9 @@ public static class CombatSystem
         in CombatLayout layout,
         SpatialHash spatial,
         long attacker,
-        List<long> dead,
-        HashSet<long> deadSet,
-        List<KillEvent>? kills)
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
     {
         if (layout.Combat.Get(attacker, layout.CombatRangeMax) <= 0)
         {
@@ -276,7 +278,7 @@ public static class CombatSystem
         if (InRange(layout, attacker, target))
         {
             StopMoving(layout, attacker);
-            Attack(world, layout, attacker, target, dead, deadSet, kills);
+            Attack(world, layout, attacker, target, deaths, deathSet, killEvents);
             return;
         }
         if (CombatStance.LeashTiles(stance) == 0)
@@ -502,9 +504,9 @@ public static class CombatSystem
         in CombatLayout layout,
         long attacker,
         long target,
-        List<long> dead,
-        HashSet<long> deadSet,
-        List<KillEvent>? kills)
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
     {
         // 投石机在射程内先架设，架设完成后才开火；收起/收起中一律不攻击。
         if (layout.Trebuchet.Has(attacker))
@@ -525,7 +527,7 @@ public static class CombatSystem
         if (layout.Combat.Get(attacker, layout.CombatIsRanged) == 0)
         {
             long killerTeam = layout.Team.Get(attacker, layout.TeamId);
-            ApplyDamage(layout, target, damage, dead, deadSet, kills, killerTeam);
+            ApplyDamage(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
         }
         else
         {
@@ -568,19 +570,19 @@ public static class CombatSystem
         in CombatLayout layout,
         long target,
         long damage,
-        List<long> dead,
-        HashSet<long> deadSet,
-        List<KillEvent>? kills,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents,
         long killerTeam)
     {
         long hp = layout.Health.Get(target, layout.HealthHp) - damage;
         layout.Health.Set(target, layout.HealthHp, hp);
-        if (hp <= 0 && deadSet.Add(target))
+        if (hp <= 0 && deathSet.Add(target))
         {
-            dead.Add(target);
-            if (kills != null && killerTeam >= 0 && layout.Team.Has(target))
+            deaths.Add(target);
+            if (killerTeam >= 0 && layout.Team.Has(target))
             {
-                kills.Add(new KillEvent(target, killerTeam, layout.Team.Get(target, layout.TeamId)));
+                killEvents.Add(new KillEvent(target, killerTeam, layout.Team.Get(target, layout.TeamId)));
             }
         }
     }
