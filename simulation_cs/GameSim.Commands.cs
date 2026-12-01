@@ -135,6 +135,10 @@ public sealed partial class GameSim
     /// <summary>解除单个单位的驻军，在建筑周边就近落位。</summary>
     public bool IssueUngarrison(long unit) => GarrisonSystem.Release(World, Grid, Terrain, unit);
 
+    /// <summary>放出某建筑内的全部驻军，逐个落位到建筑周边。</summary>
+    public int IssueUngarrisonBuilding(long building) =>
+        GarrisonSystem.ReleaseAll(World, Grid, Terrain, building);
+
     /// <summary>把本队陆地单位装上运输船；要求船靠岸/临码头、单位在船边且船未满载。</summary>
     public bool IssueTransportLoad(long unit, long ship) =>
         TransportSystem.TryLoad(World, Grid, Terrain, unit, ship);
@@ -219,6 +223,7 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindReseedFarm
         || kind == LockstepCommand.KindGarrison
         || kind == LockstepCommand.KindUngarrison
+        || kind == LockstepCommand.KindUngarrisonBuilding
         || kind == LockstepCommand.KindRepair
         || kind == LockstepCommand.KindTradeRoute
         || kind == LockstepCommand.KindToggleGate
@@ -321,6 +326,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindUngarrison:
                 IssueUngarrison(command.Entity);
+                break;
+            case LockstepCommand.KindUngarrisonBuilding:
+                IssueUngarrisonBuilding(command.Entity);
                 break;
             case LockstepCommand.KindTownBell:
                 IssueTownBell(command.Player, command.Aux != 0);
