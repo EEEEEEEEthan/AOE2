@@ -185,8 +185,12 @@ func _hotkey_labels_match_settings_and_activate() -> void:
 	if house == null:
 		scene.queue_free()
 		return
-	check_true(house.text.contains("房屋") and house.text.contains("[E]"),
+	var 图标 := house.get_node_or_null("图标")
+	var 角标 := house.get_node_or_null("热键角标") as Label
+	check_true(图标 != null, "icon-only build button carries an entity icon")
+	check_true(角标 != null and 角标.text.contains("E"),
 			"hotkey corner label follows the settings binding")
+	check_true(house.text.is_empty(), "icon-only build button drops the text label")
 	var built := [-1]
 	hud.build_requested.connect(func(building_type: int) -> void: built[0] = building_type)
 	check_true(hud.activate_hotkey("build_2"), "enabled hotkey activates its button")
