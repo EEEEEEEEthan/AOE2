@@ -91,6 +91,11 @@ public static class ProjectileSystem
 
     public const long SpeedCellsPerTick = 2;
     private static readonly long SpeedFixed = Fixed.FromInt(SpeedCellsPerTick);
+    /// <summary>世界内最大建筑占地 5×5，origin 到其最远格相差 4 格，用于放大溅射查询半径。</summary>
+    private const long MaxFootprintEdgeCells = 4;
+
+    /// <summary>最近一次溅射经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
+    public static int LastSplashCandidates { get; private set; }
 
     public static long Launch(SimWorld world, long attacker, long target, long damage)
     {
@@ -150,7 +155,7 @@ public static class ProjectileSystem
         return id;
     }
 
-    public static List<long> Step(SimWorld world, List<KillEvent>? kills = null)
+    public static List<long> Step(SimWorld world, SpatialHash spatial, List<KillEvent>? kills = null)
     {
         var l = new ProjectileLayout(world);
         var dead = new List<long>();
@@ -161,6 +166,8 @@ public static class ProjectileSystem
         }
         var spent = new List<long>();
         var deadSet = new HashSet<long>();
+        // 复用候选缓冲：每条溅射弹道只做一次半径查询，不逐条分配。
+        var splashCandidates = new List<long>();
         foreach (long id in store.ActiveIds())
         {
             long ticksLeft = l.Projectile.Get(id, l.Projectile_ProjectileTicksLeft) - 1;
@@ -172,7 +179,7 @@ public static class ProjectileSystem
             long splashRadius = l.Projectile.Get(id, l.Projectile_ProjectileRadius);
             if (splashRadius > 0)
             {
-                ApplySplash(world, l, store, id, splashRadius, dead, deadSet, kills);
+                ApplySplash(world, l, spatial, splashCandidates, id, splashRadius, dead, deadSet, kills);
                 spent.Add(id);
                 continue;
             }
@@ -206,12 +213,13 @@ public static class ProjectileSystem
     }
 
     /// <summary>
-    /// 落点溅射：按实体 id 升序收集健康且可受伤的单位/建筑，按切比雪夫格距线性衰减。
-    /// 对同样队目标也造成伤害（友军误伤），但不伤及发射者自身。
+    /// 落点溅射：用空间哈希取半径内候选，按实体 id 升序收集健康且可受伤的单位/建筑，
+    /// 按切比雪夫格距线性衰减。对同样队目标也造成伤害（友军误伤），但不伤及发射者自身。
     /// </summary>
     private static void ApplySplash(
         SimWorld world, in ProjectileLayout l,
-        ComponentStore store,
+        SpatialHash spatial,
+        List<long> candidates,
         long projectile,
         long splashRadius,
         List<long> dead,
@@ -219,15 +227,24 @@ public static class ProjectileSystem
         List<KillEvent>? kills)
     {
         long source = l.Projectile.Get(projectile, l.Projectile_ProjectileSource);
-        int impactX = (int)Fixed.ToInt(l.Projectile.Get(projectile, l.Projectile_ProjectileImpactX));
-        int impactY = (int)Fixed.ToInt(l.Projectile.Get(projectile, l.Projectile_ProjectileImpactY));
+        long impactXFixed = l.Projectile.Get(projectile, l.Projectile_ProjectileImpactX);
+        long impactYFixed = l.Projectile.Get(projectile, l.Projectile_ProjectileImpactY);
+        int impactX = (int)Fixed.ToInt(impactXFixed);
+        int impactY = (int)Fixed.ToInt(impactYFixed);
         long rawDamage = l.Projectile.Get(projectile, l.Projectile_ProjectileRawDamage);
         long attackClass = l.Projectile.Get(projectile, l.Projectile_ProjectileAttackClass);
         long unitType = l.Projectile.Get(projectile, l.Projectile_ProjectileUnitType);
         long killerTeam = l.Team.Has(projectile)
             ? l.Team.Get(projectile, l.Team_TeamId)
             : -1;
-        foreach (long victim in world.Entities())
+        // 哈希以实体 origin 建桶，大建筑 origin 可能在溅射半径外而占地仍覆盖落点，
+        // 故查询半径按最大占地 5×5 放大 4 格，再用 FootprintCellDistance 精确过滤。
+        long queryRadius = Fixed.FromInt(splashRadius + MaxFootprintEdgeCells);
+        spatial.QueryRadius(impactXFixed, impactYFixed, queryRadius, candidates);
+        // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
+        candidates.Sort();
+        LastSplashCandidates = candidates.Count;
+        foreach (long victim in candidates)
         {
             if (victim == projectile || victim == source)
             {

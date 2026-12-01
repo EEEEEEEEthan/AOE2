@@ -28,7 +28,7 @@ public sealed partial class GameSim
         MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain);
         Spatial.Sync(World);
         var kills = new List<KillEvent>();
-        List<long> dead = ProjectileSystem.Step(World, kills);
+        List<long> dead = ProjectileSystem.Step(World, Spatial, kills);
         dead.AddRange(CombatSystem.Step(World, Spatial, kills));
         ResolveDeaths(dead);
         RecordKills(kills);
