@@ -17,6 +17,8 @@ func run() -> void:
 	_check_persistence(store)
 	_check_default_difficulty(store)
 	_check_options_scene()
+	_check_locale(store)
+	_check_instantiated_refresh(store)
 	store.reset_defaults()
 	store.apply()
 	store.save()
@@ -100,4 +102,44 @@ func _check_options_scene() -> void:
 			"options has a cancel button")
 	check_true(options.get_node("Center/Panel/Margin/Content/ButtonRow/ResetButton") is Button,
 			"options has a reset button")
+	options.queue_free()
+
+
+func _check_locale(store: SettingsStore) -> void:
+	store.reset_defaults()
+	store.apply()
+	check(store.locale() == "zh", "default locale is Chinese")
+	check(TranslationServer.get_locale() == "zh", "translation server starts in Chinese")
+	store.set_locale("en")
+	check(store.locale() == "en", "switching locale updates the store")
+	check(TranslationServer.get_locale() == "en", "switching locale updates the translation server")
+	check(tr("选项") == "Options", "English translation is registered")
+	store.save()
+	store.reload()
+	store.apply()
+	check(store.locale() == "en", "selected locale survives a save/reload")
+	check(TranslationServer.get_locale() == "en", "reloaded locale is applied to the translation server")
+	store.set_locale("zh")
+	check(tr("选项") == "选项", "Chinese falls back to the source text")
+	check(TranslationServer.get_locale() == "zh", "switching back restores Chinese")
+
+
+func _check_instantiated_refresh(store: SettingsStore) -> void:
+	store.set_locale("en")
+	var scene := load(OPTIONS_SCENE) as PackedScene
+	check_true(scene != null, "options scene loads for refresh test")
+	if scene == null:
+		return
+	var options: Control = scene.instantiate()
+	add_child(options)
+	var title := options.get_node("Center/Panel/Margin/Content/Title") as Label
+	check_true(title != null, "options title exists")
+	if title != null:
+		check(title.text == "Options", "instantiated title is built in English")
+	var tabs := options.get_node("Center/Panel/Margin/Content/TabContainer") as TabContainer
+	check(tabs.get_tab_title(0) == "Display", "instantiated tab title is built in English")
+	store.set_locale("zh")
+	if title != null:
+		check(title.text == "选项", "instantiated title refreshes when switching to Chinese")
+	check(tabs.get_tab_title(0) == "画面", "instantiated tab title refreshes when switching to Chinese")
 	options.queue_free()

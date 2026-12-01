@@ -24,16 +24,16 @@ func _refresh_list() -> void:
 	for entry: Dictionary in _saves:
 		if bool(entry.get("ok", false)):
 			var tick: int = int(entry.get("tick", 0))
-			%ItemList.add_item("%s  ·  %s  ·  %s  ·  %s" % [
-				entry.get("name", "存档"),
-				entry.get("map", "未知地图"),
+			%ItemList.add_item(tr("%s  ·  %s  ·  %s  ·  %s") % [
+				entry.get("name", tr("存档")),
+				entry.get("map", tr("未知地图")),
 				entry.get("civs", "通用"),
 				_format_time(tick),
 			])
 		else:
-			%ItemList.add_item("%s  ·  损坏" % entry.get("name", "存档"))
+			%ItemList.add_item(tr("%s  ·  损坏") % entry.get("name", tr("存档")))
 	if _saves.is_empty():
-		%StatusLabel.text = "暂无对局存档。对局中暂停后点「保存游戏」可创建存档。"
+		%StatusLabel.text = tr("暂无对局存档。对局中暂停后点「保存游戏」可创建存档。")
 		%LoadButton.disabled = true
 		%DeleteButton.disabled = true
 		return
@@ -47,12 +47,12 @@ func _on_item_selected(index: int) -> void:
 		return
 	var entry: Dictionary = _saves[index]
 	if not bool(entry.get("ok", false)):
-		%StatusLabel.text = "存档无法读取：%s" % entry.get("error", "未知错误")
+		%StatusLabel.text = tr("存档无法读取：%s") % entry.get("error", tr("未知错误"))
 		%LoadButton.disabled = true
 		return
 	%LoadButton.disabled = false
-	%StatusLabel.text = "地图：%s　文明：%s　游戏时间：%s" % [
-		entry.get("map", "未知"),
+	%StatusLabel.text = tr("地图：%s　文明：%s　游戏时间：%s") % [
+		entry.get("map", tr("未知")),
 		entry.get("civs", "通用"),
 		_format_time(int(entry.get("tick", 0))),
 	]
@@ -79,7 +79,7 @@ func _on_delete_pressed() -> void:
 	if path.is_empty():
 		return
 	if not bridge.DeleteMatchSave(path):
-		_show_error("删除失败：%s" % bridge.LastMatchError)
+		_show_error(tr("删除失败：%s") % bridge.LastMatchError)
 		return
 	_refresh_list()
 

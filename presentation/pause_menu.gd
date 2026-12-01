@@ -55,7 +55,7 @@ func _on_options_pressed() -> void:
 
 func _on_save_pressed() -> void:
 	if _bridge == null:
-		_show_unavailable("当前对局无法保存。")
+		_show_unavailable(tr("当前对局无法保存。"))
 		return
 	%SaveNameEdit.text = str(_bridge.SuggestedSaveName())
 	%SaveDialog.popup_centered()
@@ -67,15 +67,15 @@ func _on_save_confirmed() -> void:
 		return
 	var path: String = str(_bridge.SaveMatch(%SaveNameEdit.text))
 	if path.is_empty():
-		_show_unavailable("保存失败：%s" % str(_bridge.LastMatchError))
+		_show_unavailable(tr("保存失败：%s") % str(_bridge.LastMatchError))
 		return
-	%PauseUnavailableDialog.title = "保存成功"
-	%PauseUnavailableDialog.dialog_text = "对局已保存，可在主菜单「读取存档」中继续。"
+	%PauseUnavailableDialog.title = tr("保存成功")
+	%PauseUnavailableDialog.dialog_text = tr("对局已保存，可在主菜单「读取存档」中继续。")
 	%PauseUnavailableDialog.popup_centered()
 
 
 func _on_restart_pressed() -> void:
-	_show_unavailable("重新开始功能开发中，敬请期待。")
+	_show_unavailable(tr("重新开始功能开发中，敬请期待。"))
 
 
 func _on_surrender_pressed() -> void:

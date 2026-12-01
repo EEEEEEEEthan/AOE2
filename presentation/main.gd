@@ -55,7 +55,7 @@ func _load_pending_save() -> void:
 	var path := MatchSetup.take_pending_save()
 	if bridge.LoadMatch(path):
 		return
-	%UnavailableDialog.dialog_text = "读取存档失败：%s" % bridge.LastMatchError
+	%UnavailableDialog.dialog_text = tr("读取存档失败：%s") % bridge.LastMatchError
 	%UnavailableDialog.popup_centered()
 	_start_session()
 
@@ -135,8 +135,8 @@ func _refresh_result() -> void:
 	%SaveReplayButton.visible = bridge.CanSaveReplay
 	if not bridge.IsReplay and bridge.CanSaveReplay:
 		var saved: String = str(bridge.SaveReplayIfNeeded())
-		if not saved.is_empty() and %SaveReplayButton.text != "本局录像已保存":
-			%SaveReplayButton.text = "本局录像已保存"
+		if not saved.is_empty() and %SaveReplayButton.text != tr("本局录像已保存"):
+			%SaveReplayButton.text = tr("本局录像已保存")
 	if _result_built_tick != bridge.MatchEndTick():
 		_result_built_tick = bridge.MatchEndTick()
 		_result_hidden = false
@@ -170,8 +170,8 @@ func _build_result() -> void:
 	panel_style.set_border_width_all(2)
 	panel_style.set_corner_radius_all(8)
 	%ResultPanel.add_theme_stylebox_override("panel", panel_style)
-	%ResultDetail.text = "胜利条件：%s　结束于第 %d tick" % [
-		REASON_NAMES.get(bridge.MatchReason(), "未知"),
+	%ResultDetail.text = tr("胜利条件：%s　结束于第 %d tick") % [
+		tr(str(REASON_NAMES.get(bridge.MatchReason(), "未知"))),
 		bridge.MatchEndTick(),
 	]
 	_build_score_table()
@@ -186,7 +186,7 @@ func _build_score_table() -> void:
 		child.free()
 	for header in SCORE_TABLE_HEADERS:
 		var label := Label.new()
-		label.text = header
+		label.text = tr(header)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_font_size_override("font_size", 14)
 		%ScoreTable.add_child(label)
@@ -236,11 +236,11 @@ func _team_color(team: int) -> Color:
 
 
 func _on_continue_spectating_pressed() -> void:
-	_hide_result_for_viewing("继续观战中：可自由移动镜头，点击右上角「查看结算」重新打开")
+	_hide_result_for_viewing(tr("继续观战中：可自由移动镜头，点击右上角「查看结算」重新打开"))
 
 
 func _on_view_map_pressed() -> void:
-	_hide_result_for_viewing("查看地图中：点击右上角「查看结算」重新打开")
+	_hide_result_for_viewing(tr("查看地图中：点击右上角「查看结算」重新打开"))
 
 
 func _hide_result_for_viewing(message: String) -> void:
@@ -259,26 +259,26 @@ func _on_reopen_result_pressed() -> void:
 func _on_save_replay_pressed() -> void:
 	var saved: String = str(bridge.SaveReplay())
 	if saved.is_empty():
-		%UnavailableDialog.dialog_text = "保存录像失败：%s" % bridge.LastReplayError
+		%UnavailableDialog.dialog_text = tr("保存录像失败：%s") % bridge.LastReplayError
 		%UnavailableDialog.popup_centered()
 		return
-	%SaveReplayButton.text = "本局录像已保存"
-	%NoticeLabel.text = "录像已保存，可在主菜单「观看录像」中重放"
+	%SaveReplayButton.text = tr("本局录像已保存")
+	%NoticeLabel.text = tr("录像已保存，可在主菜单「观看录像」中重放")
 
 
 func _result_title() -> String:
 	var winner := bridge.MatchWinnerTeam()
 	if winner < 0:
-		return "平局"
-	return "%s 胜利" % PlayerColors.name_of(winner)
+		return tr("平局")
+	return tr("%s 胜利") % PlayerColors.name_of(winner)
 
 
 func _player_state_text(player: Dictionary) -> String:
 	if player["winner"] != 0:
-		return "获胜"
+		return tr("获胜")
 	if player["defeated"] != 0:
-		return "已淘汰"
-	return "未获胜"
+		return tr("已淘汰")
+	return tr("未获胜")
 
 
 func _on_tech_tree_pressed() -> void:

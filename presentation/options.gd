@@ -37,10 +37,17 @@ func _ready() -> void:
 	_build_ui()
 	_refresh_widgets()
 	set_process_input(true)
+	_store().locale_changed.connect(_on_locale_changed)
 
 
 func _store() -> SettingsStore:
 	return get_node("/root/Settings") as SettingsStore
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	_refresh_slider_labels()
+	_refresh_binding_labels()
+	_status.text = ""
 
 
 func _load_pending() -> void:
@@ -87,7 +94,8 @@ func _build_ui() -> void:
 	margin.add_child(content)
 
 	var title := Label.new()
-	title.text = "选项"
+	title.name = "Title"
+	_store().bind_text(title, "选项")
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
@@ -101,10 +109,7 @@ func _build_ui() -> void:
 	tabs.add_child(_build_audio_tab())
 	tabs.add_child(_build_game_tab())
 	tabs.add_child(_build_keyboard_tab())
-	tabs.set_tab_title(0, "画面")
-	tabs.set_tab_title(1, "音频")
-	tabs.set_tab_title(2, "游戏")
-	tabs.set_tab_title(3, "快捷键")
+	_store().bind_tab_titles(tabs, ["画面", "音频", "游戏", "快捷键"])
 
 	_status = Label.new()
 	_status.name = "StatusLabel"
@@ -177,7 +182,7 @@ func _build_keyboard_tab() -> Control:
 	body.add_child(column)
 
 	var hint := Label.new()
-	hint.text = "点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。"
+	_store().bind_text(hint, "点击“重新绑定”后按下新的按键或鼠标滚轮；与该功能冲突的按键不会被接受。")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 
@@ -188,7 +193,7 @@ func _build_keyboard_tab() -> Control:
 		column.add_child(row)
 
 		var name_label := Label.new()
-		name_label.text = str(definition["label"])
+		_store().bind_text(name_label, str(definition["label"]))
 		name_label.custom_minimum_size = Vector2(140, 0)
 		row.add_child(name_label)
 
@@ -198,7 +203,7 @@ func _build_keyboard_tab() -> Control:
 		row.add_child(binding_label)
 
 		var rebind := Button.new()
-		rebind.text = "重新绑定"
+		_store().bind_text(rebind, "重新绑定")
 		rebind.pressed.connect(_begin_capture.bind(action))
 		row.add_child(rebind)
 	return body
@@ -212,19 +217,19 @@ func _build_button_row() -> Control:
 
 	var reset := Button.new()
 	reset.name = "ResetButton"
-	reset.text = "恢复默认"
+	_store().bind_text(reset, "恢复默认")
 	reset.pressed.connect(_on_reset_pressed)
 	row.add_child(reset)
 
 	var cancel := Button.new()
 	cancel.name = "CancelButton"
-	cancel.text = "取消"
+	_store().bind_text(cancel, "取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	row.add_child(cancel)
 
 	var apply := Button.new()
 	apply.name = "ApplyButton"
-	apply.text = "应用"
+	_store().bind_text(apply, "应用")
 	apply.pressed.connect(_on_apply_pressed)
 	row.add_child(apply)
 	return row
@@ -249,19 +254,20 @@ func _grid(parent: Control) -> GridContainer:
 
 func _option(grid: GridContainer, label_text: String, items: Array) -> OptionButton:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var option := OptionButton.new()
 	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for item in items:
 		option.add_item(str(item))
 	grid.add_child(option)
+	_store().bind_option_items(option, items)
 	return option
 
 
 func _check(grid: GridContainer, label_text: String) -> CheckButton:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var check := CheckButton.new()
 	grid.add_child(check)
@@ -271,7 +277,7 @@ func _check(grid: GridContainer, label_text: String) -> CheckButton:
 func _slider_row(grid: GridContainer, label_text: String, min_value: float, max_value: float,
 		step: float) -> Array:
 	var label := Label.new()
-	label.text = label_text
+	_store().bind_text(label, label_text)
 	grid.add_child(label)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -326,8 +332,8 @@ func _refresh_binding_labels() -> void:
 			continue
 		var parts: PackedStringArray = []
 		for binding: Dictionary in _pending_bindings.get(action, []):
-			parts.append(_store().binding_label(binding))
-		label.text = " / ".join(parts) if not parts.is_empty() else "未绑定"
+			parts.append(TranslationServer.translate(_store().binding_label(binding)))
+		label.text = " / ".join(parts) if not parts.is_empty() else tr("未绑定")
 
 
 func _on_option(index: int, section: String, key: String) -> void:
@@ -345,7 +351,7 @@ func _on_slider(value: float, section: String, key: String) -> void:
 
 func _begin_capture(action: String) -> void:
 	_capture_action = action
-	_status.text = "请按下新的按键或鼠标滚轮，Esc 取消。"
+	_status.text = tr("请按下新的按键或鼠标滚轮，Esc 取消。")
 
 
 func _input(event: InputEvent) -> void:
@@ -382,12 +388,12 @@ func _input(event: InputEvent) -> void:
 func _commit_capture(binding: Dictionary) -> void:
 	var conflict := _pending_conflict(_capture_action, binding)
 	if conflict != "":
-		_status.text = "冲突：该按键已被「%s」使用，请换一个。" % conflict
+		_status.text = tr("冲突：该按键已被「%s」使用，请换一个。") % conflict
 		_capture_action = ""
 		return
 	_pending_bindings[_capture_action] = [binding]
 	_refresh_binding_labels()
-	_status.text = "「%s」已改为 %s，点击“应用”后生效。" % [
+	_status.text = tr("「%s」已改为 %s，点击“应用”后生效。") % [
 		_action_label(_capture_action), _store().binding_label(binding),
 	]
 	_capture_action = ""
@@ -395,7 +401,7 @@ func _commit_capture(binding: Dictionary) -> void:
 
 func _cancel_capture() -> void:
 	_capture_action = ""
-	_status.text = "已取消本次按键绑定。"
+	_status.text = tr("已取消本次按键绑定。")
 
 
 func _pending_conflict(action: String, binding: Dictionary) -> String:
@@ -405,14 +411,14 @@ func _pending_conflict(action: String, binding: Dictionary) -> String:
 			continue
 		for existing: Dictionary in _pending_bindings.get(other, []):
 			if _store().same_binding(existing, binding):
-				return str(definition["label"])
+				return TranslationServer.translate(str(definition["label"]))
 	return ""
 
 
 func _action_label(action: String) -> String:
 	for definition: Dictionary in _store().action_definitions():
 		if definition["action"] == action:
-			return str(definition["label"])
+			return TranslationServer.translate(str(definition["label"]))
 	return action
 
 
@@ -424,7 +430,7 @@ func _on_reset_pressed() -> void:
 	}
 	_pending_bindings = _store().default_bindings()
 	_refresh_widgets()
-	_status.text = "已恢复默认值，点击“应用”后生效。"
+	_status.text = tr("已恢复默认值，点击“应用”后生效。")
 
 
 func _on_apply_pressed() -> void:
