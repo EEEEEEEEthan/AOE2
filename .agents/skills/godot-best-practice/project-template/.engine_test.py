@@ -96,6 +96,8 @@ EXPORT_ROOT = PROJECT / ".export"
 PACKAGE_DIRECTORY_NAME = "test"
 # 导出只认 .godot/imported 里已有的导入产物，不自己导入；全新检出没有这份缓存。
 IMPORT_CACHE_DIRECTORY = PROJECT / ".godot" / "imported"
+# 全局类缓存：构建完成后要核对 C# 的 [GlobalClass] 是否都在，缺了就得再导入一次。
+GLOBAL_CLASS_CACHE = PROJECT / ".godot" / "global_script_class_cache.cfg"
 # 扫失效 .uid / .import 时跳过的目录；嵌套带 project.godot 的子工程在遍历时另判。
 SKIP_SOURCE_DIRECTORIES = {".git", ".godot", ".export", "node_modules"}
 # 每次运行一个独立的 .test_<GUID>，日志、截图与运行目录不跨次覆盖。
@@ -351,15 +353,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.export
         else quiet(engine_module.prepare_engine)
     )
-    # 全新检出的 .godot 缓存是空的：先导入让引擎能启动，再编译 C#。
+    # 全新检出的 .godot 缓存是空的：先导入，再编译 C#，否则引擎起不来也解析不到 [GlobalClass]。
     if not ensure_imported(executable, args.reimport):
         return 1
     if not build_project(engine_module, executable):
         return 1
-    # C# 程序集编译出来后必须再刷新一次导入：全新检出时首次导入发生在程序集还不存在，
-    # Godot 只能登记 GDScript 全局类；此时再导入，update_scripts_classes 才会写入 [GlobalClass] 的 C# 类。
-    if engine_module.uses_dotnet() and not import_project(executable):
-        return 1
+    # 构建后才编出 C# 程序集，而首次导入发生在此之前：缓存里没有 C# 的 [GlobalClass]，
+    # GDScript 会解析不到 SimulationBridge/GameBridge 等，必须再导入一次把全局类补齐。
+    if engine_module.uses_dotnet() and missing_csharp_global_classes():
+        if not import_project(executable):
+            return 1
     export_directory = create_export_directory() if args.export else LOG_DIRECTORY
     concurrent = len(names) > 1
     result = run_tests(
@@ -569,6 +572,26 @@ def godot_export_templates_directory(template_version: str) -> Path:
 def import_cache_ready() -> bool:
     """缓存为空的判定只看 .godot/imported 有没有条目：这正是全新检出的样子。"""
     return IMPORT_CACHE_DIRECTORY.is_dir() and any(IMPORT_CACHE_DIRECTORY.iterdir())
+
+
+def missing_csharp_global_classes() -> bool:
+    """全局类缓存是否漏掉了某个 [GlobalClass] 的 C# 脚本（全新检出首次导入后的典型状态）。"""
+    cache_text = ""
+    if GLOBAL_CLASS_CACHE.is_file():
+        cache_text = GLOBAL_CLASS_CACHE.read_text(encoding="utf-8", errors="replace")
+    for path in PROJECT.rglob("*.cs"):
+        if any(part in SKIP_SOURCE_DIRECTORIES for part in path.parts):
+            continue
+        try:
+            source = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "[GlobalClass]" not in source:
+            continue
+        resource = "res://" + path.relative_to(PROJECT).as_posix()
+        if resource not in cache_text:
+            return True
+    return False
 
 
 def ensure_imported(executable: Path, force: bool) -> bool:
