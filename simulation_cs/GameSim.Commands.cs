@@ -186,6 +186,10 @@ public sealed partial class GameSim
     public bool IssueTradeRoute(long cart, long homeMarket, long targetMarket) =>
         TradeSystem.IssueRoute(World, cart, homeMarket, targetMarket);
 
+    /// <summary>以目标市场/码头为终点，起点自动取最近本队完工停靠建筑，随后自动往返产金。</summary>
+    public bool IssueTradeRouteToTarget(long unit, long target) =>
+        TradeSystem.IssueRouteToTarget(World, unit, target);
+
     /// <summary>
     /// 服务器权威校验：指令玩家必须落在本局玩家范围内；作用于实体的指令还要求该实体属于该玩家。
     /// 作用于玩家的指令（投降/时代/科技/放置建筑）只校验玩家本身。
@@ -361,7 +365,15 @@ public sealed partial class GameSim
                 return MarketSystem.Tribute(
                     this, command.Player, command.Aux, command.CellX, command.CellY);
             case LockstepCommand.KindTradeRoute:
-                IssueTradeRoute(command.Entity, command.TargetEntity, command.DropEntity);
+                // DropEntity < 0 表示只给终点，起点由服务器按最近本队完工停靠建筑自动选定。
+                if (command.DropEntity < 0)
+                {
+                    IssueTradeRouteToTarget(command.Entity, command.TargetEntity);
+                }
+                else
+                {
+                    IssueTradeRoute(command.Entity, command.TargetEntity, command.DropEntity);
+                }
                 break;
             case LockstepCommand.KindToggleGate:
                 IssueToggleGate(command.Entity, command.Player, command.Aux);

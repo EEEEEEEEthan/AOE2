@@ -9,10 +9,13 @@ const KIND_BUILDING := 8
 const KIND_TRADE_CART := 9
 const KIND_HUNTING_ANIMAL := 10
 const KIND_TRANSPORT_SHIP := 11
+const KIND_TRADE_SHIP := 12
+const BUILDING_MARKET := 6
+const BUILDING_DOCK := 8
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
-const SELECTABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRANSPORT_SHIP]
-const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_HUNTING_ANIMAL, KIND_TRANSPORT_SHIP]
+const SELECTABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRADE_SHIP, KIND_TRANSPORT_SHIP]
+const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRADE_SHIP, KIND_HUNTING_ANIMAL, KIND_TRANSPORT_SHIP]
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
 const DOUBLE_CLICK_MS := 350
@@ -266,6 +269,8 @@ func _entity_name(entry: Dictionary) -> String:
 		key = "monk"
 	elif kind == KIND_TRADE_CART:
 		key = "trade_cart"
+	elif kind == KIND_TRADE_SHIP:
+		key = "trade_ship"
 	elif kind == KIND_TRANSPORT_SHIP:
 		key = "transport_ship"
 	else:
@@ -281,6 +286,8 @@ func _entity_name(entry: Dictionary) -> String:
 		name = "僧侣"
 	elif kind == KIND_TRADE_CART:
 		name = "贸易车"
+	elif kind == KIND_TRADE_SHIP:
+		name = "贸易船"
 	elif kind == KIND_TRANSPORT_SHIP:
 		name = "运输船"
 	elif int(entry["unit_type"]) >= 0:
@@ -543,6 +550,12 @@ func _issue_order(position: Vector2) -> void:
 				hud.set_notice("村民前往采集")
 			_move_ids(_without_ids(unit_ids, villagers), cell)
 			return
+		if _is_trade_stop(target) and _all_trade_units(unit_ids):
+			for id in unit_ids:
+				bridge.TradeRouteToTarget(int(id), int(target["id"]))
+			_flash(cell, Color(1.0, 0.9, 0.4))
+			hud.set_notice("已下达贸易路线，商队将在本队码头/市场与目标之间往返产金")
+			return
 		if int(target["team"]) != _my_team:
 			bridge.AttackUnits(unit_ids, int(target["id"]))
 			_flash(cell, Color(1.0, 0.35, 0.3))
@@ -660,6 +673,29 @@ func _selected_unit_ids() -> Array:
 		if int(_entity_by_id[id]["kind"]) != KIND_BUILDING:
 			ids.append(id)
 	return ids
+
+
+func _is_trade_kind(kind: int) -> bool:
+	return kind == KIND_TRADE_CART or kind == KIND_TRADE_SHIP
+
+
+func _all_trade_units(unit_ids: Array) -> bool:
+	if unit_ids.is_empty():
+		return false
+	for id in unit_ids:
+		if not _is_trade_kind(int(_entity_by_id[id]["kind"])):
+			return false
+	return true
+
+
+## 可作贸易终点的完工市场或码头；起点与域由模拟层按商队类型自动判定。
+func _is_trade_stop(entry: Dictionary) -> bool:
+	if int(entry["kind"]) != KIND_BUILDING:
+		return false
+	if int(entry["building_state"]) != BUILDING_STATE_COMPLETE:
+		return false
+	var building_type := int(entry["building_type"])
+	return building_type == BUILDING_MARKET or building_type == BUILDING_DOCK
 
 
 func _is_foundation_target(entry: Dictionary) -> bool:

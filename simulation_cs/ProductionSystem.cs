@@ -247,6 +247,10 @@ public static class ProductionSystem
         {
             return sim.SpawnTradeCart(cellX, cellY, team, pop);
         }
+        if (unitType == UnitDefs.TradeShip)
+        {
+            return sim.SpawnTradeShip(cellX, cellY, team, pop);
+        }
         if (unitType == UnitDefs.FishingShip)
         {
             return sim.SpawnFishingShip(cellX, cellY, team, popCost: pop);
@@ -421,7 +425,8 @@ public static class ProductionSystem
     private static bool IsWaterUnit(long unitType) =>
         unitType == UnitDefs.TransportShip
         || unitType == UnitDefs.FishingShip
-        || unitType == UnitDefs.Warship;
+        || unitType == UnitDefs.Warship
+        || unitType == UnitDefs.TradeShip;
 
     private static bool Inside(
         int cellX, int cellY, int originX, int originY, int sizeWidth, int sizeHeight) =>

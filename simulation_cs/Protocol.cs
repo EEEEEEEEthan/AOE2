@@ -17,12 +17,15 @@ public static class EntityKind
     public const long TradeCart = 9;
     public const long HuntingAnimal = 10;
     public const long TransportShip = 11;
+
+    /// <summary>水面贸易船：与陆路贸易车共用 Trade 组件，按通行域区分。</summary>
+    public const long TradeShip = 12;
 }
 
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 14;
+    public const int Version = 15;
 }
 
 /// <summary>
@@ -500,6 +503,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Transport;
         public readonly ComponentAccess Production;
         public readonly ComponentAccess Trebuchet;
+        public readonly ComponentAccess Domain;
         public readonly int ResourceWood;
         public readonly int ResourceFood;
         public readonly int ResourceGold;
@@ -544,6 +548,7 @@ public sealed class SnapshotFrame
         public readonly int TransportCount;
         public readonly int TransportCapacity;
         public readonly int TrebuchetState;
+        public readonly int DomainId;
         public readonly int ProgressAge;
         public readonly int ProgressResearch;
         public readonly int ProgressResearchKind;
@@ -576,6 +581,7 @@ public sealed class SnapshotFrame
             Transport = world.Access(SimComponents.Transport);
             Production = world.Access(SimComponents.Production);
             Trebuchet = world.Access(SimComponents.Trebuchet);
+            Domain = world.Access(SimComponents.Domain);
             ResourceWood = Resource.Column(SimComponents.Wood);
             ResourceFood = Resource.Column(SimComponents.Food);
             ResourceGold = Resource.Column(SimComponents.Gold);
@@ -620,6 +626,7 @@ public sealed class SnapshotFrame
             TransportCount = Transport.Column(SimComponents.Count);
             TransportCapacity = Transport.Column(SimComponents.Capacity);
             TrebuchetState = Trebuchet.Column(SimComponents.State);
+            DomainId = Domain.Column(SimComponents.DomainId);
             ProgressAge = PlayerProgress.Column(SimComponents.Age);
             ProgressResearch = PlayerProgress.Column(SimComponents.Research);
             ProgressResearchKind = PlayerProgress.Column(SimComponents.ResearchKind);
@@ -990,7 +997,10 @@ public sealed class SnapshotFrame
         }
         if (layout.Trade.Has(id))
         {
-            return EntityKind.TradeCart;
+            return layout.Domain.Has(id)
+                && layout.Domain.Get(id, layout.DomainId) == MovementDomain.Water
+                ? EntityKind.TradeShip
+                : EntityKind.TradeCart;
         }
         if (layout.Transport.Has(id))
         {

@@ -372,6 +372,54 @@ public partial class GameBridge : Node
         _session.Step();
     }
 
+    /// <summary>贸易演示局：一条海峡两岸各一座完工码头与两艘贸易船，供截图验收海上贸易。</summary>
+    public void StartTradeShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(44, 20);
+        var terrain = new AoeSim.TerrainGrid(44, 20);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 14; x < 28; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261201, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 20);
+        long homeDock = sim.SpawnDock(11, 6, 0);
+        long targetDock = sim.SpawnDock(28, 6, 1);
+        sim.SpawnCompletedBuilding(4, 6, 0, AoeSim.BuildingTypes.Market);
+        sim.SpawnCompletedBuilding(36, 6, 1, AoeSim.BuildingTypes.Market);
+        long firstShip = sim.SpawnTradeShip(18, 8, 0);
+        long secondShip = sim.SpawnTradeShip(22, 12, 0);
+        if (firstShip >= 0)
+        {
+            sim.IssueTradeRoute(firstShip, homeDock, targetDock);
+        }
+        if (secondShip >= 0)
+        {
+            sim.IssueTradeRoute(secondShip, homeDock, targetDock);
+        }
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
     {
@@ -1445,6 +1493,20 @@ public partial class GameBridge : Node
     }
 
     /// <summary>
+    /// 给单个商队设贸易路线：右键目标市场/码头时只提交终点，
+    /// 起点由模拟层按最近本队完工停靠建筑自动选定，商队随后来回产金。
+    /// </summary>
+    public void TradeRouteToTarget(long unit, long target)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindTradeRoute,
+                unit, 0, 0, target, -1),
+        });
+    }
+
+    /// <summary>
     /// 建筑生产队列：slot 0 为当前项，1..n 为排队项，附带单位类型、单件剩余/总 tick。
     /// 本地对局直接读权威世界；联机瘦客户端只有快照，返回空，UI 退回快照中的队首信息。
     /// </summary>
@@ -1770,6 +1832,7 @@ public partial class GameBridge : Node
             AoeSim.UnitDefs.Warship,
             AoeSim.UnitDefs.Monk,
             AoeSim.UnitDefs.TradeCart,
+            AoeSim.UnitDefs.TradeShip,
             AoeSim.UnitDefs.BatteringRam,
             AoeSim.UnitDefs.Mangonel,
         };
