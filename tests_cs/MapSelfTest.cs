@@ -22,6 +22,7 @@ public static class MapSelfTest
         CheckJsonRoundtrip(failures);
         CheckSpawnedMatch(failures);
         CheckPlayerSettings(failures);
+        CheckConfigurableMatch(failures);
         return failures;
     }
 
@@ -231,5 +232,30 @@ public static class MapSelfTest
             failures,
             legacy.PlayerSettingFor(0)?.Wood == MapSetup.StartingWood,
             "legacy map falls back to default starting resources");
+    }
+
+    private static void CheckConfigurableMatch(List<string> failures)
+    {
+        MapData defaults = MapGenerator.For(MapType.Arabia, Size, Size).Generate(Seed, 3);
+        MapData enlarged = MapGenerator.For(MapType.Arabia, Size * 2, Size + 16).Generate(Seed, 3);
+        Expect(failures, enlarged.Width == Size * 2 && enlarged.Height == Size + 16,
+            "map generator honors the requested dimensions");
+        Expect(failures, defaults.Checksum() != enlarged.Checksum(),
+            "different map dimensions produce a different map");
+        Expect(failures, enlarged.Starts.Count == 3, "requested player count is generated");
+
+        var config = new MatchConfig { Rules = VictoryCondition.Wonder | VictoryCondition.Relic };
+        long[] teams = { 0, 0, 1 };
+        long[] resources = { 1000, 500, 300, 400 };
+        GameSim sim = MapSetup.BuildGeneratedMatch(
+            defaults, Seed, 3, 6, config, null, teams, resources, (int)TechCatalog.AgeCastle);
+        Expect(failures, sim.Match != null && sim.Match.Config.Rules == config.Rules,
+            "victory rules reach the running match");
+        Expect(failures, sim.PlayerAge(0) == TechCatalog.AgeCastle,
+            "starting age reaches every player");
+        Expect(failures, sim.Resource(2, GameSim.ResourceGold) == 300,
+            "starting resources reach every player");
+        Expect(failures, sim.Teams.SameTeam(0, 1) && !sim.Teams.SameTeam(0, 2),
+            "player team assignment drives alliances");
     }
 }

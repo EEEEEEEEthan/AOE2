@@ -1,16 +1,40 @@
 class_name MatchSetupDialog
 extends Control
-## 对局设置：选择玩家人数与每位玩家的文明，确认后写入 MatchSetup.config
-## 再交给加载场景开局。文明列表直接读 GameBridge 暴露的 CivilizationCatalog。
+## 对局设置：地图类型/尺寸、难度、种子、胜利条件、起始资源与时代，以及玩家人数、
+## 每位玩家的文明与队伍，确认后写入 MatchSetup.config 再交给加载场景开局。
+## 文明列表直接读 GameBridge 暴露的 CivilizationCatalog。
 
 signal confirmed
 signal cancelled
 
 const PLAYER_CHOICES := [2, 3, 4]
+const MAP_TYPES := [0, 1]
+const MAP_TYPE_NAMES := ["阿拉伯", "群岛"]
+const MAP_SIZES := [Vector2i(48, 48), Vector2i(64, 64), Vector2i(96, 96)]
+const MAP_SIZE_NAMES := ["小（48×48）", "中（64×64）", "大（96×96）"]
+const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
+const VICTORY_RULES := [31, 1, 2, 4, 8, 16]
+const VICTORY_NAMES := ["标准（全部）", "征服", "弑君", "奇观", "圣物", "分数"]
+const STARTING_RESOURCE_PRESETS := [
+	[500, 200, 100, 200],
+	[200, 100, 50, 100],
+	[1000, 500, 300, 400],
+]
+const STARTING_RESOURCE_NAMES := ["标准", "低", "高"]
+const STARTING_AGES := [0, 1, 2, 3]
+const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 
 var _civ_names: PackedStringArray = PackedStringArray()
 var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3])
 var _player_count: OptionButton
+var _map_type: OptionButton
+var _map_size: OptionButton
+var _difficulty: OptionButton
+var _seed: LineEdit
+var _victory: OptionButton
+var _starting_resources: OptionButton
+var _starting_age: OptionButton
 var _civ_rows: VBoxContainer
 
 
@@ -39,6 +63,9 @@ func _load_selections() -> void:
 	var civs: PackedInt32Array = MatchSetup.config.get("civ_ids", PackedInt32Array())
 	for index in mini(civs.size(), _selections.size()):
 		_selections[index] = civs[index]
+	var teams: PackedInt32Array = MatchSetup.config.get("player_teams", PackedInt32Array())
+	for index in mini(teams.size(), _team_selections.size()):
+		_team_selections[index] = teams[index]
 
 
 func _build_ui() -> void:
@@ -55,7 +82,7 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.name = "Panel"
-	panel.custom_minimum_size = Vector2(420, 0)
+	panel.custom_minimum_size = Vector2(520, 0)
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.1, 0.12, 0.16, 1.0)
 	panel_style.set_corner_radius_all(8)
@@ -70,7 +97,7 @@ func _build_ui() -> void:
 
 	var content := VBoxContainer.new()
 	content.name = "Content"
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 10)
 	margin.add_child(content)
 
 	var title := Label.new()
@@ -79,7 +106,22 @@ func _build_ui() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
 
+	_map_type = _option_row(content, "地图类型", "MapTypeRow", "MapTypeOption", MAP_TYPE_NAMES)
+	_map_type.select(_matching_index(MAP_TYPES, int(MatchSetup.config.get("map_type", MatchSetup.ARABIA_MAP_TYPE))))
+	_map_size = _option_row(content, "地图尺寸", "MapSizeRow", "MapSizeOption", MAP_SIZE_NAMES)
+	_map_size.select(_size_index())
+	_difficulty = _option_row(content, "AI 难度", "DifficultyRow", "DifficultyOption", DIFFICULTY_NAMES)
+	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1))
+	_seed = _seed_row(content)
+	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption", VICTORY_NAMES)
+	_victory.select(_matching_index(VICTORY_RULES, int(MatchSetup.config.get("victory_rules", MatchSetup.DEFAULT_VICTORY_RULES))))
+	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", STARTING_RESOURCE_NAMES)
+	_starting_resources.select(_resource_index())
+	_starting_age = _option_row(content, "起始时代", "AgeRow", "AgeOption", STARTING_AGE_NAMES)
+	_starting_age.select(_matching_index(STARTING_AGES, int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
+
 	var count_row := HBoxContainer.new()
+	count_row.name = "PlayerCountRow"
 	count_row.add_theme_constant_override("separation", 8)
 	content.add_child(count_row)
 	var count_label := Label.new()
@@ -87,6 +129,7 @@ func _build_ui() -> void:
 	count_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count_row.add_child(count_label)
 	_player_count = OptionButton.new()
+	_player_count.name = "PlayerCountOption"
 	for count: int in PLAYER_CHOICES:
 		_player_count.add_item(tr("%d 人") % count)
 	_player_count.select(clampi(int(MatchSetup.config.get("player_count", 2)) - PLAYER_CHOICES[0], 0, PLAYER_CHOICES.size() - 1))
@@ -94,7 +137,7 @@ func _build_ui() -> void:
 	count_row.add_child(_player_count)
 
 	var civ_title := Label.new()
-	_store().bind_text(civ_title, "文明选择")
+	_store().bind_text(civ_title, "文明与队伍")
 	content.add_child(civ_title)
 
 	_civ_rows = VBoxContainer.new()
@@ -103,17 +146,60 @@ func _build_ui() -> void:
 	content.add_child(_civ_rows)
 
 	var button_row := HBoxContainer.new()
+	button_row.name = "ButtonRow"
 	button_row.alignment = BoxContainer.ALIGNMENT_END
 	button_row.add_theme_constant_override("separation", 8)
 	content.add_child(button_row)
 	var cancel := Button.new()
+	cancel.name = "CancelButton"
 	_store().bind_text(cancel, "取消")
 	cancel.pressed.connect(_on_cancel_pressed)
 	button_row.add_child(cancel)
 	var start := Button.new()
+	start.name = "StartButton"
 	_store().bind_text(start, "开始对局")
 	start.pressed.connect(_on_confirm_pressed)
 	button_row.add_child(start)
+
+
+func _option_row(content: VBoxContainer, label_text: String, row_name: String, option_name: String,
+		items: Array) -> OptionButton:
+	var row := HBoxContainer.new()
+	row.name = row_name
+	row.add_theme_constant_override("separation", 8)
+	content.add_child(row)
+	var label := Label.new()
+	_store().bind_text(label, label_text)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var option := OptionButton.new()
+	option.name = option_name
+	for item in items:
+		option.add_item(tr(str(item)))
+	row.add_child(option)
+	return option
+
+
+func _seed_row(content: VBoxContainer) -> LineEdit:
+	var row := HBoxContainer.new()
+	row.name = "SeedRow"
+	row.add_theme_constant_override("separation", 8)
+	content.add_child(row)
+	var label := Label.new()
+	_store().bind_text(label, "种子")
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	var edit := LineEdit.new()
+	edit.name = "SeedEdit"
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.text = str(int(MatchSetup.config.get("seed", MatchSetup.DEFAULT_SEED)))
+	row.add_child(edit)
+	var randomize_button := Button.new()
+	randomize_button.name = "RandomSeedButton"
+	_store().bind_text(randomize_button, "随机")
+	randomize_button.pressed.connect(_on_random_seed_pressed)
+	row.add_child(randomize_button)
+	return edit
 
 
 func _rebuild_civ_rows() -> void:
@@ -128,13 +214,22 @@ func _rebuild_civ_rows() -> void:
 		label.text = PlayerColors.name_of(player)
 		label.custom_minimum_size = Vector2(72, 0)
 		row.add_child(label)
-		var option := OptionButton.new()
-		option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for civ in _civ_names.size():
-			option.add_item(_civ_names[civ])
-		option.select(clampi(_selections[player], 0, maxi(_civ_names.size() - 1, 0)))
-		option.item_selected.connect(_on_civ_selected.bind(player))
-		row.add_child(option)
+		var civ := OptionButton.new()
+		civ.name = "CivOption"
+		civ.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for civ_id in _civ_names.size():
+			civ.add_item(_civ_names[civ_id])
+		civ.select(clampi(_selections[player], 0, maxi(_civ_names.size() - 1, 0)))
+		civ.item_selected.connect(_on_civ_selected.bind(player))
+		row.add_child(civ)
+		var team := OptionButton.new()
+		team.name = "TeamOption"
+		team.custom_minimum_size = Vector2(96, 0)
+		for team_index in player_count:
+			team.add_item(tr("队伍 %d") % (team_index + 1))
+		team.select(clampi(_team_selections[player], 0, player_count - 1))
+		team.item_selected.connect(_on_team_selected.bind(player))
+		row.add_child(team)
 		_civ_rows.add_child(row)
 
 
@@ -146,13 +241,39 @@ func _on_civ_selected(index: int, player: int) -> void:
 	_selections[player] = index
 
 
+func _on_team_selected(index: int, player: int) -> void:
+	_team_selections[player] = index
+
+
+func _on_random_seed_pressed() -> void:
+	_seed.text = str(randi_range(1, 2147483646))
+
+
 func _on_confirm_pressed() -> void:
 	var player_count: int = PLAYER_CHOICES[_player_count.selected]
 	MatchSetup.config["player_count"] = player_count
 	var civs := PackedInt32Array()
+	var teams := PackedInt32Array()
 	for player in player_count:
 		civs.append(_selections[player])
+		teams.append(clampi(_team_selections[player], 0, player_count - 1))
 	MatchSetup.config["civ_ids"] = civs
+	MatchSetup.config["player_teams"] = teams
+	MatchSetup.config["seed"] = _seed_value()
+	MatchSetup.config["ai_difficulty"] = _difficulty.selected
+	MatchSetup.config["victory_rules"] = VICTORY_RULES[_victory.selected]
+	var size: Vector2i = MAP_SIZES[_map_size.selected]
+	MatchSetup.config["map_width"] = size.x
+	MatchSetup.config["map_height"] = size.y
+	var resources: Array = STARTING_RESOURCE_PRESETS[_starting_resources.selected]
+	MatchSetup.config["starting_wood"] = resources[0]
+	MatchSetup.config["starting_food"] = resources[1]
+	MatchSetup.config["starting_gold"] = resources[2]
+	MatchSetup.config["starting_stone"] = resources[3]
+	MatchSetup.config["starting_age"] = STARTING_AGES[_starting_age.selected]
+	if String(MatchSetup.config.get("map_path", "")).is_empty():
+		MatchSetup.config["map_type"] = MAP_TYPES[_map_type.selected]
+		MatchSetup.config["map_name"] = MAP_TYPE_NAMES[_map_type.selected]
 	confirmed.emit()
 	queue_free()
 
@@ -160,3 +281,38 @@ func _on_confirm_pressed() -> void:
 func _on_cancel_pressed() -> void:
 	cancelled.emit()
 	queue_free()
+
+
+func _seed_value() -> int:
+	var text := _seed.text.strip_edges()
+	if text.is_valid_int():
+		return text.to_int()
+	return MatchSetup.DEFAULT_SEED
+
+
+func _size_index() -> int:
+	for index in MAP_SIZES.size():
+		var width := int(MatchSetup.config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH))
+		var height := int(MatchSetup.config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))
+		if MAP_SIZES[index].x == width and MAP_SIZES[index].y == height:
+			return index
+	return 1
+
+
+func _resource_index() -> int:
+	var wood := int(MatchSetup.config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
+	var food := int(MatchSetup.config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
+	var gold := int(MatchSetup.config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
+	var stone := int(MatchSetup.config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
+	for index in STARTING_RESOURCE_PRESETS.size():
+		var preset: Array = STARTING_RESOURCE_PRESETS[index]
+		if preset[0] == wood and preset[1] == food and preset[2] == gold and preset[3] == stone:
+			return index
+	return 0
+
+
+func _matching_index(values: Array, target: int) -> int:
+	for index in values.size():
+		if int(values[index]) == target:
+			return index
+	return 0

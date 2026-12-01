@@ -26,24 +26,45 @@ public static class MapSetup
 
     public static GameSim BuildGeneratedMatch(
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
-        long[]? civIds = null, long[]? playerTeams = null)
+        long[]? civIds = null, long[]? playerTeams = null) =>
+        BuildGeneratedMatch(
+            map, seed, playerCount, ticksPerTurn, config, civIds, playerTeams,
+            null, (int)TechCatalog.AgeDark);
+
+    /// <summary>按对局设置落图：地图自带玩家配置时沿用其起始资源，否则套用本局的统一起始资源。</summary>
+    public static GameSim BuildGeneratedMatch(
+        MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
+        long[]? civIds, long[]? playerTeams, long[]? startingResources, int startingAge)
     {
         var sim = new GameSim(
             map.Nav, seed, playerCount, ticksPerTurn, config, map.Terrain,
             GameSim.DefaultFieldCacheCapacity, civIds, playerTeams);
-        Apply(sim, map);
+        int age = TechCatalog.IsValidAge(startingAge) ? startingAge : (int)TechCatalog.AgeDark;
+        for (int team = 0; team < playerCount; team++)
+        {
+            sim.Progress(team).Age = age;
+        }
+        Apply(sim, map, startingResources);
         return sim;
     }
 
-    public static void Apply(GameSim sim, MapData map)
+    public static void Apply(GameSim sim, MapData map) => Apply(sim, map, null);
+
+    public static void Apply(GameSim sim, MapData map, long[]? startingResources)
     {
+        long wood = StartingResource(startingResources, 0, StartingWood);
+        long food = StartingResource(startingResources, 1, StartingFood);
+        long gold = StartingResource(startingResources, 2, StartingGold);
+        long stone = StartingResource(startingResources, 3, StartingStone);
         foreach (PlayerStart start in map.Starts)
         {
-            PlayerSetting? setting = map.PlayerSettingFor(start.Team);
-            sim.AddResource(start.Team, GameSim.ResourceWood, setting?.Wood ?? StartingWood);
-            sim.AddResource(start.Team, GameSim.ResourceFood, setting?.Food ?? StartingFood);
-            sim.AddResource(start.Team, GameSim.ResourceGold, setting?.Gold ?? StartingGold);
-            sim.AddResource(start.Team, GameSim.ResourceStone, setting?.Stone ?? StartingStone);
+            PlayerSetting? setting = map.HasPlayerSettings
+                ? map.PlayerSettingFor(start.Team)
+                : null;
+            sim.AddResource(start.Team, GameSim.ResourceWood, setting?.Wood ?? wood);
+            sim.AddResource(start.Team, GameSim.ResourceFood, setting?.Food ?? food);
+            sim.AddResource(start.Team, GameSim.ResourceGold, setting?.Gold ?? gold);
+            sim.AddResource(start.Team, GameSim.ResourceStone, setting?.Stone ?? stone);
             long townCenter = sim.IssuePlaceBuilding(
                 BuildingTypes.TownCenter, start.X, start.Y, start.Team);
             if (townCenter >= 0)
@@ -178,6 +199,11 @@ public static class MapSetup
         }
         return -1;
     }
+
+    private static long StartingResource(long[]? startingResources, int index, long fallback) =>
+        startingResources != null && startingResources.Length > index
+            ? startingResources[index]
+            : fallback;
 
     private static bool TryFindSpawnCell(GameSim sim, int centerX, int centerY, int minR, out int x, out int y)
     {

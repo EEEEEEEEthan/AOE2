@@ -6,7 +6,17 @@ extends Node
 const DEFAULT_SEED := 20261127
 const DEFAULT_PLAYER_COUNT := 2
 const ARABIA_MAP_TYPE := 0
+const ISLANDS_MAP_TYPE := 1
 const ARABIA_MAP_NAME := "阿拉伯"
+const ISLANDS_MAP_NAME := "群岛"
+const DEFAULT_MAP_WIDTH := 64
+const DEFAULT_MAP_HEIGHT := 64
+const DEFAULT_VICTORY_RULES := 31
+const DEFAULT_STARTING_WOOD := 500
+const DEFAULT_STARTING_FOOD := 200
+const DEFAULT_STARTING_GOLD := 100
+const DEFAULT_STARTING_STONE := 200
+const DEFAULT_STARTING_AGE := 0
 
 var config: Dictionary = {
 	"seed": DEFAULT_SEED,
@@ -14,8 +24,17 @@ var config: Dictionary = {
 	"map_type": ARABIA_MAP_TYPE,
 	"map_name": ARABIA_MAP_NAME,
 	"map_path": "",
+	"map_width": DEFAULT_MAP_WIDTH,
+	"map_height": DEFAULT_MAP_HEIGHT,
 	"ai_difficulty": 1,
 	"civ_ids": PackedInt32Array([0, 0]),
+	"player_teams": PackedInt32Array([0, 1, 2, 3]),
+	"victory_rules": DEFAULT_VICTORY_RULES,
+	"starting_wood": DEFAULT_STARTING_WOOD,
+	"starting_food": DEFAULT_STARTING_FOOD,
+	"starting_gold": DEFAULT_STARTING_GOLD,
+	"starting_stone": DEFAULT_STARTING_STONE,
+	"starting_age": DEFAULT_STARTING_AGE,
 }
 
 var _prepared_bridge: Node = null
@@ -36,8 +55,17 @@ func reset_config() -> void:
 		"map_type": ARABIA_MAP_TYPE,
 		"map_name": ARABIA_MAP_NAME,
 		"map_path": "",
+		"map_width": DEFAULT_MAP_WIDTH,
+		"map_height": DEFAULT_MAP_HEIGHT,
 		"ai_difficulty": _settings_difficulty(),
 		"civ_ids": PackedInt32Array([0, 0]),
+		"player_teams": PackedInt32Array([0, 1, 2, 3]),
+		"victory_rules": DEFAULT_VICTORY_RULES,
+		"starting_wood": DEFAULT_STARTING_WOOD,
+		"starting_food": DEFAULT_STARTING_FOOD,
+		"starting_gold": DEFAULT_STARTING_GOLD,
+		"starting_stone": DEFAULT_STARTING_STONE,
+		"starting_age": DEFAULT_STARTING_AGE,
 	}
 
 

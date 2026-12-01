@@ -8,6 +8,7 @@ public partial class GameBridge : Node
 {
     private const double TickSeconds = 1.0 / 30.0;
     private const int MaxStepsPerFrame = 6;
+    private const int DefaultTicksPerTurn = 6;
 
     private AoeSim.ILocalSession? _session;
     private AoeSim.ReplayRecorder? _recorder;
@@ -56,11 +57,20 @@ public partial class GameBridge : Node
         _dedicated = null;
     }
 
-    public void StartLocalMatch() => StartGeneratedMatch();
+    public void StartLocalMatch() =>
+        StartGeneratedMatch(20261127, 2, AoeSim.MapType.Arabia, 1);
 
     /// <summary>不带文明选择的入口：保持旧调用端的默认文明路径（civIds 为 null，不写入文明列）。</summary>
     public void StartGeneratedMatch(long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty) =>
         StartGeneratedMatch(seed, playerCount, mapType, aiDifficulty, null);
+
+    public void StartGeneratedMatch(
+        long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds) =>
+        StartGeneratedMatch(
+            seed, playerCount, mapType, aiDifficulty, civIds,
+            AoeSim.ArabiaMapGenerator.DefaultWidth, AoeSim.ArabiaMapGenerator.DefaultHeight,
+            null, -1, AoeSim.MapSetup.StartingWood, AoeSim.MapSetup.StartingFood,
+            AoeSim.MapSetup.StartingGold, AoeSim.MapSetup.StartingStone, (int)AoeSim.TechCatalog.AgeDark);
 
     public void StartLocalDemo()
     {
@@ -82,26 +92,26 @@ public partial class GameBridge : Node
     /// 否则玩家 1 及之后由电脑控制器接管。
     /// </summary>
     public void StartGeneratedMatch(
-        long seed = 20261127, int playerCount = 2, AoeSim.MapType mapType = AoeSim.MapType.Arabia,
-        int aiDifficulty = 1, int[]? civIds = null)
+        long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds,
+        int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge)
     {
         StopPlayback();
-        AoeSim.MapData map = AoeSim.MapGenerator.Generate(mapType, seed, playerCount);
+        AoeSim.MapData map =
+            AoeSim.MapGenerator.For(mapType, mapWidth, mapHeight).Generate(seed, playerCount);
         _map = map;
         _seed = seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
         _autoSaveSeconds = 0.0;
-        long[]? matchCivs = null;
-        if (civIds != null)
-        {
-            matchCivs = new long[civIds.Length];
-            for (int index = 0; index < civIds.Length; index++)
-            {
-                matchCivs[index] = civIds[index];
-            }
-        }
-        AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(map, seed, playerCount, matchCivs);
+        long[]? matchCivs = ToLongs(civIds);
+        long[]? matchTeams = ToLongs(playerTeams);
+        long[] startingResources = { startingWood, startingFood, startingGold, startingStone };
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
+        AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
+            map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            startingResources, startingAge);
         _grid = sim.Grid;
         _terrain = sim.Terrain;
         var session = new AoeSim.LocalSession(sim);
@@ -110,7 +120,7 @@ public partial class GameBridge : Node
         ResetBatchCache();
         _recorder = new AoeSim.ReplayRecorder(
             map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
-            sim.Teams.Snapshot());
+            sim.Teams.Snapshot(), startingResources, startingAge);
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
@@ -131,7 +141,16 @@ public partial class GameBridge : Node
     /// 玩家数由起始位置数量决定，玩家 0 为本地人类，其余交给电脑控制器。
     /// 成功返回 true；文件损坏或没有会话时把原因写进 <see cref="LastMapError"/>。
     /// </summary>
-    public bool StartFromMap(string path, int aiDifficulty = 1, int[]? civIds = null)
+    public bool StartFromMap(string path, int aiDifficulty = 1, int[]? civIds = null) =>
+        StartFromMap(
+            path, aiDifficulty, civIds, null, -1,
+            AoeSim.MapSetup.StartingWood, AoeSim.MapSetup.StartingFood,
+            AoeSim.MapSetup.StartingGold, AoeSim.MapSetup.StartingStone, (int)AoeSim.TechCatalog.AgeDark);
+
+    public bool StartFromMap(
+        string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge)
     {
         StopPlayback();
         AoeSim.MapData map;
@@ -150,21 +169,15 @@ public partial class GameBridge : Node
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
         _autoSaveSeconds = 0.0;
-        long[]? matchCivs = null;
-        if (map.HasPlayerSettings)
-        {
-            matchCivs = map.CivIdsForMatch(playerCount);
-        }
-        else if (civIds != null)
-        {
-            matchCivs = new long[civIds.Length];
-            for (int index = 0; index < civIds.Length; index++)
-            {
-                matchCivs[index] = civIds[index];
-            }
-        }
+        long[]? matchCivs = map.HasPlayerSettings
+            ? map.CivIdsForMatch(playerCount)
+            : ToLongs(civIds);
+        long[]? matchTeams = ToLongs(playerTeams);
+        long[] startingResources = { startingWood, startingFood, startingGold, startingStone };
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
-            map, map.Seed, playerCount, matchCivs);
+            map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            startingResources, startingAge);
         _grid = sim.Grid;
         _terrain = sim.Terrain;
         var session = new AoeSim.LocalSession(sim);
@@ -175,7 +188,7 @@ public partial class GameBridge : Node
             matchCivs, civ => (int)civ);
         _recorder = new AoeSim.ReplayRecorder(
             map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs,
-            sim.Teams.Snapshot());
+            sim.Teams.Snapshot(), startingResources, startingAge);
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
@@ -192,6 +205,27 @@ public partial class GameBridge : Node
         NoteRecordedTick(sim);
         return true;
     }
+
+    private static long[]? ToLongs(int[]? values)
+    {
+        if (values == null)
+        {
+            return null;
+        }
+        var result = new long[values.Length];
+        for (int index = 0; index < values.Length; index++)
+        {
+            result[index] = values[index];
+        }
+        return result;
+    }
+
+    private static AoeSim.MatchConfig BuildMatchConfig(int victoryRules) => new()
+    {
+        Rules = victoryRules < 0
+            ? AoeSim.MatchConfig.Standard.Rules
+            : (AoeSim.VictoryCondition)victoryRules,
+    };
 
     private static string ResolveMapPath(string path)
     {

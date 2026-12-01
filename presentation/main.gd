@@ -3,10 +3,6 @@ extends Control
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 const DEFAULT_PORT := 27015
-const DEFAULT_SEED := 20261127
-const DEFAULT_PLAYER_COUNT := 2
-const ARABIA_MAP_TYPE := 0
-const DEFAULT_AI_DIFFICULTY := 1
 const SCORE_TABLE_HEADERS := ["阵营", "总分", "军事", "经济", "科技", "击杀", "损失", "采集", "存活", "状态"]
 const REASON_NAMES := {
 	-1: "无",
@@ -105,9 +101,22 @@ func _exit_tree() -> void:
 
 
 func _start_session() -> void:
-	var civs: PackedInt32Array = MatchSetup.config.get("civ_ids", PackedInt32Array())
-	var player_count := int(MatchSetup.config.get("player_count", DEFAULT_PLAYER_COUNT))
-	bridge.StartGeneratedMatch(DEFAULT_SEED, player_count, ARABIA_MAP_TYPE, DEFAULT_AI_DIFFICULTY, civs)
+	var config: Dictionary = MatchSetup.config
+	bridge.StartGeneratedMatch(
+		int(config.get("seed", MatchSetup.DEFAULT_SEED)),
+		int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
+		int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
+		int(config.get("ai_difficulty", 1)),
+		config.get("civ_ids", PackedInt32Array()),
+		int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
+		config.get("player_teams", PackedInt32Array()),
+		int(config.get("victory_rules", MatchSetup.DEFAULT_VICTORY_RULES)),
+		int(config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD)),
+		int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),
+		int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
+		int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
+		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)))
 
 
 func _process(delta: float) -> void:

@@ -12,7 +12,7 @@ namespace AoeSim;
 public sealed class ReplayData
 {
     public const string Magic = "AOE2REPLAY";
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     public string Name = "对局录像";
     public long CreatedUnix;
@@ -22,6 +22,10 @@ public sealed class ReplayData
     public int[] CivIds = System.Array.Empty<int>();
     /// <summary>玩家到队伍的映射，回放时据此重建同盟关系；旧版录像为空表示各玩家自成队伍。</summary>
     public long[] PlayerTeams = System.Array.Empty<long>();
+    /// <summary>本局开局资源（木/食/金/石），回放重建对局时据此还原，缺省为空表示标准起始资源。</summary>
+    public long[] StartingResources = System.Array.Empty<long>();
+    /// <summary>本局起始时代；旧版录像缺省为黑暗时代。</summary>
+    public int StartingAge = (int)TechCatalog.AgeDark;
     public int TicksPerTurn = 6;
     public MatchConfig Config = MatchConfig.Standard;
     public string MapJson = "";
@@ -65,6 +69,12 @@ public sealed class ReplayData
         {
             writer.Write(team);
         }
+        writer.Write(StartingResources.Length);
+        foreach (long resource in StartingResources)
+        {
+            writer.Write(resource);
+        }
+        writer.Write(StartingAge);
         writer.Write(TicksPerTurn);
         writer.Write((int)Config.Rules);
         writer.Write(Config.WonderHoldTicks);
@@ -146,6 +156,21 @@ public sealed class ReplayData
             }
             data.PlayerTeams = teams;
         }
+        if (format >= 4)
+        {
+            int resourceCount = reader.ReadInt32();
+            if (resourceCount < 0)
+            {
+                throw new InvalidDataException("录像起始资源数量非法");
+            }
+            var resources = new long[resourceCount];
+            for (int index = 0; index < resourceCount; index++)
+            {
+                resources[index] = reader.ReadInt64();
+            }
+            data.StartingResources = resources;
+            data.StartingAge = reader.ReadInt32();
+        }
         data.TicksPerTurn = reader.ReadInt32();
         var rules = (VictoryCondition)reader.ReadInt32();
         long wonder = reader.ReadInt64();
@@ -217,6 +242,8 @@ public sealed class ReplayRecorder : ICommandRecorder
     private readonly MatchConfig _config;
     private readonly int[] _civIds;
     private readonly long[] _playerTeams;
+    private readonly long[] _startingResources;
+    private readonly int _startingAge;
     private readonly Dictionary<long, List<LockstepCommand>> _commands = new();
 
     public long LastTick { get; private set; } = -1;
@@ -224,7 +251,8 @@ public sealed class ReplayRecorder : ICommandRecorder
 
     public ReplayRecorder(
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
-        int[]? civIds = null, long[]? playerTeams = null)
+        int[]? civIds = null, long[]? playerTeams = null,
+        long[]? startingResources = null, int startingAge = (int)TechCatalog.AgeDark)
     {
         _map = map;
         _seed = seed;
@@ -233,6 +261,10 @@ public sealed class ReplayRecorder : ICommandRecorder
         _config = config;
         _civIds = civIds == null ? System.Array.Empty<int>() : (int[])civIds.Clone();
         _playerTeams = playerTeams == null ? System.Array.Empty<long>() : (long[])playerTeams.Clone();
+        _startingResources = startingResources == null
+            ? System.Array.Empty<long>()
+            : (long[])startingResources.Clone();
+        _startingAge = startingAge;
     }
 
     public void Record(long turn, LockstepCommand command)
@@ -264,6 +296,8 @@ public sealed class ReplayRecorder : ICommandRecorder
         PlayerCount = _playerCount,
         CivIds = _civIds,
         PlayerTeams = _playerTeams,
+        StartingResources = _startingResources,
+        StartingAge = _startingAge,
         TicksPerTurn = _ticksPerTurn,
         Config = _config,
         MapJson = _map.ToJson(),
@@ -296,7 +330,9 @@ public sealed class ReplaySession : ILocalSession
             : System.Array.ConvertAll(data.CivIds, value => (long)value);
         GameSim sim = MapSetup.BuildGeneratedMatch(
             map, data.Seed, data.PlayerCount, data.TicksPerTurn, data.Config, civIds,
-            data.PlayerTeams.Length > 0 ? data.PlayerTeams : null);
+            data.PlayerTeams.Length > 0 ? data.PlayerTeams : null,
+            data.StartingResources.Length > 0 ? data.StartingResources : null,
+            data.StartingAge);
         Server = new SimulationServer(sim);
         Client = new SimulationClient();
         Client.ApplyStaticMap(StaticMapFrame.FromTerrain(sim.Terrain));
