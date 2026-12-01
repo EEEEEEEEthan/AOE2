@@ -1,4 +1,4 @@
-﻿class_name GameHud
+class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
@@ -238,6 +238,9 @@ func _装饰命令卡() -> void:
 	_装饰带文字按钮(%StopButton, 实体图标.图标种类.指令, 实体图标.指令.停止)
 	_装饰带文字按钮(%ReturnWorkButton, 实体图标.图标种类.指令, 实体图标.指令.返回工作)
 	_装饰带文字按钮(%DeleteButton, 实体图标.图标种类.指令, 实体图标.指令.删除)
+	_装饰带文字按钮(%GateOpenButton, 实体图标.图标种类.指令, 实体图标.指令.开启城门)
+	_装饰带文字按钮(%GateCloseButton, 实体图标.图标种类.指令, 实体图标.指令.关闭城门)
+	_装饰带文字按钮(%GateLockButton, 实体图标.图标种类.指令, 实体图标.指令.上锁)
 	_装饰带文字按钮(%CancelPlacementButton, 实体图标.图标种类.指令, 实体图标.指令.取消放置)
 	var idle := find_child("IdleVillagerButton", true, false) as Button
 	if idle != null:
