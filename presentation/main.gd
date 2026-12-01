@@ -4,10 +4,6 @@ const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 const LOADING_SCENE := "res://presentation/loading.tscn"
 const DEFAULT_PORT := 27015
-const DEFAULT_SEED := 20261127
-const DEFAULT_PLAYER_COUNT := 2
-const ARABIA_MAP_TYPE := 0
-const DEFAULT_AI_DIFFICULTY := 1
 const SCORE_TABLE_HEADERS := ["阵营", "总分", "军事", "经济", "科技", "击杀", "损失", "采集", "存活", "状态"]
 const REASON_NAMES := {
 	-1: "无",
@@ -110,12 +106,22 @@ func _exit_tree() -> void:
 
 
 func _start_session() -> void:
-	var civs: PackedInt32Array = MatchSetup.config.get("civ_ids", PackedInt32Array())
-	var player_count := int(MatchSetup.config.get("player_count", DEFAULT_PLAYER_COUNT))
-	var seed_value := int(MatchSetup.config.get("seed", DEFAULT_SEED))
-	var map_type_value := int(MatchSetup.config.get("map_type", ARABIA_MAP_TYPE))
-	var difficulty := int(MatchSetup.config.get("ai_difficulty", DEFAULT_AI_DIFFICULTY))
-	bridge.StartGeneratedMatch(seed_value, player_count, map_type_value, difficulty, civs)
+	var config: Dictionary = MatchSetup.config
+	bridge.StartGeneratedMatch(
+		int(config.get("seed", MatchSetup.DEFAULT_SEED)),
+		int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
+		int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
+		int(config.get("ai_difficulty", 1)),
+		config.get("civ_ids", PackedInt32Array()),
+		int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
+		config.get("player_teams", PackedInt32Array()),
+		int(config.get("victory_rules", MatchSetup.standard_victory_rules())),
+		int(config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD)),
+		int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),
+		int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
+		int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
+		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)))
 
 
 func _process(delta: float) -> void:
@@ -329,14 +335,23 @@ func _store_restart_config() -> void:
 	if not map_path.is_empty():
 		map_name = map_path.get_file().get_basename()
 	MatchSetup.config = {
-		"seed": int(restart.get("seed", DEFAULT_SEED)),
-		"player_count": int(restart.get("player_count", DEFAULT_PLAYER_COUNT)),
-		"map_type": int(restart.get("map_type", ARABIA_MAP_TYPE)),
+		"seed": int(restart.get("seed", MatchSetup.DEFAULT_SEED)),
+		"player_count": int(restart.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
+		"map_type": int(restart.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
 		"map_name": map_name,
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
-		"ai_difficulty": int(restart.get("ai_difficulty", DEFAULT_AI_DIFFICULTY)),
+		"ai_difficulty": int(restart.get("ai_difficulty", 1)),
 		"civ_ids": restart.get("civ_ids", PackedInt32Array()),
+		"map_width": int(restart.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		"map_height": int(restart.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
+		"player_teams": restart.get("player_teams", PackedInt32Array()),
+		"victory_rules": int(restart.get("victory_rules", MatchSetup.standard_victory_rules())),
+		"starting_wood": int(restart.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD)),
+		"starting_food": int(restart.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),
+		"starting_gold": int(restart.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
+		"starting_stone": int(restart.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
+		"starting_age": int(restart.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
 	}
 
 

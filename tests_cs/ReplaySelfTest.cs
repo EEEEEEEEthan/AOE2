@@ -17,8 +17,66 @@ public static class ReplaySelfTest
         var failures = new List<string>();
         CheckRecordReplayRoundTrip(failures);
         CheckCivRoundTrip(failures);
+        CheckMatchSettingsRoundTrip(failures);
         CheckCorruptedReplayRejected(failures);
         return failures;
+    }
+
+    /// <summary>起始资源、起始时代、队伍与胜利条件随录像往返，回放重建的对局与录制时一致。</summary>
+    private static void CheckMatchSettingsRoundTrip(List<string> failures)
+    {
+        MapData map = MapGenerator.Generate(MapType.Arabia, Seed + 2, PlayerCount);
+        var config = new MatchConfig { Rules = VictoryCondition.Wonder };
+        long[] teams = { 0, 0 };
+        long[] resources = { 1000, 600, 300, 200 };
+        GameSim sim = MapSetup.BuildGeneratedMatch(
+            map, Seed + 2, PlayerCount, 6, config, null, teams, resources, (int)TechCatalog.AgeCastle);
+        var session = new LocalSession(sim);
+        var recorder = new ReplayRecorder(
+            map, Seed + 2, PlayerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config,
+            null, teams, resources, (int)TechCatalog.AgeCastle);
+        session.Server.Recorder = recorder;
+        for (int tick = 0; tick < 12; tick++)
+        {
+            long checksum = session.Step();
+            recorder.NoteTick(sim.World.Tick, checksum);
+        }
+
+        string path = Path.Combine(
+            Path.GetTempPath(), $"aoe2_replay_settings_{System.Guid.NewGuid():N}.aoe2rep");
+        try
+        {
+            recorder.Build().Save(path);
+            ReplayData loaded = ReplayData.Load(path);
+            Expect(failures, loaded.StartingAge == TechCatalog.AgeCastle,
+                "loaded replay keeps the starting age");
+            Expect(failures,
+                loaded.StartingResources.Length == 4 && loaded.StartingResources[0] == 1000,
+                "loaded replay keeps the starting resources");
+            var replay = new ReplaySession(loaded);
+            Expect(failures, replay.Server.Sim.PlayerAge(0) == TechCatalog.AgeCastle,
+                "replay restores the starting age");
+            Expect(failures, replay.Server.Sim.Resource(0, GameSim.ResourceFood) >= 600,
+                "replay restores the starting resources");
+            Expect(failures, replay.Server.Sim.Teams.SameTeam(0, 1),
+                "replay restores the player teams");
+            Expect(failures, replay.Server.Sim.Match?.Config.Rules == config.Rules,
+                "replay restores the victory rules");
+            int guard = (int)loaded.FinalTick + 30;
+            while (!replay.Finished && guard-- > 0)
+            {
+                replay.Step();
+            }
+            Expect(failures, !replay.ChecksumMismatch,
+                "settings replay checksum matches the recording");
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
     }
 
     /// <summary>选文明录制后回放：文明随录像往返，独特单位仍可用，最终校验和一致。</summary>

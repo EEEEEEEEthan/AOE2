@@ -235,19 +235,23 @@ public sealed class MapData
             PlayerStart start = Starts[index];
             starts[index] = new StartDto { Team = start.Team, X = start.X, Y = start.Y };
         }
-        var players = new PlayerDto[Players.Count];
-        for (int index = 0; index < Players.Count; index++)
+        PlayerDto[]? players = null;
+        if (HasPlayerSettings)
         {
-            PlayerSetting player = Players[index];
-            players[index] = new PlayerDto
+            players = new PlayerDto[Players.Count];
+            for (int index = 0; index < Players.Count; index++)
             {
-                Team = player.Team,
-                Civ = player.Civ,
-                Wood = player.Wood,
-                Food = player.Food,
-                Gold = player.Gold,
-                Stone = player.Stone,
-            };
+                PlayerSetting player = Players[index];
+                players[index] = new PlayerDto
+                {
+                    Team = player.Team,
+                    Civ = player.Civ,
+                    Wood = player.Wood,
+                    Food = player.Food,
+                    Gold = player.Gold,
+                    Stone = player.Stone,
+                };
+            }
         }
         var dto = new MapDto
         {

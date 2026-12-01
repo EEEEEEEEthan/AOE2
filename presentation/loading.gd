@@ -74,6 +74,13 @@ func _run_loading() -> void:
 	var map_path := String(config.get("map_path", ""))
 	var tutorial_id := String(config.get("tutorial_id", ""))
 	var civ_ids: PackedInt32Array = config.get("civ_ids", PackedInt32Array())
+	var player_teams: PackedInt32Array = config.get("player_teams", PackedInt32Array())
+	var starting_age := int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))
+	var starting_wood := int(config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
+	var starting_food := int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
+	var starting_gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
+	var starting_stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
+	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
 	if not tutorial_id.is_empty():
 		_bridge.StartTutorial(tutorial_id)
 	elif map_path.is_empty():
@@ -82,9 +89,28 @@ func _run_loading() -> void:
 			int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
 			int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
 			int(config.get("ai_difficulty", 1)),
-			civ_ids)
+			civ_ids,
+			int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+			int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
+			player_teams,
+			victory_rules,
+			starting_wood,
+			starting_food,
+			starting_gold,
+			starting_stone,
+			starting_age)
 	else:
-		_bridge.StartFromMap(map_path, int(config.get("ai_difficulty", 1)), civ_ids)
+		_bridge.StartFromMap(
+			map_path,
+			int(config.get("ai_difficulty", 1)),
+			civ_ids,
+			player_teams,
+			victory_rules,
+			starting_wood,
+			starting_food,
+			starting_gold,
+			starting_stone,
+			starting_age)
 
 	if not _bridge.HasSession or _bridge.TerrainWidth <= 0 or _bridge.TerrainHeight <= 0:
 		_fail(tr("生成地图失败：%s") % _map_error_text())

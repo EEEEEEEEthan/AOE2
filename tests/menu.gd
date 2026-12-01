@@ -67,6 +67,22 @@ func run() -> void:
 		add_child(dialog)
 		check(dialog is Control, "match setup dialog root is a control")
 		check(dialog.get_node_or_null("Center") != null, "match setup dialog builds its panel")
+		var content := dialog.get_node_or_null("Center/Panel/Margin/Content")
+		check(content != null, "match setup dialog exposes its content")
+		if content != null:
+			for option_name in ["MapTypeRow/MapTypeOption", "MapSizeRow/MapSizeOption",
+					"DifficultyRow/DifficultyOption", "VictoryRow/VictoryOption",
+					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption"]:
+				check(content.get_node_or_null(option_name) is OptionButton,
+						"match setup dialog exposes %s" % option_name)
+			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,
+					"match setup dialog exposes a seed field")
+			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
+			check_true(victory != null and victory.item_count == 4,
+					"victory options only keep reachable conditions")
+			var civ_rows := content.get_node_or_null("CivRows")
+			check(civ_rows != null and civ_rows.get_child_count() >= 2,
+					"match setup dialog lists every player slot")
 		dialog.queue_free()
 
 	var editor_scene := load(MAP_EDITOR_SCENE) as PackedScene
