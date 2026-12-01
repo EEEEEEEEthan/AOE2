@@ -313,10 +313,14 @@ def main(argv: list[str] | None = None) -> int:
         if args.export
         else quiet(engine_module.prepare_engine)
     )
-    # 全新检出的 .godot 缓存是空的：先导入，再编译 C#，否则引擎起不来也解析不到 [GlobalClass]。
+    # 全新检出的 .godot 缓存是空的：先导入让引擎能启动，再编译 C#。
     if not ensure_imported(executable, args.reimport):
         return 1
     if not build_project(engine_module, executable):
+        return 1
+    # C# 程序集编译出来后必须再刷新一次导入：全新检出时首次导入发生在程序集还不存在，
+    # Godot 只能登记 GDScript 全局类；此时再导入，update_scripts_classes 才会写入 [GlobalClass] 的 C# 类。
+    if engine_module.uses_dotnet() and not import_project(executable):
         return 1
     export_directory = create_export_directory() if args.export else LOG_DIRECTORY
     concurrent = len(names) > 1
