@@ -151,6 +151,9 @@ const COMMAND_HOTKEY_DEFINITIONS := [
 	["command_cancel_placement", "取消放置", KEY_EQUAL],
 	["command_unload", "卸载", KEY_BACKSPACE],
 	["command_garrison_release", "放出全部", KEY_KP_1],
+	["command_gate_open", "开启城门", KEY_KP_2],
+	["command_gate_close", "关闭城门", KEY_KP_3],
+	["command_gate_lock", "上锁城门", KEY_KP_4],
 ]
 
 var _display: Dictionary = {}
