@@ -16,4 +16,10 @@ public partial class GameBridge
     /// </summary>
     public Godot.Collections.Dictionary SnapshotBatch() =>
         _snapshotProjector.ProjectBatch(ClientState?.Latest);
+
+    /// <summary>快照列缓冲累计重建次数，供测试断言连续快照不再按实体数重复分配。</summary>
+    public long 快照缓冲分配次数 => _snapshotProjector.分配次数;
+
+    /// <summary>累计托管堆分配字节数，供测试确认单次快照不再为全部实体分配托管数组。</summary>
+    public long 托管累计分配字节 => System.GC.GetTotalAllocatedBytes(false);
 }

@@ -47,6 +47,7 @@ var _positions_x: PackedFloat32Array = PackedFloat32Array()
 var _positions_y: PackedFloat32Array = PackedFloat32Array()
 var _teams: PackedInt32Array = PackedInt32Array()
 var _kinds: PackedInt32Array = PackedInt32Array()
+var _count := 0
 var _building_types: PackedInt32Array = PackedInt32Array()
 var _fog: PackedByteArray = PackedByteArray()
 var _terrain: PackedInt32Array = PackedInt32Array()
@@ -81,6 +82,7 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	_positions_y = batch["y"]
 	_teams = batch["team"]
 	_kinds = batch["kind"]
+	_count = int(batch["count"])
 	_building_types = batch.get("building_type", PackedInt32Array())
 	_fog = fog
 	_my_team = my_team
@@ -115,7 +117,7 @@ func _detect_damage(batch: Dictionary) -> void:
 	var widths: PackedInt32Array = batch.get("width", PackedInt32Array())
 	var heights: PackedInt32Array = batch.get("height", PackedInt32Array())
 	var now := Time.get_ticks_msec()
-	for index in _ids.size():
+	for index in _count:
 		if index >= hp.size():
 			continue
 		var id := int(_ids[index])
@@ -252,7 +254,7 @@ func _draw() -> void:
 				var overlay := fog_overlay(_fog[index])
 				if overlay.a > 0.0:
 					draw_rect(tile_rect, overlay)
-	for index in _ids.size():
+	for index in _count:
 		_绘制实体(index, origin, cell_size)
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
