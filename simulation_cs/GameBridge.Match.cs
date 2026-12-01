@@ -36,8 +36,7 @@ public partial class GameBridge
         _terrain = sim.Terrain;
         _session = new AoeSim.LocalSession(sim);
         _accumulator = 0.0;
-        _autoSaveSeconds = 0.0;
-        _recorder = null;
+        _存档服务.重置自动存档();
         ResetBatchCache();
         _session.Step();
         return sim.Tutorial != null;
@@ -81,7 +80,7 @@ public partial class GameBridge
         _terrain = sim.Terrain;
         _session = new AoeSim.LocalSession(sim);
         _accumulator = 0.0;
-        _autoSaveSeconds = 0.0;
+        _存档服务.重置自动存档();
         ResetBatchCache();
         // 先推一帧快照，保证渲染首帧就有数据。
         _session.Step();
@@ -107,7 +106,7 @@ public partial class GameBridge
         _aiDifficulty = aiDifficulty;
         _mapType = mapType;
         _sourceMapPath = "";
-        _autoSaveSeconds = 0.0;
+        _存档服务.重置自动存档();
         long[]? matchCivs = ToLongs(civIds);
         long[]? matchTeams = ToLongs(playerTeams);
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
@@ -123,10 +122,7 @@ public partial class GameBridge
         _session = session;
         _accumulator = 0.0;
         ResetBatchCache();
-        _recorder = new AoeSim.ReplayRecorder(
-            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
-            sim.Teams.Snapshot(), startingResources, startingAge);
-        session.Server.Recorder = _recorder;
+        _录像服务.开始录制(this, map, seed, playerCount, sim, civIds, startingResources, startingAge);
         if (aiDifficulty >= 0)
         {
             var difficulty = (AoeSim.AiDifficulty)aiDifficulty;
@@ -136,9 +132,8 @@ public partial class GameBridge
                     sim, team, difficulty, map.Starts, seed));
             }
         }
-        _savedReplayPath = "";
         _session.Step();
-        NoteRecordedTick(sim);
+        _录像服务.记录Tick(sim);
     }
 
     /// <summary>
@@ -175,7 +170,7 @@ public partial class GameBridge
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
         _sourceMapPath = path;
-        _autoSaveSeconds = 0.0;
+        _存档服务.重置自动存档();
         long[]? matchCivs = map.HasPlayerSettings
             ? map.CivIdsForMatch(playerCount)
             : ToLongs(civIds);
@@ -195,10 +190,7 @@ public partial class GameBridge
         ResetBatchCache();
         int[]? replayCivs = matchCivs == null ? null : System.Array.ConvertAll(
             matchCivs, civ => (int)civ);
-        _recorder = new AoeSim.ReplayRecorder(
-            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs,
-            sim.Teams.Snapshot(), startingResources, startingAge);
-        session.Server.Recorder = _recorder;
+        _录像服务.开始录制(this, map, map.Seed, playerCount, sim, replayCivs, startingResources, startingAge);
         if (aiDifficulty >= 0)
         {
             var difficulty = (AoeSim.AiDifficulty)aiDifficulty;
@@ -208,10 +200,9 @@ public partial class GameBridge
                     sim, team, difficulty, map.Starts, map.Seed));
             }
         }
-        _savedReplayPath = "";
         LastMapError = "";
         _session.Step();
-        NoteRecordedTick(sim);
+        _录像服务.记录Tick(sim);
         return true;
     }
 
@@ -408,7 +399,7 @@ public partial class GameBridge
     {
         get
         {
-            if (_multiplayer != null || _isReplay || _session == null)
+            if (_联机会话.已连接 || _录像服务.是否回放 || _session == null)
             {
                 return new Godot.Collections.Dictionary();
             }

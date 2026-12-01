@@ -222,7 +222,7 @@ public partial class GameBridge
     /// <summary>预览/截图专用：把观察方视野整张揭示后推一帧快照，便于一次看到完整地图。</summary>
     public void RevealAllVision()
     {
-        if (_multiplayer != null || _session == null || _grid == null)
+        if (_联机会话.已连接 || _session == null || _grid == null)
         {
             return;
         }
