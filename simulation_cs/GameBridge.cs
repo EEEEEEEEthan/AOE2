@@ -30,6 +30,7 @@ public partial class GameBridge : Node
     private int _aiDifficulty = 1;
     private AoeSim.MapType _mapType = AoeSim.MapType.Arabia;
     private string _sourceMapPath = "";
+    private string _tutorialId = "";
     private string _savedMatchPath = "";
     private double _autoSaveSeconds;
     private const double AutoSaveIntervalSeconds = 300.0;
@@ -64,9 +65,61 @@ public partial class GameBridge : Node
     public void StartGeneratedMatch(long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty) =>
         StartGeneratedMatch(seed, playerCount, mapType, aiDifficulty, null);
 
+    /// <summary>启动单关新手教程：预置地图与脚本化目标，不启用标准胜利条件。</summary>
+    public bool StartTutorial(string id)
+    {
+        StopPlayback();
+        AoeSim.GameSim sim = AoeSim.TutorialScenario.Build(id);
+        _map = null;
+        _tutorialId = id;
+        _seed = 20261201;
+        _playerCount = 2;
+        _aiDifficulty = -1;
+        _mapType = AoeSim.MapType.Arabia;
+        _sourceMapPath = "";
+        _grid = sim.Grid;
+        _terrain = sim.Terrain;
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        _autoSaveSeconds = 0.0;
+        _recorder = null;
+        ResetBatchCache();
+        _session.Step();
+        return sim.Tutorial != null;
+    }
+
+    /// <summary>当前对局是否为教程局，供目标面板切换展示脚本目标。</summary>
+    public bool HasTutorial => _session?.Server.Sim.Tutorial != null;
+
+    public string TutorialTitle => _session?.Server.Sim.Tutorial?.Title ?? "";
+
+    /// <summary>教程目标与实时进度；非教程局返回空数组，表现层据此只渲染标准胜利条件。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> TutorialObjectives()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        AoeSim.TutorialScenario? tutorial = _session?.Server.Sim.Tutorial;
+        if (tutorial == null || _session == null)
+        {
+            return result;
+        }
+        foreach (AoeSim.TutorialObjectiveProgress progress in tutorial.Evaluate(_session.Server.Sim))
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "id", progress.Definition.Id },
+                { "text", progress.Definition.Text },
+                { "done", progress.Done },
+                { "progress", progress.Progress },
+                { "target", progress.Definition.Target },
+            });
+        }
+        return result;
+    }
+
     public void StartLocalDemo()
     {
         StopPlayback();
+        _tutorialId = "";
         AoeSim.GameSim sim = AoeSim.DemoScenario.Build();
         _map = null;
         _grid = sim.Grid;
@@ -90,6 +143,7 @@ public partial class GameBridge : Node
         StopPlayback();
         AoeSim.MapData map = AoeSim.MapGenerator.Generate(mapType, seed, playerCount);
         _map = map;
+        _tutorialId = "";
         _seed = seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -150,6 +204,7 @@ public partial class GameBridge : Node
         }
         int playerCount = System.Math.Max(1, map.Starts.Count);
         _map = map;
+        _tutorialId = "";
         _seed = map.Seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -571,6 +626,7 @@ public partial class GameBridge : Node
                 { "player_count", _playerCount },
                 { "map_type", (int)_mapType },
                 { "map_path", _sourceMapPath },
+                { "tutorial_id", _tutorialId },
                 { "ai_difficulty", _aiDifficulty },
                 { "civ_ids", civIds },
             };
@@ -594,6 +650,11 @@ public partial class GameBridge : Node
         if (_session == null)
         {
             LastMatchError = "当前没有进行中的对局";
+            return "";
+        }
+        if (HasTutorial)
+        {
+            LastMatchError = "教程局不支持存档";
             return "";
         }
         AoeSim.MapData? map = _map ?? BuildFallbackMap();
@@ -631,6 +692,11 @@ public partial class GameBridge : Node
         if (_multiplayer != null || _isReplay || _session == null)
         {
             LastMatchError = "当前状态不支持存档";
+            return "";
+        }
+        if (HasTutorial)
+        {
+            LastMatchError = "教程局不支持存档";
             return "";
         }
         AoeSim.MapData? map = _map ?? BuildFallbackMap();
@@ -738,6 +804,7 @@ public partial class GameBridge : Node
             AoeSim.GameSim sim = data.Restore();
             AoeSim.MapData map = data.Map!;
             _map = map;
+            _tutorialId = "";
             _seed = data.Seed;
             _playerCount = data.PlayerCount;
             _aiDifficulty = data.AiDifficulty;

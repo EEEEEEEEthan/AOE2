@@ -122,11 +122,6 @@ text = "版本 0.1"
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="UnavailableDialog" type="AcceptDialog" parent="."]
-unique_name_in_owner = true
-title = "开发中"
-dialog_text = "该功能正在开发中，敬请期待。"
-
 [node name="CustomMapDialog" type="FileDialog" parent="."]
 unique_name_in_owner = true
 title = "选择场景编辑器保存的地图"
@@ -139,7 +134,7 @@ current_dir = "user://maps"
 filters = PackedStringArray("*.json ; 场景地图")
 
 [connection signal="pressed" from="Center/Content/StandardGameButton" to="." method="_on_standard_game_pressed"]
-[connection signal="pressed" from="Center/Content/CampaignButton" to="." method="_on_unavailable_pressed"]
+[connection signal="pressed" from="Center/Content/CampaignButton" to="." method="_on_campaign_pressed"]
 [connection signal="pressed" from="Center/Content/MultiplayerButton" to="." method="_on_multiplayer_pressed"]
 [connection signal="pressed" from="Center/Content/TechTreeButton" to="." method="_on_tech_tree_pressed"]
 [connection signal="pressed" from="Center/Content/LoadGameButton" to="." method="_on_load_game_pressed"]

@@ -34,6 +34,9 @@ public partial class SimulationBridge : Node
 
     public Godot.Collections.Array<string> MapSelfTest() => ToGodotArray(AOE2Framework.MapSelfTest.Run());
 
+    public Godot.Collections.Array<string> TutorialSelfTest() =>
+        ToGodotArray(AOE2Framework.TutorialSelfTest.Run());
+
     public Godot.Collections.Array<string> WaterSelfTest() => ToGodotArray(AOE2Framework.WaterSelfTest.Run());
 
     public Godot.Collections.Array<string> HuntingSelfTest() => ToGodotArray(AOE2Framework.HuntingSelfTest.Run());

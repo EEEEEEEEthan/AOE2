@@ -14,6 +14,7 @@ var config: Dictionary = {
 	"map_type": ARABIA_MAP_TYPE,
 	"map_name": ARABIA_MAP_NAME,
 	"map_path": "",
+	"tutorial_id": "",
 	"ai_difficulty": 1,
 	"civ_ids": PackedInt32Array([0, 0]),
 }
@@ -36,6 +37,7 @@ func reset_config() -> void:
 		"map_type": ARABIA_MAP_TYPE,
 		"map_name": ARABIA_MAP_NAME,
 		"map_path": "",
+		"tutorial_id": "",
 		"ai_difficulty": _settings_difficulty(),
 		"civ_ids": PackedInt32Array([0, 0]),
 	}
