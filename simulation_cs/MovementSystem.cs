@@ -28,6 +28,7 @@ public static class MovementSystem
         public readonly ComponentAccess Move;
         public readonly ComponentAccess Velocity;
         public readonly ComponentAccess Domain;
+        public readonly ComponentAccess Trebuchet;
         public readonly int PositionX;
         public readonly int PositionY;
         public readonly int VelocityX;
@@ -37,6 +38,7 @@ public static class MovementSystem
         public readonly int MoveSpeed;
         public readonly int MoveActive;
         public readonly int DomainId;
+        public readonly int TrebuchetState;
 
         public MovementLayout(SimWorld world)
         {
@@ -44,6 +46,7 @@ public static class MovementSystem
             Move = world.Access(SimComponents.Move);
             Velocity = world.Access(SimComponents.Velocity);
             Domain = world.Access(SimComponents.Domain);
+            Trebuchet = world.Access(SimComponents.Trebuchet);
             PositionX = Position.ColumnForWrite(SimComponents.X);
             PositionY = Position.ColumnForWrite(SimComponents.Y);
             VelocityX = Velocity.ColumnForWrite(SimComponents.X);
@@ -53,6 +56,7 @@ public static class MovementSystem
             MoveSpeed = Move.Column(SimComponents.Speed);
             MoveActive = Move.ColumnForWrite(SimComponents.Active);
             DomainId = Domain.Column(SimComponents.DomainId);
+            TrebuchetState = Trebuchet.Column(SimComponents.State);
         }
     }
 
@@ -91,6 +95,13 @@ public static class MovementSystem
         Func<int, int, long, FlowField> fieldProvider,
         TerrainGrid? terrain)
     {
+        // 未收起的投石机先完成收起，期间原地不动；收起完成后移动指令自然继续生效。
+        if (layout.Trebuchet.Get(id, layout.TrebuchetState) != TrebuchetSystem.StatePacked)
+        {
+            layout.Velocity.Set(id, layout.VelocityX, 0);
+            layout.Velocity.Set(id, layout.VelocityY, 0);
+            return;
+        }
         long x = layout.Position.Get(id, layout.PositionX);
         long y = layout.Position.Get(id, layout.PositionY);
         int targetX = (int)layout.Move.Get(id, layout.MoveTargetX);

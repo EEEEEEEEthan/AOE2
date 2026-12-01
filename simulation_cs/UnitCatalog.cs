@@ -17,6 +17,7 @@ public static class UnitCatalog
     public const long TransportShip = UnitDefs.TransportShip;
     public const long BatteringRam = UnitDefs.BatteringRam;
     public const long Mangonel = UnitDefs.Mangonel;
+    public const long Trebuchet = UnitDefs.Trebuchet;
     public const long Monk = UnitDefs.Monk;
     public const long TradeCart = UnitDefs.TradeCart;
     public const long FishingShip = UnitDefs.FishingShip;
@@ -58,7 +59,9 @@ public static class UnitCatalog
                 || unitType == UnitDefs.Scout
                 || unitType == UnitDefs.Camel,
             BuildingTypes.SiegeWorkshop =>
-                unitType == UnitDefs.BatteringRam || unitType == UnitDefs.Mangonel,
+                unitType == UnitDefs.BatteringRam
+                || unitType == UnitDefs.Mangonel
+                || unitType == UnitDefs.Trebuchet,
             BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
@@ -74,7 +77,10 @@ public static class UnitCatalog
         BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
         BuildingTypes.ArcheryRange => new[] { UnitDefs.Archer, UnitDefs.Skirmisher },
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
-        BuildingTypes.SiegeWorkshop => new[] { UnitDefs.BatteringRam, UnitDefs.Mangonel },
+        BuildingTypes.SiegeWorkshop => new[]
+        {
+            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+        },
         BuildingTypes.Monastery => new[] { UnitDefs.Monk },
         BuildingTypes.Market => new[] { UnitDefs.TradeCart },
         BuildingTypes.Dock => new[]
@@ -104,6 +110,7 @@ public static class UnitCatalog
         UnitDefs.Camel => 32,
         UnitDefs.BatteringRam => 36,
         UnitDefs.Mangonel => 40,
+        UnitDefs.Trebuchet => 50,
         UnitDefs.Monk => 51,
         UnitDefs.TradeCart => 51,
         UnitDefs.FishingShip => 45,

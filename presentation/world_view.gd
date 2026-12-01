@@ -539,6 +539,8 @@ func _unit_name(unit_type: int) -> String:
 		20:
 			return "冲车"
 		21:
+			return "投石车"
+		22:
 			return "投石机"
 		_:
 			return "单位"

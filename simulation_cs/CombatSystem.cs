@@ -23,6 +23,7 @@ public static class CombatSystem
         public readonly ComponentAccess Aboard;
         public readonly ComponentAccess Building;
         public readonly ComponentAccess Footprint;
+        public readonly ComponentAccess Trebuchet;
         public readonly int CombatCooldownLeft;
         public readonly int CombatRangeMax;
         public readonly int CombatRangeMin;
@@ -51,6 +52,7 @@ public static class CombatSystem
         public readonly int EngageAutoTarget;
         public readonly int EngageOriginX;
         public readonly int EngageOriginY;
+        public readonly int TrebuchetState;
 
         public CombatLayout(SimWorld world)
         {
@@ -66,6 +68,7 @@ public static class CombatSystem
             Aboard = world.Access(SimComponents.Aboard);
             Building = world.Access(SimComponents.Building);
             Footprint = world.Access(SimComponents.Footprint);
+            Trebuchet = world.Access(SimComponents.Trebuchet);
             CombatCooldownLeft = Combat.ColumnForWrite(SimComponents.CooldownLeft);
             CombatRangeMax = Combat.Column(SimComponents.RangeMax);
             CombatRangeMin = Combat.Column(SimComponents.RangeMin);
@@ -94,6 +97,7 @@ public static class CombatSystem
             EngageAutoTarget = Engage.ColumnForWrite(SimComponents.AutoTarget);
             EngageOriginX = Engage.ColumnForWrite(SimComponents.OriginX);
             EngageOriginY = Engage.ColumnForWrite(SimComponents.OriginY);
+            TrebuchetState = Trebuchet.Column(SimComponents.State);
         }
     }
 
@@ -445,6 +449,19 @@ public static class CombatSystem
         HashSet<long> deadSet,
         List<KillEvent>? kills)
     {
+        // 投石机在射程内先架设，架设完成后才开火；收起/收起中一律不攻击。
+        if (layout.Trebuchet.Has(attacker))
+        {
+            long trebuchetState = layout.Trebuchet.Get(attacker, layout.TrebuchetState);
+            if (trebuchetState != TrebuchetSystem.StateUnpacked)
+            {
+                if (trebuchetState == TrebuchetSystem.StatePacked)
+                {
+                    TrebuchetSystem.BeginUnpack(world, attacker);
+                }
+                return;
+            }
+        }
         long damage = ResolveDamage(layout, attacker, target);
         long cooldown = layout.Combat.Get(attacker, layout.CombatCooldown);
         layout.Combat.Set(attacker, layout.CombatCooldownLeft, Math.Max(1, cooldown));

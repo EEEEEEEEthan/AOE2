@@ -20,6 +20,7 @@ public sealed partial class GameSim
         GatherSystem.Step(World, InventoryForTeam, Grid, Terrain, Match);
         MonkSystem.Step(World);
         OrderSystem.Step(World, Spatial);
+        TrebuchetSystem.Step(World);
         BuildingSystem.Step(World, Grid, Terrain);
         GarrisonSystem.Step(World);
         RepairSystem.Step(World, Grid, Terrain, this);

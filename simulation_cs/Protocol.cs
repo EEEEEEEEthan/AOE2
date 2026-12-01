@@ -192,6 +192,7 @@ public readonly struct EntitySnapshot
     public readonly long ProdRepeat;
     public readonly long TransportCount;
     public readonly long TransportCapacity;
+    public readonly long TrebuchetState;
 
     public EntitySnapshot(
         long id,
@@ -225,7 +226,8 @@ public readonly struct EntitySnapshot
         long prodQueueCount,
         long prodRepeat,
         long transportCount,
-        long transportCapacity)
+        long transportCapacity,
+        long trebuchetState)
     {
         Id = id;
         X = x;
@@ -259,6 +261,7 @@ public readonly struct EntitySnapshot
         ProdRepeat = prodRepeat;
         TransportCount = transportCount;
         TransportCapacity = transportCapacity;
+        TrebuchetState = trebuchetState;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -294,7 +297,8 @@ public readonly struct EntitySnapshot
         && ProdQueueCount == other.ProdQueueCount
         && ProdRepeat == other.ProdRepeat
         && TransportCount == other.TransportCount
-        && TransportCapacity == other.TransportCapacity;
+        && TransportCapacity == other.TransportCapacity
+        && TrebuchetState == other.TrebuchetState;
 }
 
 public readonly struct PlayerSnapshot
@@ -462,6 +466,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Trade;
         public readonly ComponentAccess Transport;
         public readonly ComponentAccess Production;
+        public readonly ComponentAccess Trebuchet;
         public readonly int ResourceWood;
         public readonly int ResourceFood;
         public readonly int ResourceGold;
@@ -497,6 +502,7 @@ public sealed class SnapshotFrame
         public readonly int ProdRepeat;
         public readonly int TransportCount;
         public readonly int TransportCapacity;
+        public readonly int TrebuchetState;
         public readonly int ProgressAge;
         public readonly int ProgressResearch;
         public readonly int ProgressResearchKind;
@@ -527,6 +533,7 @@ public sealed class SnapshotFrame
             Trade = world.Access(SimComponents.Trade);
             Transport = world.Access(SimComponents.Transport);
             Production = world.Access(SimComponents.Production);
+            Trebuchet = world.Access(SimComponents.Trebuchet);
             ResourceWood = Resource.Column(SimComponents.Wood);
             ResourceFood = Resource.Column(SimComponents.Food);
             ResourceGold = Resource.Column(SimComponents.Gold);
@@ -562,6 +569,7 @@ public sealed class SnapshotFrame
             ProdRepeat = Production.Column(SimComponents.ProdRepeat);
             TransportCount = Transport.Column(SimComponents.Count);
             TransportCapacity = Transport.Column(SimComponents.Capacity);
+            TrebuchetState = Trebuchet.Column(SimComponents.State);
             ProgressAge = PlayerProgress.Column(SimComponents.Age);
             ProgressResearch = PlayerProgress.Column(SimComponents.Research);
             ProgressResearchKind = PlayerProgress.Column(SimComponents.ResearchKind);
@@ -655,6 +663,11 @@ public sealed class SnapshotFrame
             long prodRepeat = 0;
             long transportCount = 0;
             long transportCapacity = 0;
+            long trebuchetState = 0;
+            if (layout.Trebuchet.Has(id))
+            {
+                trebuchetState = layout.Trebuchet.Get(id, layout.TrebuchetState);
+            }
             if (kind == EntityKind.Villager && layout.Repair.Has(id))
             {
                 repairState = layout.Repair.Get(id, layout.RepairState);
@@ -723,7 +736,8 @@ public sealed class SnapshotFrame
                 prodQueueCount,
                 prodRepeat,
                 transportCount,
-                transportCapacity));
+                transportCapacity,
+                trebuchetState));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -1080,6 +1094,7 @@ public sealed class SnapshotFrame
         if ((mask & (1u << 28)) != 0) writer.Write(entity.ProdRepeat);
         if ((mask & (1u << 29)) != 0) writer.Write(entity.TransportCount);
         if ((mask & (1u << 30)) != 0) writer.Write(entity.TransportCapacity);
+        if ((mask & (1u << 31)) != 0) writer.Write(entity.TrebuchetState);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
@@ -1116,6 +1131,7 @@ public sealed class SnapshotFrame
         long prodRepeat = baseline.ProdRepeat;
         long transportCount = baseline.TransportCount;
         long transportCapacity = baseline.TransportCapacity;
+        long trebuchetState = baseline.TrebuchetState;
         if ((mask & 1u) != 0) x = reader.ReadInt64();
         if ((mask & (1u << 1)) != 0) y = reader.ReadInt64();
         if ((mask & (1u << 2)) != 0) team = reader.ReadInt64();
@@ -1147,13 +1163,14 @@ public sealed class SnapshotFrame
         if ((mask & (1u << 28)) != 0) prodRepeat = reader.ReadInt64();
         if ((mask & (1u << 29)) != 0) transportCount = reader.ReadInt64();
         if ((mask & (1u << 30)) != 0) transportCapacity = reader.ReadInt64();
+        if ((mask & (1u << 31)) != 0) trebuchetState = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
             buildingState, buildingProgress, buildingMaxProgress, garrisonCount,
             garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
-            transportCount, transportCapacity);
+            transportCount, transportCapacity, trebuchetState);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1404,8 +1421,8 @@ public sealed class SnapshotFrame
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 31 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const uint AllFields = 0x7FFFFFFFu;
+    /// <summary>实体全部可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const uint AllFields = 0xFFFFFFFFu;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -1549,6 +1566,7 @@ public sealed class SnapshotDelta
         if (current.ProdRepeat != previous.ProdRepeat) mask |= 1u << 28;
         if (current.TransportCount != previous.TransportCount) mask |= 1u << 29;
         if (current.TransportCapacity != previous.TransportCapacity) mask |= 1u << 30;
+        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1u << 31;
         return mask;
     }
 

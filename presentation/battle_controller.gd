@@ -121,6 +121,7 @@ func refresh() -> void:
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
+	var trebuchet_states: PackedInt32Array = batch.get("trebuchet_state", PackedInt32Array())
 	var garrison_counts: PackedInt32Array = batch["garrison_count"]
 	var garrison_capacities: PackedInt32Array = batch["garrison_capacity"]
 	var prod_units: PackedInt64Array = batch["prod_unit"]
@@ -146,6 +147,7 @@ func refresh() -> void:
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
+			"trebuchet_state": trebuchet_states[index] if index < trebuchet_states.size() else 0,
 			"garrison_count": garrison_counts[index],
 			"garrison_capacity": garrison_capacities[index],
 			"prod_unit": prod_units[index],
