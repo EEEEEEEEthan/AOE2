@@ -1164,6 +1164,64 @@ public partial class GameBridge : Node
         });
     }
 
+    /// <summary>取消训练：slot 0 为进行中的当前项，1..n 为排队位置，退款语义与 ProductionSystem.Cancel 一致。</summary>
+    public void CancelTraining(long building, long slot)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindCancelTrain, building, slot),
+        });
+    }
+
+    /// <summary>
+    /// 建筑生产队列：slot 0 为当前项，1..n 为排队项，附带单位类型、单件剩余/总 tick。
+    /// 本地对局直接读权威世界；联机瘦客户端只有快照，返回空，UI 退回快照中的队首信息。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> ProductionQueue(long building)
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_multiplayer != null || _session == null)
+        {
+            return result;
+        }
+        AoeSim.SimWorld world = _session.Server.Sim.World;
+        if (!AoeSim.ProductionSystem.Has(world, building))
+        {
+            return result;
+        }
+        long current = world.GetValue(
+            building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdCurrent);
+        if (current != AoeSim.ProductionSystem.None)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "slot", 0L },
+                { "unit_type", current },
+                { "ticks_left", world.GetValue(
+                    building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksLeft) },
+                { "ticks_total", world.GetValue(
+                    building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksTotal) },
+            });
+        }
+        long count = world.GetValue(
+            building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdQueueCount);
+        for (long index = 0; index < count; index++)
+        {
+            string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
+            long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
+            long ticks = AoeSim.UnitCatalog.Ticks(unitType);
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "slot", index + 1 },
+                { "unit_type", unitType },
+                { "ticks_left", ticks },
+                { "ticks_total", ticks },
+            });
+        }
+        return result;
+    }
+
     /// <summary>把选中的陆地单位装上运输船，一单位一条命令。</summary>
     public void LoadTransport(long[] unitIds, long ship)
     {
