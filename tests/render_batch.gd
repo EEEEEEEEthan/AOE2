@@ -12,11 +12,14 @@ const TERRAIN_WATER := 2
 
 func run() -> void:
 	_batch_columns_match_snapshot()
+	_连续快照复用缓冲()
+	_快照不分配托管数组()
 	_world_batches_units_and_caches_fog()
 	_units_interpolate_between_snapshots()
 	_interpolation_scales_to_many_units()
 	_minimap_terrain_and_fog()
 	_minimap_damage_raises_alerts()
+	_minimap_ignores_columns_past_count()
 
 
 func _batch_columns_match_snapshot() -> void:
@@ -44,6 +47,45 @@ func _batch_columns_match_snapshot() -> void:
 	check_true(columns_match, "batch columns align with snapshot rows")
 	var reused := bridge.SnapshotBatch()
 	check_eq(int(reused["tick"]), int(batch["tick"]), "same tick reuses the cached batch")
+	bridge.queue_free()
+
+
+## 连续多帧快照不再按实体数重复分配列缓冲：容量够用时只改写列值。
+func _连续快照复用缓冲() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	bridge.SnapshotBatch()
+	var allocations := int(bridge.快照缓冲分配次数)
+	var distinct_ticks := {}
+	for step in 4:
+		bridge.FastForward(6)
+		var batch := bridge.SnapshotBatch()
+		check_eq(int(batch["count"]), bridge.Snapshot().size(), "batch count tracks each frame")
+		distinct_ticks[int(batch["tick"])] = true
+	check_true(distinct_ticks.size() >= 2, "ticks advanced between snapshots")
+	check_eq(int(bridge.快照缓冲分配次数), allocations, "consecutive snapshots reuse the allocated columns")
+	bridge.queue_free()
+
+
+## 单次快照不再为全部实体分配托管列数组：每次快照的托管堆分配低于一整批列数组。
+func _快照不分配托管数组() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	var max_count := int(bridge.SnapshotBatch()["count"])
+	var snapshot_bytes := 0
+	for step in 20:
+		bridge.FastForward(2)
+		var before := int(bridge.托管累计分配字节)
+		var batch := bridge.SnapshotBatch()
+		snapshot_bytes += int(bridge.托管累计分配字节) - before
+		max_count = maxi(max_count, int(batch["count"]))
+	var per_call := snapshot_bytes / 20
+	var old_batch_bytes := max_count * 176
+	print("SNAPSHOT_ALLOC per_call=%d old_batch_bytes=%d entities=%d" % [per_call, old_batch_bytes, max_count])
+	check_true(old_batch_bytes > 0, "a batch has entities to measure against")
+	check_true(per_call < old_batch_bytes, "each snapshot skips per-entity managed arrays")
 	bridge.queue_free()
 
 
@@ -259,6 +301,26 @@ func _minimap_damage_raises_alerts() -> void:
 	bridge.free()
 
 
+## 列数组容量可大于 count：小地图必须以 count 为界，实体数回落时不读残留列、不误报受袭。
+func _minimap_ignores_columns_past_count() -> void:
+	var minimap := Minimap.new()
+	add_child(minimap)
+	minimap.set_map_size(8, 8)
+	var fog := PackedByteArray()
+	fog.resize(64)
+	_push_minimap(
+		minimap, [1, 2, 3, 4], [2.0, 2.0, 2.0, 2.0], [2.0, 2.0, 2.0, 2.0],
+		[0, 0, 0, 0], [KIND_UNIT, KIND_UNIT, KIND_UNIT, KIND_UNIT],
+		[100, 100, 100, 100], [1, 1, 1, 1], [1, 1, 1, 1], fog)
+	_push_minimap(
+		minimap, [1, 2, 3, 4], [2.0, 2.0, 2.0, 2.0], [2.0, 2.0, 2.0, 2.0],
+		[0, 0, 0, 0], [KIND_UNIT, KIND_UNIT, KIND_UNIT, KIND_UNIT],
+		[100, 100, 10, 10], [1, 1, 1, 1], [1, 1, 1, 1], fog, 2)
+	check_true(not minimap.get("_alerts").has(3), "columns past count never raise alerts")
+	check_true(not minimap.get("_alerts").has(4), "stale columns are ignored when the count shrinks")
+	minimap.queue_free()
+
+
 func _push_minimap(
 		minimap: Minimap,
 		ids: Array,
@@ -269,9 +331,10 @@ func _push_minimap(
 		hp: Array,
 		widths: Array,
 		heights: Array,
-		fog: PackedByteArray) -> void:
+		fog: PackedByteArray,
+		count_override: int = -1) -> void:
 	var batch := {
-		"count": ids.size(),
+		"count": count_override if count_override >= 0 else ids.size(),
 		"ids": PackedInt64Array(ids),
 		"x": PackedFloat32Array(xs),
 		"y": PackedFloat32Array(ys),
