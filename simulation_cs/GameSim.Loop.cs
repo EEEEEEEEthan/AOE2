@@ -5,6 +5,12 @@ namespace AoeSim;
 /// <summary>对局循环：逐 tick 编排各 System、结算死亡、产出校验和与流场查询。</summary>
 public sealed partial class GameSim
 {
+    private readonly List<KillEvent> _killEvents = new();
+    private readonly List<long> _deaths = new();
+    private readonly HashSet<long> _deathSet = new();
+    private readonly List<long> _spentProjectiles = new();
+    private readonly HashSet<long> _countedKills = new();
+
     public void SimulateTick()
     {
         _fieldCache.ResetTick();
@@ -27,11 +33,14 @@ public sealed partial class GameSim
         TradeSystem.Step(World, Grid, Terrain, this);
         MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain);
         Spatial.Sync(World);
-        var kills = new List<KillEvent>();
-        List<long> dead = ProjectileSystem.Step(World, Spatial, kills);
-        dead.AddRange(CombatSystem.Step(World, Spatial, kills));
-        ResolveDeaths(dead);
-        RecordKills(kills);
+        _killEvents.Clear();
+        _deaths.Clear();
+        _deathSet.Clear();
+        _spentProjectiles.Clear();
+        ProjectileSystem.Step(World, Spatial, _deaths, _deathSet, _spentProjectiles, _killEvents);
+        CombatSystem.Step(World, Spatial, _deaths, _deathSet, _killEvents);
+        ResolveDeaths(_deaths);
+        RecordKills(_killEvents);
         ProductionSystem.Step(World, this);
         HuntingSystem.Step(World);
         ResearchSystem.Step(this);
@@ -86,10 +95,10 @@ public sealed partial class GameSim
         {
             return;
         }
-        var counted = new HashSet<long>();
+        _countedKills.Clear();
         foreach (KillEvent kill in kills)
         {
-            if (!counted.Add(kill.Victim))
+            if (!_countedKills.Add(kill.Victim))
             {
                 continue;
             }

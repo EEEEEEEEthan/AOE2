@@ -155,17 +155,20 @@ public static class ProjectileSystem
         return id;
     }
 
-    public static List<long> Step(SimWorld world, SpatialHash spatial, List<KillEvent>? kills = null)
+    public static void Step(
+        SimWorld world,
+        SpatialHash spatial,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<long> spentProjectiles,
+        List<KillEvent> killEvents)
     {
         var l = new ProjectileLayout(world);
-        var dead = new List<long>();
         ComponentStore store = l.Projectile.Store;
         if (store.Count == 0)
         {
-            return dead;
+            return;
         }
-        var spent = new List<long>();
-        var deadSet = new HashSet<long>();
         // 复用候选缓冲：每条溅射弹道只做一次半径查询，不逐条分配。
         var splashCandidates = new List<long>();
         foreach (long id in store.ActiveIds())
@@ -179,8 +182,8 @@ public static class ProjectileSystem
             long splashRadius = l.Projectile.Get(id, l.Projectile_ProjectileRadius);
             if (splashRadius > 0)
             {
-                ApplySplash(world, l, spatial, splashCandidates, id, splashRadius, dead, deadSet, kills);
-                spent.Add(id);
+                ApplySplash(world, l, spatial, splashCandidates, id, splashRadius, deaths, deathSet, killEvents);
+                spentProjectiles.Add(id);
                 continue;
             }
             long target = l.Projectile.Get(id, l.Projectile_ProjectileTarget);
@@ -189,27 +192,25 @@ public static class ProjectileSystem
             {
                 long hp = l.Health.Get(target, l.Health_Hp) - damage;
                 l.Health.Set(target, l.Health_Hp, hp);
-                if (hp <= 0 && deadSet.Add(target))
+                if (hp <= 0 && deathSet.Add(target))
                 {
-                    dead.Add(target);
-                    if (kills != null
-                        && l.Team.Has(id)
+                    deaths.Add(target);
+                    if (l.Team.Has(id)
                         && l.Team.Has(target))
                     {
-                        kills.Add(new KillEvent(
+                        killEvents.Add(new KillEvent(
                             target,
                             l.Team.Get(id, l.Team_TeamId),
                             l.Team.Get(target, l.Team_TeamId)));
                     }
                 }
             }
-            spent.Add(id);
+            spentProjectiles.Add(id);
         }
-        foreach (long id in spent)
+        foreach (long id in spentProjectiles)
         {
             world.Despawn(id);
         }
-        return dead;
     }
 
     /// <summary>
@@ -222,9 +223,9 @@ public static class ProjectileSystem
         List<long> candidates,
         long projectile,
         long splashRadius,
-        List<long> dead,
-        HashSet<long> deadSet,
-        List<KillEvent>? kills)
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
     {
         long source = l.Projectile.Get(projectile, l.Projectile_ProjectileSource);
         long impactXFixed = l.Projectile.Get(projectile, l.Projectile_ProjectileImpactX);
@@ -267,15 +268,15 @@ public static class ProjectileSystem
             }
             long hp = l.Health.Get(victim, l.Health_Hp) - scaled;
             l.Health.Set(victim, l.Health_Hp, hp);
-            if (hp <= 0 && deadSet.Add(victim))
+            if (hp <= 0 && deathSet.Add(victim))
             {
-                dead.Add(victim);
-                if (kills != null && killerTeam >= 0)
+                deaths.Add(victim);
+                if (killerTeam >= 0)
                 {
                     long victimTeam = l.Team.Has(victim)
                         ? l.Team.Get(victim, l.Team_TeamId)
                         : -1;
-                    kills.Add(new KillEvent(victim, killerTeam, victimTeam));
+                    killEvents.Add(new KillEvent(victim, killerTeam, victimTeam));
                 }
             }
         }

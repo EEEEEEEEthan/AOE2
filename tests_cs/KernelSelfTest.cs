@@ -17,6 +17,7 @@ public static partial class KernelSelfTest
         CheckRng(failures);
         CheckEcs(failures);
         CheckColumnBinding(failures);
+        CheckSimulationTickAllocation(failures);
         CheckPathfinding(failures);
         CheckFlowFieldCache(failures);
         CheckCombat(failures);

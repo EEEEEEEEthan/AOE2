@@ -11,6 +11,27 @@ public static partial class KernelSelfTest
 {
     private const int BenchmarkIterations = 1_000_000;
 
+    private const int NoCombatAllocationTicks = 300;
+    private const long NoCombatTickAllocationBudget = 1150;
+
+    /// <summary>
+    /// 无战斗场景连续推进时，每 tick 托管分配应稳定在固定预算内：
+    /// 模拟内核复用死亡/击杀/弹道缓冲后不再逐 tick 新建容器，超预算即说明热路径又热分配了。
+    /// </summary>
+    private static void CheckSimulationTickAllocation(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 77);
+        sim.SpawnUnit(5, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.SpawnUnit(8, 8, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        AdvanceTicks(sim, 30);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        AdvanceTicks(sim, NoCombatAllocationTicks);
+        long perTick = (GC.GetAllocatedBytesForCurrentThread() - start) / NoCombatAllocationTicks;
+        Expect(failures,
+            perTick <= NoCombatTickAllocationBudget,
+            $"no-combat tick allocation {perTick} exceeds {NoCombatTickAllocationBudget}");
+    }
+
     private static void CheckColumnBinding(List<string> failures)
     {
         var world = new SimWorld(1);
