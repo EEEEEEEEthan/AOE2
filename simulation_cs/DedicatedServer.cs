@@ -96,6 +96,8 @@ public sealed class DedicatedServer
             Team = team;
             Name = $"玩家 {team + 1}";
             Color = team;
+            AllianceTeam = team;
+            Civ = CivilizationCatalog.Generic;
         }
 
         public TcpClient Tcp { get; }
@@ -104,6 +106,13 @@ public sealed class DedicatedServer
         public string Name { get; set; }
         public long Color { get; set; }
         public bool Ready { get; set; }
+
+        /// <summary>大厅里选定的队伍（同盟分组），与座位号一一对应但可被房主改。</summary>
+        public long AllianceTeam { get; set; }
+
+        /// <summary>大厅里选定的文明 id。</summary>
+        public long Civ { get; set; }
+
         public SnapshotDelta Delta { get; } = new();
 
         /// <summary>写线程与读线程回 echo 共用同一 NetworkStream，靠此锁避免五字节分帧交织。</summary>
@@ -226,6 +235,9 @@ public sealed class DedicatedServer
     /// <summary>模拟频率，与快照下发频率解耦。</summary>
     public int TicksPerSimulationSecond => _ticksPerSecond;
 
+    /// <summary>大厅开局后的权威模拟；尚未开局时为 null，测试可据此校验房主设置已生效。</summary>
+    public GameSim? MatchSim => _server?.Sim;
+
     public void Start()
     {
         _running = true;
@@ -346,6 +358,8 @@ public sealed class DedicatedServer
                 {
                     Kind = LobbyMessage.KindStartMatch,
                     MapName = _lobbyRules?.MapName ?? "",
+                    MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
+                    RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -582,7 +596,13 @@ public sealed class DedicatedServer
             {
                 continue;
             }
+            // 未主动改过队伍的玩家默认跟随座位，前移后仍保持「每人一队」的自由混战。
+            bool followsSeat = channel.AllianceTeam == channel.Team;
             channel.Team = index;
+            if (followsSeat)
+            {
+                channel.AllianceTeam = index;
+            }
             channel.Enqueue(
                 NetFrameType.Welcome,
                 MakeWelcome(index).Encode());
@@ -624,6 +644,27 @@ public sealed class DedicatedServer
                     return;
                 }
             }
+            else if (message.Kind == LobbyMessage.KindSeat)
+            {
+                if (!ApplySeatSettings(channel, message, out string error))
+                {
+                    SendLobbyError(channel, error);
+                    return;
+                }
+            }
+            else if (message.Kind == LobbyMessage.KindRules)
+            {
+                if (channel.Team != 0)
+                {
+                    SendLobbyError(channel, "只有房主可以设置地图与胜利条件");
+                    return;
+                }
+                if (!ApplyRules(message, out string error))
+                {
+                    SendLobbyError(channel, error);
+                    return;
+                }
+            }
             else
             {
                 SendLobbyError(channel, "未知的大厅请求");
@@ -631,6 +672,60 @@ public sealed class DedicatedServer
             }
         }
         BroadcastRoomState();
+    }
+
+    /// <summary>改座位队伍/文明：本人只能改自己，房主可改任意座位；数值越界一律夹到合法范围。</summary>
+    private bool ApplySeatSettings(ClientChannel sender, LobbyMessage message, out string error)
+    {
+        long targetSeat = message.Seat;
+        if (sender.Team != 0 && targetSeat != sender.Team)
+        {
+            error = "只能修改自己的队伍与文明";
+            return false;
+        }
+        ClientChannel? target = null;
+        foreach (ClientChannel channel in _clients)
+        {
+            if (channel.Team == targetSeat)
+            {
+                target = channel;
+                break;
+            }
+        }
+        if (target == null)
+        {
+            error = "目标座位不存在";
+            return false;
+        }
+        long maxTeam = System.Math.Max(1, _lobbyRules!.MaxPlayers) - 1;
+        target.AllianceTeam = System.Math.Clamp(message.Team, 0, maxTeam);
+        target.Civ = CivilizationCatalog.IsValid(message.Civ)
+            ? message.Civ
+            : CivilizationCatalog.Generic;
+        error = "";
+        return true;
+    }
+
+    /// <summary>房主设置地图与胜利条件；只接受已实现的地图与胜利条件，至少保留一项。</summary>
+    private bool ApplyRules(LobbyMessage message, out string error)
+    {
+        if (message.MapType < (long)MapType.Arabia || message.MapType > (long)MapType.Islands)
+        {
+            error = "不支持的地图类型";
+            return false;
+        }
+        var supported = VictoryCondition.Conquest | VictoryCondition.Wonder
+            | VictoryCondition.Relic | VictoryCondition.Score;
+        var rules = (VictoryCondition)message.RuleMask & supported;
+        if (rules == VictoryCondition.None)
+        {
+            error = "至少选择一个胜利条件";
+            return false;
+        }
+        _lobbyRules!.SetMap((MapType)message.MapType);
+        _lobbyRules.Rules = rules;
+        error = "";
+        return true;
     }
 
     private bool TryStartMatch(out string error)
@@ -648,11 +743,24 @@ public sealed class DedicatedServer
                 return false;
             }
         }
+        int playerCount = _clients.Count;
+        var civs = new long[playerCount];
+        var teams = new long[playerCount];
+        foreach (ClientChannel channel in _clients)
+        {
+            if (channel.Team < 0 || channel.Team >= playerCount)
+            {
+                continue;
+            }
+            civs[channel.Team] = channel.Civ;
+            teams[channel.Team] = channel.AllianceTeam;
+        }
         GameSim sim;
         try
         {
             sim = MapSetup.BuildGeneratedMatch(
-                MapType.Arabia, _lobbyRules!.Seed, _clients.Count);
+                _lobbyRules!.Map, _lobbyRules.Seed, playerCount, 6,
+                new MatchConfig { Rules = _lobbyRules.Rules }, civs, teams);
         }
         catch (System.Exception exception)
         {
@@ -666,6 +774,8 @@ public sealed class DedicatedServer
         {
             Kind = LobbyMessage.KindStartMatch,
             MapName = _lobbyRules.MapName,
+            MapType = (long)_lobbyRules.Map,
+            RuleMask = (long)_lobbyRules.Rules,
             Started = true,
             HostSeat = 0,
         };
@@ -707,12 +817,16 @@ public sealed class DedicatedServer
             for (int index = 0; index < clients.Count; index++)
             {
                 ClientChannel channel = clients[index];
-                slots[index] = new LobbySlot(channel.Team, channel.Name, channel.Color, channel.Ready);
+                slots[index] = new LobbySlot(
+                    channel.Team, channel.Name, channel.Color, channel.Ready,
+                    channel.AllianceTeam, channel.Civ);
             }
             byte[] payload = new LobbyMessage
             {
                 Kind = LobbyMessage.KindRoom,
                 MapName = _lobbyRules?.MapName ?? "",
+                MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
+                RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,
@@ -735,6 +849,7 @@ public sealed class RemoteClient
     private NetworkStream? _stream;
     private long _nextPingSequence;
     private long _lastPingSentAt = long.MinValue;
+    private bool _readyForPing;
 
     public RemoteClient(System.Func<long>? clock = null)
     {
@@ -856,16 +971,23 @@ public sealed class RemoteClient
         {
             return false;
         }
-        SendPingIfDue();
-        if (!_stream.DataAvailable)
+        // 先读后发 ping：对端回完最后一帧就关闭（如房间已满）时，先读能把错误帧取走，
+        // 不会因为先写 ping 触发 RST 而丢掉这条消息。
+        if (_stream.DataAvailable)
         {
-            return false;
+            if (!NetFraming.TryReadFrame(_stream, out byte frameType, out byte[] payload))
+            {
+                return false;
+            }
+            return ApplyFrame(frameType, payload);
         }
-        if (!NetFraming.TryReadFrame(_stream, out byte frameType, out byte[] payload))
+        // 收到过一帧才发 ping：连上即被拒（如房间已满）的客户端还没读到错误帧就写 ping，
+        // 会触发对端 RST 把错误帧丢掉。等首帧到达再测 RTT 不影响对局内的采样频率。
+        if (_readyForPing)
         {
-            return false;
+            SendPingIfDue();
         }
-        return ApplyFrame(frameType, payload);
+        return false;
     }
 
     /// <summary>按固定间隔发一条带序号的 ping，并在超时后丢弃未回显的旧序号。</summary>
@@ -913,6 +1035,7 @@ public sealed class RemoteClient
 
     private bool ApplyFrame(byte frameType, byte[] payload)
     {
+        _readyForPing = true;
         if (frameType == NetFrameType.Welcome)
         {
             WelcomeFrame welcome = WelcomeFrame.Decode(payload);
