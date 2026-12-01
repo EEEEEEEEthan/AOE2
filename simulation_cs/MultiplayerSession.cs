@@ -134,6 +134,59 @@ public partial class MultiplayerSession : Node
             RuleMask = ruleMask,
         });
 
+    /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
+    public void SendChat(long channel, string text) =>
+        _client?.发送聊天(new AoeSim.聊天帧 { 频道 = channel, 正文 = text });
+
+    /// <summary>上行一次地图信号，只发给同队队员。</summary>
+    public void SendMapSignal(long cellX, long cellY) =>
+        _client?.发送地图信号(new AoeSim.地图信号帧 { 格子X = cellX, 格子Y = cellY });
+
+    /// <summary>排空已收到的聊天，逐条交给 GDScript。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_client == null)
+        {
+            return result;
+        }
+        AoeSim.聊天帧? frame = _client.取出聊天();
+        while (frame != null)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "channel", frame.频道 },
+                { "sender", frame.发送者 },
+                { "sender_name", frame.发送者名称 },
+                { "text", frame.正文 },
+            });
+            frame = _client.取出聊天();
+        }
+        return result;
+    }
+
+    /// <summary>排空已收到的地图信号，逐条交给 GDScript。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainMapSignals()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_client == null)
+        {
+            return result;
+        }
+        AoeSim.地图信号帧? frame = _client.取出地图信号();
+        while (frame != null)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "sender", frame.发送者 },
+                { "x", frame.格子X },
+                { "y", frame.格子Y },
+            });
+            frame = _client.取出地图信号();
+        }
+        return result;
+    }
+
     /// <summary>从节点上摘下来、交给对局场景持有；期间离开场景树不触发断线清理。</summary>
     public void PrepareHandoff() => _handoff = true;
 

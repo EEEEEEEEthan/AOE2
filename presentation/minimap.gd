@@ -17,6 +17,7 @@ const TERRAIN_CLIFF_COLOR := Color(0.45, 0.45, 0.48)
 
 const ALERT_COLOR := Color(1.0, 0.22, 0.18)
 const ALERT_DURATION_MS := 4000
+const SIGNAL_DURATION_MS := 6000
 
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
@@ -39,6 +40,7 @@ var _height := 0
 var _my_team := 0
 var _last_hp: Dictionary = {}
 var _alerts: Dictionary = {}
+var _signals: Array = []
 
 
 func setup(camera: IsoCamera) -> void:
@@ -133,10 +135,32 @@ func fog_overlay(state: int) -> Color:
 
 
 func _process(_delta: float) -> void:
-	if _alerts.is_empty():
+	if _alerts.is_empty() and _signals.is_empty():
 		return
-	_prune_alerts(Time.get_ticks_msec())
+	var now := Time.get_ticks_msec()
+	_prune_alerts(now)
+	_prune_signals(now)
 	queue_redraw()
+
+
+func show_signal(world_x: float, world_y: float, color: Color) -> void:
+	_signals.append({
+		"x": world_x,
+		"y": world_y,
+		"color": color,
+		"until": Time.get_ticks_msec() + SIGNAL_DURATION_MS,
+	})
+	queue_redraw()
+
+
+func _prune_signals(now: int) -> void:
+	if _signals.is_empty():
+		return
+	var alive: Array = []
+	for 标记 in _signals:
+		if int(标记["until"]) > now:
+			alive.append(标记)
+	_signals = alive
 
 
 func _draw() -> void:
@@ -180,6 +204,21 @@ func _draw() -> void:
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
 	_draw_alerts(origin, cell_size)
+	_draw_signals(origin, cell_size)
+
+
+func _draw_signals(origin: Vector2, cell_size: float) -> void:
+	if _signals.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var pulse := 0.5 + 0.5 * sin(float(now) * 0.012)
+	var radius := maxf(3.0, cell_size * (1.0 + pulse))
+	for 标记 in _signals:
+		var point := origin + Vector2(标记["x"], 标记["y"]) * cell_size
+		var color: Color = 标记["color"]
+		color.a = 0.35 + 0.65 * pulse
+		draw_circle(point, radius, color, false, 1.5)
+		draw_circle(point, maxf(1.5, cell_size * 0.4), color)
 
 
 ## 受袭位置绘制脉冲闪烁红点，持续数秒后由 _prune_alerts 清除。

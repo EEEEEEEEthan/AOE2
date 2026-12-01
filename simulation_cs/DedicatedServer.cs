@@ -17,6 +17,8 @@ public static class NetFrameType
     public const byte Lobby = 4;
     public const byte Ping = 5;
     public const byte Echo = 6;
+    public const byte 聊天 = 7;
+    public const byte 地图信号 = 8;
 }
 
 /// <summary>长度前缀分帧：[type:1][len:4 LE][payload:len]。</summary>
@@ -429,6 +431,14 @@ public sealed class DedicatedServer
                 {
                     channel.Echo(payload);
                 }
+                else if (frameType == NetFrameType.聊天)
+                {
+                    转发聊天(channel, 聊天帧.Decode(payload));
+                }
+                else if (frameType == NetFrameType.地图信号)
+                {
+                    转发地图信号(channel, 地图信号帧.Decode(payload));
+                }
                 else if (frameType == NetFrameType.Lobby)
                 {
                     HandleLobbyMessage(channel, LobbyMessage.Decode(payload));
@@ -608,6 +618,72 @@ public sealed class DedicatedServer
                 MakeWelcome(index).Encode());
         }
     }
+
+    /// <summary>聊天中继：全体广播所有人，队伍只发给同队；不把发送方自己算进接收者，本地回显由客户端负责。</summary>
+    private void 转发聊天(ClientChannel 发送方, 聊天帧 帧)
+    {
+        string 正文 = (帧.正文 ?? "").Trim();
+        if (正文.Length == 0)
+        {
+            return;
+        }
+        if (正文.Length > 聊天帧.正文上限)
+        {
+            正文 = 正文.Substring(0, 聊天帧.正文上限);
+        }
+        List<ClientChannel> 接收者;
+        lock (_clientsGate)
+        {
+            接收者 = new List<ClientChannel>(_clients);
+        }
+        foreach (ClientChannel 目标 in 接收者)
+        {
+            if (!目标.Alive || 目标 == 发送方)
+            {
+                continue;
+            }
+            if (帧.频道 == 社交频道.队伍 && !双方同队(发送方, 目标))
+            {
+                continue;
+            }
+            目标.Enqueue(NetFrameType.聊天, new 聊天帧
+            {
+                频道 = 帧.频道,
+                发送者 = 发送方.Team,
+                发送者名称 = 发送方.Name,
+                正文 = 正文,
+            }.Encode());
+        }
+    }
+
+    /// <summary>地图信号只转发给同队队员，发送方本地即时绘制、无需回传。</summary>
+    private void 转发地图信号(ClientChannel 发送方, 地图信号帧 帧)
+    {
+        List<ClientChannel> 接收者;
+        lock (_clientsGate)
+        {
+            接收者 = new List<ClientChannel>(_clients);
+        }
+        foreach (ClientChannel 目标 in 接收者)
+        {
+            if (!目标.Alive || 目标 == 发送方 || !双方同队(发送方, 目标))
+            {
+                continue;
+            }
+            目标.Enqueue(NetFrameType.地图信号, new 地图信号帧
+            {
+                发送者 = 发送方.Team,
+                格子X = 帧.格子X,
+                格子Y = 帧.格子Y,
+            }.Encode());
+        }
+    }
+
+    /// <summary>两名连接当前是否同队：对局中以模拟的玩家→队伍映射为准，大厅阶段用座位选定的同盟组。</summary>
+    private bool 双方同队(ClientChannel 左, ClientChannel 右) =>
+        _server != null
+            ? _server.Sim.Teams.SameTeam(左.Team, 右.Team)
+            : 左.AllianceTeam == 右.AllianceTeam;
 
     private void HandleLobbyMessage(ClientChannel channel, LobbyMessage message)
     {
@@ -850,6 +926,8 @@ public sealed class RemoteClient
     private long _nextPingSequence;
     private long _lastPingSentAt = long.MinValue;
     private bool _readyForPing;
+    private readonly System.Collections.Generic.Queue<聊天帧> _收到聊天 = new();
+    private readonly System.Collections.Generic.Queue<地图信号帧> _收到地图信号 = new();
 
     public RemoteClient(System.Func<long>? clock = null)
     {
@@ -910,6 +988,32 @@ public sealed class RemoteClient
         }
         NetFraming.WriteFrame(_stream, NetFrameType.Lobby, message.Encode());
     }
+
+    /// <summary>上行一条聊天：正文与频道交给服务器按连接身份补全发送者后广播。</summary>
+    public void 发送聊天(聊天帧 帧)
+    {
+        if (_stream == null)
+        {
+            return;
+        }
+        NetFraming.WriteFrame(_stream, NetFrameType.聊天, 帧.Encode());
+    }
+
+    /// <summary>上行一次地图信号：服务器只转发给同队队员。</summary>
+    public void 发送地图信号(地图信号帧 帧)
+    {
+        if (_stream == null)
+        {
+            return;
+        }
+        NetFraming.WriteFrame(_stream, NetFrameType.地图信号, 帧.Encode());
+    }
+
+    /// <summary>取出一条已收到的聊天；没有时返回 null，供表现层逐帧排空。</summary>
+    public 聊天帧? 取出聊天() => _收到聊天.Count > 0 ? _收到聊天.Dequeue() : null;
+
+    /// <summary>取出一条已收到的地图信号；没有时返回 null。</summary>
+    public 地图信号帧? 取出地图信号() => _收到地图信号.Count > 0 ? _收到地图信号.Dequeue() : null;
 
     public void Connect(string host, int port)
     {
@@ -1064,6 +1168,16 @@ public sealed class RemoteClient
         {
             State.ApplySnapshot(payload);
             SnapshotFrames += 1;
+            return true;
+        }
+        if (frameType == NetFrameType.聊天)
+        {
+            _收到聊天.Enqueue(聊天帧.Decode(payload));
+            return true;
+        }
+        if (frameType == NetFrameType.地图信号)
+        {
+            _收到地图信号.Enqueue(地图信号帧.Decode(payload));
             return true;
         }
         if (frameType == NetFrameType.Lobby)
