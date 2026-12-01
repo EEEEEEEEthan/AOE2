@@ -79,6 +79,7 @@ func setup(value: GameBridge) -> void:
 	hud.transport_unload_requested.connect(_unload_transport)
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
+	hud.garrison_release_requested.connect(_release_garrison)
 	hud.formation_requested.connect(_应用阵型)
 	minimap.setup(camera)
 	var map_width: int = bridge.TerrainWidth
@@ -115,6 +116,8 @@ func refresh() -> void:
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
+	var garrison_counts: PackedInt32Array = batch["garrison_count"]
+	var garrison_capacities: PackedInt32Array = batch["garrison_capacity"]
 	var prod_units: PackedInt64Array = batch["prod_unit"]
 	var prod_ticks_lefts: PackedInt64Array = batch["prod_ticks_left"]
 	var prod_ticks_totals: PackedInt64Array = batch["prod_ticks_total"]
@@ -138,6 +141,8 @@ func refresh() -> void:
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
+			"garrison_count": garrison_counts[index],
+			"garrison_capacity": garrison_capacities[index],
 			"prod_unit": prod_units[index],
 			"prod_ticks_left": prod_ticks_lefts[index],
 			"prod_ticks_total": prod_ticks_totals[index],
@@ -497,9 +502,33 @@ func _issue_order(position: Vector2) -> void:
 			_flash(cell, Color(1.0, 0.35, 0.3))
 			hud.set_notice("已下达攻击指令")
 			return
+		if kind == KIND_BUILDING and int(target["garrison_capacity"]) > 0:
+			if _garrison_into_building(unit_ids, int(target["id"]), cell):
+				return
 		if kind == KIND_TRANSPORT_SHIP and _load_onto_transport(unit_ids, int(target["id"]), cell):
 			return
 	_move_ids(unit_ids, cell)
+
+
+func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) -> bool:
+	var garrisoners: Array = []
+	for id in unit_ids:
+		if int(_entity_by_id[id]["kind"]) == KIND_TRANSPORT_SHIP:
+			continue
+		if bridge.CanGarrisonUnit(int(id), building_id):
+			garrisoners.append(id)
+	if garrisoners.is_empty():
+		hud.set_notice("无法驻军：建筑已满或单位不可驻军")
+		return true
+	bridge.GarrisonUnits(PackedInt64Array(garrisoners), building_id)
+	_flash(cell, Color(0.85, 0.75, 0.35))
+	hud.set_notice("已下达驻军指令")
+	return true
+
+
+func _release_garrison(building_id: int) -> void:
+	bridge.UngarrisonBuilding(building_id)
+	hud.set_notice("已下达放出驻军指令")
 
 
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:

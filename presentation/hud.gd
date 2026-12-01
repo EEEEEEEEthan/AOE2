@@ -21,6 +21,7 @@ signal market_buy_requested(resource: int, amount: int)
 signal market_sell_requested(resource: int, amount: int)
 signal tribute_requested(target: int, resource: int, amount: int)
 signal transport_unload_requested(ship_id: int)
+signal garrison_release_requested(building_id: int)
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开", "侧翼"]
@@ -53,6 +54,7 @@ var _town_bell_enabled := false
 var _bridge: GameBridge
 var _market_targets_signature := ""
 var _selected_transport_id := -1
+var _selected_garrison_building_id := -1
 var _production_signature := ""
 var _production_building_id := -1
 var _train_signature := ""
@@ -116,6 +118,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_research_buttons(player)
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
+	_update_garrison_release(selection, my_team)
 	_update_action_buttons(selection, my_team)
 	_update_production_queue(selection, my_team)
 	show_selection(selection)
@@ -181,7 +184,11 @@ func _building_state_text(entry: Dictionary) -> String:
 	var state: int = entry["building_state"]
 	if state == BUILDING_STATE_FOUNDATION:
 		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
-	return tr("已完工")
+	var text := tr("已完工")
+	var capacity := int(entry.get("garrison_capacity", 0))
+	if capacity > 0:
+		text += "\n" + tr("驻军 %d / %d") % [entry.get("garrison_count", 0), capacity]
+	return text
 
 
 func _update_build_buttons(player: Dictionary) -> void:
@@ -243,6 +250,23 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 	button.visible = true
 	button.text = tr("卸载 %d/%d") % [entry["transport_count"], entry["transport_capacity"]]
 	button.disabled = not _bridge.CanTransportUnload(_selected_transport_id)
+
+
+func _update_garrison_release(selection: Array, my_team: int) -> void:
+	var button: Button = %GarrisonReleaseButton
+	_selected_garrison_building_id = -1
+	button.visible = false
+	if selection.size() != 1:
+		return
+	var entry: Dictionary = selection[0]
+	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+		return
+	if int(entry.get("garrison_capacity", 0)) <= 0:
+		return
+	_selected_garrison_building_id = int(entry["id"])
+	button.visible = true
+	button.text = tr("放出全部 %d/%d") % [entry.get("garrison_count", 0), entry["garrison_capacity"]]
+	button.disabled = int(entry.get("garrison_count", 0)) <= 0
 
 
 func _update_action_buttons(selection: Array, my_team: int) -> void:
@@ -824,6 +848,11 @@ func _on_return_work_pressed() -> void:
 func _on_unload_pressed() -> void:
 	if _selected_transport_id >= 0:
 		transport_unload_requested.emit(_selected_transport_id)
+
+
+func _on_garrison_release_pressed() -> void:
+	if _selected_garrison_building_id >= 0:
+		garrison_release_requested.emit(_selected_garrison_building_id)
 
 
 func _on_cancel_placement_pressed() -> void:

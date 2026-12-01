@@ -1091,6 +1091,41 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    /// <summary>把选中的单位驻入己方建筑，一单位一条命令；非法或已满的单位由模拟层丢弃。</summary>
+    public void GarrisonUnits(long[] unitIds, long building)
+    {
+        var commands = new AoeSim.LockstepCommand[unitIds.Length];
+        for (int index = 0; index < unitIds.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindGarrison, unitIds[index], 0, 0, building);
+        }
+        SubmitCommands(commands);
+    }
+
+    /// <summary>放出某己方建筑内的全部驻军。</summary>
+    public void UngarrisonBuilding(long building)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindUngarrisonBuilding, building),
+        });
+    }
+
+    public bool CanGarrisonUnit(long unit, long building)
+    {
+        if (_multiplayer != null)
+        {
+            return true;
+        }
+        if (_session == null)
+        {
+            return false;
+        }
+        return AoeSim.GarrisonSystem.CanGarrison(_session.Server.Sim.World, unit, building);
+    }
+
     /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>
     public void TownBell(bool dismiss)
     {
