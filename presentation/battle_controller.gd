@@ -38,6 +38,7 @@ var _hover_cell := Vector2i(-1, -1)
 var _group_last_press: Dictionary = {}
 var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
+var _idle_cursor := 0
 
 
 func setup(value: GameBridge) -> void:
@@ -60,6 +61,9 @@ func setup(value: GameBridge) -> void:
 	hud.market_sell_requested.connect(_market_sell)
 	hud.tribute_requested.connect(_tribute)
 	hud.transport_unload_requested.connect(_unload_transport)
+	hud.idle_villager_requested.connect(_select_next_idle_villager)
+	hud.town_bell_toggled.connect(_toggle_town_bell)
+	hud.formation_requested.connect(_set_formation)
 	minimap.setup(camera)
 	minimap.set_map_size(bridge.GridWidth, bridge.GridHeight)
 	minimap.jump_requested.connect(_jump_to)
@@ -551,6 +555,37 @@ func _market_sell(resource: int, amount: int) -> void:
 func _tribute(target: int, resource: int, amount: int) -> void:
 	bridge.Tribute(target, resource, amount)
 	hud.set_notice("已下达进贡指令")
+
+
+func _select_next_idle_villager() -> void:
+	var ids: Array = bridge.IdleVillagerIds()
+	if ids.is_empty():
+		_idle_cursor = 0
+		hud.set_notice("暂无闲置村民")
+		return
+	if _idle_cursor >= ids.size():
+		_idle_cursor = 0
+	var id := int(ids[_idle_cursor])
+	_idle_cursor += 1
+	selection.set_ids([id])
+	world_view.set_selection(selection.ids)
+	_push_hud()
+	var entry: Dictionary = _entity_by_id.get(id, {})
+	if not entry.is_empty():
+		_jump_to(Vector2(entry["x"], entry["y"]))
+	hud.set_notice("已定位闲置村民（%d / %d）" % [_idle_cursor, ids.size()])
+
+
+func _toggle_town_bell(enabled: bool) -> void:
+	bridge.TownBell(not enabled)
+	hud.set_notice("城镇警钟：%s" % ("召集村民进城镇中心" if enabled else "解除并恢复工作"))
+
+
+func _set_formation(formation: int) -> void:
+	var names: Array = GameHud.FORMATION_NAMES
+	if formation < 0 or formation >= names.size():
+		return
+	hud.set_notice("阵型：%s（编队移动待模拟层支持）" % names[formation])
 
 
 func _jump_to(world_position: Vector2) -> void:

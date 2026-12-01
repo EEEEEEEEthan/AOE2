@@ -366,6 +366,10 @@ text = "方阵"
 layout_mode = 2
 text = "散开"
 
+[node name="FlankFormationButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/FormationRow"]
+layout_mode = 2
+text = "侧翼"
+
 [node name="BuildTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 layout_mode = 2
 text = "建造"
@@ -1007,6 +1011,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/WedgeFormationButton" to="Hud" method="_on_formation_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/BoxFormationButton" to="Hud" method="_on_formation_pressed" binds=[2]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/StaggeredFormationButton" to="Hud" method="_on_formation_pressed" binds=[3]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/FlankFormationButton" to="Hud" method="_on_formation_pressed" binds=[4]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/TownCenter" to="Hud" method="_on_build_button_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/House" to="Hud" method="_on_build_button_pressed" binds=[2]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/Barracks" to="Hud" method="_on_build_button_pressed" binds=[3]]
