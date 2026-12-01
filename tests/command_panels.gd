@@ -3,6 +3,7 @@ extends TestBase
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
 const KIND_BUILDING := 8
+const BUILDING_GATE := 13
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 
@@ -20,6 +21,8 @@ func run() -> void:
 	_combat_commands_reach_simulation()
 	_delete_removes_unit_and_releases_population()
 	_delete_removes_building()
+	_gate_state_command_reaches_simulation()
+	_gate_buttons_follow_gate_state()
 
 
 func _start_bridge() -> GameBridge:
@@ -267,6 +270,86 @@ func _delete_removes_building() -> void:
 			still_alive = true
 	check_true(not still_alive, "delete removes the selected building")
 	bridge.queue_free()
+
+
+## 选中己方已完工城门时，开启/关闭/上锁走 IssueToggleGate，快照 gate_state 随之更新。
+func _gate_state_command_reaches_simulation() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartBuildingShowcase()
+	bridge.FastForward(3)
+	var gate := _find_gate(bridge, bridge.MyTeam)
+	check_true(not gate.is_empty(), "showcase has an own gate")
+	if gate.is_empty():
+		bridge.queue_free()
+		return
+	var gate_id := int(gate["id"])
+	var accepted_before: int = bridge.AcceptedCommands
+	bridge.SetGateState(PackedInt64Array([gate_id]), 1)
+	bridge.FastForward(6)
+	check_true(bridge.AcceptedCommands > accepted_before, "gate open reaches the simulation")
+	check_eq(_gate_state_after(bridge, gate_id), 1, "open gate is reflected in the snapshot")
+	bridge.SetGateState(PackedInt64Array([gate_id]), 2)
+	bridge.FastForward(6)
+	check_eq(_gate_state_after(bridge, gate_id), 2, "locked gate is reflected in the snapshot")
+	bridge.SetGateState(PackedInt64Array([gate_id]), 0)
+	bridge.FastForward(6)
+	check_eq(_gate_state_after(bridge, gate_id), 0, "closed gate is reflected in the snapshot")
+	bridge.queue_free()
+
+
+## HUD 三个城门按钮仅在选中己方已完工城门时出现，pressed 高亮跟随快照 gate_state。
+func _gate_buttons_follow_gate_state() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var gate := {
+		"id": 7, "name": "城门", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": BUILDING_GATE, "building_state": 1,
+		"building_progress": 1, "building_max_progress": 1, "gate_state": 1,
+	}
+	hud.refresh(player, [gate], 0)
+	var open_button: Button = scene.get_node("%GateOpenButton")
+	var close_button: Button = scene.get_node("%GateCloseButton")
+	var lock_button: Button = scene.get_node("%GateLockButton")
+	check_true(open_button.visible and close_button.visible and lock_button.visible,
+			"gate selection shows all three gate buttons")
+	check_true(open_button.button_pressed, "open gate highlights the open button")
+	check_true(not close_button.button_pressed and not lock_button.button_pressed,
+			"open gate leaves close and lock unpressed")
+	gate["gate_state"] = 2
+	hud.refresh(player, [gate], 0)
+	check_true(lock_button.button_pressed, "locked gate highlights the lock button")
+	var emitted := [-1, -1]
+	hud.gate_state_requested.connect(func(gate_id: int, state: int) -> void:
+		emitted[0] = gate_id
+		emitted[1] = state)
+	open_button.pressed.emit()
+	check_eq(emitted[0], 7, "gate button emits the selected gate id")
+	check_eq(emitted[1], 1, "open gate button emits the open state")
+	hud.refresh(player, [], 0)
+	check_true(not open_button.visible and not close_button.visible and not lock_button.visible,
+			"empty selection hides the gate buttons")
+	scene.queue_free()
+
+
+func _find_gate(bridge: GameBridge, team: int) -> Dictionary:
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == team \
+				and int(entry.get("building_type", -1)) == BUILDING_GATE:
+			return entry
+	return {}
+
+
+func _gate_state_after(bridge: GameBridge, gate_id: int) -> int:
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["id"]) == gate_id:
+			return int(entry.get("gate_state", -1))
+	return -1
 
 
 func _find_entity(bridge: GameBridge, kind: int, team: int) -> Dictionary:

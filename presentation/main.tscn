@@ -765,6 +765,27 @@ visible = false
 layout_mode = 2
 text = "放出全部"
 
+[node name="GateOpenButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+toggle_mode = true
+layout_mode = 2
+text = "开启城门"
+
+[node name="GateCloseButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+toggle_mode = true
+layout_mode = 2
+text = "关闭城门"
+
+[node name="GateLockButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+toggle_mode = true
+layout_mode = 2
+text = "上锁"
+
 [node name="CancelPlacementButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -1253,6 +1274,9 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/DeleteButton" to="Hud" method="_on_delete_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/UnloadButton" to="Hud" method="_on_unload_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GarrisonReleaseButton" to="Hud" method="_on_garrison_release_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateOpenButton" to="Hud" method="_on_gate_open_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateCloseButton" to="Hud" method="_on_gate_close_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateLockButton" to="Hud" method="_on_gate_lock_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/CancelPlacementButton" to="Hud" method="_on_cancel_placement_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/ContinueButton" to="." method="_on_continue_spectating_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/MapButton" to="." method="_on_view_map_pressed"]

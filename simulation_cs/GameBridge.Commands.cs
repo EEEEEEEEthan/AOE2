@@ -58,6 +58,10 @@ public partial class GameBridge
     public void ConstructUnits(long[] ids, long foundation) =>
         SubmitCommands(CommandFactory.Construct(MyTeam, ids, foundation));
 
+    /// <summary>设置己方城门状态：0 关 / 1 开 / 2 锁；每条城门一条指令，归属与合法性由模拟层校验。</summary>
+    public void SetGateState(long[] ids, long state) =>
+        SubmitCommands(CommandFactory.ToggleGate(MyTeam, ids, state));
+
     public void DeleteUnits(long[] ids) => DeleteEntities(ids);
 
     /// <summary>删除本队任意实体（单位或建筑）：每实体一条删除指令，归属与合法性由模拟层校验。</summary>

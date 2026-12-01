@@ -91,6 +91,7 @@ func setup(value: GameBridge) -> void:
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
 	hud.garrison_release_requested.connect(_release_garrison)
+	hud.gate_state_requested.connect(_set_gate_state)
 	hud.formation_requested.connect(_应用阵型)
 	hud.chat_submitted.connect(_发送聊天)
 	hud.map_signal_requested.connect(_发送地图信号)
@@ -130,6 +131,7 @@ func refresh() -> void:
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
 	var trebuchet_states: PackedInt32Array = batch.get("trebuchet_state", PackedInt32Array())
+	var gate_states: PackedInt32Array = batch.get("gate_state", PackedInt32Array())
 	var garrison_counts: PackedInt32Array = batch["garrison_count"]
 	var garrison_capacities: PackedInt32Array = batch["garrison_capacity"]
 	var prod_units: PackedInt64Array = batch["prod_unit"]
@@ -164,6 +166,7 @@ func refresh() -> void:
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
 			"trebuchet_state": trebuchet_states[index] if index < trebuchet_states.size() else 0,
+			"gate_state": gate_states[index] if index < gate_states.size() else 0,
 			"garrison_count": garrison_counts[index],
 			"garrison_capacity": garrison_capacities[index],
 			"prod_unit": prod_units[index],
@@ -598,6 +601,15 @@ func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) 
 func _release_garrison(building_id: int) -> void:
 	bridge.UngarrisonBuilding(building_id)
 	hud.set_notice("已下达放出驻军指令")
+
+
+## 城门三态走已有 IssueToggleGate 链路：0 关 / 1 开 / 2 锁，按钮高亮由下次快照刷新。
+func _set_gate_state(gate_id: int, state: int) -> void:
+	var 名称 := ["关闭", "开启", "上锁"]
+	if state < 0 or state >= 名称.size():
+		return
+	bridge.SetGateState(PackedInt64Array([gate_id]), state)
+	hud.set_notice("已下达城门%s指令" % 名称[state])
 
 
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:

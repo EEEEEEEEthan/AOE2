@@ -22,6 +22,7 @@ signal market_sell_requested(resource: int, amount: int)
 signal tribute_requested(target: int, resource: int, amount: int)
 signal transport_unload_requested(ship_id: int)
 signal garrison_release_requested(building_id: int)
+signal gate_state_requested(gate_id: int, state: int)
 signal chat_submitted(channel: int, text: String)
 signal map_signal_requested
 
@@ -37,6 +38,10 @@ const KIND_BUILDING := 8
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
 const MARKET := 6
+const BUILDING_GATE := 13
+const GATE_STATE_CLOSED := 0
+const GATE_STATE_OPEN := 1
+const GATE_STATE_LOCKED := 2
 const KIND_TRANSPORT_SHIP := 11
 const TREBUCHET_UNIT := 22
 const TREBUCHET_STATE_UNPACKING := 1
@@ -66,6 +71,7 @@ var _bridge: GameBridge
 var _market_targets_signature := ""
 var _selected_transport_id := -1
 var _selected_garrison_building_id := -1
+var _selected_gate_id := -1
 var _production_signature := ""
 var _production_building_id := -1
 var _train_signature := ""
@@ -160,6 +166,9 @@ func _map_hotkey_buttons() -> void:
 	_bind_hotkey(%DeleteButton, "command_delete")
 	_bind_hotkey(%UnloadButton, "command_unload")
 	_bind_hotkey(%GarrisonReleaseButton, "command_garrison_release")
+	_bind_hotkey(%GateOpenButton, "command_gate_open")
+	_bind_hotkey(%GateCloseButton, "command_gate_close")
+	_bind_hotkey(%GateLockButton, "command_gate_lock")
 	_bind_hotkey(%CancelPlacementButton, "command_cancel_placement")
 	_bind_hotkey(%TownBellButton, "command_town_bell")
 	var idle_button := find_child("IdleVillagerButton", true, false) as Button
@@ -205,6 +214,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
 	_update_garrison_release(selection, my_team)
+	_update_gate_buttons(selection, my_team)
 	_update_action_buttons(selection, my_team)
 	_update_production_queue(selection, my_team)
 	show_selection(selection)
@@ -275,10 +285,22 @@ func _building_state_text(entry: Dictionary) -> String:
 	if state == BUILDING_STATE_FOUNDATION:
 		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
 	var text := tr("已完工")
+	if int(entry.get("building_type", -1)) == BUILDING_GATE:
+		text += "\n" + tr("城门状态：%s") % _gate_state_name(int(entry.get("gate_state", GATE_STATE_CLOSED)))
 	var capacity := int(entry.get("garrison_capacity", 0))
 	if capacity > 0:
 		text += "\n" + tr("驻军 %d / %d") % [entry.get("garrison_count", 0), capacity]
 	return text
+
+
+func _gate_state_name(state: int) -> String:
+	match state:
+		GATE_STATE_OPEN:
+			return tr("开启")
+		GATE_STATE_LOCKED:
+			return tr("上锁")
+		_:
+			return tr("关闭")
 
 
 func _building_training_text(entry: Dictionary) -> String:
@@ -404,6 +426,35 @@ func _update_garrison_release(selection: Array, my_team: int) -> void:
 	button.visible = true
 	button.text = tr("放出全部 %d/%d") % [entry.get("garrison_count", 0), entry["garrison_capacity"]]
 	button.disabled = int(entry.get("garrison_count", 0)) <= 0
+
+
+## 城门三态按钮：仅选中单个己方已完工城门时出现，pressed 高亮按快照 gate_state 刷新。
+func _update_gate_buttons(selection: Array, my_team: int) -> void:
+	var gate := _selected_gate(selection, my_team)
+	_selected_gate_id = int(gate.get("id", -1))
+	var visible := not gate.is_empty()
+	%GateOpenButton.visible = visible
+	%GateCloseButton.visible = visible
+	%GateLockButton.visible = visible
+	if not visible:
+		return
+	var state := int(gate.get("gate_state", GATE_STATE_CLOSED))
+	%GateOpenButton.set_pressed_no_signal(state == GATE_STATE_OPEN)
+	%GateCloseButton.set_pressed_no_signal(state == GATE_STATE_CLOSED)
+	%GateLockButton.set_pressed_no_signal(state == GATE_STATE_LOCKED)
+
+
+func _selected_gate(selection: Array, my_team: int) -> Dictionary:
+	if selection.size() != 1:
+		return {}
+	var entry: Dictionary = selection[0]
+	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+		return {}
+	if int(entry.get("building_type", -1)) != BUILDING_GATE:
+		return {}
+	if int(entry.get("building_state", -1)) != BUILDING_STATE_COMPLETE:
+		return {}
+	return entry
 
 
 func _update_action_buttons(selection: Array, my_team: int) -> void:
@@ -1048,6 +1099,21 @@ func _on_unload_pressed() -> void:
 func _on_garrison_release_pressed() -> void:
 	if _selected_garrison_building_id >= 0:
 		garrison_release_requested.emit(_selected_garrison_building_id)
+
+
+func _on_gate_open_pressed() -> void:
+	if _selected_gate_id >= 0:
+		gate_state_requested.emit(_selected_gate_id, GATE_STATE_OPEN)
+
+
+func _on_gate_close_pressed() -> void:
+	if _selected_gate_id >= 0:
+		gate_state_requested.emit(_selected_gate_id, GATE_STATE_CLOSED)
+
+
+func _on_gate_lock_pressed() -> void:
+	if _selected_gate_id >= 0:
+		gate_state_requested.emit(_selected_gate_id, GATE_STATE_LOCKED)
 
 
 func _on_cancel_placement_pressed() -> void:
