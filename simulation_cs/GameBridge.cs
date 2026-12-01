@@ -1592,6 +1592,14 @@ public partial class GameBridge : Node
                 { "prod_repeat", entity.ProdRepeat },
                 { "transport_count", entity.TransportCount },
                 { "transport_capacity", entity.TransportCapacity },
+                { "damage", entity.Damage },
+                { "armor_melee", entity.ArmorMelee },
+                { "armor_pierce", entity.ArmorPierce },
+                { "armor_siege", entity.ArmorSiege },
+                { "range_min", entity.RangeMin },
+                { "range_max", entity.RangeMax },
+                { "cooldown", entity.Cooldown },
+                { "speed", AoeSim.Fixed.ToFloat(entity.Speed) },
             });
         }
         return result;
@@ -1649,6 +1657,14 @@ public partial class GameBridge : Node
         var prodRepeats = new long[count];
         var transportCounts = new int[count];
         var transportCapacities = new int[count];
+        var damages = new int[count];
+        var armorMelees = new int[count];
+        var armorPierces = new int[count];
+        var armorSieges = new int[count];
+        var rangeMins = new int[count];
+        var rangeMaxes = new int[count];
+        var cooldowns = new int[count];
+        var speeds = new float[count];
         for (int index = 0; index < count; index++)
         {
             AoeSim.EntitySnapshot entity = entities[index];
@@ -1681,6 +1697,14 @@ public partial class GameBridge : Node
             prodRepeats[index] = entity.ProdRepeat;
             transportCounts[index] = (int)entity.TransportCount;
             transportCapacities[index] = (int)entity.TransportCapacity;
+            damages[index] = (int)entity.Damage;
+            armorMelees[index] = (int)entity.ArmorMelee;
+            armorPierces[index] = (int)entity.ArmorPierce;
+            armorSieges[index] = (int)entity.ArmorSiege;
+            rangeMins[index] = (int)entity.RangeMin;
+            rangeMaxes[index] = (int)entity.RangeMax;
+            cooldowns[index] = (int)entity.Cooldown;
+            speeds[index] = (float)AoeSim.Fixed.ToFloat(entity.Speed);
         }
         _batch = new Godot.Collections.Dictionary
         {
@@ -1715,6 +1739,14 @@ public partial class GameBridge : Node
             { "prod_repeat", prodRepeats },
             { "transport_count", transportCounts },
             { "transport_capacity", transportCapacities },
+            { "damage", damages },
+            { "armor_melee", armorMelees },
+            { "armor_pierce", armorPierces },
+            { "armor_siege", armorSieges },
+            { "range_min", rangeMins },
+            { "range_max", rangeMaxes },
+            { "cooldown", cooldowns },
+            { "speed", speeds },
         };
         _batchTick = frame.Tick;
         return _batch;

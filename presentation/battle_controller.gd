@@ -93,6 +93,14 @@ func refresh() -> void:
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
+	var damages: PackedInt32Array = batch["damage"]
+	var armor_melees: PackedInt32Array = batch["armor_melee"]
+	var armor_pierces: PackedInt32Array = batch["armor_pierce"]
+	var armor_sieges: PackedInt32Array = batch["armor_siege"]
+	var range_mins: PackedInt32Array = batch["range_min"]
+	var range_maxes: PackedInt32Array = batch["range_max"]
+	var cooldowns: PackedInt32Array = batch["cooldown"]
+	var speeds: PackedFloat32Array = batch["speed"]
 	for index in int(batch["count"]):
 		var entry := {
 			"id": int(ids[index]),
@@ -111,6 +119,14 @@ func refresh() -> void:
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
+			"damage": damages[index],
+			"armor_melee": armor_melees[index],
+			"armor_pierce": armor_pierces[index],
+			"armor_siege": armor_sieges[index],
+			"range_min": range_mins[index],
+			"range_max": range_maxes[index],
+			"cooldown": cooldowns[index],
+			"speed": speeds[index],
 		}
 		entry["name"] = _entity_name(entry)
 		_entities.append(entry)
