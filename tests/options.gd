@@ -3,7 +3,7 @@ extends TestBase
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const CAMERA_ACTIONS := [
 	"camera_pan_forward", "camera_pan_back", "camera_pan_left",
-	"camera_pan_right", "camera_zoom_in", "camera_zoom_out",
+	"camera_pan_right", "camera_zoom_in", "camera_zoom_out", "camera_drag_pan",
 ]
 
 
@@ -60,6 +60,12 @@ func _check_persistence(store: SettingsStore) -> void:
 	if events.size() == 1:
 		check_eq(int((events[0] as InputEventKey).physical_keycode), KEY_Q,
 				"InputMap event matches the rebound key")
+	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", false)
+	store.save()
+	store.reload()
+	check(not bool(store.value(SettingsStore.SECTION_GAME, "edge_scroll")),
+			"edge scroll toggle survives a save/reload")
+	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", true)
 
 
 func _check_default_difficulty(store: SettingsStore) -> void:
