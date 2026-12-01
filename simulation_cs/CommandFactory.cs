@@ -1,0 +1,115 @@
+namespace AOE2Framework;
+
+/// <summary>
+/// 把表现层操作翻译成锁步指令的唯一出口。纯函数：只按入参构造 <see cref="AoeSim.LockstepCommand"/>，
+/// 不接触任何会话状态，玩家归属与合法性仍由模拟层校验。
+/// </summary>
+internal static class CommandFactory
+{
+    private static AoeSim.LockstepCommand[] PerEntity(
+        long[] ids, System.Func<long, AoeSim.LockstepCommand> build)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = build(ids[index]);
+        }
+        return commands;
+    }
+
+    private static AoeSim.LockstepCommand[] Single(AoeSim.LockstepCommand command) => new[] { command };
+
+    public static AoeSim.LockstepCommand[] Move(long team, long[] ids, long cellX, long cellY) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindMove, id, cellX, cellY));
+
+    public static AoeSim.LockstepCommand[] Attack(long team, long[] ids, long target) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttack, id, 0, 0, target));
+
+    public static AoeSim.LockstepCommand[] AttackGround(long team, long[] ids, long cellX, long cellY) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttackGround, id, cellX, cellY));
+
+    public static AoeSim.LockstepCommand[] Gather(long team, long[] ids, long node) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindGather, id, 0, 0, node, -1));
+
+    public static AoeSim.LockstepCommand[] Stop(long team, long[] ids) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindStop, id));
+
+    public static AoeSim.LockstepCommand[] AttackMove(long team, long[] ids, long cellX, long cellY) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttackMove, id, cellX, cellY));
+
+    public static AoeSim.LockstepCommand[] Patrol(
+        long team, long[] ids, long firstX, long firstY, long secondX, long secondY) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindPatrol, id,
+            firstX, firstY, -1, -1, -1, secondX, secondY));
+
+    public static AoeSim.LockstepCommand[] Guard(long team, long[] ids, long target) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindGuard, id, 0, 0, target));
+
+    public static AoeSim.LockstepCommand[] Repair(long team, long[] ids, long building) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindRepair, id, 0, 0, building));
+
+    public static AoeSim.LockstepCommand[] Construct(long team, long[] ids, long foundation) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindConstruct, id, 0, 0, foundation));
+
+    public static AoeSim.LockstepCommand[] Delete(long team, long[] ids) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindDelete, id));
+
+    public static AoeSim.LockstepCommand[] Garrison(long team, long[] ids, long building) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindGarrison, id, 0, 0, building));
+
+    public static AoeSim.LockstepCommand[] LoadTransport(long team, long[] ids, long ship) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindTransportLoad, id, 0, 0, ship));
+
+    public static AoeSim.LockstepCommand[] UngarrisonBuilding(long team, long building) =>
+        Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindUngarrisonBuilding, building));
+
+    public static AoeSim.LockstepCommand[] TownBell(long team, bool dismiss) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindTownBell, -1, 0, 0, -1, -1, -1, 0, 0, dismiss ? 1 : 0));
+
+    public static AoeSim.LockstepCommand[] SetRally(long team, long building, long cellX, long cellY, long target) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindSetRally, building, cellX, cellY, target));
+
+    public static AoeSim.LockstepCommand[] PlaceBuilding(long team, long type, long cellX, long cellY) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindPlaceBuilding, -1, cellX, cellY, -1, -1, -1, 0, 0, type));
+
+    public static AoeSim.LockstepCommand[] ResearchTech(long team, long techId) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindResearch, -1, 0, 0, -1, -1, -1, 0, 0, techId));
+
+    public static AoeSim.LockstepCommand[] AgeUp(long team, long targetAge) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindAgeUp, -1, 0, 0, -1, -1, -1, 0, 0, targetAge));
+
+    public static AoeSim.LockstepCommand[] Train(long team, long building, long unitType) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindTrain, building, 0, 0, -1, -1, -1, 0, 0, unitType));
+
+    public static AoeSim.LockstepCommand[] CancelTraining(long team, long building, long slot) =>
+        Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindCancelTrain, building, slot));
+
+    public static AoeSim.LockstepCommand[] TradeRouteToTarget(long team, long unit, long target) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindTradeRoute, unit, 0, 0, target, -1));
+
+    public static AoeSim.LockstepCommand[] UnloadTransport(long team, long ship) =>
+        Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindTransportUnload, ship));
+
+    public static AoeSim.LockstepCommand[] MarketBuy(long team, long resource, long amount) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindMarketBuy, -1, amount, 0, -1, -1, -1, 0, 0, resource));
+
+    public static AoeSim.LockstepCommand[] MarketSell(long team, long resource, long amount) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindMarketSell, -1, amount, 0, -1, -1, -1, 0, 0, resource));
+
+    public static AoeSim.LockstepCommand[] Tribute(long team, long target, long resource, long amount) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindTribute, -1, resource, amount, -1, -1, -1, 0, 0, target));
+
+    public static AoeSim.LockstepCommand[] Surrender(long team) =>
+        Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindSurrender));
+}
