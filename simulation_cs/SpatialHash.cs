@@ -11,6 +11,11 @@ public sealed class SpatialHash
     /// <summary>最近一次 <see cref="Sync"/> 实际处理的脏实体数，供增量维护的回归测试断言。</summary>
     public int LastSyncedEntities { get; private set; }
 
+    /// <summary>累计半径查询次数，供索敌节流的回归测试断言。</summary>
+    public long RadiusQueryCount { get; private set; }
+
+    public void ResetRadiusQueryCount() => RadiusQueryCount = 0;
+
     public SpatialHash(int cellTiles = 4)
     {
         CellSize = cellTiles * Fixed.Scale;
@@ -82,6 +87,7 @@ public sealed class SpatialHash
     /// <summary>把半径内候选写入调用方提供的复用缓冲（先清空），热路径用它消除每次分配。</summary>
     public void QueryRadius(long xFixed, long yFixed, long radiusFixed, List<long> result)
     {
+        RadiusQueryCount += 1;
         result.Clear();
         if (radiusFixed < 0)
         {
