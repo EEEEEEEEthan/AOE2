@@ -52,6 +52,43 @@ public static class LobbySelfTest
                 "ready flag reaches the host's room state");
             Expect(failures, SlotColor(host.Room, 1) == 3, "slot color is carried in room state");
 
+            // 客人改自己的队伍与文明；房主设置岛屿地图与胜利条件，房间快照应回传这些设置。
+            // 两家同队时 Conquest 会在开局即判定「只剩一队」，故这里只开奇迹/圣物/分数，
+            // 既验证队伍同盟生效，又让对局能持续推进。
+            var chosenRules = VictoryCondition.Wonder | VictoryCondition.Relic | VictoryCondition.Score;
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeat,
+                Seat = 1,
+                Team = 0,
+                Civ = 1,
+            });
+            host.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindRules,
+                MapType = (long)MapType.Islands,
+                RuleMask = (long)chosenRules,
+            });
+            Expect(failures, WaitUntil(
+                pair,
+                () => SlotTeam(host.Room, 1) == 0
+                    && SlotCiv(host.Room, 1) == 1
+                    && host.Room?.MapType == (long)MapType.Islands
+                    && host.Room?.RuleMask == (long)chosenRules,
+                3000), "guest seat, host map and victory conditions reach the room state");
+            Expect(failures, host.Room?.MapName == "岛屿",
+                "host-selected map name is carried in room state");
+
+            // 非房主改规则应被拒绝。
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindRules,
+                MapType = (long)MapType.Arabia,
+                RuleMask = (long)VictoryCondition.Conquest,
+            });
+            Expect(failures, WaitUntil(pair, () => RoomError(guest.Room).Length > 0, 2000),
+                "non-host cannot change map and rules");
+
             host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
             Expect(failures, WaitUntil(
                 pair,
@@ -65,6 +102,14 @@ public static class LobbySelfTest
                 "match snapshots keep advancing after the lobby handoff");
             Expect(failures, host.State.Map != null && guest.State.Map != null,
                 "clients decode the generated map");
+            Expect(failures, server.MatchSim != null, "server builds the match from lobby rules");
+            Expect(failures, server.MatchSim?.Teams.TeamOf(1) == 0,
+                "guest is allied with the host team in the match");
+            Expect(failures, server.MatchSim?.Civ(1) == 1,
+                "guest civilization takes effect in the match");
+            Expect(failures,
+                host.PlayerTeams.Length == 2 && host.PlayerTeams[0] == 0 && host.PlayerTeams[1] == 0,
+                "client welcome carries the configured team mapping");
 
             var third = new RemoteClient();
             third.ConnectLobby("127.0.0.1", server.Port);
@@ -96,6 +141,12 @@ public static class LobbySelfTest
 
     private static long SlotColor(LobbyMessage? room, int index) =>
         room != null && index < room.Slots.Length ? room.Slots[index].Color : -1;
+
+    private static long SlotTeam(LobbyMessage? room, int index) =>
+        room != null && index < room.Slots.Length ? room.Slots[index].Team : -1;
+
+    private static long SlotCiv(LobbyMessage? room, int index) =>
+        room != null && index < room.Slots.Length ? room.Slots[index].Civ : -1;
 
     private static string RoomError(LobbyMessage? room) =>
         room != null && room.Kind == LobbyMessage.KindError ? room.Error : "";
