@@ -39,6 +39,7 @@ public sealed partial class GameSim
         if (Match != null)
         {
             MatchSystem.Step(World, Match);
+            Tutorial?.Step(this);
         }
         VisionSystem.Step(World, Vision, _sightRadius);
         World.Tick += 1;
