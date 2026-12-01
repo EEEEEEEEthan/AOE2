@@ -1,6 +1,8 @@
 extends TestBase
 
+const KIND_UNIT := 0
 const KIND_VILLAGER := 1
+const KIND_BUILDING := 8
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 
@@ -9,6 +11,12 @@ func run() -> void:
 	_idle_villagers_are_idle_own_villagers()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
+	_formation_move_reaches_simulation()
+	_action_buttons_follow_selection()
+	_hotkey_labels_match_settings_and_activate()
+	_combat_commands_reach_simulation()
+	_delete_removes_unit_and_releases_population()
+	_delete_removes_building()
 
 
 func _start_bridge() -> GameBridge:
@@ -59,3 +67,177 @@ func _flank_formation_reports_itself() -> void:
 	flank.pressed.emit()
 	check_true(label.text.contains("侧翼"), "flank formation reports its name")
 	scene.queue_free()
+
+
+func _formation_move_reaches_simulation() -> void:
+	var bridge := _start_bridge()
+	var 军事单位: Array = []
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["kind"]) == KIND_UNIT and int(entry["team"]) == bridge.MyTeam:
+			军事单位.append(entry)
+		if 军事单位.size() >= 3:
+			break
+	check_true(军事单位.size() >= 3, "demo has at least three combat units")
+	if 军事单位.size() < 3:
+		bridge.queue_free()
+		return
+	var 单位编号: Array = []
+	for entry: Dictionary in 军事单位:
+		单位编号.append(int(entry["id"]))
+	var 线列偏移 := 阵型.计算偏移(阵型.线列, 单位编号.size())
+	var 方阵偏移 := 阵型.计算偏移(阵型.方阵, 单位编号.size())
+	check_eq(线列偏移.size(), 单位编号.size(), "formation returns one cell per unit")
+	check_true(str(线列偏移) != str(方阵偏移), "different formations shape different cells")
+	var 唯一格: Dictionary = {}
+	for 偏移: Vector2i in 线列偏移:
+		唯一格[偏移] = true
+	check_eq(唯一格.size(), 单位编号.size(), "formation cells do not overlap")
+	var 目标格 := Vector2i(int(军事单位[0]["x"]) + 3, int(军事单位[0]["y"]))
+	var 下达前: int = bridge.AcceptedCommands
+	阵型.下达移动(bridge, 阵型.方阵, 单位编号, 目标格)
+	bridge.FastForward(6)
+	check_true(bridge.AcceptedCommands > 下达前, "formation move reaches the lockstep queue")
+	bridge.queue_free()
+
+
+func _action_buttons_follow_selection() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	hud.refresh(player, [{"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}], 0)
+	check_true((scene.get_node("%AttackMoveButton") as Button).visible, "combat selection shows attack move")
+	check_true((scene.get_node("%PatrolButton") as Button).visible, "combat selection shows patrol")
+	check_true((scene.get_node("%GuardButton") as Button).visible, "combat selection shows guard")
+	check_true(not (scene.get_node("%RepairButton") as Button).visible, "combat selection hides repair")
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "combat selection shows delete")
+	check_true((scene.get_node("%FormationRow") as Control).visible, "combat selection shows formations")
+	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
+	check_true((scene.get_node("%RepairButton") as Button).visible, "villager selection shows repair")
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "villager selection shows delete")
+	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
+	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
+	check_true(not (scene.get_node("%FormationRow") as Control).visible, "villager selection hides formations")
+	hud.refresh(player, [{"id": -1, "name": "房屋", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": -1, "building_state": 1, "building_progress": 1, "building_max_progress": 1}], 0)
+	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
+	check_true(not (scene.get_node("%ReturnWorkButton") as Button).visible, "building selection hides return to work")
+	scene.queue_free()
+
+
+## 按钮角标与设置页同源；热键激活走按钮信号并遵守 disabled，不绕过校验。
+func _hotkey_labels_match_settings_and_activate() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var store := get_node("/root/Settings") as SettingsStore
+	store.reset_defaults()
+	store.apply()
+	hud._refresh_hotkey_labels()
+	var house: Button = null
+	for child in hud.get_node("%BuildGrid").get_children():
+		if int(child.get_meta("building_type", -1)) == 2:
+			house = child as Button
+	check_true(house != null, "build grid exposes the house button")
+	if house == null:
+		scene.queue_free()
+		return
+	check_true(house.text.contains("房屋") and house.text.contains("[E]"),
+			"hotkey corner label follows the settings binding")
+	var built := [-1]
+	hud.build_requested.connect(func(building_type: int) -> void: built[0] = building_type)
+	check_true(hud.activate_hotkey("build_2"), "enabled hotkey activates its button")
+	check_eq(built[0], 2, "hotkey activation emits the build request")
+	house.disabled = true
+	built[0] = -1
+	check_true(not hud.activate_hotkey("build_2"), "disabled button ignores its hotkey")
+	check_eq(built[0], -1, "disabled hotkey does not emit a request")
+	scene.queue_free()
+
+
+func _combat_commands_reach_simulation() -> void:
+	var bridge := _start_bridge()
+	var attacker := _find_entity(bridge, KIND_UNIT, 0)
+	check_true(not attacker.is_empty(), "demo has a combat unit for command tests")
+	if attacker.is_empty():
+		bridge.queue_free()
+		return
+	var attacker_id := int(attacker["id"])
+	var cell_x := int(attacker["x"])
+	var cell_y := int(attacker["y"])
+	var before: int = bridge.AcceptedCommands
+	bridge.AttackMoveUnits(PackedInt64Array([attacker_id]), cell_x + 1, cell_y)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "attack move reaches the simulation")
+	before = bridge.AcceptedCommands
+	bridge.PatrolUnits(PackedInt64Array([attacker_id]), cell_x, cell_y, cell_x + 2, cell_y)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "patrol reaches the simulation")
+	before = bridge.AcceptedCommands
+	bridge.GuardUnits(PackedInt64Array([attacker_id]), attacker_id)
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > before, "guard reaches the simulation")
+	bridge.queue_free()
+
+
+func _delete_removes_unit_and_releases_population() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	bridge.FastForward(3)
+	var villager := _find_entity(bridge, KIND_VILLAGER, 0)
+	check_true(not villager.is_empty(), "demo has a villager for delete tests")
+	if villager.is_empty():
+		bridge.queue_free()
+		return
+	var villager_id := int(villager["id"])
+	var population_before := _population_used(bridge, 0)
+	bridge.DeleteUnits(PackedInt64Array([villager_id]))
+	bridge.FastForward(3)
+	var still_alive := false
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["id"]) == villager_id:
+			still_alive = true
+	check_true(not still_alive, "delete removes the selected unit")
+	check_true(_population_used(bridge, 0) < population_before, "delete releases population")
+	bridge.queue_free()
+
+
+func _delete_removes_building() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	bridge.FastForward(3)
+	var building := _find_entity(bridge, KIND_BUILDING, bridge.MyTeam)
+	check_true(not building.is_empty(), "demo has a building for delete tests")
+	if building.is_empty():
+		bridge.queue_free()
+		return
+	var building_id := int(building["id"])
+	var accepted_before: int = bridge.AcceptedCommands
+	bridge.DeleteEntities(PackedInt64Array([building_id]))
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > accepted_before, "building delete reaches the simulation")
+	var still_alive := false
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["id"]) == building_id:
+			still_alive = true
+	check_true(not still_alive, "delete removes the selected building")
+	bridge.queue_free()
+
+
+func _find_entity(bridge: GameBridge, kind: int, team: int) -> Dictionary:
+	for entry: Dictionary in bridge.Snapshot():
+		if int(entry["kind"]) == kind and int(entry["team"]) == team:
+			return entry
+	return {}
+
+
+func _population_used(bridge: GameBridge, team: int) -> int:
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player["team"]) == team:
+			return int(player["population_used"])
+	return -1

@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://presentation/unit_overlay.gd" id="8_overlay"]
 [ext_resource type="Script" path="res://presentation/pause_menu.gd" id="9_pause"]
 [ext_resource type="Script" path="res://presentation/score_chart.gd" id="10_chart"]
+[ext_resource type="Script" path="res://presentation/资源图标.gd" id="11_resource_icon"]
 
 [sub_resource type="Environment" id="Env_main"]
 background_mode = 1
@@ -129,8 +130,8 @@ popup/item_3/id = 3
 [node name="TopBar" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
 offset_top = 60.0
-offset_right = 700.0
-offset_bottom = 96.0
+offset_right = 840.0
+offset_bottom = 100.0
 
 [node name="Margin" type="MarginContainer" parent="Hud/TopBar"]
 layout_mode = 2
@@ -141,19 +142,121 @@ theme_override_constants/margin_bottom = 4
 
 [node name="Row" type="HBoxContainer" parent="Hud/TopBar/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 20
+theme_override_constants/separation = 16
 
-[node name="ResourceLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="木材组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="木材图标" type="Control" parent="Hud/TopBar/Margin/Row/木材组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 0
+
+[node name="木材数值" type="Label" parent="Hud/TopBar/Margin/Row/木材组"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "木 0　食 0　金 0　石 0"
+text = "0"
 
-[node name="PopulationLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="食物组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="食物图标" type="Control" parent="Hud/TopBar/Margin/Row/食物组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 1
+
+[node name="食物数值" type="Label" parent="Hud/TopBar/Margin/Row/食物组"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "人口 0 / 0"
+text = "0"
 
-[node name="AgeLabel" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="金币组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="金币图标" type="Control" parent="Hud/TopBar/Margin/Row/金币组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 2
+
+[node name="金币数值" type="Label" parent="Hud/TopBar/Margin/Row/金币组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="石料组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="石料图标" type="Control" parent="Hud/TopBar/Margin/Row/石料组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 3
+
+[node name="石料数值" type="Label" parent="Hud/TopBar/Margin/Row/石料组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="人口组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="人口图标" type="Control" parent="Hud/TopBar/Margin/Row/人口组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 4
+
+[node name="人口数值" type="Label" parent="Hud/TopBar/Margin/Row/人口组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 / 0"
+
+[node name="时钟组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="时钟图标" type="Control" parent="Hud/TopBar/Margin/Row/时钟组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 5
+
+[node name="时钟数值" type="Label" parent="Hud/TopBar/Margin/Row/时钟组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0:00"
+
+[node name="分数组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="分数图标" type="Control" parent="Hud/TopBar/Margin/Row/分数组"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(18, 18)
+layout_mode = 2
+script = ExtResource("11_resource_icon")
+icon_type = 6
+
+[node name="分数数值" type="Label" parent="Hud/TopBar/Margin/Row/分数组"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="时代标签" type="Label" parent="Hud/TopBar/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "黑暗时代"
@@ -343,6 +446,7 @@ layout_mode = 2
 text = "城镇警钟"
 
 [node name="FormationRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -449,10 +553,45 @@ layout_mode = 2
 text = "加固墙"
 metadata/building_type = 14
 
+[node name="靶场" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "靶场"
+metadata/building_type = 15
+
+[node name="马厩" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "马厩"
+metadata/building_type = 16
+
+[node name="铁匠铺" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "铁匠铺"
+metadata/building_type = 17
+
+[node name="修道院" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "修道院"
+metadata/building_type = 18
+
+[node name="大学" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "大学"
+metadata/building_type = 19
+
+[node name="城堡" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "城堡"
+metadata/building_type = 20
+
 [node name="SiegeWorkshop" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
 text = "攻城武器工厂"
 metadata/building_type = 21
+
+[node name="奇观" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "奇观"
+metadata/building_type = 22
 
 [node name="TrainTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 layout_mode = 2
@@ -463,45 +602,43 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Villager" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
-text = "村民"
-metadata/unit_type = -1
+text = "生产队列"
 
-[node name="Swordsman" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionCurrentRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
-text = "剑士"
-metadata/unit_type = 0
+theme_override_constants/separation = 8
 
-[node name="Spearman" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionProgress" type="ProgressBar" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
-text = "长枪兵"
-metadata/unit_type = 1
+size_flags_vertical = 4
+max_value = 1.0
+value = 0.0
+show_percentage = false
 
-[node name="Archer" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionCurrentLabel" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "弓兵"
-metadata/unit_type = 2
+size_flags_horizontal = 3
+text = "空闲"
 
-[node name="Knight" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionCancelButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ProductionCurrentRow"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "骑士"
-metadata/unit_type = 3
+text = "取消"
 
-[node name="TransportShip" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
+[node name="ProductionQueueRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
 layout_mode = 2
-text = "运输船"
-metadata/unit_type = -2
-
-[node name="BatteringRam" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
-layout_mode = 2
-text = "冲车"
-metadata/unit_type = 20
-
-[node name="Mangonel" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/TrainRow"]
-layout_mode = 2
-text = "投石机"
-metadata/unit_type = 21
+theme_override_constants/separation = 8
 
 [node name="TechTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 layout_mode = 2
@@ -551,16 +688,58 @@ metadata/tech_id = 2
 layout_mode = 2
 theme_override_constants/separation = 8
 
+[node name="AttackMoveButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "攻击移动"
+
+[node name="PatrolButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "巡逻"
+
+[node name="GuardButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "守卫"
+
+[node name="RepairButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "修理"
+
 [node name="StopButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "停止"
+
+[node name="ReturnWorkButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "返回工作"
+
+[node name="DeleteButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "删除"
 
 [node name="UnloadButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "卸载"
+
+[node name="GarrisonReleaseButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "放出全部"
 
 [node name="CancelPlacementButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
@@ -1026,23 +1205,29 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/PalisadeWall" to="Hud" method="_on_build_button_pressed" binds=[12]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/Gate" to="Hud" method="_on_build_button_pressed" binds=[13]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/FortifiedWall" to="Hud" method="_on_build_button_pressed" binds=[14]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/靶场" to="Hud" method="_on_build_button_pressed" binds=[15]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/马厩" to="Hud" method="_on_build_button_pressed" binds=[16]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/铁匠铺" to="Hud" method="_on_build_button_pressed" binds=[17]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/修道院" to="Hud" method="_on_build_button_pressed" binds=[18]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/大学" to="Hud" method="_on_build_button_pressed" binds=[19]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/城堡" to="Hud" method="_on_build_button_pressed" binds=[20]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/SiegeWorkshop" to="Hud" method="_on_build_button_pressed" binds=[21]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Villager" to="Hud" method="_on_train_button_pressed" binds=[-1]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Swordsman" to="Hud" method="_on_train_button_pressed" binds=[0]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Spearman" to="Hud" method="_on_train_button_pressed" binds=[1]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Archer" to="Hud" method="_on_train_button_pressed" binds=[2]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Knight" to="Hud" method="_on_train_button_pressed" binds=[3]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/TransportShip" to="Hud" method="_on_train_button_pressed" binds=[-2]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/BatteringRam" to="Hud" method="_on_train_button_pressed" binds=[20]]
-[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TrainRow/Mangonel" to="Hud" method="_on_train_button_pressed" binds=[21]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/奇观" to="Hud" method="_on_build_button_pressed" binds=[22]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Feudal" to="Hud" method="_on_age_button_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Castle" to="Hud" method="_on_age_button_pressed" binds=[2]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Imperial" to="Hud" method="_on_age_button_pressed" binds=[3]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TechRow/Forging" to="Hud" method="_on_tech_button_pressed" binds=[0]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TechRow/ScaleMail" to="Hud" method="_on_tech_button_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/TechRow/Fletching" to="Hud" method="_on_tech_button_pressed" binds=[2]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/AttackMoveButton" to="Hud" method="_on_attack_move_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PatrolButton" to="Hud" method="_on_patrol_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GuardButton" to="Hud" method="_on_guard_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/RepairButton" to="Hud" method="_on_repair_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/StopButton" to="Hud" method="_on_stop_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/ReturnWorkButton" to="Hud" method="_on_return_work_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/DeleteButton" to="Hud" method="_on_delete_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/UnloadButton" to="Hud" method="_on_unload_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GarrisonReleaseButton" to="Hud" method="_on_garrison_release_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/CancelPlacementButton" to="Hud" method="_on_cancel_placement_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/ContinueButton" to="." method="_on_continue_spectating_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/MapButton" to="." method="_on_view_map_pressed"]

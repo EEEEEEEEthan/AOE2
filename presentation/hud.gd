@@ -3,9 +3,16 @@ extends CanvasLayer
 
 signal build_requested(building_type: int)
 signal train_requested(unit_type: int)
+signal production_cancel_requested(building_id: int, slot: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
 signal stop_requested
+signal attack_move_requested
+signal patrol_requested
+signal guard_requested
+signal repair_requested
+signal delete_requested
+signal return_to_work_requested
 signal placement_cancelled
 signal idle_villager_requested
 signal town_bell_toggled(enabled: bool)
@@ -14,6 +21,7 @@ signal market_buy_requested(resource: int, amount: int)
 signal market_sell_requested(resource: int, amount: int)
 signal tribute_requested(target: int, resource: int, amount: int)
 signal transport_unload_requested(ship_id: int)
+signal garrison_release_requested(building_id: int)
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开", "侧翼"]
@@ -21,25 +29,17 @@ const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
 const TOOLTIP_MARGIN := 8.0
+const KIND_UNIT := 0
+const KIND_VILLAGER := 1
 const KIND_BUILDING := 8
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
-const VILLAGER_UNIT := -1
-const TRANSPORT_SHIP_UNIT := -2
-const SWORDSMAN_UNIT := 0
-const SPEARMAN_UNIT := 1
-const ARCHER_UNIT := 2
-const KNIGHT_UNIT := 3
-const BATTERING_RAM_UNIT := 20
-const MANGONEL_UNIT := 21
-const TOWN_CENTER := 1
-const BARRACKS := 3
 const MARKET := 6
-const DOCK := 8
 const KIND_TRANSPORT_SHIP := 11
-const ARCHERY_RANGE := 15
-const STABLE := 16
-const SIEGE_WORKSHOP := 21
+const TREBUCHET_UNIT := 22
+const TREBUCHET_STATE_UNPACKING := 1
+const TREBUCHET_STATE_UNPACKED := 2
+const TREBUCHET_STATE_PACKING := 3
 const RESOURCE_WOOD := 0
 const RESOURCE_FOOD := 1
 const RESOURCE_GOLD := 2
@@ -50,14 +50,25 @@ const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
 const TICKS_PER_SECOND := 30.0
 const VISION_TILES := 4.0
+const PROD_NONE := -1000000
+const TRAIN_SLOT_COUNT := 8
 
 var _building_costs: Dictionary = {}
+var _building_ages: Dictionary = {}
 var _unit_costs: Dictionary = {}
 var _notice_serial := 0
 var _town_bell_enabled := false
 var _bridge: GameBridge
 var _market_targets_signature := ""
 var _selected_transport_id := -1
+var _selected_garrison_building_id := -1
+var _production_signature := ""
+var _production_building_id := -1
+var _train_signature := ""
+var _objectives_dialog: AcceptDialog
+var _objectives_text: RichTextLabel
+var _settings: SettingsStore
+var _hotkey_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -73,44 +84,165 @@ func _ready() -> void:
 		row.get_child(3).pressed.connect(_on_market_buy_pressed.bind(resource))
 		row.get_child(5).pressed.connect(_on_market_sell_pressed.bind(resource))
 	%MarketTributeButton.pressed.connect(_on_tribute_pressed)
+	%ProductionCancelButton.pressed.connect(_on_production_cancel_pressed)
+	_translate_market_resources()
+	%ChatInput.placeholder_text = tr("输入消息…")
+	_settings = get_node_or_null("/root/Settings") as SettingsStore
+	if _settings != null:
+		_settings.locale_changed.connect(_on_locale_changed)
+		_settings.bindings_changed.connect(_refresh_hotkey_labels)
+	_map_hotkey_buttons()
+	_refresh_hotkey_labels()
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	%ChatInput.placeholder_text = tr("输入消息…")
+
+
+func _translate_market_resources() -> void:
+	var names: Array = []
+	for resource: int in TRIBUTE_RESOURCES:
+		names.append(RESOURCE_NAMES[resource])
+	var settings := get_node_or_null("/root/Settings") as SettingsStore
+	if settings != null:
+		settings.bind_option_items(%MarketResourceOption, names)
 
 
 func setup(bridge: GameBridge) -> void:
 	_bridge = bridge
 	_building_costs.clear()
+	_building_ages.clear()
 	for option: Dictionary in bridge.BuildingOptions():
-		_building_costs[int(option["id"])] = option
+		var type := int(option["id"])
+		_building_costs[type] = option
+		_building_ages[type] = int(option.get("age", 0))
 	_unit_costs.clear()
 	for option: Dictionary in bridge.UnitOptions():
 		_unit_costs[int(option["id"])] = option
 	_apply_build_tooltips()
 	_apply_unit_tooltips()
+	_refresh_hotkey_labels()
+
+
+## 命令按钮与 SettingsStore 的动作一一对应；按钮角标与设置页重绑定共用同一绑定表。
+func _map_hotkey_buttons() -> void:
+	for child in %BuildGrid.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "build_%d" % int(button.get_meta("building_type", -1)))
+	for child in %AgeRow.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "age_up_%d" % int(button.get_meta("target_age", -1)))
+	for child in %TechRow.get_children():
+		var button := child as Button
+		if button != null:
+			_bind_hotkey(button, "research_%d" % int(button.get_meta("tech_id", -1)))
+	var formation_index := 0
+	for child in %FormationRow.get_children():
+		var button := child as Button
+		if button == null:
+			continue
+		_bind_hotkey(button, "formation_%d" % formation_index)
+		formation_index += 1
+	_bind_hotkey(%AttackMoveButton, "command_attack_move")
+	_bind_hotkey(%PatrolButton, "command_patrol")
+	_bind_hotkey(%GuardButton, "command_guard")
+	_bind_hotkey(%RepairButton, "command_repair")
+	_bind_hotkey(%StopButton, "command_stop")
+	_bind_hotkey(%ReturnWorkButton, "command_return_work")
+	_bind_hotkey(%DeleteButton, "command_delete")
+	_bind_hotkey(%UnloadButton, "command_unload")
+	_bind_hotkey(%GarrisonReleaseButton, "command_garrison_release")
+	_bind_hotkey(%CancelPlacementButton, "command_cancel_placement")
+	_bind_hotkey(%TownBellButton, "command_town_bell")
+	var idle_button := find_child("IdleVillagerButton", true, false) as Button
+	if idle_button != null:
+		_bind_hotkey(idle_button, "command_idle_villager")
+
+
+func _bind_hotkey(button: Button, action: String) -> void:
+	button.set_meta("hotkey_action", action)
+	if not button.has_meta("hotkey_base"):
+		button.set_meta("hotkey_base", button.text)
+	_hotkey_buttons[action] = button
+
+
+## 文本后缀显示当前绑定键位；重绑定后由 bindings_changed 触发整体刷新。
+func _refresh_hotkey_labels() -> void:
+	for action: String in _hotkey_buttons.keys():
+		var button: Button = _hotkey_buttons[action]
+		if not is_instance_valid(button):
+			_hotkey_buttons.erase(action)
+			continue
+		var base := str(button.get_meta("hotkey_base", button.text))
+		var key_label := _settings.primary_binding_label(action) if _settings != null else ""
+		button.text = base if key_label.is_empty() else "%s  [%s]" % [base, key_label]
+
+
+## 键盘热键入口：与鼠标点击走同一按钮信号，因此自动遵守 disabled / 可见性校验。
+func activate_hotkey(action: String) -> bool:
+	var button: Button = _hotkey_buttons.get(action)
+	if button == null or not is_instance_valid(button):
+		return false
+	if not button.is_visible_in_tree() or button.disabled:
+		return false
+	button.pressed.emit()
+	return true
 
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
-	%ResourceLabel.text = "木 %d　食 %d　金 %d　石 %d" % [
-		player["wood"], player["food"], player["gold"], player["stone"],
-	]
-	%PopulationLabel.text = "人口 %d / %d" % [player["population_used"], player["population_cap"]]
-	var age: int = player["age"]
-	%AgeLabel.text = AGE_NAMES[age] if age >= 0 and age < AGE_NAMES.size() else "未知时代"
+	_更新顶栏(player, _当前tick())
 	_update_build_buttons(player)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player)
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
+	_update_garrison_release(selection, my_team)
+	_update_action_buttons(selection, my_team)
+	_update_production_queue(selection, my_team)
 	show_selection(selection)
+	if _objectives_dialog != null and _objectives_dialog.visible:
+		_refresh_objectives()
+
+
+## 顶栏：资源图标 + 数值、人口已用/上限、游戏时钟、分数与时代，随对局每 tick 刷新。
+func _更新顶栏(player: Dictionary, tick: int) -> void:
+	%木材数值.text = str(int(player.get("wood", 0)))
+	%食物数值.text = str(int(player.get("food", 0)))
+	%金币数值.text = str(int(player.get("gold", 0)))
+	%石料数值.text = str(int(player.get("stone", 0)))
+	%人口数值.text = "%d / %d" % [int(player.get("population_used", 0)), int(player.get("population_cap", 0))]
+	%人口数值.tooltip_text = tr("已用人口 / 人口上限")
+	%时钟数值.text = _格式化时间(tick)
+	%时钟数值.tooltip_text = tr("游戏时间")
+	%分数数值.text = str(int(player.get("score", 0)))
+	%分数数值.tooltip_text = tr("军事 %d　经济 %d　科技 %d") % [
+		int(player.get("score_military", 0)), int(player.get("score_economy", 0)), int(player.get("score_tech", 0)),
+	]
+	var age := int(player.get("age", 0))
+	%时代标签.text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
+
+
+func _当前tick() -> int:
+	return int(_bridge.ClientTick()) if _bridge != null else 0
+
+
+## 与 load_game 的 _format_time 一致：30 tick = 1 秒，显示 m:ss。
+func _格式化时间(tick: int) -> String:
+	var seconds := int(tick / 30)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 func show_selection(selection: Array) -> void:
 	if selection.is_empty():
-		%SelectionTitle.text = "未选择单位"
-		%SelectionDetail.text = "左键点选或拖拽框选己方单位\n右键下达移动、攻击或采集指令"
+		%SelectionTitle.text = tr("未选择单位")
+		%SelectionDetail.text = tr("左键点选或拖拽框选己方单位") + "\n" + tr("右键下达移动、攻击或采集指令")
 		return
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]
 		%SelectionTitle.text = str(entry["name"])
-		var lines: PackedStringArray = ["生命 %d / %d" % [entry["hp"], entry["max_hp"]]]
+		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 		if int(entry["kind"]) == KIND_BUILDING:
 			lines.append(_building_state_text(entry))
 			var training := _building_training_text(entry)
@@ -128,15 +260,19 @@ func show_selection(selection: Array) -> void:
 	var parts: PackedStringArray = []
 	for name: String in counts:
 		parts.append("%s × %d" % [name, counts[name]])
-	%SelectionTitle.text = "已选择 %d 个" % selection.size()
+	%SelectionTitle.text = tr("已选择 %d 个") % selection.size()
 	%SelectionDetail.text = "　".join(parts)
 
 
 func _building_state_text(entry: Dictionary) -> String:
 	var state: int = entry["building_state"]
 	if state == BUILDING_STATE_FOUNDATION:
-		return "建造进度 %d / %d" % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
-	return "已完工"
+		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
+	var text := tr("已完工")
+	var capacity := int(entry.get("garrison_capacity", 0))
+	if capacity > 0:
+		text += "\n" + tr("驻军 %d / %d") % [entry.get("garrison_count", 0), capacity]
+	return text
 
 
 func _building_training_text(entry: Dictionary) -> String:
@@ -179,12 +315,16 @@ func _range_text(range_min: int, range_max: int) -> String:
 
 
 func _update_build_buttons(player: Dictionary) -> void:
+	var age: int = int(player["age"])
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
-		button.disabled = not _can_afford(_building_costs.get(building_type, {}), player)
+		var age_ready := age >= int(_building_ages.get(building_type, 0))
+		button.disabled = not age_ready or not _can_afford(_building_costs.get(building_type, {}), player)
+		button.tooltip_text = _build_tooltip(building_type)
 
 
+## 训练栏按所选建筑动态重建：建筑类型变化时向桥接层要可训单位，避免把目录写死在界面里。
 func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
 	var building_type := -1
 	var building_ready := false
@@ -193,28 +333,39 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
 			building_type = int(entry["building_type"])
 			building_ready = int(entry["building_state"]) != BUILDING_STATE_FOUNDATION
+	var signature := str(building_type)
+	if signature != _train_signature:
+		_train_signature = signature
+		_rebuild_train_buttons(building_type)
 	for child in %TrainRow.get_children():
 		var button := child as Button
 		var unit_type: int = button.get_meta("unit_type", -999)
-		var allowed := building_ready and _train_allowed(building_type, unit_type)
-		button.disabled = not allowed or not _can_afford(_unit_costs.get(unit_type, {}), player)
+		button.disabled = not building_ready or not _can_afford(_unit_costs.get(unit_type, {}), player)
 
 
-func _train_allowed(building_type: int, unit_type: int) -> bool:
-	if unit_type == VILLAGER_UNIT:
-		return building_type == TOWN_CENTER
-	if unit_type == TRANSPORT_SHIP_UNIT:
-		return building_type == DOCK
-	match building_type:
-		BARRACKS:
-			return unit_type == SWORDSMAN_UNIT or unit_type == SPEARMAN_UNIT
-		ARCHERY_RANGE:
-			return unit_type == ARCHER_UNIT
-		STABLE:
-			return unit_type == KNIGHT_UNIT
-		SIEGE_WORKSHOP:
-			return unit_type == BATTERING_RAM_UNIT or unit_type == MANGONEL_UNIT
-	return false
+func _rebuild_train_buttons(building_type: int) -> void:
+	for index in TRAIN_SLOT_COUNT:
+		_hotkey_buttons.erase("train_%d" % (index + 1))
+	for child in %TrainRow.get_children():
+		%TrainRow.remove_child(child)
+		child.queue_free()
+	if building_type < 0 or _bridge == null:
+		return
+	var slot := 0
+	for option: Dictionary in _bridge.TrainableUnits(building_type):
+		var unit_type := int(option["id"])
+		_unit_costs[unit_type] = option
+		var button := Button.new()
+		button.text = str(option["name"])
+		button.set_meta("unit_type", unit_type)
+		button.set_meta("hotkey_base", str(option["name"]))
+		button.tooltip_text = _cost_text(option)
+		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
+		%TrainRow.add_child(button)
+		slot += 1
+		if slot <= TRAIN_SLOT_COUNT:
+			_bind_hotkey(button, "train_%d" % slot)
+	_refresh_hotkey_labels()
 
 
 func _update_transport_unload(selection: Array, my_team: int) -> void:
@@ -228,8 +379,141 @@ func _update_transport_unload(selection: Array, my_team: int) -> void:
 		return
 	_selected_transport_id = int(entry["id"])
 	button.visible = true
-	button.text = "卸载 %d/%d" % [entry["transport_count"], entry["transport_capacity"]]
+	button.text = tr("卸载 %d/%d") % [entry["transport_count"], entry["transport_capacity"]]
 	button.disabled = not _bridge.CanTransportUnload(_selected_transport_id)
+
+
+func _update_garrison_release(selection: Array, my_team: int) -> void:
+	var button: Button = %GarrisonReleaseButton
+	_selected_garrison_building_id = -1
+	button.visible = false
+	if selection.size() != 1:
+		return
+	var entry: Dictionary = selection[0]
+	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != my_team:
+		return
+	if int(entry.get("garrison_capacity", 0)) <= 0:
+		return
+	_selected_garrison_building_id = int(entry["id"])
+	button.visible = true
+	button.text = tr("放出全部 %d/%d") % [entry.get("garrison_count", 0), entry["garrison_capacity"]]
+	button.disabled = int(entry.get("garrison_count", 0)) <= 0
+
+
+func _update_action_buttons(selection: Array, my_team: int) -> void:
+	var has_combat := false
+	var has_villager := false
+	var has_unit := false
+	var has_deletable := false
+	for entry: Dictionary in selection:
+		if int(entry["team"]) != my_team:
+			continue
+		if int(entry["kind"]) == KIND_BUILDING:
+			has_deletable = true
+			continue
+		has_unit = true
+		has_deletable = true
+		if int(entry["kind"]) == KIND_VILLAGER:
+			has_villager = true
+		elif int(entry["kind"]) == KIND_UNIT:
+			has_combat = true
+	%AttackMoveButton.visible = has_combat
+	%PatrolButton.visible = has_combat
+	%GuardButton.visible = has_combat
+	%RepairButton.visible = has_villager
+	%DeleteButton.visible = has_deletable
+	%ReturnWorkButton.visible = has_unit
+	%FormationRow.visible = has_combat
+
+
+## 生产队列区：只在选中单座己方建筑时出现，展示队首进度与排队项，并允许取消退款。
+func _update_production_queue(selection: Array, my_team: int) -> void:
+	var building_id := -1
+	var entry: Dictionary = {}
+	if selection.size() == 1:
+		entry = selection[0]
+		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == my_team:
+			building_id = int(entry["id"])
+	var items: Array = _queue_items(entry, building_id)
+	var show_queue := not items.is_empty()
+	%ProductionTitle.visible = show_queue
+	%ProductionCurrentRow.visible = show_queue
+	%ProductionQueueRow.visible = show_queue and items.size() > 1
+	_production_building_id = building_id if show_queue else -1
+	var signature := "%d:%s" % [building_id if show_queue else -1, _queue_slot_signature(items)]
+	if signature != _production_signature:
+		_production_signature = signature
+		_rebuild_queue_buttons(items)
+	if not show_queue:
+		return
+	var current: Dictionary = items[0]
+	var total := int(current["ticks_total"])
+	var left := int(current["ticks_left"])
+	%ProductionProgress.max_value = maxi(1, total)
+	%ProductionProgress.value = clampi(total - left, 0, total)
+	%ProductionCurrentLabel.text = tr("%s · 剩余 %d 秒") % [
+		_queue_item_name(int(current["unit_type"])), ceili(left / 30.0),
+	]
+
+
+## 本地对局读权威世界拿完整队列；联机只剩快照，退回队首进度 + 通用排队槽位。
+func _queue_items(entry: Dictionary, building_id: int) -> Array:
+	var items: Array = _bridge.ProductionQueue(building_id) if building_id >= 0 else []
+	if not items.is_empty():
+		return items
+	return _snapshot_queue_items(entry)
+
+
+func _snapshot_queue_items(entry: Dictionary) -> Array:
+	if entry.is_empty():
+		return []
+	var items: Array = []
+	var current := int(entry.get("prod_unit", PROD_NONE))
+	if current != PROD_NONE:
+		items.append({
+			"slot": 0,
+			"unit_type": current,
+			"ticks_left": int(entry.get("prod_ticks_left", 0)),
+			"ticks_total": int(entry.get("prod_ticks_total", 0)),
+		})
+	for index in int(entry.get("prod_queue", 0)):
+		items.append({"slot": index + 1, "unit_type": PROD_NONE, "ticks_left": 0, "ticks_total": 0})
+	return items
+
+
+func _queue_item_name(unit_type: int) -> String:
+	return tr("排队中") if unit_type == PROD_NONE else _bridge.UnitName(unit_type)
+
+
+func _queue_slot_signature(items: Array) -> String:
+	var parts: PackedStringArray = []
+	for item: Dictionary in items:
+		parts.append("%d=%d" % [int(item["slot"]), int(item["unit_type"])])
+	return ",".join(parts)
+
+
+func _rebuild_queue_buttons(items: Array) -> void:
+	for child in %ProductionQueueRow.get_children():
+		%ProductionQueueRow.remove_child(child)
+		child.queue_free()
+	for index in range(1, items.size()):
+		var item: Dictionary = items[index]
+		var button := Button.new()
+		button.text = tr("%s（排队）") % _queue_item_name(int(item["unit_type"]))
+		button.tooltip_text = tr("点击取消并退还资源")
+		button.pressed.connect(_on_production_queue_slot_pressed.bind(int(item["slot"])))
+		%ProductionQueueRow.add_child(button)
+
+
+func _on_production_cancel_pressed() -> void:
+	if _production_building_id >= 0:
+		production_cancel_requested.emit(_production_building_id, 0)
+
+
+func _on_production_queue_slot_pressed(slot: int) -> void:
+	if _production_building_id >= 0:
+		production_cancel_requested.emit(_production_building_id, slot)
+
 
 
 func _update_research_buttons(player: Dictionary) -> void:
@@ -253,8 +537,8 @@ func _update_market(player: Dictionary, selection: Array, my_team: int) -> void:
 	for row in %TradeRows.get_children():
 		var resource := int(row.get_meta("market_resource", -1))
 		var amount := int(row.get_child(2).value)
-		row.get_child(1).text = "买价 %d 金/100" % _bridge.MarketBuyRate(resource)
-		row.get_child(4).text = "卖价 %d 金/100" % _bridge.MarketSellRate(resource)
+		row.get_child(1).text = tr("买价 %d 金/100") % _bridge.MarketBuyRate(resource)
+		row.get_child(4).text = tr("卖价 %d 金/100") % _bridge.MarketSellRate(resource)
 		var buy_button: Button = row.get_child(3)
 		var sell_button: Button = row.get_child(5)
 		buy_button.disabled = not _bridge.CanMarketBuy(resource, amount)
@@ -298,35 +582,35 @@ func _update_tribute_button() -> void:
 	var button: Button = %MarketTributeButton
 	if %MarketTargetOption.item_count == 0:
 		button.disabled = true
-		button.tooltip_text = "没有可进贡的玩家"
+		button.tooltip_text = tr("没有可进贡的玩家")
 		return
 	var target_index: int = %MarketTargetOption.selected
 	if target_index < 0:
 		button.disabled = true
-		button.tooltip_text = "请选择进贡目标"
+		button.tooltip_text = tr("请选择进贡目标")
 		return
 	var target := int(%MarketTargetOption.get_item_id(target_index))
 	var resource_index: int = %MarketResourceOption.selected
 	var resource := int(%MarketResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%MarketTributeAmount)
 	button.disabled = not _bridge.CanTribute(target, resource, amount)
-	button.tooltip_text = "资源不足或目标无效" if button.disabled \
-		else "向玩家 %d 进贡 %d %s" % [target + 1, amount, RESOURCE_NAMES[resource]]
+	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
+		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
 
 
 func _market_trade_hint(resource: int, amount: int, buying: bool) -> String:
 	var name: String = RESOURCE_NAMES[resource]
 	if not _bridge.HasCompletedMarket:
-		return "需要已完工市场"
+		return tr("需要已完工市场")
 	if buying:
 		if not _bridge.CanMarketBuy(resource, amount):
-			return "金币不足"
-		return "花费 %d 金买入 %d %s" % [
+			return tr("金币不足")
+		return tr("花费 %d 金买入 %d %s") % [
 			_bridge.MarketBuyRate(resource) * amount / 100, amount, name,
 		]
 	if not _bridge.CanMarketSell(resource, amount):
-		return "%s不足" % name
-	return "卖出 %d %s 获得 %d 金" % [amount, name, _bridge.MarketSellRate(resource) * amount / 100]
+		return tr("%s不足") % name
+	return tr("卖出 %d %s 获得 %d 金") % [amount, name, _bridge.MarketSellRate(resource) * amount / 100]
 
 
 func _trade_amount(spin: SpinBox) -> int:
@@ -356,7 +640,19 @@ func _apply_build_tooltips() -> void:
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
-		button.tooltip_text = _cost_text(_building_costs.get(building_type, {}))
+		button.tooltip_text = _build_tooltip(building_type)
+
+
+## 建造按钮提示：造价 + 该建筑所需时代（黑暗时代不标注）。
+func _build_tooltip(building_type: int) -> String:
+	var parts: PackedStringArray = []
+	var cost_text := _cost_text(_building_costs.get(building_type, {}))
+	if not cost_text.is_empty():
+		parts.append(cost_text)
+	var required := int(_building_ages.get(building_type, 0))
+	if required > 0 and required < AGE_NAMES.size():
+		parts.append("需要%s" % AGE_NAMES[required])
+	return "　".join(parts)
 
 
 func _apply_unit_tooltips() -> void:
@@ -372,12 +668,17 @@ func _cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for key: String in ["wood", "food", "gold", "stone"]:
 		if int(cost[key]) > 0:
-			parts.append("%s %d" % [{"wood": "木", "food": "食", "gold": "金", "stone": "石"}[key], cost[key]])
-	return "造价：%s" % "　".join(parts)
+			parts.append("%s %d" % [tr({"wood": "木", "food": "食", "gold": "金", "stone": "石"}[key]), cost[key]])
+	return tr("造价：%s") % "　".join(parts)
 
 
 func set_placement_hint(building_name: String) -> void:
-	%PlacementHint.text = "放置 %s：左键确认，右键或 Esc 取消" % building_name
+	%PlacementHint.text = tr("放置 %s：左键确认，右键或 Esc 取消") % building_name
+	%PlacementHint.show()
+
+
+func set_command_hint(text: String) -> void:
+	%PlacementHint.text = text
 	%PlacementHint.show()
 
 
@@ -434,7 +735,7 @@ func close_pause_menu() -> void:
 
 
 func _tooltip_body(entry: Dictionary) -> String:
-	var lines: PackedStringArray = ["生命 %d / %d" % [entry["hp"], entry["max_hp"]]]
+	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
 	if int(entry["kind"]) == KIND_BUILDING:
 		lines.append(_building_state_text(entry))
 		var training := _building_training_text(entry)
@@ -442,19 +743,33 @@ func _tooltip_body(entry: Dictionary) -> String:
 			lines.append(training)
 	elif int(entry["kind"]) == KIND_TRANSPORT_SHIP:
 		lines.append(_transport_crew_text(entry))
+	elif int(entry.get("unit_type", -1)) == TREBUCHET_UNIT:
+		lines.append(_trebuchet_state_text(entry))
 	lines.append_array(_attribute_lines(entry))
 	return "\n".join(lines)
 
 
 func _transport_crew_text(entry: Dictionary) -> String:
-	return "乘员 %d / %d" % [entry["transport_count"], entry["transport_capacity"]]
+	return tr("乘员 %d / %d") % [entry["transport_count"], entry["transport_capacity"]]
+
+
+func _trebuchet_state_text(entry: Dictionary) -> String:
+	match int(entry.get("trebuchet_state", 0)):
+		TREBUCHET_STATE_UNPACKING:
+			return tr("架设中")
+		TREBUCHET_STATE_UNPACKED:
+			return tr("已架设")
+		TREBUCHET_STATE_PACKING:
+			return tr("收起中")
+		_:
+			return tr("已收起")
 
 
 func _on_chat_submitted(text: String) -> void:
 	var trimmed := text.strip_edges()
 	if trimmed.is_empty():
 		return
-	push_chat_line("[你] %s" % trimmed)
+	push_chat_line(tr("[你] %s") % trimmed)
 	%ChatInput.text = ""
 
 
@@ -482,7 +797,7 @@ func apply_default_speed(index: int) -> void:
 
 func _on_speed_selected(index: int) -> void:
 	Engine.time_scale = GAME_SPEEDS[index]
-	push_notification("游戏速度：%s" % %SpeedOption.get_item_text(index))
+	push_notification(tr("游戏速度：%s") % %SpeedOption.get_item_text(index))
 
 
 func _on_menu_pressed() -> void:
@@ -494,7 +809,121 @@ func _on_diplomacy_pressed() -> void:
 
 
 func _on_objectives_pressed() -> void:
-	_show_unavailable("目标与剧情功能开发中，敬请期待。")
+	_ensure_objectives_dialog()
+	_refresh_objectives()
+	_objectives_dialog.popup_centered(Vector2i(560, 500))
+
+
+## 目标面板：懒创建一次，之后每帧仅在可见时刷新，避免常驻开销。
+func _ensure_objectives_dialog() -> void:
+	if _objectives_dialog != null:
+		return
+	_objectives_dialog = AcceptDialog.new()
+	_objectives_dialog.title = "目标"
+	_objectives_dialog.min_size = Vector2i(560, 500)
+	_objectives_text = RichTextLabel.new()
+	_objectives_text.bbcode_enabled = true
+	_objectives_text.scroll_active = true
+	_objectives_text.fit_content = false
+	_objectives_text.custom_minimum_size = Vector2(520, 440)
+	_objectives_dialog.add_child(_objectives_text)
+	add_child(_objectives_dialog)
+
+
+func _refresh_objectives() -> void:
+	if _objectives_text != null:
+		_objectives_text.text = _objectives_body()
+
+
+func _objectives_body() -> String:
+	if _bridge == null:
+		return "尚无对局数据。"
+	var rules: Dictionary = _bridge.MatchRules()
+	var players: Array = _bridge.PlayerStates()
+	if rules.is_empty() or players.is_empty():
+		return "对局尚未开始。"
+	var mask := int(rules.get("rule_mask", 0))
+	var tick := int(rules.get("tick", 0))
+	var lines: Array = []
+	lines.append("[b][font_size=20]本局目标[/font_size][/b]")
+	lines.append("游戏时间：%s" % _格式化时间(tick))
+	var winner_team := int(rules.get("winner_team", -1))
+	if winner_team >= 0:
+		lines.append("%s已获胜" % _team_label(winner_team))
+	lines.append("")
+	if mask == 0:
+		lines.append("本局未启用胜利条件。")
+		return "\n".join(lines)
+	if (mask & 1) != 0:
+		lines.append_array(_conquest_lines(players))
+		lines.append("")
+	if (mask & 2) != 0:
+		lines.append_array(_regicide_lines(players))
+		lines.append("")
+	if (mask & 4) != 0:
+		lines.append_array(_hold_lines(players, "奇观", "建成奇观并守住", int(rules.get("wonder_hold_ticks", 0)), "wonder_hold"))
+		lines.append("")
+	if (mask & 8) != 0:
+		lines.append_array(_hold_lines(players, "圣物", "集齐全部圣物并守住", int(rules.get("relic_hold_ticks", 0)), "relic_hold"))
+		lines.append("")
+	if (mask & 16) != 0:
+		lines.append_array(_score_lines(players, tick, int(rules.get("score_tick_limit", 0))))
+	return "\n".join(lines)
+
+
+func _team_label(team: int) -> String:
+	var color: String = PlayerColors.color_of(team).to_html(false)
+	return "[color=#%s][b]%s[/b][/color]" % [color, PlayerColors.name_of(team)]
+
+
+func _conquest_lines(players: Array) -> Array:
+	var alive: Array = []
+	for player in players:
+		if int(player.get("defeated", 0)) == 0:
+			alive.append(_team_label(int(player["team"])))
+	var lines: Array = ["[b]征服[/b]：消灭所有敌方单位与建筑"]
+	lines.append("存活 %d / %d：%s" % [
+		alive.size(), players.size(), "、".join(alive) if not alive.is_empty() else "无",
+	])
+	return lines
+
+
+func _regicide_lines(players: Array) -> Array:
+	var lines: Array = ["[b]弑君[/b]：消灭敌方国王"]
+	for player in players:
+		var status := "无国王"
+		if int(player.get("defeated", 0)) != 0:
+			status = "已出局"
+		elif int(player.get("king_alive", 0)) != 0:
+			status = "国王存活"
+		elif int(player.get("had_king", 0)) != 0:
+			status = "国王阵亡"
+		lines.append("%s：%s" % [_team_label(int(player["team"])), status])
+	return lines
+
+
+func _hold_lines(players: Array, title: String, rule: String, threshold: int, key: String) -> Array:
+	var lines: Array = ["[b]%s[/b]：%s %s" % [title, rule, _格式化时间(threshold)]]
+	var any := false
+	for player in players:
+		var hold := int(player.get(key, 0))
+		if hold <= 0:
+			continue
+		any = true
+		var percent := int(100.0 * float(hold) / float(max(threshold, 1)))
+		lines.append("%s：已坚持 %s（%d%%）" % [_team_label(int(player["team"])), _格式化时间(hold), percent])
+	if not any:
+		lines.append("暂无队伍达成条件")
+	return lines
+
+
+func _score_lines(players: Array, tick: int, limit: int) -> Array:
+	var lines: Array = ["[b]分数[/b]：限时结束时最高分获胜"]
+	var remaining: int = max(limit - tick, 0)
+	lines.append("剩余 %s（总时长 %s）" % [_格式化时间(remaining), _格式化时间(limit)])
+	for player in players:
+		lines.append("%s：%d 分" % [_team_label(int(player["team"])), int(player.get("score", 0))])
+	return lines
 
 
 func _on_idle_villager_pressed() -> void:
@@ -503,7 +932,7 @@ func _on_idle_villager_pressed() -> void:
 
 func _on_town_bell_pressed() -> void:
 	_town_bell_enabled = not _town_bell_enabled
-	%TownBellButton.text = "解除警钟" if _town_bell_enabled else "城镇警钟"
+	%TownBellButton.text = tr("解除警钟") if _town_bell_enabled else tr("城镇警钟")
 	town_bell_toggled.emit(_town_bell_enabled)
 
 
@@ -546,9 +975,38 @@ func _on_stop_pressed() -> void:
 	stop_requested.emit()
 
 
+func _on_attack_move_pressed() -> void:
+	attack_move_requested.emit()
+
+
+func _on_patrol_pressed() -> void:
+	patrol_requested.emit()
+
+
+func _on_guard_pressed() -> void:
+	guard_requested.emit()
+
+
+func _on_repair_pressed() -> void:
+	repair_requested.emit()
+
+
+func _on_delete_pressed() -> void:
+	delete_requested.emit()
+
+
+func _on_return_work_pressed() -> void:
+	return_to_work_requested.emit()
+
+
 func _on_unload_pressed() -> void:
 	if _selected_transport_id >= 0:
 		transport_unload_requested.emit(_selected_transport_id)
+
+
+func _on_garrison_release_pressed() -> void:
+	if _selected_garrison_building_id >= 0:
+		garrison_release_requested.emit(_selected_garrison_building_id)
 
 
 func _on_cancel_placement_pressed() -> void:

@@ -17,6 +17,11 @@ public static class UnitCatalog
     public const long TransportShip = UnitDefs.TransportShip;
     public const long BatteringRam = UnitDefs.BatteringRam;
     public const long Mangonel = UnitDefs.Mangonel;
+    public const long Trebuchet = UnitDefs.Trebuchet;
+    public const long Monk = UnitDefs.Monk;
+    public const long TradeCart = UnitDefs.TradeCart;
+    public const long FishingShip = UnitDefs.FishingShip;
+    public const long Warship = UnitDefs.Warship;
 
     public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
     {
@@ -24,9 +29,19 @@ public static class UnitCatalog
         {
             return buildingType == BuildingTypes.TownCenter;
         }
-        if (unitType == UnitDefs.TransportShip)
+        if (unitType == UnitDefs.TransportShip
+            || unitType == UnitDefs.FishingShip
+            || unitType == UnitDefs.Warship)
         {
             return buildingType == BuildingTypes.Dock;
+        }
+        if (unitType == UnitDefs.Monk)
+        {
+            return buildingType == BuildingTypes.Monastery;
+        }
+        if (unitType == UnitDefs.TradeCart)
+        {
+            return buildingType == BuildingTypes.Market;
         }
         long civ = sim.Civ(team);
         if (!UnitDefs.IsUnitAvailable(civ, unitType) || !UnitFamilies.IsTrainableBase(unitType))
@@ -44,10 +59,42 @@ public static class UnitCatalog
                 || unitType == UnitDefs.Scout
                 || unitType == UnitDefs.Camel,
             BuildingTypes.SiegeWorkshop =>
-                unitType == UnitDefs.BatteringRam || unitType == UnitDefs.Mangonel,
+                unitType == UnitDefs.BatteringRam
+                || unitType == UnitDefs.Mangonel
+                || unitType == UnitDefs.Trebuchet,
             BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
+    }
+
+    /// <summary>
+    /// 某类生产建筑在本文明下可训练的单位列表，顺序即界面按钮顺序。
+    /// 与 <see cref="IsProducible"/> 同源，供表现层动态生成训练栏。
+    /// </summary>
+    public static long[] UnitsForBuilding(long buildingType, long civ) => buildingType switch
+    {
+        BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
+        BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
+        BuildingTypes.ArcheryRange => new[] { UnitDefs.Archer, UnitDefs.Skirmisher },
+        BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
+        BuildingTypes.SiegeWorkshop => new[]
+        {
+            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+        },
+        BuildingTypes.Monastery => new[] { UnitDefs.Monk },
+        BuildingTypes.Market => new[] { UnitDefs.TradeCart },
+        BuildingTypes.Dock => new[]
+        {
+            UnitDefs.FishingShip, UnitDefs.Warship, UnitDefs.TransportShip,
+        },
+        BuildingTypes.Castle => UniqueUnitList(civ),
+        _ => System.Array.Empty<long>(),
+    };
+
+    private static long[] UniqueUnitList(long civ)
+    {
+        long unique = CivilizationCatalog.UniqueUnit(civ);
+        return unique >= 0 ? new[] { unique } : System.Array.Empty<long>();
     }
 
     public static long Ticks(long unitType) => unitType switch
@@ -63,6 +110,11 @@ public static class UnitCatalog
         UnitDefs.Camel => 32,
         UnitDefs.BatteringRam => 36,
         UnitDefs.Mangonel => 40,
+        UnitDefs.Trebuchet => 50,
+        UnitDefs.Monk => 51,
+        UnitDefs.TradeCart => 51,
+        UnitDefs.FishingShip => 45,
+        UnitDefs.Warship => 60,
         _ => 35,
     };
 

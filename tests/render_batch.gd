@@ -2,14 +2,20 @@ extends TestBase
 
 const WORLD_VIEW := preload("res://presentation/world_view.gd")
 
+const KIND_UNIT := 0
 const KIND_RESOURCE_NODE := 2
 const KIND_BUILDING := 8
+
+const TERRAIN_GRASS := 0
+const TERRAIN_WATER := 2
 
 
 func run() -> void:
 	_batch_columns_match_snapshot()
 	_world_batches_units_and_caches_fog()
 	_units_interpolate_between_snapshots()
+	_minimap_terrain_and_fog()
+	_minimap_damage_raises_alerts()
 
 
 func _batch_columns_match_snapshot() -> void:
@@ -113,6 +119,84 @@ func _units_interpolate_between_snapshots() -> void:
 	check_true(settled.is_equal_approx(target), "interpolation converges to the authoritative position")
 	bridge.queue_free()
 	world.queue_free()
+
+
+## 小地图地形着色：每格类型映射成地形调色板，迷雾在其上叠加。
+func _minimap_terrain_and_fog() -> void:
+	var minimap := Minimap.new()
+	add_child(minimap)
+	minimap.set_map_size(4, 3)
+	minimap.set_terrain(PackedInt32Array([
+		TERRAIN_GRASS, TERRAIN_GRASS, 1, TERRAIN_WATER,
+		TERRAIN_WATER, 3, TERRAIN_GRASS, TERRAIN_GRASS,
+		TERRAIN_GRASS, TERRAIN_GRASS, TERRAIN_GRASS, TERRAIN_GRASS,
+	]))
+	check_eq(minimap.get("_terrain").size(), 12, "minimap caches one terrain type per cell")
+	check_true(
+		minimap.terrain_color(TERRAIN_WATER).b > minimap.terrain_color(TERRAIN_WATER).r,
+		"minimap paints water blue")
+	check_true(
+		minimap.terrain_color(TERRAIN_GRASS) != minimap.terrain_color(TERRAIN_WATER),
+		"minimap paints grass and water differently")
+	check_true(is_equal_approx(minimap.fog_overlay(0).a, 1.0), "unexplored fog stays opaque")
+	check_true(
+		minimap.fog_overlay(1).a > 0.0 and minimap.fog_overlay(1).a < 1.0,
+		"explored fog dims but keeps the terrain outline")
+	check_true(is_equal_approx(minimap.fog_overlay(2).a, 0.0), "visible cells show terrain directly")
+	minimap.queue_free()
+
+
+## 受袭警报：己方实体 hp 下降才报警，敌人掉血不算，超时后清除。
+func _minimap_damage_raises_alerts() -> void:
+	var minimap := Minimap.new()
+	add_child(minimap)
+	minimap.set_map_size(8, 8)
+	var fog := PackedByteArray()
+	fog.resize(64)
+	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [100], [1], [1], fog)
+	check_true(not minimap.get("_alerts").has(1), "full health raises no alert")
+	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [40], [1], [1], fog)
+	check_true(minimap.get("_alerts").has(1), "losing health raises an alert for our unit")
+	check_true(
+		is_equal_approx(minimap.get("_alerts")[1]["x"], 2.0),
+		"alert keeps the damaged position")
+	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [100], [1], [1], fog)
+	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [10], [1], [1], fog)
+	check_true(not minimap.get("_alerts").has(2), "enemy damage never alerts us")
+	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [80], [3], [2], fog)
+	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [50], [3], [2], fog)
+	check_true(minimap.get("_alerts").has(3), "damaged buildings raise an alert")
+	check_true(
+		is_equal_approx(minimap.get("_alerts")[3]["x"], 5.5),
+		"building alert is centered on its footprint")
+	minimap._prune_alerts(Time.get_ticks_msec() + Minimap.ALERT_DURATION_MS + 1)
+	check_true(minimap.get("_alerts").is_empty(), "alert clears once its duration passes")
+	minimap.queue_free()
+
+
+func _push_minimap(
+		minimap: Minimap,
+		ids: Array,
+		xs: Array,
+		ys: Array,
+		teams: Array,
+		kinds: Array,
+		hp: Array,
+		widths: Array,
+		heights: Array,
+		fog: PackedByteArray) -> void:
+	var batch := {
+		"count": ids.size(),
+		"ids": PackedInt64Array(ids),
+		"x": PackedFloat32Array(xs),
+		"y": PackedFloat32Array(ys),
+		"team": PackedInt32Array(teams),
+		"kind": PackedInt32Array(kinds),
+		"hp": PackedInt32Array(hp),
+		"width": PackedInt32Array(widths),
+		"height": PackedInt32Array(heights),
+	}
+	minimap.update_snapshot(batch, fog, 0)
 
 
 func _first_villager(bridge: GameBridge) -> Dictionary:

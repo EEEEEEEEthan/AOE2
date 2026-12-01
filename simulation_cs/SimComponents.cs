@@ -45,6 +45,7 @@ public static class SimComponents
     public const string Aboard = "aboard";
     public const string MarketState = "market_state";
     public const string Trade = "trade";
+    public const string Trebuchet = "trebuchet";
 
     public const string X = "x";
     public const string Y = "y";
@@ -150,6 +151,7 @@ public static class SimComponents
     public const string GoldRate = "gold_rate";
     public const string GoldPeriod = "gold_period";
     public const string GoldProgress = "gold_progress";
+    public const string SetupTicksLeft = "setup_ticks_left";
 
     public const string OrderType = "order_type";
     public const string OrderState = "order_state";

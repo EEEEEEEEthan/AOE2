@@ -110,6 +110,12 @@ public static class BuildingSystem
         {
             world.SetValue(id, SimComponents.Building, SimComponents.GateState, GateClosed);
         }
+        if (type == BuildingTypes.Wonder)
+        {
+            // 奇观在落地时即挂载进度组件，完工后才把 Complete 置 1 开始胜利倒计时。
+            world.Attach(id, SimComponents.Wonder);
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+        }
         world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, sizeWidth);
         world.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, sizeHeight);
         SetBlock(world, grid, id, true);
@@ -146,6 +152,11 @@ public static class BuildingSystem
         AddPopulationCap(world, id);
         AttachDropSite(world, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
+        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        if (type == BuildingTypes.Wonder && world.HasComponent(id, SimComponents.Wonder))
+        {
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 1);
+        }
     }
 
     /// <summary>
@@ -205,7 +216,88 @@ public static class BuildingSystem
         world.Detach(id, SimComponents.Garrison);
         // 建筑被摧毁时生产队列随之丢失。
         world.Detach(id, SimComponents.Production);
+        if (world.HasComponent(id, SimComponents.Wonder))
+        {
+            // 奇观被摧毁则胜利倒计时清零，残存的废墟不计入奇观胜利。
+            world.SetValue(id, SimComponents.Wonder, SimComponents.Complete, 0);
+        }
         SetBlock(world, grid, id, false);
+    }
+
+    /// <summary>
+    /// 删除己方建筑（地基或完工）：派驻军先落位，地基按剩余进度退还造价并解除施工村民，
+    /// 完工建筑扣回人口上限；随后释放占地、失效流场并销毁实体，不转废墟。
+    /// 归属校验由 <see cref="GameSim.IsCommandAllowed"/> 负责。
+    /// </summary>
+    public static bool Delete(GameSim sim, long id)
+    {
+        SimWorld world = sim.World;
+        if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+        {
+            return false;
+        }
+        long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
+        long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+        GarrisonSystem.ReleaseAll(world, sim.Grid, sim.Terrain, id);
+        if (state == StateComplete)
+        {
+            AddPopulationCap(world, id, -1);
+        }
+        else if (state == StateFoundation)
+        {
+            RefundFoundationCost(sim, id, type);
+        }
+        DetachBuilders(world, id);
+        SetBlock(world, sim.Grid, id, false);
+        world.Despawn(id);
+        sim.InvalidateFields();
+        return true;
+    }
+
+    /// <summary>取消地基按未完成比例退还造价；整数向下取整，进度越少退得越多。</summary>
+    private static void RefundFoundationCost(GameSim sim, long id, long type)
+    {
+        SimWorld world = sim.World;
+        long maxProgress = world.GetValue(id, SimComponents.Building, SimComponents.MaxProgress);
+        long progress = world.GetValue(id, SimComponents.Building, SimComponents.Progress);
+        long remaining = maxProgress > progress ? maxProgress - progress : 0;
+        long team = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+        ResourceCost cost = BuildingTypes.Cost(type);
+        for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
+        {
+            long amount = cost.AmountOf(resourceKind);
+            if (amount <= 0)
+            {
+                continue;
+            }
+            long refund = maxProgress <= 0 ? amount : amount * remaining / maxProgress;
+            if (refund > 0)
+            {
+                sim.AddResource(team, resourceKind, refund);
+            }
+        }
+    }
+
+    /// <summary>解绑所有正在施工这座地基的村民，避免他们继续对着已删除的目标推进。</summary>
+    private static void DetachBuilders(SimWorld world, long buildingId)
+    {
+        ComponentStore store = world.Store(SimComponents.Construct);
+        if (store.Count == 0)
+        {
+            return;
+        }
+        var builders = new List<long>();
+        foreach (long worker in store.ActiveIds())
+        {
+            if (world.GetValue(worker, SimComponents.Construct, SimComponents.TargetBase) == buildingId)
+            {
+                builders.Add(worker);
+            }
+        }
+        foreach (long worker in builders)
+        {
+            world.Detach(worker, SimComponents.Construct);
+        }
     }
 
     /// <summary>完工后按建筑类型挂载投放能力；未完工的施工现场不提供投放点。</summary>
@@ -440,6 +532,12 @@ public static class BuildingSystem
             return -1;
         }
         if (!sim.HasInventory(player))
+        {
+            return -1;
+        }
+        // 奇观按原作要求限城堡时代起建，其余建筑的时代限制仍由 HUD 按钮控制。
+        if (type == BuildingTypes.Wonder
+            && sim.PlayerAge(player) < BuildingTypes.AgeOf(type))
         {
             return -1;
         }

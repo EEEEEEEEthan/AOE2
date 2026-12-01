@@ -9,12 +9,18 @@ const KIND_BUILDING := 8
 const KIND_TRADE_CART := 9
 const KIND_HUNTING_ANIMAL := 10
 const KIND_TRANSPORT_SHIP := 11
+const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
 const SELECTABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_TRANSPORT_SHIP]
 const TARGETABLE_KINDS := [KIND_UNIT, KIND_VILLAGER, KIND_RESOURCE_NODE, KIND_MONK, KIND_BUILDING, KIND_TRADE_CART, KIND_HUNTING_ANIMAL, KIND_TRANSPORT_SHIP]
 const CLICK_RADIUS := 28.0
 const DRAG_THRESHOLD := 6.0
 const DOUBLE_CLICK_MS := 350
+const ACTION_NONE := 0
+const ACTION_ATTACK_MOVE := 1
+const ACTION_PATROL := 2
+const ACTION_GUARD := 3
+const ACTION_REPAIR := 4
 
 var bridge: GameBridge
 var world_view: WorldView
@@ -23,6 +29,7 @@ var hud: GameHud
 var minimap: Minimap
 var overlay: UnitOverlay
 var selection := SelectionModel.new()
+var _settings: SettingsStore
 
 var _entities: Array[Dictionary] = []
 var _entity_by_id: Dictionary = {}
@@ -39,10 +46,17 @@ var _group_last_press: Dictionary = {}
 var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
 var _idle_cursor := 0
+var _pending_action := ACTION_NONE
+var _pending_constructions: Array = []
+var _delete_dialog: ConfirmationDialog
+var _pending_delete_units: Array = []
+var _pending_delete_buildings: Array = []
+var _阵型 := 阵型.线列
 
 
 func setup(value: GameBridge) -> void:
 	bridge = value
+	_settings = get_node_or_null("/root/Settings") as SettingsStore
 	world_view = %WorldView
 	camera = %Camera3D
 	hud = %Hud
@@ -53,9 +67,16 @@ func setup(value: GameBridge) -> void:
 	hud.setup(bridge)
 	hud.build_requested.connect(_start_placement)
 	hud.train_requested.connect(_train_unit)
+	hud.production_cancel_requested.connect(_cancel_training)
 	hud.research_requested.connect(_research_tech)
 	hud.age_up_requested.connect(_age_up)
 	hud.stop_requested.connect(_stop_units)
+	hud.attack_move_requested.connect(_begin_attack_move)
+	hud.patrol_requested.connect(_begin_patrol)
+	hud.guard_requested.connect(_begin_guard)
+	hud.repair_requested.connect(_begin_repair)
+	hud.delete_requested.connect(_delete_selection)
+	hud.return_to_work_requested.connect(_return_to_work)
 	hud.placement_cancelled.connect(_cancel_placement)
 	hud.market_buy_requested.connect(_market_buy)
 	hud.market_sell_requested.connect(_market_sell)
@@ -63,9 +84,16 @@ func setup(value: GameBridge) -> void:
 	hud.transport_unload_requested.connect(_unload_transport)
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
-	hud.formation_requested.connect(_set_formation)
+	hud.garrison_release_requested.connect(_release_garrison)
+	hud.formation_requested.connect(_应用阵型)
 	minimap.setup(camera)
-	minimap.set_map_size(bridge.GridWidth, bridge.GridHeight)
+	var map_width: int = bridge.TerrainWidth
+	var map_height: int = bridge.TerrainHeight
+	if map_width <= 0 or map_height <= 0:
+		map_width = bridge.GridWidth
+		map_height = bridge.GridHeight
+	minimap.set_map_size(map_width, map_height)
+	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(_jump_to)
 	refresh()
 	_focus_on_start()
@@ -93,6 +121,14 @@ func refresh() -> void:
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
 	var transport_capacities: PackedInt32Array = batch["transport_capacity"]
+	var trebuchet_states: PackedInt32Array = batch.get("trebuchet_state", PackedInt32Array())
+	var garrison_counts: PackedInt32Array = batch["garrison_count"]
+	var garrison_capacities: PackedInt32Array = batch["garrison_capacity"]
+	var prod_units: PackedInt64Array = batch["prod_unit"]
+	var prod_ticks_lefts: PackedInt64Array = batch["prod_ticks_left"]
+	var prod_ticks_totals: PackedInt64Array = batch["prod_ticks_total"]
+	var prod_queues: PackedInt64Array = batch["prod_queue"]
+	var prod_repeats: PackedInt64Array = batch["prod_repeat"]
 	var damages: PackedInt32Array = batch["damage"]
 	var armor_melees: PackedInt32Array = batch["armor_melee"]
 	var armor_pierces: PackedInt32Array = batch["armor_pierce"]
@@ -119,6 +155,14 @@ func refresh() -> void:
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
 			"transport_capacity": transport_capacities[index],
+			"trebuchet_state": trebuchet_states[index] if index < trebuchet_states.size() else 0,
+			"garrison_count": garrison_counts[index],
+			"garrison_capacity": garrison_capacities[index],
+			"prod_unit": prod_units[index],
+			"prod_ticks_left": prod_ticks_lefts[index],
+			"prod_ticks_total": prod_ticks_totals[index],
+			"prod_queue": prod_queues[index],
+			"prod_repeat": prod_repeats[index],
 			"damage": damages[index],
 			"armor_melee": armor_melees[index],
 			"armor_pierce": armor_pierces[index],
@@ -138,6 +182,55 @@ func refresh() -> void:
 	hud.refresh(_player, _selected_entries(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
 	overlay.update(_entities, selection.ids, selection.group_assignments())
+	_resolve_pending_constructions()
+
+
+func _resolve_pending_constructions() -> void:
+	if _pending_constructions.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	var remaining: Array = []
+	var claimed: Dictionary = {}
+	for pending in _pending_constructions:
+		if now > int(pending["deadline"]):
+			continue
+		var entry := _find_pending_foundation(pending)
+		if entry.is_empty():
+			remaining.append(pending)
+			continue
+		var villagers: Array = []
+		for id in pending["villagers"]:
+			if not claimed.has(id):
+				villagers.append(id)
+		if villagers.is_empty():
+			var cell: Vector2i = pending["cell"]
+			var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+			if nearest >= 0 and not claimed.has(nearest):
+				villagers.append(nearest)
+		if villagers.is_empty():
+			remaining.append(pending)
+			continue
+		for id in villagers:
+			claimed[id] = true
+		bridge.ConstructUnits(PackedInt64Array(villagers), int(entry["id"]))
+		hud.set_notice("村民前往施工")
+	_pending_constructions = remaining
+
+
+func _find_pending_foundation(pending: Dictionary) -> Dictionary:
+	var cell: Vector2i = pending["cell"]
+	var building_type: int = pending["building_type"]
+	for entry in _entities:
+		if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+			continue
+		if int(entry["building_type"]) != building_type:
+			continue
+		if int(entry["building_state"]) != BUILDING_STATE_FOUNDATION:
+			continue
+		if int(entry["x"]) != cell.x or int(entry["y"]) != cell.y:
+			continue
+		return entry
+	return {}
 
 
 func _focus_on_start() -> void:
@@ -217,6 +310,10 @@ func _process(_delta: float) -> void:
 			_placing_type, _hover_cell.x, _hover_cell.y,
 			bridge.CanPlaceBuilding(_placing_type, _hover_cell.x, _hover_cell.y))
 		return
+	if _pending_action != ACTION_NONE:
+		hud.hide_unit_tooltip()
+		Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+		return
 	if get_viewport().gui_get_hovered_control() != null:
 		hud.hide_unit_tooltip()
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -256,6 +353,10 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			_finish_drag(event.position)
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
+		if _pending_action != ACTION_NONE:
+			_confirm_pending_action(event.position)
+			get_viewport().set_input_as_handled()
+			return
 		if _placing_type >= 0:
 			_confirm_placement()
 			get_viewport().set_input_as_handled()
@@ -263,6 +364,10 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 		_dragging = true
 		_drag_origin = event.position
 	elif event.button_index == MOUSE_BUTTON_RIGHT:
+		if _pending_action != ACTION_NONE:
+			_cancel_pending_action()
+			get_viewport().set_input_as_handled()
+			return
 		if _placing_type >= 0:
 			_cancel_placement()
 			get_viewport().set_input_as_handled()
@@ -273,12 +378,21 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 func _on_key(event: InputEventKey) -> void:
 	if not event.pressed or event.echo:
 		return
+	if _handle_command_hotkey(event):
+		return
 	var key := event.keycode
 	if key == KEY_ESCAPE:
-		if _placing_type >= 0:
+		if _pending_action != ACTION_NONE:
+			_cancel_pending_action()
+		elif _placing_type >= 0:
 			_cancel_placement()
 		else:
 			hud.open_pause_menu()
+		get_viewport().set_input_as_handled()
+		return
+	# 物理 Delete 键与「删除」按钮走同一入口：建筑同样弹二次确认。
+	if key == KEY_DELETE:
+		_delete_selection()
 		get_viewport().set_input_as_handled()
 		return
 	if key < KEY_0 or key > KEY_9:
@@ -290,6 +404,22 @@ func _on_key(event: InputEventKey) -> void:
 	else:
 		_recall_group(number)
 	get_viewport().set_input_as_handled()
+
+
+## 命令热键直接激活对应按钮：与鼠标点击共用信号与 disabled / 可见性校验，不绕过上下文。
+func _handle_command_hotkey(event: InputEventKey) -> bool:
+	if _settings == null or hud == null:
+		return false
+	for definition: Dictionary in _settings.command_action_definitions():
+		var action: String = definition["action"]
+		if not InputMap.has_action(action):
+			continue
+		if not event.is_action_pressed(action, false, true):
+			continue
+		if hud.activate_hotkey(action):
+			get_viewport().set_input_as_handled()
+			return true
+	return false
 
 
 func _recall_group(number: int) -> void:
@@ -396,6 +526,10 @@ func _issue_order(position: Vector2) -> void:
 	var unit_ids := _selected_unit_ids()
 	if unit_ids.is_empty():
 		return
+	if not target.is_empty() and _is_foundation_target(target):
+		_issue_construct(
+			unit_ids, int(target["id"]), Vector2i(int(target["x"]), int(target["y"])))
+		return
 	if not target.is_empty():
 		var kind: int = target["kind"]
 		if kind == KIND_RESOURCE_NODE:
@@ -414,9 +548,33 @@ func _issue_order(position: Vector2) -> void:
 			_flash(cell, Color(1.0, 0.35, 0.3))
 			hud.set_notice("已下达攻击指令")
 			return
+		if kind == KIND_BUILDING and int(target["garrison_capacity"]) > 0:
+			if _garrison_into_building(unit_ids, int(target["id"]), cell):
+				return
 		if kind == KIND_TRANSPORT_SHIP and _load_onto_transport(unit_ids, int(target["id"]), cell):
 			return
 	_move_ids(unit_ids, cell)
+
+
+func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) -> bool:
+	var garrisoners: Array = []
+	for id in unit_ids:
+		if int(_entity_by_id[id]["kind"]) == KIND_TRANSPORT_SHIP:
+			continue
+		if bridge.CanGarrisonUnit(int(id), building_id):
+			garrisoners.append(id)
+	if garrisoners.is_empty():
+		hud.set_notice("无法驻军：建筑已满或单位不可驻军")
+		return true
+	bridge.GarrisonUnits(PackedInt64Array(garrisoners), building_id)
+	_flash(cell, Color(0.85, 0.75, 0.35))
+	hud.set_notice("已下达驻军指令")
+	return true
+
+
+func _release_garrison(building_id: int) -> void:
+	bridge.UngarrisonBuilding(building_id)
+	hud.set_notice("已下达放出驻军指令")
 
 
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:
@@ -470,8 +628,7 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 func _move_ids(ids: Array, cell: Vector2i) -> void:
 	if ids.is_empty():
 		return
-	var packed := PackedInt64Array(ids)
-	bridge.MoveUnits(packed, cell.x, cell.y)
+	阵型.下达移动(bridge, _阵型, ids, cell)
 	_flash(cell, Color(0.4, 1.0, 0.5))
 	hud.set_notice("已下达移动指令")
 
@@ -505,6 +662,38 @@ func _selected_unit_ids() -> Array:
 	return ids
 
 
+func _is_foundation_target(entry: Dictionary) -> bool:
+	if int(entry["kind"]) != KIND_BUILDING:
+		return false
+	if int(entry["team"]) != _my_team:
+		return false
+	return int(entry["building_state"]) == BUILDING_STATE_FOUNDATION
+
+
+func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
+	var villagers: Array = []
+	for id in unit_ids:
+		if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+			villagers.append(id)
+	if villagers.is_empty():
+		var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+		if nearest >= 0:
+			villagers.append(nearest)
+	if villagers.is_empty():
+		hud.set_notice("缺少可用村民施工")
+		return
+	bridge.ConstructUnits(PackedInt64Array(villagers), foundation)
+	hud.set_notice("村民前往施工")
+
+
+func _selected_villager_ids() -> Array:
+	var ids: Array = []
+	for id in selection.ids:
+		if _entity_by_id.has(id) and int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+			ids.append(id)
+	return ids
+
+
 func _start_placement(building_type: int) -> void:
 	_placing_type = building_type
 	hud.set_placement_hint(bridge.BuildingName(building_type))
@@ -517,7 +706,18 @@ func _start_placement(building_type: int) -> void:
 func _confirm_placement() -> void:
 	var cell := _cell_at(get_viewport().get_mouse_position())
 	if bridge.CanPlaceBuilding(_placing_type, cell.x, cell.y):
+		var villagers := _selected_villager_ids()
+		if villagers.is_empty():
+			var nearest := bridge.NearestAvailableVillager(cell.x, cell.y)
+			if nearest >= 0:
+				villagers.append(nearest)
 		bridge.PlaceBuilding(_placing_type, cell.x, cell.y)
+		_pending_constructions.append({
+			"cell": cell,
+			"building_type": _placing_type,
+			"villagers": villagers,
+			"deadline": Time.get_ticks_msec() + 5000,
+		})
 		hud.set_notice("已下达建造指令")
 		_flash(cell, Color(0.5, 0.8, 1.0))
 	else:
@@ -540,6 +740,12 @@ func _train_unit(unit_type: int) -> void:
 	hud.set_notice("已下达训练指令")
 
 
+func _cancel_training(building_id: int, slot: int) -> void:
+	bridge.CancelTraining(building_id, slot)
+	hud.set_notice("已取消训练，资源已退还")
+	_push_hud()
+
+
 func _research_tech(tech_id: int) -> void:
 	bridge.ResearchTech(tech_id)
 	hud.set_notice("已下达研究指令")
@@ -556,6 +762,151 @@ func _stop_units() -> void:
 		return
 	bridge.StopUnits(PackedInt64Array(ids))
 	hud.set_notice("已下达停止指令")
+
+
+func _begin_attack_move() -> void:
+	_begin_pending_action(ACTION_ATTACK_MOVE, "攻击移动：左键选择目标点，右键或 Esc 取消")
+
+
+func _begin_patrol() -> void:
+	_begin_pending_action(ACTION_PATROL, "巡逻：左键选择目标点，右键或 Esc 取消")
+
+
+func _begin_guard() -> void:
+	_begin_pending_action(ACTION_GUARD, "守卫：左键选择守卫目标，右键或 Esc 取消")
+
+
+func _begin_repair() -> void:
+	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
+
+
+func _begin_pending_action(action: int, hint: String) -> void:
+	if _selected_unit_ids().is_empty():
+		return
+	_pending_action = action
+	hud.set_command_hint(hint)
+	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
+
+
+func _confirm_pending_action(position: Vector2) -> void:
+	var ids := _selected_unit_ids()
+	if ids.is_empty():
+		_cancel_pending_action()
+		return
+	var cell := _cell_at(position)
+	var target := _pick(position, false)
+	match _pending_action:
+		ACTION_ATTACK_MOVE:
+			if cell.x < 0:
+				return
+			bridge.AttackMoveUnits(PackedInt64Array(ids), cell.x, cell.y)
+			_flash(cell, Color(1.0, 0.35, 0.3))
+			hud.set_notice("已下达攻击移动指令")
+		ACTION_PATROL:
+			if cell.x < 0:
+				return
+			var center := _selection_center()
+			bridge.PatrolUnits(
+				PackedInt64Array(ids), floori(center.x), floori(center.z), cell.x, cell.y)
+			_flash(cell, Color(0.45, 0.85, 1.0))
+			hud.set_notice("已下达巡逻指令")
+		ACTION_GUARD:
+			if target.is_empty():
+				hud.set_notice("请选择要守卫的目标")
+				return
+			bridge.GuardUnits(PackedInt64Array(ids), int(target["id"]))
+			hud.set_notice("已下达守卫指令")
+		ACTION_REPAIR:
+			if not _can_repair_target(target):
+				hud.set_notice("请选择受损的友方建筑")
+				return
+			var villagers: Array = []
+			for id in ids:
+				if int(_entity_by_id[id]["kind"]) == KIND_VILLAGER:
+					villagers.append(id)
+			if villagers.is_empty():
+				hud.set_notice("只有村民可以修理")
+				return
+			bridge.RepairUnits(PackedInt64Array(villagers), int(target["id"]))
+			hud.set_notice("已下达修理指令")
+	_cancel_pending_action()
+
+
+func _can_repair_target(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return false
+	if int(entry["kind"]) != KIND_BUILDING or int(entry["team"]) != _my_team:
+		return false
+	if int(entry["building_state"]) != BUILDING_STATE_COMPLETE:
+		return false
+	return int(entry["hp"]) < int(entry["max_hp"])
+
+
+func _cancel_pending_action() -> void:
+	_pending_action = ACTION_NONE
+	hud.clear_placement_hint()
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _delete_selection() -> void:
+	if selection.ids.is_empty():
+		return
+	var unit_ids: Array = []
+	var building_ids: Array = []
+	for id in selection.ids:
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		if entry.is_empty() or int(entry["team"]) != _my_team:
+			continue
+		if int(entry["kind"]) == KIND_BUILDING:
+			building_ids.append(id)
+		else:
+			unit_ids.append(id)
+	if unit_ids.is_empty() and building_ids.is_empty():
+		return
+	_cancel_pending_action()
+	# 单位删除无不可逆风险；建筑（含地基）弹二次确认，防止误删。
+	if building_ids.is_empty():
+		bridge.DeleteEntities(PackedInt64Array(unit_ids))
+		hud.set_notice("已下令删除所选单位")
+		return
+	_confirm_delete(unit_ids, building_ids)
+
+
+## 建筑删除的二次确认：确认后一次性提交单位与建筑的删除指令。
+func _confirm_delete(unit_ids: Array, building_ids: Array) -> void:
+	if _delete_dialog == null:
+		_delete_dialog = ConfirmationDialog.new()
+		_delete_dialog.title = tr("确认删除")
+		_delete_dialog.ok_button_text = tr("删除")
+		_delete_dialog.cancel_button_text = tr("取消")
+		_delete_dialog.confirmed.connect(_on_delete_confirmed)
+		add_child(_delete_dialog)
+	_pending_delete_units = unit_ids
+	_pending_delete_buildings = building_ids
+	_delete_dialog.dialog_text = tr("删除后不可撤销：%d 座建筑、%d 个单位。地基将按剩余进度退款。") % [
+		building_ids.size(), unit_ids.size(),
+	]
+	_delete_dialog.popup_centered()
+
+
+func _on_delete_confirmed() -> void:
+	var ids: Array = []
+	ids.append_array(_pending_delete_units)
+	ids.append_array(_pending_delete_buildings)
+	if not ids.is_empty():
+		bridge.DeleteEntities(PackedInt64Array(ids))
+		hud.set_notice("已下令删除所选目标")
+	_pending_delete_units = []
+	_pending_delete_buildings = []
+
+
+func _return_to_work() -> void:
+	var ids := _selected_unit_ids()
+	if ids.is_empty():
+		return
+	bridge.StopUnits(PackedInt64Array(ids))
+	hud.set_notice("已解除当前任务，返回警戒状态")
+	_cancel_pending_action()
 
 
 func _market_buy(resource: int, amount: int) -> void:
@@ -597,11 +948,42 @@ func _toggle_town_bell(enabled: bool) -> void:
 	hud.set_notice("城镇警钟：%s" % ("召集村民进城镇中心" if enabled else "解除并恢复工作"))
 
 
-func _set_formation(formation: int) -> void:
+func _应用阵型(formation: int) -> void:
 	var names: Array = GameHud.FORMATION_NAMES
 	if formation < 0 or formation >= names.size():
 		return
-	hud.set_notice("阵型：%s（编队移动待模拟层支持）" % names[formation])
+	var 军事单位 := _选择军事单位()
+	if 军事单位.is_empty():
+		hud.set_notice("阵型：%s（仅对军事单位生效）" % names[formation])
+		return
+	_阵型 = formation
+	if 军事单位.size() < 2:
+		hud.set_notice("阵型：%s（需多个军事单位才显现）" % names[formation])
+		return
+	var 中心格 := _单位中心格(军事单位)
+	阵型.下达移动(bridge, _阵型, 军事单位, 中心格)
+	_flash(中心格, Color(0.4, 0.8, 1.0))
+	hud.set_notice("阵型：%s（%d 个单位已重新排列）" % [names[formation], 军事单位.size()])
+
+
+func _选择军事单位() -> Array:
+	var ids: Array = []
+	for id in selection.ids:
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		if entry.is_empty():
+			continue
+		if int(entry["kind"]) == KIND_UNIT and int(entry["team"]) == _my_team:
+			ids.append(id)
+	return ids
+
+
+func _单位中心格(ids: Array) -> Vector2i:
+	var 累计 := Vector2.ZERO
+	for id in ids:
+		var entry: Dictionary = _entity_by_id[id]
+		累计 += Vector2(float(entry["x"]), float(entry["y"]))
+	var 中心 := 累计 / float(ids.size())
+	return Vector2i(roundi(中心.x), roundi(中心.y))
 
 
 func _jump_to(world_position: Vector2) -> void:

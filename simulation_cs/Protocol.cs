@@ -22,7 +22,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 11;
+    public const int Version = 13;
 }
 
 /// <summary>
@@ -90,6 +90,9 @@ public sealed class WelcomeFrame
     public int TicksPerTurn = 6;
     public int TicksPerSecond = 30;
 
+    /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍颜色。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -98,6 +101,11 @@ public sealed class WelcomeFrame
             writer.Write(ViewerTeam);
             writer.Write(TicksPerTurn);
             writer.Write(TicksPerSecond);
+            writer.Write(PlayerTeams.Length);
+            foreach (long team in PlayerTeams)
+            {
+                writer.Write(team);
+            }
         }
         return stream.ToArray();
     }
@@ -106,12 +114,24 @@ public sealed class WelcomeFrame
     {
         using var stream = new MemoryStream(data);
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-        return new WelcomeFrame
+        var frame = new WelcomeFrame
         {
             ViewerTeam = reader.ReadInt64(),
             TicksPerTurn = reader.ReadInt32(),
             TicksPerSecond = reader.ReadInt32(),
         };
+        int count = reader.ReadInt32();
+        if (count < 0)
+        {
+            throw new InvalidDataException("握手帧队伍映射长度非法");
+        }
+        var teams = new long[count];
+        for (int index = 0; index < count; index++)
+        {
+            teams[index] = reader.ReadInt64();
+        }
+        frame.PlayerTeams = teams;
+        return frame;
     }
 }
 
@@ -172,6 +192,7 @@ public readonly struct EntitySnapshot
     public readonly long ProdRepeat;
     public readonly long TransportCount;
     public readonly long TransportCapacity;
+    public readonly long TrebuchetState;
     public readonly long Damage;
     public readonly long ArmorMelee;
     public readonly long ArmorPierce;
@@ -214,6 +235,7 @@ public readonly struct EntitySnapshot
         long prodRepeat,
         long transportCount,
         long transportCapacity,
+        long trebuchetState,
         long damage,
         long armorMelee,
         long armorPierce,
@@ -255,6 +277,7 @@ public readonly struct EntitySnapshot
         ProdRepeat = prodRepeat;
         TransportCount = transportCount;
         TransportCapacity = transportCapacity;
+        TrebuchetState = trebuchetState;
         Damage = damage;
         ArmorMelee = armorMelee;
         ArmorPierce = armorPierce;
@@ -299,6 +322,7 @@ public readonly struct EntitySnapshot
         && ProdRepeat == other.ProdRepeat
         && TransportCount == other.TransportCount
         && TransportCapacity == other.TransportCapacity
+        && TrebuchetState == other.TrebuchetState
         && Damage == other.Damage
         && ArmorMelee == other.ArmorMelee
         && ArmorPierce == other.ArmorPierce
@@ -338,6 +362,10 @@ public readonly struct PlayerSnapshot
     public readonly long ScoreMilitary;
     public readonly long ScoreEconomy;
     public readonly long ScoreTech;
+    public readonly long WonderHold;
+    public readonly long RelicHold;
+    public readonly long KingAlive;
+    public readonly long HadKing;
 
     public PlayerSnapshot(
         long team,
@@ -366,7 +394,11 @@ public readonly struct PlayerSnapshot
         long gathered,
         long scoreMilitary,
         long scoreEconomy,
-        long scoreTech)
+        long scoreTech,
+        long wonderHold,
+        long relicHold,
+        long kingAlive,
+        long hadKing)
     {
         Team = team;
         Defeated = defeated;
@@ -395,6 +427,10 @@ public readonly struct PlayerSnapshot
         ScoreMilitary = scoreMilitary;
         ScoreEconomy = scoreEconomy;
         ScoreTech = scoreTech;
+        WonderHold = wonderHold;
+        RelicHold = relicHold;
+        KingAlive = kingAlive;
+        HadKing = hadKing;
     }
 }
 
@@ -406,11 +442,21 @@ public sealed class SnapshotFrame
     public long WinnerTeam = -1;
     public long Reason = AoeSim.VictoryReason.None;
     public long EndTick = -1;
+
+    /// <summary>本局启用的胜利规则位掩码，供目标面板展示胜利条件。</summary>
+    public long RuleMask;
+    public long WonderHoldTicks;
+    public long RelicHoldTicks;
+    public long ScoreTickLimit;
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
     public byte[] VisionStates = System.Array.Empty<byte>();
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
+
+    /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍配色。</summary>
+    public long[] PlayerTeams = System.Array.Empty<long>();
+
     public EntitySnapshot[] Entities = System.Array.Empty<EntitySnapshot>();
 
     /// <summary>为 true 时 Entities 只含新增/变化实体，RemovedEntities 含本帧消失的实体 id。</summary>
@@ -445,6 +491,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Garrison;
         public readonly ComponentAccess PlayerProgress;
         public readonly ComponentAccess Wonder;
+        public readonly ComponentAccess King;
         public readonly ComponentAccess RelicSlot;
         public readonly ComponentAccess DropSite;
         public readonly ComponentAccess Monk;
@@ -452,6 +499,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Trade;
         public readonly ComponentAccess Transport;
         public readonly ComponentAccess Production;
+        public readonly ComponentAccess Trebuchet;
         public readonly int ResourceWood;
         public readonly int ResourceFood;
         public readonly int ResourceGold;
@@ -495,6 +543,7 @@ public sealed class SnapshotFrame
         public readonly int ProdRepeat;
         public readonly int TransportCount;
         public readonly int TransportCapacity;
+        public readonly int TrebuchetState;
         public readonly int ProgressAge;
         public readonly int ProgressResearch;
         public readonly int ProgressResearchKind;
@@ -518,6 +567,7 @@ public sealed class SnapshotFrame
             Garrison = world.Access(SimComponents.Garrison);
             PlayerProgress = world.Access(SimComponents.PlayerProgress);
             Wonder = world.Access(SimComponents.Wonder);
+            King = world.Access(SimComponents.King);
             RelicSlot = world.Access(SimComponents.RelicSlot);
             DropSite = world.Access(SimComponents.DropSite);
             Monk = world.Access(SimComponents.Monk);
@@ -525,6 +575,7 @@ public sealed class SnapshotFrame
             Trade = world.Access(SimComponents.Trade);
             Transport = world.Access(SimComponents.Transport);
             Production = world.Access(SimComponents.Production);
+            Trebuchet = world.Access(SimComponents.Trebuchet);
             ResourceWood = Resource.Column(SimComponents.Wood);
             ResourceFood = Resource.Column(SimComponents.Food);
             ResourceGold = Resource.Column(SimComponents.Gold);
@@ -568,6 +619,7 @@ public sealed class SnapshotFrame
             ProdRepeat = Production.Column(SimComponents.ProdRepeat);
             TransportCount = Transport.Column(SimComponents.Count);
             TransportCapacity = Transport.Column(SimComponents.Capacity);
+            TrebuchetState = Trebuchet.Column(SimComponents.State);
             ProgressAge = PlayerProgress.Column(SimComponents.Age);
             ProgressResearch = PlayerProgress.Column(SimComponents.Research);
             ProgressResearchKind = PlayerProgress.Column(SimComponents.ResearchKind);
@@ -589,6 +641,7 @@ public sealed class SnapshotFrame
         entities.Clear();
         Dictionary<long, long> inventories = _inventoryBuffer ??= new Dictionary<long, long>();
         inventories.Clear();
+        bool[] kingsAlive = match != null ? new bool[match.PlayerCount] : System.Array.Empty<bool>();
         foreach (long id in world.Entities())
         {
             if (layout.Resource.Has(id) && layout.Team.Has(id))
@@ -598,6 +651,14 @@ public sealed class SnapshotFrame
             if (!layout.Position.Has(id))
             {
                 continue;
+            }
+            if (kingsAlive.Length > 0 && layout.King.Has(id) && layout.Team.Has(id))
+            {
+                long kingOwner = layout.Team.Get(id, layout.TeamId);
+                if (kingOwner >= 0 && kingOwner < kingsAlive.Length)
+                {
+                    kingsAlive[kingOwner] = true;
+                }
             }
             if (vision != null && viewerTeam >= 0 && !ShouldInclude(id, vision, viewerTeam, layout))
             {
@@ -673,6 +734,11 @@ public sealed class SnapshotFrame
             long prodRepeat = 0;
             long transportCount = 0;
             long transportCapacity = 0;
+            long trebuchetState = 0;
+            if (layout.Trebuchet.Has(id))
+            {
+                trebuchetState = layout.Trebuchet.Get(id, layout.TrebuchetState);
+            }
             if (kind == EntityKind.Villager && layout.Repair.Has(id))
             {
                 repairState = layout.Repair.Get(id, layout.RepairState);
@@ -742,6 +808,7 @@ public sealed class SnapshotFrame
                 prodRepeat,
                 transportCount,
                 transportCapacity,
+                trebuchetState,
                 damage,
                 armorMelee,
                 armorPierce,
@@ -752,6 +819,7 @@ public sealed class SnapshotFrame
                 speed));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
+        frame.PlayerTeams = world.Teams.Snapshot();
         if (vision != null)
         {
             frame.VisionWidth = vision.Width;
@@ -765,6 +833,10 @@ public sealed class SnapshotFrame
             frame.WinnerTeam = match.WinnerTeam;
             frame.Reason = match.Reason;
             frame.EndTick = match.EndTick;
+            frame.RuleMask = (long)match.Config.Rules;
+            frame.WonderHoldTicks = match.Config.WonderHoldTicks;
+            frame.RelicHoldTicks = match.Config.RelicHoldTicks;
+            frame.ScoreTickLimit = match.Config.ScoreTickLimit;
             var players = new PlayerSnapshot[match.PlayerCount];
             for (long team = 0; team < match.PlayerCount; team++)
             {
@@ -826,7 +898,11 @@ public sealed class SnapshotFrame
                     match.Gathered[team],
                     match.MilitaryScore[team],
                     match.EconomyScore[team],
-                    match.TechScore[team]);
+                    match.TechScore[team],
+                    player.WonderHold,
+                    player.RelicHold,
+                    kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
+                    player.HadKing ? 1 : 0);
             }
             frame.Players = players;
             frame.HasHistory = match.HistoryTicks.Count > 0;
@@ -860,7 +936,12 @@ public sealed class SnapshotFrame
             WinnerTeam = full.WinnerTeam,
             Reason = full.Reason,
             EndTick = full.EndTick,
+            RuleMask = full.RuleMask,
+            WonderHoldTicks = full.WonderHoldTicks,
+            RelicHoldTicks = full.RelicHoldTicks,
+            ScoreTickLimit = full.ScoreTickLimit,
             Players = full.Players,
+            PlayerTeams = full.PlayerTeams,
             HasHistory = full.HasHistory,
             HistoryTicks = full.HistoryTicks,
             HistoryScores = full.HistoryScores,
@@ -974,6 +1055,10 @@ public sealed class SnapshotFrame
             writer.Write(WinnerTeam);
             writer.Write(Reason);
             writer.Write(EndTick);
+            writer.Write(RuleMask);
+            writer.Write(WonderHoldTicks);
+            writer.Write(RelicHoldTicks);
+            writer.Write(ScoreTickLimit);
             writer.Write(Delta);
             writer.Write(Players.Length);
             foreach (PlayerSnapshot player in Players)
@@ -1005,6 +1090,15 @@ public sealed class SnapshotFrame
                 writer.Write(player.ScoreMilitary);
                 writer.Write(player.ScoreEconomy);
                 writer.Write(player.ScoreTech);
+                writer.Write(player.WonderHold);
+                writer.Write(player.RelicHold);
+                writer.Write(player.KingAlive);
+                writer.Write(player.HadKing);
+            }
+            writer.Write(PlayerTeams.Length);
+            foreach (long team in PlayerTeams)
+            {
+                writer.Write(team);
             }
             writer.Write(Entities.Length);
             for (int index = 0; index < Entities.Length; index++)
@@ -1079,14 +1173,15 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 28)) != 0) writer.Write(entity.ProdRepeat);
         if ((mask & (1ul << 29)) != 0) writer.Write(entity.TransportCount);
         if ((mask & (1ul << 30)) != 0) writer.Write(entity.TransportCapacity);
-        if ((mask & (1ul << 31)) != 0) writer.Write(entity.Damage);
-        if ((mask & (1ul << 32)) != 0) writer.Write(entity.ArmorMelee);
-        if ((mask & (1ul << 33)) != 0) writer.Write(entity.ArmorPierce);
-        if ((mask & (1ul << 34)) != 0) writer.Write(entity.ArmorSiege);
-        if ((mask & (1ul << 35)) != 0) writer.Write(entity.RangeMin);
-        if ((mask & (1ul << 36)) != 0) writer.Write(entity.RangeMax);
-        if ((mask & (1ul << 37)) != 0) writer.Write(entity.Cooldown);
-        if ((mask & (1ul << 38)) != 0) writer.Write(entity.Speed);
+        if ((mask & (1ul << 31)) != 0) writer.Write(entity.TrebuchetState);
+        if ((mask & (1ul << 32)) != 0) writer.Write(entity.Damage);
+        if ((mask & (1ul << 33)) != 0) writer.Write(entity.ArmorMelee);
+        if ((mask & (1ul << 34)) != 0) writer.Write(entity.ArmorPierce);
+        if ((mask & (1ul << 35)) != 0) writer.Write(entity.ArmorSiege);
+        if ((mask & (1ul << 36)) != 0) writer.Write(entity.RangeMin);
+        if ((mask & (1ul << 37)) != 0) writer.Write(entity.RangeMax);
+        if ((mask & (1ul << 38)) != 0) writer.Write(entity.Cooldown);
+        if ((mask & (1ul << 39)) != 0) writer.Write(entity.Speed);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
@@ -1123,6 +1218,7 @@ public sealed class SnapshotFrame
         long prodRepeat = baseline.ProdRepeat;
         long transportCount = baseline.TransportCount;
         long transportCapacity = baseline.TransportCapacity;
+        long trebuchetState = baseline.TrebuchetState;
         long damage = baseline.Damage;
         long armorMelee = baseline.ArmorMelee;
         long armorPierce = baseline.ArmorPierce;
@@ -1162,22 +1258,23 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 28)) != 0) prodRepeat = reader.ReadInt64();
         if ((mask & (1ul << 29)) != 0) transportCount = reader.ReadInt64();
         if ((mask & (1ul << 30)) != 0) transportCapacity = reader.ReadInt64();
-        if ((mask & (1ul << 31)) != 0) damage = reader.ReadInt64();
-        if ((mask & (1ul << 32)) != 0) armorMelee = reader.ReadInt64();
-        if ((mask & (1ul << 33)) != 0) armorPierce = reader.ReadInt64();
-        if ((mask & (1ul << 34)) != 0) armorSiege = reader.ReadInt64();
-        if ((mask & (1ul << 35)) != 0) rangeMin = reader.ReadInt64();
-        if ((mask & (1ul << 36)) != 0) rangeMax = reader.ReadInt64();
-        if ((mask & (1ul << 37)) != 0) cooldown = reader.ReadInt64();
-        if ((mask & (1ul << 38)) != 0) speed = reader.ReadInt64();
+        if ((mask & (1ul << 31)) != 0) trebuchetState = reader.ReadInt64();
+        if ((mask & (1ul << 32)) != 0) damage = reader.ReadInt64();
+        if ((mask & (1ul << 33)) != 0) armorMelee = reader.ReadInt64();
+        if ((mask & (1ul << 34)) != 0) armorPierce = reader.ReadInt64();
+        if ((mask & (1ul << 35)) != 0) armorSiege = reader.ReadInt64();
+        if ((mask & (1ul << 36)) != 0) rangeMin = reader.ReadInt64();
+        if ((mask & (1ul << 37)) != 0) rangeMax = reader.ReadInt64();
+        if ((mask & (1ul << 38)) != 0) cooldown = reader.ReadInt64();
+        if ((mask & (1ul << 39)) != 0) speed = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
             buildingState, buildingProgress, buildingMaxProgress, garrisonCount,
             garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
-            transportCount, transportCapacity, damage, armorMelee, armorPierce,
-            armorSiege, rangeMin, rangeMax, cooldown, speed);
+            transportCount, transportCapacity, trebuchetState, damage, armorMelee,
+            armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1258,6 +1355,10 @@ public sealed class SnapshotFrame
             WinnerTeam = reader.ReadInt64(),
             Reason = reader.ReadInt64(),
             EndTick = reader.ReadInt64(),
+            RuleMask = reader.ReadInt64(),
+            WonderHoldTicks = reader.ReadInt64(),
+            RelicHoldTicks = reader.ReadInt64(),
+            ScoreTickLimit = reader.ReadInt64(),
             Delta = reader.ReadBoolean(),
         };
         Dictionary<long, EntitySnapshot>? baselines = null;
@@ -1300,9 +1401,24 @@ public sealed class SnapshotFrame
                 reader.ReadInt64(),
                 reader.ReadInt64(),
                 reader.ReadInt64(),
+                reader.ReadInt64(),
+                reader.ReadInt64(),
+                reader.ReadInt64(),
+                reader.ReadInt64(),
                 reader.ReadInt64());
         }
         frame.Players = players;
+        int teamCount = reader.ReadInt32();
+        if (teamCount < 0)
+        {
+            throw new InvalidDataException("快照队伍映射长度非法");
+        }
+        var playerTeams = new long[teamCount];
+        for (int index = 0; index < teamCount; index++)
+        {
+            playerTeams[index] = reader.ReadInt64();
+        }
+        frame.PlayerTeams = playerTeams;
         int count = reader.ReadInt32();
         var entities = new EntitySnapshot[count];
         for (int index = 0; index < count; index++)
@@ -1385,7 +1501,12 @@ public sealed class SnapshotFrame
             WinnerTeam = WinnerTeam,
             Reason = Reason,
             EndTick = EndTick,
+            RuleMask = RuleMask,
+            WonderHoldTicks = WonderHoldTicks,
+            RelicHoldTicks = RelicHoldTicks,
+            ScoreTickLimit = ScoreTickLimit,
             Players = Players,
+            PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             HasHistory = HasHistory || previous.HasHistory,
             HistoryTicks = HasHistory ? HistoryTicks : previous.HistoryTicks,
             HistoryScores = HasHistory ? HistoryScores : previous.HistoryScores,
@@ -1404,8 +1525,8 @@ public sealed class SnapshotFrame
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 39 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 39) - 1ul;
+    /// <summary>实体全部 40 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 40) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -1495,7 +1616,12 @@ public sealed class SnapshotDelta
             WinnerTeam = current.WinnerTeam,
             Reason = current.Reason,
             EndTick = current.EndTick,
+            RuleMask = current.RuleMask,
+            WonderHoldTicks = current.WonderHoldTicks,
+            RelicHoldTicks = current.RelicHoldTicks,
+            ScoreTickLimit = current.ScoreTickLimit,
             Players = current.Players,
+            PlayerTeams = current.PlayerTeams,
             HasHistory = historyChanged,
             HistoryTicks = historyChanged ? current.HistoryTicks : System.Array.Empty<long>(),
             HistoryScores = historyChanged ? current.HistoryScores : System.Array.Empty<long[]>(),
@@ -1544,14 +1670,15 @@ public sealed class SnapshotDelta
         if (current.ProdRepeat != previous.ProdRepeat) mask |= 1ul << 28;
         if (current.TransportCount != previous.TransportCount) mask |= 1ul << 29;
         if (current.TransportCapacity != previous.TransportCapacity) mask |= 1ul << 30;
-        if (current.Damage != previous.Damage) mask |= 1ul << 31;
-        if (current.ArmorMelee != previous.ArmorMelee) mask |= 1ul << 32;
-        if (current.ArmorPierce != previous.ArmorPierce) mask |= 1ul << 33;
-        if (current.ArmorSiege != previous.ArmorSiege) mask |= 1ul << 34;
-        if (current.RangeMin != previous.RangeMin) mask |= 1ul << 35;
-        if (current.RangeMax != previous.RangeMax) mask |= 1ul << 36;
-        if (current.Cooldown != previous.Cooldown) mask |= 1ul << 37;
-        if (current.Speed != previous.Speed) mask |= 1ul << 38;
+        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1ul << 31;
+        if (current.Damage != previous.Damage) mask |= 1ul << 32;
+        if (current.ArmorMelee != previous.ArmorMelee) mask |= 1ul << 33;
+        if (current.ArmorPierce != previous.ArmorPierce) mask |= 1ul << 34;
+        if (current.ArmorSiege != previous.ArmorSiege) mask |= 1ul << 35;
+        if (current.RangeMin != previous.RangeMin) mask |= 1ul << 36;
+        if (current.RangeMax != previous.RangeMax) mask |= 1ul << 37;
+        if (current.Cooldown != previous.Cooldown) mask |= 1ul << 38;
+        if (current.Speed != previous.Speed) mask |= 1ul << 39;
         return mask;
     }
 

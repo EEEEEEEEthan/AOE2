@@ -25,9 +25,10 @@ public static class BuildingTypes
     public const long University = 19;
     public const long Castle = 20;
     public const long SiegeWorkshop = 21;
+    public const long Wonder = 22;
 
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
-    public const long MaxKnown = SiegeWorkshop;
+    public const long MaxKnown = Wonder;
 
     /// <summary>一块农田完工后挂载的食物节点总量，耗尽后需重播。</summary>
     public const long FarmFoodAmount = 250;
@@ -61,6 +62,7 @@ public static class BuildingTypes
         University => "大学",
         Castle => "城堡",
         SiegeWorkshop => "攻城武器工厂",
+        Wonder => "奇观",
         _ => "",
     };
 
@@ -94,6 +96,7 @@ public static class BuildingTypes
         University => TechCatalog.AgeCastle,
         Castle => TechCatalog.AgeCastle,
         SiegeWorkshop => TechCatalog.AgeCastle,
+        Wonder => TechCatalog.AgeCastle,
         _ => TechCatalog.AgeDark,
     };
 
@@ -120,6 +123,7 @@ public static class BuildingTypes
         University => 4,
         Castle => 5,
         SiegeWorkshop => 3,
+        Wonder => 5,
         _ => 0,
     };
 
@@ -146,6 +150,7 @@ public static class BuildingTypes
         University => 4,
         Castle => 5,
         SiegeWorkshop => 3,
+        Wonder => 5,
         _ => 0,
     };
 
@@ -172,6 +177,7 @@ public static class BuildingTypes
         University => 2100,
         Castle => 4800,
         SiegeWorkshop => 1500,
+        Wonder => 4800,
         _ => 0,
     };
 
@@ -198,6 +204,7 @@ public static class BuildingTypes
         University => 180,
         Castle => 300,
         SiegeWorkshop => 150,
+        Wonder => 600,
         _ => 0,
     };
 
@@ -233,6 +240,7 @@ public static class BuildingTypes
         University => new ResourceCost(wood: 200, food: 0, gold: 0, stone: 0),
         Castle => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 650),
         SiegeWorkshop => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
+        Wonder => new ResourceCost(wood: 1000, food: 0, gold: 1000, stone: 1000),
         _ => default,
     };
 

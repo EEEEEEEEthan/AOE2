@@ -38,6 +38,8 @@ public sealed class LockstepCommand
     public const long KindPlaceWallSegment = 33;
     public const long KindTrain = 34;
     public const long KindCancelTrain = 35;
+    public const long KindDelete = 36;
+    public const long KindUngarrisonBuilding = 37;
 
     public const int FieldCount = 12;
 

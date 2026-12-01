@@ -45,10 +45,14 @@ public sealed class MatchConfig
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;
 
+    /// <summary>
+    /// 常规对局的默认规则。弑君胜利需要开局生成国王单位才能达成，
+    /// 当前常规对局不生成国王，因此不纳入默认规则；该条件保留为可选规则，
+    /// 待弑君模式（国王兵种、生成与结算展示）实现后再由对局设置开启。
+    /// </summary>
     public static MatchConfig Standard => new()
     {
         Rules = VictoryCondition.Conquest
-            | VictoryCondition.Regicide
             | VictoryCondition.Wonder
             | VictoryCondition.Relic
             | VictoryCondition.Score,
@@ -84,6 +88,9 @@ public sealed class MatchState
     public SimWorld World { get; }
     public long Entity { get; }
     public MatchConfig Config { get; }
+
+    /// <summary>玩家到队伍的映射；胜负、冠军与记分按队伍合并。</summary>
+    public TeamAlliance Teams => World.Teams;
 
     /// <summary>结算统计：逐队累计击杀、损失与资源采集量，以及四项分数分项。</summary>
     public long[] Kills { get; }
@@ -360,9 +367,9 @@ public sealed class MatchState
         WinnerTeam = winnerTeam;
         Reason = reason;
         EndTick = World.Tick;
-        for (long team = 0; team < _playerEntities.Length; team++)
+        for (long player = 0; player < _playerEntities.Length; player++)
         {
-            Player(team).Winner = winnerTeam >= 0 && team == winnerTeam;
+            Player(player).Winner = winnerTeam >= 0 && Teams.TeamOf(player) == winnerTeam;
         }
     }
 }

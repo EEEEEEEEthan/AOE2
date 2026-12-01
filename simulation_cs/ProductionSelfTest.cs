@@ -14,6 +14,10 @@ public static class ProductionSelfTest
         var failures = new List<string>();
         CheckEnqueueDeduct(failures);
         CheckBuildingUnitMapping(failures);
+        CheckTrebuchetProduction(failures);
+        CheckExtendedUnitMapping(failures);
+        CheckExtendedSpawn(failures);
+        CheckUniqueUnitTraining(failures);
         CheckInsufficientResources(failures);
         CheckQueueLimit(failures);
         CheckTimerSpawns(failures);
@@ -118,7 +122,131 @@ public static class ProductionSelfTest
         Expect(failures, !sim.Train(stable, UnitDefs.Archer), "stable cannot train archer");
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop trains battering ram");
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "siege workshop trains mangonel");
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop trains trebuchet");
         Expect(failures, !sim.Train(siege, UnitDefs.Archer), "siege workshop cannot train archer");
+    }
+
+    private static void CheckTrebuchetProduction(List<string> failures)
+    {
+        var sim = NewSim(617);
+        long siege = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.SiegeWorkshop);
+        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop accepts trebuchet");
+        for (int tick = 0; tick <= UnitCatalog.Ticks(UnitDefs.Trebuchet); tick++)
+        {
+            sim.SimulateTick();
+        }
+        long spawned = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == UnitDefs.Trebuchet)
+            {
+                spawned = id;
+                break;
+            }
+        }
+        Expect(failures, spawned >= 0, "trebuchet spawned from siege workshop");
+        Expect(failures,
+            spawned >= 0 && sim.World.HasComponent(spawned, SimComponents.Trebuchet),
+            "spawned trebuchet carries its state component");
+        Expect(failures,
+            spawned >= 0
+                && TrebuchetSystem.StateOf(sim.World, spawned) == TrebuchetSystem.StatePacked,
+            "spawned trebuchet starts packed");
+    }
+
+    private static void CheckExtendedUnitMapping(List<string> failures)
+    {
+        var sim = NewSim(614);
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Monastery, UnitDefs.Monk),
+            "monastery trains monk");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Market, UnitDefs.TradeCart),
+            "market trains trade cart");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.FishingShip)
+            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Warship)
+            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.TransportShip),
+            "dock trains fishing ship, warship and transport");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Monk),
+            "dock cannot train monk");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Monastery, UnitDefs.Swordsman),
+            "monastery cannot train swordsman");
+    }
+
+    private static void CheckExtendedSpawn(List<string> failures)
+    {
+        var sim = NewSim(615);
+        long monastery = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Monastery);
+        long market = sim.SpawnCompletedBuilding(10, 4, 0, BuildingTypes.Market);
+        Expect(failures, monastery >= 0 && market >= 0, "monastery and market placed");
+        Expect(failures, sim.Train(monastery, UnitDefs.Monk), "monk training accepted");
+        Expect(failures, sim.Train(market, UnitDefs.TradeCart), "trade cart training accepted");
+        for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Monk); tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Monk), "monk spawned with monk component");
+        Expect(failures, HasComponentForTeam(sim, 0, SimComponents.Trade), "trade cart spawned with trade component");
+    }
+
+    private static void CheckUniqueUnitTraining(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24), 616, civIds: new[] { CivilizationCatalog.Longbow, CivilizationCatalog.Generic });
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 50);
+        long castle = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Castle);
+        Expect(failures, castle >= 0, "castle placed");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Longbowman),
+            "castle trains civilization unique unit");
+        Expect(failures, sim.Train(castle, UnitDefs.Longbowman), "unique unit training accepted");
+        for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Longbowman); tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            HasUnitType(sim, 0, UnitDefs.Longbowman),
+            "spawned unique unit keeps its type");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 1, BuildingTypes.Castle, UnitDefs.Longbowman),
+            "generic civilization cannot train longbowman");
+    }
+
+    private static bool HasUnitType(GameSim sim, long team, long unitType)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) == team
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == unitType)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasComponentForTeam(GameSim sim, long team, string component)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.HasComponent(id, component)
+                && sim.World.HasComponent(id, SimComponents.Team)
+                && sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) == team)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void CheckInsufficientResources(List<string> failures)

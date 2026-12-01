@@ -109,7 +109,8 @@ public partial class GameBridge : Node
         _accumulator = 0.0;
         ResetBatchCache();
         _recorder = new AoeSim.ReplayRecorder(
-            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds);
+            map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
+            sim.Teams.Snapshot());
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
@@ -173,7 +174,8 @@ public partial class GameBridge : Node
         int[]? replayCivs = matchCivs == null ? null : System.Array.ConvertAll(
             matchCivs, civ => (int)civ);
         _recorder = new AoeSim.ReplayRecorder(
-            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs);
+            map, map.Seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, replayCivs,
+            sim.Teams.Snapshot());
         session.Server.Recorder = _recorder;
         if (aiDifficulty >= 0)
         {
@@ -902,8 +904,30 @@ public partial class GameBridge : Node
                 { "score_military", player.ScoreMilitary },
                 { "score_economy", player.ScoreEconomy },
                 { "score_tech", player.ScoreTech },
+                { "wonder_hold", player.WonderHold },
+                { "relic_hold", player.RelicHold },
+                { "king_alive", player.KingAlive },
+                { "had_king", player.HadKing },
             });
         }
+        return result;
+    }
+
+    /// <summary>本局胜利规则与阈值，供目标面板展示胜利条件与实时进度。</summary>
+    public Godot.Collections.Dictionary MatchRules()
+    {
+        var result = new Godot.Collections.Dictionary();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        result["rule_mask"] = frame.RuleMask;
+        result["wonder_hold_ticks"] = frame.WonderHoldTicks;
+        result["relic_hold_ticks"] = frame.RelicHoldTicks;
+        result["score_tick_limit"] = frame.ScoreTickLimit;
+        result["tick"] = frame.Tick;
+        result["winner_team"] = frame.WinnerTeam;
         return result;
     }
 
@@ -1000,6 +1024,113 @@ public partial class GameBridge : Node
         SubmitCommands(commands);
     }
 
+    public void AttackMoveUnits(long[] ids, long cellX, long cellY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindAttackMove, ids[index], cellX, cellY);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void PatrolUnits(long[] ids, long firstX, long firstY, long secondX, long secondY)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindPatrol, ids[index],
+                firstX, firstY, -1, -1, -1, secondX, secondY);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void GuardUnits(long[] ids, long target)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindGuard, ids[index], 0, 0, target);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void RepairUnits(long[] ids, long building)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindRepair, ids[index], 0, 0, building);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void ConstructUnits(long[] ids, long foundation)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindConstruct, ids[index], 0, 0, foundation);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void DeleteUnits(long[] ids) => DeleteEntities(ids);
+
+    /// <summary>删除本队任意实体（单位或建筑）：每实体一条删除指令，归属与合法性由模拟层校验。</summary>
+    public void DeleteEntities(long[] ids)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindDelete, ids[index]);
+        }
+        SubmitCommands(commands);
+    }
+
+    public void DeleteBuildings(long[] ids) => DeleteEntities(ids);
+
+    /// <summary>把选中的单位驻入己方建筑，一单位一条命令；非法或已满的单位由模拟层丢弃。</summary>
+    public void GarrisonUnits(long[] unitIds, long building)
+    {
+        var commands = new AoeSim.LockstepCommand[unitIds.Length];
+        for (int index = 0; index < unitIds.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindGarrison, unitIds[index], 0, 0, building);
+        }
+        SubmitCommands(commands);
+    }
+
+    /// <summary>放出某己方建筑内的全部驻军。</summary>
+    public void UngarrisonBuilding(long building)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindUngarrisonBuilding, building),
+        });
+    }
+
+    public bool CanGarrisonUnit(long unit, long building)
+    {
+        if (_multiplayer != null)
+        {
+            return true;
+        }
+        if (_session == null)
+        {
+            return false;
+        }
+        return AoeSim.GarrisonSystem.CanGarrison(_session.Server.Sim.World, unit, building);
+    }
+
     /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>
     public void TownBell(bool dismiss)
     {
@@ -1058,6 +1189,42 @@ public partial class GameBridge : Node
         return world.GetValue(id, AoeSim.SimComponents.Move, AoeSim.SimComponents.Active) != 0;
     }
 
+    /// <summary>本队距目标格最近的可用村民 id（未在施工），无则返回 -1；距离相同取 id 较小者。</summary>
+    public long NearestAvailableVillager(long cellX, long cellY)
+    {
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return -1;
+        }
+        AoeSim.SimWorld? world = _session?.Server.Sim.World;
+        double targetX = cellX + 0.5;
+        double targetY = cellY + 0.5;
+        long best = -1;
+        double bestDistance = double.MaxValue;
+        foreach (AoeSim.EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Team != MyTeam || entity.Kind != AoeSim.EntityKind.Villager)
+            {
+                continue;
+            }
+            if (world != null && world.HasComponent(entity.Id, AoeSim.SimComponents.Construct))
+            {
+                continue;
+            }
+            double offsetX = AoeSim.Fixed.ToFloat(entity.X) - targetX;
+            double offsetY = AoeSim.Fixed.ToFloat(entity.Y) - targetY;
+            double distance = offsetX * offsetX + offsetY * offsetY;
+            if (distance < bestDistance
+                || (distance == bestDistance && (best < 0 || entity.Id < best)))
+            {
+                bestDistance = distance;
+                best = entity.Id;
+            }
+        }
+        return best;
+    }
+
     public void SetRally(long building, long cellX, long cellY) =>
         SetRally(building, cellX, cellY, -1);
 
@@ -1104,6 +1271,64 @@ public partial class GameBridge : Node
             new AoeSim.LockstepCommand(
                 MyTeam, AoeSim.LockstepCommand.KindTrain, building, 0, 0, -1, -1, -1, 0, 0, unitType),
         });
+    }
+
+    /// <summary>取消训练：slot 0 为进行中的当前项，1..n 为排队位置，退款语义与 ProductionSystem.Cancel 一致。</summary>
+    public void CancelTraining(long building, long slot)
+    {
+        SubmitCommands(new[]
+        {
+            new AoeSim.LockstepCommand(
+                MyTeam, AoeSim.LockstepCommand.KindCancelTrain, building, slot),
+        });
+    }
+
+    /// <summary>
+    /// 建筑生产队列：slot 0 为当前项，1..n 为排队项，附带单位类型、单件剩余/总 tick。
+    /// 本地对局直接读权威世界；联机瘦客户端只有快照，返回空，UI 退回快照中的队首信息。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> ProductionQueue(long building)
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_multiplayer != null || _session == null)
+        {
+            return result;
+        }
+        AoeSim.SimWorld world = _session.Server.Sim.World;
+        if (!AoeSim.ProductionSystem.Has(world, building))
+        {
+            return result;
+        }
+        long current = world.GetValue(
+            building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdCurrent);
+        if (current != AoeSim.ProductionSystem.None)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "slot", 0L },
+                { "unit_type", current },
+                { "ticks_left", world.GetValue(
+                    building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksLeft) },
+                { "ticks_total", world.GetValue(
+                    building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksTotal) },
+            });
+        }
+        long count = world.GetValue(
+            building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdQueueCount);
+        for (long index = 0; index < count; index++)
+        {
+            string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
+            long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
+            long ticks = AoeSim.UnitCatalog.Ticks(unitType);
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "slot", index + 1 },
+                { "unit_type", unitType },
+                { "ticks_left", ticks },
+                { "ticks_total", ticks },
+            });
+        }
+        return result;
     }
 
     /// <summary>把选中的陆地单位装上运输船，一单位一条命令。</summary>
@@ -1356,6 +1581,7 @@ public partial class GameBridge : Node
                 { "name", AoeSim.BuildingTypes.DisplayName(type) },
                 { "width", AoeSim.BuildingTypes.SizeWidth(type) },
                 { "height", AoeSim.BuildingTypes.SizeHeight(type) },
+                { "age", AoeSim.BuildingTypes.AgeOf(type) },
                 { "wood", cost.Wood },
                 { "food", cost.Food },
                 { "gold", cost.Gold },
@@ -1379,23 +1605,47 @@ public partial class GameBridge : Node
             AoeSim.UnitDefs.Knight,
             AoeSim.UnitDefs.Camel,
             AoeSim.UnitDefs.TransportShip,
+            AoeSim.UnitDefs.FishingShip,
+            AoeSim.UnitDefs.Warship,
+            AoeSim.UnitDefs.Monk,
+            AoeSim.UnitDefs.TradeCart,
             AoeSim.UnitDefs.BatteringRam,
             AoeSim.UnitDefs.Mangonel,
         };
         foreach (long type in types)
         {
-            AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);
-            result.Add(new Godot.Collections.Dictionary
-            {
-                { "id", type },
-                { "name", AoeSim.UnitDefs.DisplayName(type) },
-                { "wood", cost.Wood },
-                { "food", cost.Food },
-                { "gold", cost.Gold },
-                { "stone", cost.Stone },
-            });
+            result.Add(UnitOption(type));
         }
         return result;
+    }
+
+    /// <summary>
+    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
+    /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType)
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        long civ = _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic;
+        foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
+        {
+            result.Add(UnitOption(type));
+        }
+        return result;
+    }
+
+    private static Godot.Collections.Dictionary UnitOption(long type)
+    {
+        AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);
+        return new Godot.Collections.Dictionary
+        {
+            { "id", type },
+            { "name", AoeSim.UnitDefs.DisplayName(type) },
+            { "wood", cost.Wood },
+            { "food", cost.Food },
+            { "gold", cost.Gold },
+            { "stone", cost.Stone },
+        };
     }
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
@@ -1592,6 +1842,7 @@ public partial class GameBridge : Node
                 { "prod_repeat", entity.ProdRepeat },
                 { "transport_count", entity.TransportCount },
                 { "transport_capacity", entity.TransportCapacity },
+                { "trebuchet_state", entity.TrebuchetState },
                 { "damage", entity.Damage },
                 { "armor_melee", entity.ArmorMelee },
                 { "armor_pierce", entity.ArmorPierce },
@@ -1657,6 +1908,7 @@ public partial class GameBridge : Node
         var prodRepeats = new long[count];
         var transportCounts = new int[count];
         var transportCapacities = new int[count];
+        var trebuchetStates = new int[count];
         var damages = new int[count];
         var armorMelees = new int[count];
         var armorPierces = new int[count];
@@ -1697,6 +1949,7 @@ public partial class GameBridge : Node
             prodRepeats[index] = entity.ProdRepeat;
             transportCounts[index] = (int)entity.TransportCount;
             transportCapacities[index] = (int)entity.TransportCapacity;
+            trebuchetStates[index] = (int)entity.TrebuchetState;
             damages[index] = (int)entity.Damage;
             armorMelees[index] = (int)entity.ArmorMelee;
             armorPierces[index] = (int)entity.ArmorPierce;
@@ -1739,6 +1992,7 @@ public partial class GameBridge : Node
             { "prod_repeat", prodRepeats },
             { "transport_count", transportCounts },
             { "transport_capacity", transportCapacities },
+            { "trebuchet_state", trebuchetStates },
             { "damage", damages },
             { "armor_melee", armorMelees },
             { "armor_pierce", armorPierces },

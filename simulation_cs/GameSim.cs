@@ -28,6 +28,9 @@ public sealed partial class GameSim
     public MatchState? Match { get; internal set; }
     public List<VisionGrid> Vision { get; } = new();
 
+    /// <summary>玩家到队伍的映射；默认每位玩家自成一支队伍。</summary>
+    public TeamAlliance Teams => World.Teams;
+
     private readonly long _sightRadius = Fixed.FromFloat(DefaultSightTiles);
     private readonly FlowFieldCache _fieldCache;
     private readonly PlayerEntityIndex _inventoryIndex = new();
@@ -52,7 +55,8 @@ public sealed partial class GameSim
         MatchConfig? matchConfig = null,
         TerrainGrid? terrain = null,
         int fieldCacheCapacity = DefaultFieldCacheCapacity,
-        long[]? civIds = null)
+        long[]? civIds = null,
+        long[]? playerTeams = null)
     {
         Grid = grid;
         Terrain = terrain ?? TerrainGrid.Flat(grid.Width, grid.Height);
@@ -62,6 +66,7 @@ public sealed partial class GameSim
         }
         _fieldCache = new FlowFieldCache(Grid, Terrain, fieldCacheCapacity);
         World = new SimWorld(seed);
+        World.Teams = new TeamAlliance(playerCount, playerTeams);
         Spatial = new SpatialHash(4);
         Occupancy = new OccupancyMap(grid.Width, grid.Height);
         Lockstep = new Lockstep(playerCount, ticksPerTurn);

@@ -98,6 +98,39 @@ public sealed partial class GameSim
 
     public void Stop(long id) => OrderSystem.IssueStop(World, id);
 
+    /// <summary>
+    /// 删除己方实体：建筑交给 <see cref="BuildingSystem.Delete"/> 释放占地/人口/驻军并结算地基退款，
+    /// 其余按单位处理。
+    /// </summary>
+    public bool DeleteEntity(long id)
+    {
+        if (!World.IsAlive(id))
+        {
+            return false;
+        }
+        if (World.HasComponent(id, SimComponents.Building))
+        {
+            return BuildingSystem.Delete(this, id);
+        }
+        return DeleteUnit(id);
+    }
+
+    /// <summary>删除己方单位：运输船先沉没乘员，再归还人口并销毁实体。</summary>
+    public bool DeleteUnit(long id)
+    {
+        if (!World.IsAlive(id) || World.HasComponent(id, SimComponents.Building))
+        {
+            return false;
+        }
+        if (World.HasComponent(id, SimComponents.Transport))
+        {
+            TransportSystem.SinkPassengers(World, id);
+        }
+        PopulationSystem.Release(World, id);
+        World.Despawn(id);
+        return true;
+    }
+
     public void IssueAttackMove(long id, long cellX, long cellY) =>
         OrderSystem.IssueAttackMove(World, id, cellX, cellY, 0, false);
 
@@ -118,6 +151,10 @@ public sealed partial class GameSim
 
     /// <summary>解除单个单位的驻军，在建筑周边就近落位。</summary>
     public bool IssueUngarrison(long unit) => GarrisonSystem.Release(World, Grid, Terrain, unit);
+
+    /// <summary>放出某建筑内的全部驻军，逐个落位到建筑周边。</summary>
+    public int IssueUngarrisonBuilding(long building) =>
+        GarrisonSystem.ReleaseAll(World, Grid, Terrain, building);
 
     /// <summary>把本队陆地单位装上运输船；要求船靠岸/临码头、单位在船边且船未满载。</summary>
     public bool IssueTransportLoad(long unit, long ship) =>
@@ -203,13 +240,15 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindReseedFarm
         || kind == LockstepCommand.KindGarrison
         || kind == LockstepCommand.KindUngarrison
+        || kind == LockstepCommand.KindUngarrisonBuilding
         || kind == LockstepCommand.KindRepair
         || kind == LockstepCommand.KindTradeRoute
         || kind == LockstepCommand.KindToggleGate
         || kind == LockstepCommand.KindTransportLoad
         || kind == LockstepCommand.KindTransportUnload
         || kind == LockstepCommand.KindTrain
-        || kind == LockstepCommand.KindCancelTrain;
+        || kind == LockstepCommand.KindCancelTrain
+        || kind == LockstepCommand.KindDelete;
 
     public bool ApplyCommand(LockstepCommand command)
     {
@@ -305,6 +344,9 @@ public sealed partial class GameSim
             case LockstepCommand.KindUngarrison:
                 IssueUngarrison(command.Entity);
                 break;
+            case LockstepCommand.KindUngarrisonBuilding:
+                IssueUngarrisonBuilding(command.Entity);
+                break;
             case LockstepCommand.KindTownBell:
                 IssueTownBell(command.Player, command.Aux != 0);
                 break;
@@ -335,6 +377,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindCancelTrain:
                 CancelTraining(command.Entity, command.CellX);
+                break;
+            case LockstepCommand.KindDelete:
+                DeleteEntity(command.Entity);
                 break;
         }
         return true;

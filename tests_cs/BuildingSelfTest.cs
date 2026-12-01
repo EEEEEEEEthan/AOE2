@@ -15,7 +15,12 @@ public static class BuildingSelfTest
         CheckIllegalPlacement(failures);
         CheckTerrainPlacement(failures);
         CheckConstruction(failures);
+        CheckCommandDrivenConstruction(failures);
         CheckDestroyRuins(failures);
+        CheckDeleteFoundation(failures);
+        CheckDeletePartialRefund(failures);
+        CheckDeleteCompleteBuilding(failures);
+        CheckDeleteDeterminism(failures);
         CheckInsufficientResources(failures);
         CheckMultiResourceShortage(failures);
         CheckPlaceDeductsCost(failures);
@@ -30,6 +35,7 @@ public static class BuildingSelfTest
         CheckRepairDeterminism(failures);
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
+        CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
@@ -131,6 +137,81 @@ public static class BuildingSelfTest
             "worker releases construction task");
     }
 
+    /// <summary>
+    /// 玩家真实施工路径：放置指令生成地基 → 施工指令挂上村民 → 按 tick 推进完工，
+    /// 且同流程两次运行校验和一致，覆盖桥接层下发的放置与施工指令。
+    /// </summary>
+    private static void CheckCommandDrivenConstruction(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 561);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        var place = new LockstepCommand(
+            0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House);
+        Expect(failures, sim.IsCommandAllowed(place), "place command is a valid player command");
+        sim.ApplyCommand(place);
+        long building = FindBuildingOfType(sim, BuildingTypes.House);
+        Expect(failures, building >= 0, "place command spawns a house foundation");
+        Expect(failures,
+            sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateFoundation,
+            "command-placed house starts as foundation");
+        var construct = new LockstepCommand(
+            0, LockstepCommand.KindConstruct, builder, 0, 0, building);
+        Expect(failures, sim.IsCommandAllowed(construct), "construct command is a valid entity command");
+        sim.ApplyCommand(construct);
+        Expect(failures,
+            sim.World.HasComponent(builder, SimComponents.Construct),
+            "construct command attaches the worker to the foundation");
+        for (int tick = 0; tick < 300; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateComplete,
+            "command-driven worker finishes the building");
+        Expect(failures,
+            !sim.World.HasComponent(builder, SimComponents.Construct),
+            "worker releases the construct task after completion");
+        Expect(failures,
+            RunCommandConstruction() == RunCommandConstruction(),
+            "command-driven construction is deterministic");
+    }
+
+    private static long RunCommandConstruction()
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 562);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House));
+        long building = FindBuildingOfType(sim, BuildingTypes.House);
+        sim.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindConstruct, builder, 0, 0, building));
+        for (int tick = 0; tick < 300; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
+    }
+
+    private static long FindBuildingOfType(GameSim sim, long type)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType) == type)
+            {
+                return id;
+            }
+        }
+        return -1;
+    }
+
     private static void CheckDestroyRuins(List<string> failures)
     {
         var grid = new NavGrid(16, 16);
@@ -158,6 +239,100 @@ public static class BuildingSelfTest
             !sim.World.HasComponent(building, SimComponents.Health),
             "ruins no longer targetable");
         Expect(failures, sim.FieldFor(6, 6).Reachable(9, 9), "path reopens through ruins");
+    }
+
+    /// <summary>取消地基：命令被接受、实体消失、占地放开、施工村民解绑并全额退款。</summary>
+    private static void CheckDeleteFoundation(List<string> failures)
+    {
+        var grid = new NavGrid(20, 20);
+        var sim = new GameSim(grid, 550);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, foundation);
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "foundation blocks before cancel");
+        var command = new LockstepCommand(0, LockstepCommand.KindDelete, foundation);
+        Expect(failures, sim.IsCommandAllowed(command), "delete foundation command is allowed for owner");
+        Expect(failures, sim.ApplyCommand(command), "delete foundation command accepted");
+        Expect(failures, !sim.World.IsAlive(foundation), "cancelled foundation entity is gone");
+        Expect(failures, !grid.IsBuildingBlocked(5, 5), "cancelled foundation releases its footprint");
+        Expect(failures, !sim.World.HasComponent(builder, SimComponents.Construct), "builder detaches from cancelled foundation");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodAfterPlace + BuildingTypes.Cost(BuildingTypes.House).Wood,
+            "unworked foundation refunds its full cost");
+        Expect(failures, sim.FieldFor(8, 8).Reachable(5, 5), "path opens through the cancelled foundation");
+    }
+
+    /// <summary>已部分施工的地基按剩余进度退款：退款大于零且小于全额。</summary>
+    private static void CheckDeletePartialRefund(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 551);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
+        long builder = sim.SpawnVillager(4, 5, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, foundation);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        long progress = sim.World.GetValue(foundation, SimComponents.Building, SimComponents.Progress);
+        Expect(failures, progress > 0, "worker made progress before cancel");
+        Expect(failures, sim.DeleteEntity(foundation), "partially built foundation can be deleted");
+        long refund = sim.Resource(0, GameSim.ResourceWood) - woodAfterPlace;
+        Expect(failures, refund > 0, "partial foundation still refunds something");
+        Expect(failures,
+            refund <= BuildingTypes.Cost(BuildingTypes.House).Wood,
+            "partial refund never exceeds the original cost");
+    }
+
+    /// <summary>删除完工建筑：扣回人口上限、释放占地，且按玩家归属校验。</summary>
+    private static void CheckDeleteCompleteBuilding(List<string> failures)
+    {
+        var grid = new NavGrid(20, 20);
+        var sim = new GameSim(grid, 552);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        BuildingSystem.Complete(sim.World, house);
+        long capAfterBuild = sim.PopulationCap(0);
+        Expect(failures, capAfterBuild > 0, "completed house raises the population cap");
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "completed house blocks before delete");
+
+        var foreign = new LockstepCommand(1, LockstepCommand.KindDelete, house);
+        Expect(failures, !sim.IsCommandAllowed(foreign), "enemy cannot delete the house");
+
+        var own = new LockstepCommand(0, LockstepCommand.KindDelete, house);
+        Expect(failures, sim.ApplyCommand(own), "owner deletes the completed house");
+        Expect(failures, !sim.World.IsAlive(house), "deleted house entity is gone");
+        Expect(failures, sim.PopulationCap(0) < capAfterBuild, "deleting a house lowers the population cap");
+        Expect(failures, !grid.IsBuildingBlocked(5, 5), "deleted house releases its footprint");
+        int width = BuildingTypes.SizeWidth(BuildingTypes.House);
+        Expect(failures, !grid.IsBlocked(5 + width - 1, 5 + width - 1), "deleted house joins walkable union");
+    }
+
+    private static void CheckDeleteDeterminism(List<string> failures)
+    {
+        Expect(failures, RunDeleteCycle() == RunDeleteCycle(), "delete cycles are deterministic");
+    }
+
+    private static long RunDeleteCycle()
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 553);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, house);
+        for (int tick = 0; tick < 30; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.ApplyCommand(new LockstepCommand(0, LockstepCommand.KindDelete, house));
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckInsufficientResources(List<string> failures)
@@ -616,6 +791,47 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == BuildingSystem.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    private static void CheckWonderBuild(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Wonder), "wonder is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.Wonder) == "奇观", "wonder has a name");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Wonder) == TechCatalog.AgeCastle,
+            "wonder belongs to the castle age");
+
+        var grid = new NavGrid(16, 16);
+        var sim = new GameSim(grid, 703, 2, 6);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0) == -1,
+            "wonder rejected before the castle age");
+
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        long wonder = sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0);
+        Expect(failures, wonder >= 0, "wonder placeable in the castle age");
+        Expect(failures,
+            sim.World.HasComponent(wonder, SimComponents.Wonder)
+                && sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
+            "placed wonder starts incomplete");
+
+        BuildingSystem.Complete(sim.World, wonder);
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateComplete,
+            "wonder completes");
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 1,
+            "completed wonder arms the victory countdown");
+
+        BuildingSystem.Ruin(sim.World, grid, wonder);
+        Expect(failures,
+            sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
+            "destroyed wonder clears the victory countdown");
     }
 
     private static void CheckGateTogglePathing(List<string> failures)

@@ -8,8 +8,12 @@ const LOAD_GAME_SCENE := "res://presentation/load_game.tscn"
 const LOBBY_SCENE := "res://presentation/lobby.tscn"
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
+const TECH_TREE_SCENE := "res://presentation/tech_tree.tscn"
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
+
+var _tech_tree: TechTree
+var _tech_tree_bridge: GameBridge
 
 
 func _ready() -> void:
@@ -62,6 +66,24 @@ func _on_load_game_pressed() -> void:
 
 func _on_multiplayer_pressed() -> void:
 	get_tree().change_scene_to_file(LOBBY_SCENE)
+
+
+func _on_tech_tree_pressed() -> void:
+	if _tech_tree == null:
+		_tech_tree = load(TECH_TREE_SCENE).instantiate() as TechTree
+		add_child(_tech_tree)
+		_tech_tree.closed.connect(_on_tech_tree_closed)
+	if _tech_tree_bridge == null:
+		_tech_tree_bridge = GameBridge.new()
+		add_child(_tech_tree_bridge)
+	_tech_tree.open(_tech_tree_bridge)
+
+
+## 关闭科技树后释放临时数据桥，避免菜单里多挂一个模拟节点。
+func _on_tech_tree_closed() -> void:
+	if _tech_tree_bridge != null:
+		_tech_tree_bridge.queue_free()
+		_tech_tree_bridge = null
 
 
 func _on_unavailable_pressed() -> void:

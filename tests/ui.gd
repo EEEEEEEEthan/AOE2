@@ -12,6 +12,9 @@ func run() -> void:
 	_world_view_draws_selection_rings()
 	_hud_periphery_frameworks()
 	_hud_band_keeps_panels_inside()
+	_hud_build_menu_covers_all_types()
+	_hud_top_bar_shows_resources_clock_score()
+	_hud_train_menu_follows_building()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -106,6 +109,106 @@ func _hud_periphery_frameworks() -> void:
 	check_eq(assignments.size(), 2, "group assignments map every member")
 	check_eq(int(assignments[11]), 2, "group assignments keep the control group number")
 	scene.queue_free()
+
+
+## 建造菜单必须覆盖 1..22 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
+func _hud_build_menu_covers_all_types() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var grid: GridContainer = scene.get_node("%BuildGrid")
+	var seen: Dictionary = {}
+	for child in grid.get_children():
+		seen[int(child.get_meta("building_type", -1))] = true
+	check_eq(grid.get_child_count(), 22, "建造菜单共 22 个按钮")
+	check_eq(seen.size(), 22, "建造按钮 building_type 唯一")
+	for expected in range(1, 23):
+		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 0}
+	hud._update_build_buttons(rich)
+	check_true(_build_button(grid, 15).disabled, "黑暗时代不能建靶场")
+	check_true(_build_button(grid, 20).disabled, "黑暗时代不能建城堡")
+	check_true(_build_button(grid, 22).disabled, "黑暗时代不能建奇观")
+	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2})
+	check_true(not _build_button(grid, 15).disabled, "城堡时代可建靶场")
+	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
+	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")
+	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
+	check_true("需要城堡时代" in _build_button(grid, 22).tooltip_text, "奇观提示所需时代")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+## 顶栏：资源图标 + 数值、人口、时钟、分数与时代，随 refresh 实时更新。
+func _hud_top_bar_shows_resources_clock_score() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var 图标类型 := {
+		"木材图标": 0, "食物图标": 1, "金币图标": 2, "石料图标": 3,
+		"人口图标": 4, "时钟图标": 5, "分数图标": 6,
+	}
+	for 名称: String in 图标类型:
+		var 图标: Control = scene.get_node("%" + 名称)
+		check_true(图标 != null, "顶栏存在图标 %s" % 名称)
+		check_eq(int(图标.get("icon_type")), int(图标类型[名称]), "图标 %s 类型正确" % 名称)
+	hud._更新顶栏({
+		"wood": 120, "food": 240, "gold": 360, "stone": 480,
+		"population_used": 12, "population_cap": 25,
+		"age": 1, "score": 1234,
+		"score_military": 500, "score_economy": 600, "score_tech": 134,
+	}, 3750)
+	check_true((scene.get_node("%木材数值") as Label).text == "120", "木材数值随玩家更新")
+	check_true((scene.get_node("%食物数值") as Label).text == "240", "食物数值随玩家更新")
+	check_true((scene.get_node("%金币数值") as Label).text == "360", "金币数值随玩家更新")
+	check_true((scene.get_node("%石料数值") as Label).text == "480", "石料数值随玩家更新")
+	check_true((scene.get_node("%人口数值") as Label).text == "12 / 25", "人口显示已用/上限")
+	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
+	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")
+	scene.queue_free()
+
+
+## 训练栏随所选生产建筑动态重建：修道院→僧侣、市场→贸易车、码头→渔船/战舰/运输船。
+func _hud_train_menu_follows_building() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	var player := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}
+	check_true(_train_ids(hud, player, 18) == [-3], "修道院训练僧侣")
+	check_true(_train_ids(hud, player, 6) == [-4], "市场训练贸易车")
+	check_true(_train_ids(hud, player, 8) == [-5, -6, -2], "码头训练渔船、战舰、运输船")
+	check_true(_train_ids(hud, player, -1).is_empty(), "未选建筑时训练栏清空")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+func _train_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
+	var selection: Array = []
+	if building_type >= 0:
+		selection.append({
+			"kind": KIND_BUILDING,
+			"team": 0,
+			"building_type": building_type,
+			"building_state": 1,
+		})
+	hud._update_train_buttons(player, selection, 0)
+	var ids: Array = []
+	for child in hud.get_node("%TrainRow").get_children():
+		ids.append(int(child.get_meta("unit_type", -999)))
+	return ids
+
+
+func _build_button(grid: GridContainer, building_type: int) -> Button:
+	for child in grid.get_children():
+		if int(child.get_meta("building_type", -1)) == building_type:
+			return child
+	return null
 
 
 ## 底部 25% 是唯一的常驻 HUD 带：主面板默认/展开态都必须落在带内。

@@ -13,10 +13,13 @@ func run() -> void:
 	if store == null:
 		return
 	_check_input_map(store)
+	_check_command_hotkeys(store)
 	_check_conflict(store)
 	_check_persistence(store)
 	_check_default_difficulty(store)
 	_check_options_scene()
+	_check_locale(store)
+	_check_instantiated_refresh(store)
 	store.reset_defaults()
 	store.apply()
 	store.save()
@@ -30,13 +33,30 @@ func _check_input_map(store: SettingsStore) -> void:
 		check_true(InputMap.action_get_events(action).size() > 0, "%s has a default binding" % action)
 
 
+## 命令热键必须进入 InputMap 且避开镜头与编队数字，按钮与设置页共用同一绑定表。
+func _check_command_hotkeys(store: SettingsStore) -> void:
+	var command_actions: Array = store.command_action_definitions()
+	check_true(command_actions.size() >= 42, "build/train/research/command hotkeys are defined")
+	var commands := {}
+	for definition: Dictionary in command_actions:
+		commands[str(definition["action"])] = definition
+	for action: String in ["build_2", "train_1", "age_up_1", "research_0", "formation_4", "command_stop"]:
+		check_true(commands.has(action), "hotkey action %s is defined" % action)
+		check_true(InputMap.has_action(action), "InputMap registers %s" % action)
+		check_true(InputMap.action_get_events(action).size() > 0, "%s has a default binding" % action)
+	check_true(store.primary_binding_label("build_2") == "E", "house build hotkey defaults to E")
+	check_true(store.primary_binding_label("build_4") == "T", "stone wall hotkey defaults to T")
+
+
 func _check_conflict(store: SettingsStore) -> void:
 	var forward: Dictionary = {"type": "key", "keycode": KEY_W}
 	check_true(store.binding_conflict("camera_pan_back", forward) != "",
 			"W is reported as a conflict for camera_pan_back")
-	var free_binding: Dictionary = {"type": "key", "keycode": KEY_Q}
+	var free_binding: Dictionary = {"type": "key", "keycode": KEY_KP_9}
 	check(store.binding_conflict("camera_pan_back", free_binding) == "",
 			"an unused key is not a conflict")
+	check_true(store.binding_conflict("build_2", {"type": "key", "keycode": KEY_Q}) != "",
+			"build hotkeys participate in conflict detection")
 	check_true(store.binding_conflict("camera_pan_back", {"type": "mouse", "button": MOUSE_BUTTON_WHEEL_UP}) != "",
 			"wheel-up conflicts with the zoom-in action")
 
@@ -100,4 +120,44 @@ func _check_options_scene() -> void:
 			"options has a cancel button")
 	check_true(options.get_node("Center/Panel/Margin/Content/ButtonRow/ResetButton") is Button,
 			"options has a reset button")
+	options.queue_free()
+
+
+func _check_locale(store: SettingsStore) -> void:
+	store.reset_defaults()
+	store.apply()
+	check(store.locale() == "zh", "default locale is Chinese")
+	check(TranslationServer.get_locale() == "zh", "translation server starts in Chinese")
+	store.set_locale("en")
+	check(store.locale() == "en", "switching locale updates the store")
+	check(TranslationServer.get_locale() == "en", "switching locale updates the translation server")
+	check(tr("选项") == "Options", "English translation is registered")
+	store.save()
+	store.reload()
+	store.apply()
+	check(store.locale() == "en", "selected locale survives a save/reload")
+	check(TranslationServer.get_locale() == "en", "reloaded locale is applied to the translation server")
+	store.set_locale("zh")
+	check(tr("选项") == "选项", "Chinese falls back to the source text")
+	check(TranslationServer.get_locale() == "zh", "switching back restores Chinese")
+
+
+func _check_instantiated_refresh(store: SettingsStore) -> void:
+	store.set_locale("en")
+	var scene := load(OPTIONS_SCENE) as PackedScene
+	check_true(scene != null, "options scene loads for refresh test")
+	if scene == null:
+		return
+	var options: Control = scene.instantiate()
+	add_child(options)
+	var title := options.get_node("Center/Panel/Margin/Content/Title") as Label
+	check_true(title != null, "options title exists")
+	if title != null:
+		check(title.text == "Options", "instantiated title is built in English")
+	var tabs := options.get_node("Center/Panel/Margin/Content/TabContainer") as TabContainer
+	check(tabs.get_tab_title(0) == "Display", "instantiated tab title is built in English")
+	store.set_locale("zh")
+	if title != null:
+		check(title.text == "选项", "instantiated title refreshes when switching to Chinese")
+	check(tabs.get_tab_title(0) == "画面", "instantiated tab title refreshes when switching to Chinese")
 	options.queue_free()
