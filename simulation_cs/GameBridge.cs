@@ -51,6 +51,23 @@ public partial class GameBridge : Node
 
     public bool IsRemote => _multiplayer != null;
 
+    /// <summary>是否为联机对局；本地/录像/回放下聊天与信号只在本地回显。</summary>
+    public bool IsMultiplayer => _multiplayer != null;
+
+    /// <summary>上行一条聊天；非联机时为空操作，由表现层本地回显。</summary>
+    public void SendChat(long channel, string text) => _multiplayer?.SendChat(channel, text);
+
+    /// <summary>上行一次地图信号；非联机时为空操作，由表现层本地绘制。</summary>
+    public void SendMapSignal(long cellX, long cellY) => _multiplayer?.SendMapSignal(cellX, cellY);
+
+    /// <summary>排空已收到的聊天给表现层。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat() =>
+        _multiplayer?.DrainChat() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
+
+    /// <summary>排空已收到的地图信号给表现层。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainMapSignals() =>
+        _multiplayer?.DrainMapSignals() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
+
     public string LastReplayError { get; private set; } = "";
 
     public string LastMapError { get; private set; } = "";
