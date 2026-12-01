@@ -91,6 +91,10 @@ public partial class SimulationBridge : Node
         AoeSim.SnapshotFrame decodedSnapshot = AoeSim.SnapshotFrame.Decode(snapshot.Encode());
         if (decodedSnapshot.Tick != snapshot.Tick
             || decodedSnapshot.Phase != snapshot.Phase
+            || decodedSnapshot.RuleMask != snapshot.RuleMask
+            || decodedSnapshot.WonderHoldTicks != snapshot.WonderHoldTicks
+            || decodedSnapshot.RelicHoldTicks != snapshot.RelicHoldTicks
+            || decodedSnapshot.ScoreTickLimit != snapshot.ScoreTickLimit
             || decodedSnapshot.Players.Length != snapshot.Players.Length
             || decodedSnapshot.Entities.Length != snapshot.Entities.Length
             || decodedSnapshot.Entities.Length == 0)

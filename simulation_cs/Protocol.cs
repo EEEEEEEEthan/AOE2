@@ -326,6 +326,10 @@ public readonly struct PlayerSnapshot
     public readonly long ScoreMilitary;
     public readonly long ScoreEconomy;
     public readonly long ScoreTech;
+    public readonly long WonderHold;
+    public readonly long RelicHold;
+    public readonly long KingAlive;
+    public readonly long HadKing;
 
     public PlayerSnapshot(
         long team,
@@ -354,7 +358,11 @@ public readonly struct PlayerSnapshot
         long gathered,
         long scoreMilitary,
         long scoreEconomy,
-        long scoreTech)
+        long scoreTech,
+        long wonderHold,
+        long relicHold,
+        long kingAlive,
+        long hadKing)
     {
         Team = team;
         Defeated = defeated;
@@ -383,6 +391,10 @@ public readonly struct PlayerSnapshot
         ScoreMilitary = scoreMilitary;
         ScoreEconomy = scoreEconomy;
         ScoreTech = scoreTech;
+        WonderHold = wonderHold;
+        RelicHold = relicHold;
+        KingAlive = kingAlive;
+        HadKing = hadKing;
     }
 }
 
@@ -394,6 +406,12 @@ public sealed class SnapshotFrame
     public long WinnerTeam = -1;
     public long Reason = AoeSim.VictoryReason.None;
     public long EndTick = -1;
+
+    /// <summary>本局启用的胜利规则位掩码，供目标面板展示胜利条件。</summary>
+    public long RuleMask;
+    public long WonderHoldTicks;
+    public long RelicHoldTicks;
+    public long ScoreTickLimit;
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
@@ -436,6 +454,7 @@ public sealed class SnapshotFrame
         public readonly ComponentAccess Garrison;
         public readonly ComponentAccess PlayerProgress;
         public readonly ComponentAccess Wonder;
+        public readonly ComponentAccess King;
         public readonly ComponentAccess RelicSlot;
         public readonly ComponentAccess DropSite;
         public readonly ComponentAccess Monk;
@@ -500,6 +519,7 @@ public sealed class SnapshotFrame
             Garrison = world.Access(SimComponents.Garrison);
             PlayerProgress = world.Access(SimComponents.PlayerProgress);
             Wonder = world.Access(SimComponents.Wonder);
+            King = world.Access(SimComponents.King);
             RelicSlot = world.Access(SimComponents.RelicSlot);
             DropSite = world.Access(SimComponents.DropSite);
             Monk = world.Access(SimComponents.Monk);
@@ -563,6 +583,7 @@ public sealed class SnapshotFrame
         entities.Clear();
         Dictionary<long, long> inventories = _inventoryBuffer ??= new Dictionary<long, long>();
         inventories.Clear();
+        bool[] kingsAlive = match != null ? new bool[match.PlayerCount] : System.Array.Empty<bool>();
         foreach (long id in world.Entities())
         {
             if (layout.Resource.Has(id) && layout.Team.Has(id))
@@ -572,6 +593,14 @@ public sealed class SnapshotFrame
             if (!layout.Position.Has(id))
             {
                 continue;
+            }
+            if (kingsAlive.Length > 0 && layout.King.Has(id) && layout.Team.Has(id))
+            {
+                long kingOwner = layout.Team.Get(id, layout.TeamId);
+                if (kingOwner >= 0 && kingOwner < kingsAlive.Length)
+                {
+                    kingsAlive[kingOwner] = true;
+                }
             }
             if (vision != null && viewerTeam >= 0 && !ShouldInclude(id, vision, viewerTeam, layout))
             {
@@ -711,6 +740,10 @@ public sealed class SnapshotFrame
             frame.WinnerTeam = match.WinnerTeam;
             frame.Reason = match.Reason;
             frame.EndTick = match.EndTick;
+            frame.RuleMask = (long)match.Config.Rules;
+            frame.WonderHoldTicks = match.Config.WonderHoldTicks;
+            frame.RelicHoldTicks = match.Config.RelicHoldTicks;
+            frame.ScoreTickLimit = match.Config.ScoreTickLimit;
             var players = new PlayerSnapshot[match.PlayerCount];
             for (long team = 0; team < match.PlayerCount; team++)
             {
@@ -772,7 +805,11 @@ public sealed class SnapshotFrame
                     match.Gathered[team],
                     match.MilitaryScore[team],
                     match.EconomyScore[team],
-                    match.TechScore[team]);
+                    match.TechScore[team],
+                    player.WonderHold,
+                    player.RelicHold,
+                    kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
+                    player.HadKing ? 1 : 0);
             }
             frame.Players = players;
             frame.HasHistory = match.HistoryTicks.Count > 0;
@@ -806,6 +843,10 @@ public sealed class SnapshotFrame
             WinnerTeam = full.WinnerTeam,
             Reason = full.Reason,
             EndTick = full.EndTick,
+            RuleMask = full.RuleMask,
+            WonderHoldTicks = full.WonderHoldTicks,
+            RelicHoldTicks = full.RelicHoldTicks,
+            ScoreTickLimit = full.ScoreTickLimit,
             Players = full.Players,
             PlayerTeams = full.PlayerTeams,
             HasHistory = full.HasHistory,
@@ -921,6 +962,10 @@ public sealed class SnapshotFrame
             writer.Write(WinnerTeam);
             writer.Write(Reason);
             writer.Write(EndTick);
+            writer.Write(RuleMask);
+            writer.Write(WonderHoldTicks);
+            writer.Write(RelicHoldTicks);
+            writer.Write(ScoreTickLimit);
             writer.Write(Delta);
             writer.Write(Players.Length);
             foreach (PlayerSnapshot player in Players)
@@ -952,6 +997,10 @@ public sealed class SnapshotFrame
                 writer.Write(player.ScoreMilitary);
                 writer.Write(player.ScoreEconomy);
                 writer.Write(player.ScoreTech);
+                writer.Write(player.WonderHold);
+                writer.Write(player.RelicHold);
+                writer.Write(player.KingAlive);
+                writer.Write(player.HadKing);
             }
             writer.Write(PlayerTeams.Length);
             foreach (long team in PlayerTeams)
@@ -1185,6 +1234,10 @@ public sealed class SnapshotFrame
             WinnerTeam = reader.ReadInt64(),
             Reason = reader.ReadInt64(),
             EndTick = reader.ReadInt64(),
+            RuleMask = reader.ReadInt64(),
+            WonderHoldTicks = reader.ReadInt64(),
+            RelicHoldTicks = reader.ReadInt64(),
+            ScoreTickLimit = reader.ReadInt64(),
             Delta = reader.ReadBoolean(),
         };
         Dictionary<long, EntitySnapshot>? baselines = null;
@@ -1201,6 +1254,10 @@ public sealed class SnapshotFrame
         for (int index = 0; index < playerCount; index++)
         {
             players[index] = new PlayerSnapshot(
+                reader.ReadInt64(),
+                reader.ReadInt64(),
+                reader.ReadInt64(),
+                reader.ReadInt64(),
                 reader.ReadInt64(),
                 reader.ReadInt64(),
                 reader.ReadInt64(),
@@ -1323,6 +1380,10 @@ public sealed class SnapshotFrame
             WinnerTeam = WinnerTeam,
             Reason = Reason,
             EndTick = EndTick,
+            RuleMask = RuleMask,
+            WonderHoldTicks = WonderHoldTicks,
+            RelicHoldTicks = RelicHoldTicks,
+            ScoreTickLimit = ScoreTickLimit,
             Players = Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             HasHistory = HasHistory || previous.HasHistory,
@@ -1434,6 +1495,10 @@ public sealed class SnapshotDelta
             WinnerTeam = current.WinnerTeam,
             Reason = current.Reason,
             EndTick = current.EndTick,
+            RuleMask = current.RuleMask,
+            WonderHoldTicks = current.WonderHoldTicks,
+            RelicHoldTicks = current.RelicHoldTicks,
+            ScoreTickLimit = current.ScoreTickLimit,
             Players = current.Players,
             PlayerTeams = current.PlayerTeams,
             HasHistory = historyChanged,

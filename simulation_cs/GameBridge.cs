@@ -904,8 +904,30 @@ public partial class GameBridge : Node
                 { "score_military", player.ScoreMilitary },
                 { "score_economy", player.ScoreEconomy },
                 { "score_tech", player.ScoreTech },
+                { "wonder_hold", player.WonderHold },
+                { "relic_hold", player.RelicHold },
+                { "king_alive", player.KingAlive },
+                { "had_king", player.HadKing },
             });
         }
+        return result;
+    }
+
+    /// <summary>本局胜利规则与阈值，供目标面板展示胜利条件与实时进度。</summary>
+    public Godot.Collections.Dictionary MatchRules()
+    {
+        var result = new Godot.Collections.Dictionary();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        result["rule_mask"] = frame.RuleMask;
+        result["wonder_hold_ticks"] = frame.WonderHoldTicks;
+        result["relic_hold_ticks"] = frame.RelicHoldTicks;
+        result["score_tick_limit"] = frame.ScoreTickLimit;
+        result["tick"] = frame.Tick;
+        result["winner_team"] = frame.WinnerTeam;
         return result;
     }
 

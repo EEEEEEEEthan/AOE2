@@ -56,6 +56,8 @@ var _selected_transport_id := -1
 var _production_signature := ""
 var _production_building_id := -1
 var _train_signature := ""
+var _objectives_dialog: AcceptDialog
+var _objectives_text: RichTextLabel
 
 
 func _ready() -> void:
@@ -117,6 +119,8 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_action_buttons(selection, my_team)
 	_update_production_queue(selection, my_team)
 	show_selection(selection)
+	if _objectives_dialog != null and _objectives_dialog.visible:
+		_refresh_objectives()
 
 
 ## 顶栏：资源图标 + 数值、人口已用/上限、游戏时钟、分数与时代，随对局每 tick 刷新。
@@ -626,7 +630,121 @@ func _on_diplomacy_pressed() -> void:
 
 
 func _on_objectives_pressed() -> void:
-	_show_unavailable("目标与剧情功能开发中，敬请期待。")
+	_ensure_objectives_dialog()
+	_refresh_objectives()
+	_objectives_dialog.popup_centered(Vector2i(560, 500))
+
+
+## 目标面板：懒创建一次，之后每帧仅在可见时刷新，避免常驻开销。
+func _ensure_objectives_dialog() -> void:
+	if _objectives_dialog != null:
+		return
+	_objectives_dialog = AcceptDialog.new()
+	_objectives_dialog.title = "目标"
+	_objectives_dialog.min_size = Vector2i(560, 500)
+	_objectives_text = RichTextLabel.new()
+	_objectives_text.bbcode_enabled = true
+	_objectives_text.scroll_active = true
+	_objectives_text.fit_content = false
+	_objectives_text.custom_minimum_size = Vector2(520, 440)
+	_objectives_dialog.add_child(_objectives_text)
+	add_child(_objectives_dialog)
+
+
+func _refresh_objectives() -> void:
+	if _objectives_text != null:
+		_objectives_text.text = _objectives_body()
+
+
+func _objectives_body() -> String:
+	if _bridge == null:
+		return "尚无对局数据。"
+	var rules: Dictionary = _bridge.MatchRules()
+	var players: Array = _bridge.PlayerStates()
+	if rules.is_empty() or players.is_empty():
+		return "对局尚未开始。"
+	var mask := int(rules.get("rule_mask", 0))
+	var tick := int(rules.get("tick", 0))
+	var lines: Array = []
+	lines.append("[b][font_size=20]本局目标[/font_size][/b]")
+	lines.append("游戏时间：%s" % _格式化时间(tick))
+	var winner_team := int(rules.get("winner_team", -1))
+	if winner_team >= 0:
+		lines.append("%s已获胜" % _team_label(winner_team))
+	lines.append("")
+	if mask == 0:
+		lines.append("本局未启用胜利条件。")
+		return "\n".join(lines)
+	if (mask & 1) != 0:
+		lines.append_array(_conquest_lines(players))
+		lines.append("")
+	if (mask & 2) != 0:
+		lines.append_array(_regicide_lines(players))
+		lines.append("")
+	if (mask & 4) != 0:
+		lines.append_array(_hold_lines(players, "奇观", "建成奇观并守住", int(rules.get("wonder_hold_ticks", 0)), "wonder_hold"))
+		lines.append("")
+	if (mask & 8) != 0:
+		lines.append_array(_hold_lines(players, "圣物", "集齐全部圣物并守住", int(rules.get("relic_hold_ticks", 0)), "relic_hold"))
+		lines.append("")
+	if (mask & 16) != 0:
+		lines.append_array(_score_lines(players, tick, int(rules.get("score_tick_limit", 0))))
+	return "\n".join(lines)
+
+
+func _team_label(team: int) -> String:
+	var color: String = PlayerColors.color_of(team).to_html(false)
+	return "[color=#%s][b]%s[/b][/color]" % [color, PlayerColors.name_of(team)]
+
+
+func _conquest_lines(players: Array) -> Array:
+	var alive: Array = []
+	for player in players:
+		if int(player.get("defeated", 0)) == 0:
+			alive.append(_team_label(int(player["team"])))
+	var lines: Array = ["[b]征服[/b]：消灭所有敌方单位与建筑"]
+	lines.append("存活 %d / %d：%s" % [
+		alive.size(), players.size(), "、".join(alive) if not alive.is_empty() else "无",
+	])
+	return lines
+
+
+func _regicide_lines(players: Array) -> Array:
+	var lines: Array = ["[b]弑君[/b]：消灭敌方国王"]
+	for player in players:
+		var status := "无国王"
+		if int(player.get("defeated", 0)) != 0:
+			status = "已出局"
+		elif int(player.get("king_alive", 0)) != 0:
+			status = "国王存活"
+		elif int(player.get("had_king", 0)) != 0:
+			status = "国王阵亡"
+		lines.append("%s：%s" % [_team_label(int(player["team"])), status])
+	return lines
+
+
+func _hold_lines(players: Array, title: String, rule: String, threshold: int, key: String) -> Array:
+	var lines: Array = ["[b]%s[/b]：%s %s" % [title, rule, _格式化时间(threshold)]]
+	var any := false
+	for player in players:
+		var hold := int(player.get(key, 0))
+		if hold <= 0:
+			continue
+		any = true
+		var percent := int(100.0 * float(hold) / float(max(threshold, 1)))
+		lines.append("%s：已坚持 %s（%d%%）" % [_team_label(int(player["team"])), _格式化时间(hold), percent])
+	if not any:
+		lines.append("暂无队伍达成条件")
+	return lines
+
+
+func _score_lines(players: Array, tick: int, limit: int) -> Array:
+	var lines: Array = ["[b]分数[/b]：限时结束时最高分获胜"]
+	var remaining: int = max(limit - tick, 0)
+	lines.append("剩余 %s（总时长 %s）" % [_格式化时间(remaining), _格式化时间(limit)])
+	for player in players:
+		lines.append("%s：%d 分" % [_team_label(int(player["team"])), int(player.get("score", 0))])
+	return lines
 
 
 func _on_idle_villager_pressed() -> void:
