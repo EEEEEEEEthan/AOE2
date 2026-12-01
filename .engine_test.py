@@ -58,9 +58,11 @@ UI 相关条目全红（项目自身的导出问题，与测试脚本无关）�
 导出直接调引擎，不经 .engine.py 转交：转交层把任何 ERROR 都当成硬错误提前杀掉引擎。
 导出预设按平台选：win32 用 Windows Desktop Test，darwin 用 macOS Desktop Test（.app 目录），
 其余用 Linux Desktop Test。导出产物跨调用不缓存：实测导出只占全量墙钟的 1.8%（6.5s / 359.7s），低于缓存阈值（15%）。
-dotnet=true 时先导入资源、再跑一次 --build-solutions，然后才导出：全新检出既没有 .godot 导入产物
-也没有 C# 程序集和全局类缓存，不先导入引擎起不来，不构建 GDScript 会解析不到 C# 的 [GlobalClass]；
-导出模板也按 mono_export_templates.tpz 下载。
+dotnet=true 时先导入资源、再跑一次 --build-solutions、最后再导入一次：全新检出既没有 .godot
+导入产物也没有 C# 程序集和全局类缓存，不先导入引擎起不来，不构建 GDScript 会解析不到 C# 的
+[GlobalClass]；首次导入发生在 C# 编译之前，缓存不收录 C# 全局类，所以构建完成后要再导入一次刷新
+全局类缓存（只有缓存缺 [GlobalClass] 时才补导，增量运行零成本）。导出模板也按
+mono_export_templates.tpz 下载。
 导出只用 .godot/imported 里已有的导入产物，引擎不会自己导入；全新检出（含每个新 worktree）
 没有这份缓存，所以缓存为空时脚本先跑一次 --import（首次约 30–45s，之后零成本）。
 --reimport 强制先重导一遍再导出，用于缓存过期（[engine_host] 版本升过、导入被打断）的情形。
@@ -98,6 +100,8 @@ EXPORT_ROOT = PROJECT / ".export"
 PACKAGE_DIRECTORY_NAME = "test"
 # 导出只认 .godot/imported 里已有的导入产物，不自己导入；全新检出没有这份缓存。
 IMPORT_CACHE_DIRECTORY = PROJECT / ".godot" / "imported"
+# 全局类缓存：构建完成后要核对 C# 的 [GlobalClass] 是否都在，缺了就得再导入一次。
+GLOBAL_CLASS_CACHE = PROJECT / ".godot" / "global_script_class_cache.cfg"
 # 扫失效 .uid / .import 时跳过的目录；嵌套带 project.godot 的子工程在遍历时另判。
 SKIP_SOURCE_DIRECTORIES = {".git", ".godot", ".export", "node_modules"}
 # 每次运行一个独立的 .test_<GUID>，日志、截图与运行目录不跨次覆盖。
@@ -318,6 +322,11 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if not build_project(engine_module, executable):
         return 1
+    # 构建后才编出 C# 程序集，而首次导入发生在此之前：缓存里没有 C# 的 [GlobalClass]，
+    # GDScript 会解析不到 SimulationBridge/GameBridge 等，必须再导入一次把全局类补齐。
+    if engine_module.uses_dotnet() and missing_csharp_global_classes():
+        if not import_project(executable):
+            return 1
     export_directory = create_export_directory() if args.export else LOG_DIRECTORY
     concurrent = len(names) > 1
     result = run_tests(
@@ -527,6 +536,26 @@ def godot_export_templates_directory(template_version: str) -> Path:
 def import_cache_ready() -> bool:
     """缓存为空的判定只看 .godot/imported 有没有条目：这正是全新检出的样子。"""
     return IMPORT_CACHE_DIRECTORY.is_dir() and any(IMPORT_CACHE_DIRECTORY.iterdir())
+
+
+def missing_csharp_global_classes() -> bool:
+    """全局类缓存是否漏掉了某个 [GlobalClass] 的 C# 脚本（全新检出首次导入后的典型状态）。"""
+    cache_text = ""
+    if GLOBAL_CLASS_CACHE.is_file():
+        cache_text = GLOBAL_CLASS_CACHE.read_text(encoding="utf-8", errors="replace")
+    for path in PROJECT.rglob("*.cs"):
+        if any(part in SKIP_SOURCE_DIRECTORIES for part in path.parts):
+            continue
+        try:
+            source = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if "[GlobalClass]" not in source:
+            continue
+        resource = "res://" + path.relative_to(PROJECT).as_posix()
+        if resource not in cache_text:
+            return True
+    return False
 
 
 def ensure_imported(executable: Path, force: bool) -> bool:

@@ -6,6 +6,9 @@ public static class MovementSystem
 {
     public const long DiagonalScale = 46341;
 
+    /// <summary>目标格被建筑占地挡住时，最多向外找多少环的可站立邻格作为实际落点。</summary>
+    private const int ApproachSearchRadius = 16;
+
     private static readonly int[,] Neighbors =
     {
         { 1, 0 },
@@ -102,7 +105,17 @@ public static class MovementSystem
             return;
         }
         long domain = layout.Domain.Has(id) ? layout.Domain.Get(id, layout.DomainId) : MovementDomain.Land;
-        FlowField? field = fieldProvider(targetX, targetY, domain);
+        // 目标格不可站立（例如点在被战斗锁定的建筑占地上）时改走向最近的可站立邻格，
+        // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
+        int goalX = targetX;
+        int goalY = targetY;
+        if (!Traversal.CellPassable(grid, terrain, goalX, goalY, domain)
+            && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, out goalX, out goalY))
+        {
+            Stop(layout, id);
+            return;
+        }
+        FlowField? field = fieldProvider(goalX, goalY, domain);
         if (field == null || !field.Reachable(cellX, cellY))
         {
             Stop(layout, id);
@@ -138,10 +151,49 @@ public static class MovementSystem
         layout.Velocity.Set(id, layout.VelocityY, stepY);
         layout.Position.Set(id, layout.PositionX, newX);
         layout.Position.Set(id, layout.PositionY, newY);
-        if (nextX == targetX && nextY == targetY && newX == centerX && newY == centerY)
+        if (nextX == goalX && nextY == goalY && newX == centerX && newY == centerY)
         {
             Stop(layout, id);
         }
+    }
+
+    /// <summary>
+    /// 从不可站立的目标格向外按环找最近的可站立格：用于把「点/锁在建筑占地内」的移动
+    /// 变成「走到建筑旁边」。环上偏移按固定顺序扫描，保证确定性。
+    /// </summary>
+    private static bool TryFindApproachCell(
+        NavGrid grid,
+        TerrainGrid? terrain,
+        int targetX,
+        int targetY,
+        long domain,
+        out int cellX,
+        out int cellY)
+    {
+        for (int radius = 1; radius <= ApproachSearchRadius; radius++)
+        {
+            for (int offsetY = -radius; offsetY <= radius; offsetY++)
+            {
+                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                {
+                    if (Math.Max(Math.Abs(offsetX), Math.Abs(offsetY)) != radius)
+                    {
+                        continue;
+                    }
+                    int candidateX = targetX + offsetX;
+                    int candidateY = targetY + offsetY;
+                    if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+                    {
+                        cellX = candidateX;
+                        cellY = candidateY;
+                        return true;
+                    }
+                }
+            }
+        }
+        cellX = targetX;
+        cellY = targetY;
+        return false;
     }
 
     /// <summary>按流场方向优先、次优代价排序，挑一个未被静态障碍或其它单位占用的下一格。</summary>
