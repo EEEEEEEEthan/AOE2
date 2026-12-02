@@ -10,10 +10,10 @@
 
 ## 本地下载参考图
 
-```
-.references\下载参考图.bat
+```bash
+python tools/download_aoe2_references.py
+python tools/download_aoe2_references.py --units-only
+python tools/download_aoe2_references.py --buildings-only
 ```
 
-或：`python tools/download_aoe2_references.py`
-
-图片写入各实体 `参考图/`（已 gitignore）。
+图片写入各实体 `参考图/<中文名>.<扩展名>`（已 gitignore）。
