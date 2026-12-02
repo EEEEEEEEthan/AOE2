@@ -15,7 +15,81 @@ public static partial class KernelSelfTest
         CheckTrainingMapping(failures);
         CheckCounterMatrix(failures);
         CheckGunpowderUnits(failures);
+        CheckScorpionLine(failures);
         CheckUpgradeSnapshotAndChecksum(failures);
+    }
+
+    private static void CheckScorpionLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(709, TechCatalog.AgeImperial);
+        long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+
+        Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Scorpion),
+            "siege workshop trains scorpion");
+        Expect(failures, !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.HeavyScorpion),
+            "heavy scorpion is not directly trainable");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Scorpion, UnitArmorClass.Infantry)
+                > UnitDefs.BonusDamage(UnitDefs.Scorpion, UnitArmorClass.Building),
+            "scorpion hits infantry harder than buildings");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Scorpion, UnitArmorClass.Infantry) > 0,
+            "scorpion has an anti-infantry bonus");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.HeavyScorpion, UnitArmorClass.Infantry)
+                > UnitDefs.BonusDamage(UnitDefs.Scorpion, UnitArmorClass.Infantry),
+            "heavy scorpion out-damages scorpion against infantry");
+
+        Expect(failures, sim.Train(siege, UnitDefs.Scorpion), "scorpion training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scorpion) + 1);
+        Expect(failures, CountUnitType(sim, 0, UnitDefs.Scorpion) == 1,
+            "scorpion spawns after training");
+
+        long scorpion = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == UnitDefs.Scorpion)
+            {
+                scorpion = id;
+                break;
+            }
+        }
+        Expect(failures,
+            sim.Research(0, TechCatalog.TechHeavyScorpion), "heavy scorpion upgrade starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyScorpion) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechHeavyScorpion), "heavy scorpion completes");
+        Expect(failures,
+            scorpion >= 0
+                && sim.World.GetValue(scorpion, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.HeavyScorpion,
+            "existing scorpion upgraded in place");
+
+        long heavyBefore = CountUnitType(sim, 0, UnitDefs.HeavyScorpion);
+        Expect(failures, sim.Train(siege, UnitDefs.Scorpion), "siege workshop still queues base scorpion");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scorpion) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.HeavyScorpion) == heavyBefore + 1,
+            "trained scorpion spawns at current heavy level");
+
+        Expect(failures,
+            ScorpionChecksum(true) == ScorpionChecksum(true),
+            "scorpion upgrade run deterministic");
+    }
+
+    private static long ScorpionChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(710, TechCatalog.AgeImperial);
+        SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Scorpion);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechHeavyScorpion);
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyScorpion) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
     }
 
     private static void CheckGunpowderUnits(List<string> failures)

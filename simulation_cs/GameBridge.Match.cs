@@ -395,6 +395,39 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>弩炮演示局：攻城武器工厂旁陈列弩炮与重型弩炮，对阵密集步兵，供截图验收。</summary>
+    public void StartScorpionShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = AoeSim.TerrainGrid.Flat(40, 24);
+        var sim = new AoeSim.GameSim(
+            grid, 20261204, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        sim.SpawnCompletedBuilding(6, 4, 0, AoeSim.BuildingTypes.SiegeWorkshop);
+        sim.SpawnUnit(10, 12, 0, AoeSim.UnitDefs.Scorpion, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(12, 14, 0, AoeSim.UnitDefs.Scorpion, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(14, 12, 0, AoeSim.UnitDefs.HeavyScorpion, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(16, 14, 0, AoeSim.UnitDefs.HeavyScorpion, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(18, 11, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(18, 13, 1, AoeSim.UnitDefs.Swordsman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(19, 12, 1, AoeSim.UnitDefs.Spearman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(19, 14, 1, AoeSim.UnitDefs.Spearman, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(20, 11, 1, AoeSim.UnitDefs.Archer, AoeSim.CombatStance.NoAttack);
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
     {
