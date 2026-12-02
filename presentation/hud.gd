@@ -521,7 +521,12 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 	for child in %TrainRow.get_children():
 		var button := child as Button
 		var unit_type: int = button.get_meta("unit_type", -999)
-		button.disabled = not building_ready or not _can_afford(_unit_costs.get(unit_type, {}), player)
+		var option: Dictionary = _unit_costs.get(unit_type, {})
+		var unlocked: bool = _bridge == null or _bridge.UnitUnlocked(unit_type)
+		button.tooltip_text = _带名称提示(
+			str(option.get("name", "")),
+			_cost_text(option) if unlocked else tr("需研发化学"))
+		button.disabled = not building_ready or not unlocked or not _can_afford(option, player)
 
 
 func _rebuild_train_buttons(building_type: int) -> void:

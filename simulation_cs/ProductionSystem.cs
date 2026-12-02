@@ -275,6 +275,10 @@ public static class ProductionSystem
         {
             return sim.SpawnWarship(cellX, cellY, team, popCost: pop);
         }
+        if (unitType == UnitDefs.CannonGalleon)
+        {
+            return sim.SpawnCannonGalleon(cellX, cellY, team, popCost: pop);
+        }
         // 队列里存家族基础兵，出生时按当前研究位图解析到最新等级。
         long resolved = UnitFamilies.ResolveUnit(sim.PlayerResearch(team), unitType);
         return sim.SpawnUnit(cellX, cellY, team, resolved, CombatStance.Aggressive, pop);
@@ -430,7 +434,8 @@ public static class ProductionSystem
         unitType == UnitDefs.TransportShip
         || unitType == UnitDefs.FishingShip
         || unitType == UnitDefs.Warship
-        || unitType == UnitDefs.TradeShip;
+        || unitType == UnitDefs.TradeShip
+        || unitType == UnitDefs.CannonGalleon;
 
     private static bool Inside(
         int cellX, int cellY, int originX, int originY, int sizeWidth, int sizeHeight) =>
