@@ -14,8 +14,18 @@ const COLOR_VALUES := [
 	Color(0.25, 0.75, 0.78),
 	Color(0.7, 0.7, 0.72),
 ]
-const MAP_IDS := [0, 1]
-const MAP_NAMES := ["阿拉伯", "岛屿"]
+const MAP_IDS := [
+	MatchSetup.ARABIA_MAP_TYPE,
+	MatchSetup.ISLANDS_MAP_TYPE,
+	MatchSetup.BLACK_FOREST_MAP_TYPE,
+	MatchSetup.ARENA_MAP_TYPE,
+]
+const MAP_NAMES := [
+	MatchSetup.ARABIA_MAP_NAME,
+	MatchSetup.ISLANDS_MAP_NAME,
+	MatchSetup.BLACK_FOREST_MAP_NAME,
+	MatchSetup.ARENA_MAP_NAME,
+]
 
 var _network: MultiplayerSession
 var _room_version := -1

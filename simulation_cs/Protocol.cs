@@ -1878,6 +1878,8 @@ public sealed class LobbyRules
     public static string MapNameOf(MapType type) => type switch
     {
         MapType.Islands => "岛屿",
+        MapType.黑森林 => "黑森林",
+        MapType.竞技场 => "竞技场",
         _ => "阿拉伯",
     };
 
