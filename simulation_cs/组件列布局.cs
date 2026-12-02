@@ -1,3 +1,6 @@
+using System;
+using System.Runtime.CompilerServices;
+
 namespace AoeSim;
 
 /// <summary>
@@ -10,6 +13,139 @@ internal static class 列槽
     /// <summary>立即建列：列缺失时此刻就建出空列，保持原有 <see cref="ComponentAccess.ColumnForWrite"/> 语义。</summary>
     internal static ColumnSlot 立即(ComponentAccess 组件, string 列名) =>
         new(组件.ColumnForWrite(列名), 列名);
+}
+
+/// <summary>
+/// 定长列组：把原本 <c>new[]</c> 建出的 <see cref="ColumnSlot"/> 数组换成内联定长缓冲，
+/// 随布局结构体一起在栈上构造，热路径不再逐 tick 触发堆分配。索引与 <see cref="Length"/> 语义同数组。
+/// </summary>
+[InlineArray(3)]
+internal struct 列槽缓冲3
+{
+    private ColumnSlot _元素;
+}
+
+[InlineArray(4)]
+internal struct 列槽缓冲4
+{
+    private ColumnSlot _元素;
+}
+
+[InlineArray(5)]
+internal struct 列槽缓冲5
+{
+    private ColumnSlot _元素;
+}
+
+internal readonly struct 列组3
+{
+    private readonly 列槽缓冲3 _槽;
+
+    public 列组3(ColumnSlot 甲, ColumnSlot 乙, ColumnSlot 丙)
+    {
+        var 缓冲 = new 列槽缓冲3();
+        缓冲[0] = 甲;
+        缓冲[1] = 乙;
+        缓冲[2] = 丙;
+        _槽 = 缓冲;
+    }
+
+    public int Length => 3;
+
+    public ColumnSlot this[int 索引] => _槽[索引];
+
+    public 枚举器 GetEnumerator() => new(_槽);
+
+    public struct 枚举器
+    {
+        private readonly 列槽缓冲3 _槽;
+        private int _索引;
+
+        public 枚举器(列槽缓冲3 槽)
+        {
+            _槽 = 槽;
+            _索引 = -1;
+        }
+
+        public ColumnSlot Current => _槽[_索引];
+
+        public bool MoveNext() => ++_索引 < 3;
+    }
+}
+
+internal readonly struct 列组4
+{
+    private readonly 列槽缓冲4 _槽;
+
+    public 列组4(ColumnSlot 甲, ColumnSlot 乙, ColumnSlot 丙, ColumnSlot 丁)
+    {
+        var 缓冲 = new 列槽缓冲4();
+        缓冲[0] = 甲;
+        缓冲[1] = 乙;
+        缓冲[2] = 丙;
+        缓冲[3] = 丁;
+        _槽 = 缓冲;
+    }
+
+    public int Length => 4;
+
+    public ColumnSlot this[int 索引] => _槽[索引];
+
+    public 枚举器 GetEnumerator() => new(_槽);
+
+    public struct 枚举器
+    {
+        private readonly 列槽缓冲4 _槽;
+        private int _索引;
+
+        public 枚举器(列槽缓冲4 槽)
+        {
+            _槽 = 槽;
+            _索引 = -1;
+        }
+
+        public ColumnSlot Current => _槽[_索引];
+
+        public bool MoveNext() => ++_索引 < 4;
+    }
+}
+
+internal readonly struct 列组5
+{
+    private readonly 列槽缓冲5 _槽;
+
+    public 列组5(ColumnSlot 甲, ColumnSlot 乙, ColumnSlot 丙, ColumnSlot 丁, ColumnSlot 戊)
+    {
+        var 缓冲 = new 列槽缓冲5();
+        缓冲[0] = 甲;
+        缓冲[1] = 乙;
+        缓冲[2] = 丙;
+        缓冲[3] = 丁;
+        缓冲[4] = 戊;
+        _槽 = 缓冲;
+    }
+
+    public int Length => 5;
+
+    public ColumnSlot this[int 索引] => _槽[索引];
+
+    public 枚举器 GetEnumerator() => new(_槽);
+
+    public struct 枚举器
+    {
+        private readonly 列槽缓冲5 _槽;
+        private int _索引;
+
+        public 枚举器(列槽缓冲5 槽)
+        {
+            _槽 = 槽;
+            _索引 = -1;
+        }
+
+        public ColumnSlot Current => _槽[_索引];
+
+        public bool MoveNext() => ++_索引 < 5;
+    }
 }
 
 internal readonly struct 位置列
@@ -253,7 +389,7 @@ internal readonly struct 资源列
     public readonly ColumnSlot Food;
     public readonly ColumnSlot Gold;
     public readonly ColumnSlot Stone;
-    public readonly ColumnSlot[] ResourceColumns;
+    public readonly 列组4 ResourceColumns;
 
     public 资源列(SimWorld world)
     {
@@ -262,7 +398,7 @@ internal readonly struct 资源列
         Food = 组件.Slot(SimComponents.Food);
         Gold = 组件.Slot(SimComponents.Gold);
         Stone = 组件.Slot(SimComponents.Stone);
-        ResourceColumns = new[] { Wood, Food, Gold, Stone };
+        ResourceColumns = new 列组4(Wood, Food, Gold, Stone);
     }
 }
 
@@ -426,13 +562,13 @@ internal readonly struct 指令列
     public readonly ColumnSlot TargetEntity;
     public readonly ColumnSlot TargetX;
     public readonly ColumnSlot TargetY;
-    public readonly ColumnSlot[] QueueAuxColumns;
-    public readonly ColumnSlot[] QueueAuxXColumns;
-    public readonly ColumnSlot[] QueueAuxYColumns;
-    public readonly ColumnSlot[] QueueTargetColumns;
-    public readonly ColumnSlot[] QueueTypeColumns;
-    public readonly ColumnSlot[] QueueXColumns;
-    public readonly ColumnSlot[] QueueYColumns;
+    public readonly 列组3 QueueAuxColumns;
+    public readonly 列组3 QueueAuxXColumns;
+    public readonly 列组3 QueueAuxYColumns;
+    public readonly 列组3 QueueTargetColumns;
+    public readonly 列组3 QueueTypeColumns;
+    public readonly 列组3 QueueXColumns;
+    public readonly 列组3 QueueYColumns;
 
     public 指令列(SimWorld world)
     {
@@ -446,13 +582,13 @@ internal readonly struct 指令列
         TargetEntity = 组件.Slot(SimComponents.TargetEntity);
         TargetX = 组件.Slot(SimComponents.TargetX);
         TargetY = 组件.Slot(SimComponents.TargetY);
-        QueueAuxColumns = new[] { 组件.Slot("q0_aux"), 组件.Slot("q1_aux"), 组件.Slot("q2_aux") };
-        QueueAuxXColumns = new[] { 组件.Slot("q0_aux_x"), 组件.Slot("q1_aux_x"), 组件.Slot("q2_aux_x") };
-        QueueAuxYColumns = new[] { 组件.Slot("q0_aux_y"), 组件.Slot("q1_aux_y"), 组件.Slot("q2_aux_y") };
-        QueueTargetColumns = new[] { 组件.Slot("q0_target"), 组件.Slot("q1_target"), 组件.Slot("q2_target") };
-        QueueTypeColumns = new[] { 组件.Slot("q0_type"), 组件.Slot("q1_type"), 组件.Slot("q2_type") };
-        QueueXColumns = new[] { 组件.Slot("q0_x"), 组件.Slot("q1_x"), 组件.Slot("q2_x") };
-        QueueYColumns = new[] { 组件.Slot("q0_y"), 组件.Slot("q1_y"), 组件.Slot("q2_y") };
+        QueueAuxColumns = new 列组3(组件.Slot("q0_aux"), 组件.Slot("q1_aux"), 组件.Slot("q2_aux"));
+        QueueAuxXColumns = new 列组3(组件.Slot("q0_aux_x"), 组件.Slot("q1_aux_x"), 组件.Slot("q2_aux_x"));
+        QueueAuxYColumns = new 列组3(组件.Slot("q0_aux_y"), 组件.Slot("q1_aux_y"), 组件.Slot("q2_aux_y"));
+        QueueTargetColumns = new 列组3(组件.Slot("q0_target"), 组件.Slot("q1_target"), 组件.Slot("q2_target"));
+        QueueTypeColumns = new 列组3(组件.Slot("q0_type"), 组件.Slot("q1_type"), 组件.Slot("q2_type"));
+        QueueXColumns = new 列组3(组件.Slot("q0_x"), 组件.Slot("q1_x"), 组件.Slot("q2_x"));
+        QueueYColumns = new 列组3(组件.Slot("q0_y"), 组件.Slot("q1_y"), 组件.Slot("q2_y"));
     }
 }
 
@@ -465,7 +601,7 @@ internal readonly struct 生产列
     public readonly ColumnSlot ProdRepeatType;
     public readonly ColumnSlot ProdTicksLeft;
     public readonly ColumnSlot ProdTicksTotal;
-    public readonly ColumnSlot[] ProdQueueColumns;
+    public readonly 列组5 ProdQueueColumns;
 
     public 生产列(SimWorld world)
     {
@@ -476,7 +612,7 @@ internal readonly struct 生产列
         ProdRepeatType = 组件.Slot(SimComponents.ProdRepeatType);
         ProdTicksLeft = 组件.Slot(SimComponents.ProdTicksLeft);
         ProdTicksTotal = 组件.Slot(SimComponents.ProdTicksTotal);
-        ProdQueueColumns = new[] { 组件.Slot("prod_q0"), 组件.Slot("prod_q1"), 组件.Slot("prod_q2"), 组件.Slot("prod_q3"), 组件.Slot("prod_q4") };
+        ProdQueueColumns = new 列组5(组件.Slot("prod_q0"), 组件.Slot("prod_q1"), 组件.Slot("prod_q2"), 组件.Slot("prod_q3"), 组件.Slot("prod_q4"));
     }
 }
 
@@ -563,12 +699,12 @@ internal readonly struct 圣物槽列
 internal readonly struct 市场状态列
 {
     public readonly ComponentAccess 组件;
-    public readonly ColumnSlot[] RateColumns;
+    public readonly 列组4 RateColumns;
 
     public 市场状态列(SimWorld world)
     {
         组件 = world.Access(SimComponents.MarketState);
-        RateColumns = new[] { 组件.Slot("rate_wood"), 组件.Slot("rate_food"), 组件.Slot("rate_gold"), 组件.Slot("rate_stone") };
+        RateColumns = new 列组4(组件.Slot("rate_wood"), 组件.Slot("rate_food"), 组件.Slot("rate_gold"), 组件.Slot("rate_stone"));
     }
 }
 
