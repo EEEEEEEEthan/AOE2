@@ -66,6 +66,9 @@ const TRIBUTE_RESOURCES := [RESOURCE_WOOD, RESOURCE_FOOD, RESOURCE_GOLD, RESOURC
 const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
 const TICKS_PER_SECOND := 30.0
+const RESEARCH_KIND_NONE := 0
+const RESEARCH_KIND_AGE := 1
+const RESEARCH_KIND_TECH := 2
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
@@ -827,12 +830,28 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 	var research: int = int(player["research"])
 	var building_type := -1
 	var building_ready := false
+	var 研究类别 := 0
+	var 研究目标 := -1
+	var 研究进度 := 0
+	var 研究总进度 := 0
 	if selection.size() == 1:
 		var entry: Dictionary = selection[0]
 		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
 			building_type = int(entry["building_type"])
 			building_ready = int(entry["building_state"]) == _state_complete
+			if building_ready:
+				研究类别 = int(entry.get("research_kind", 0))
+				研究目标 = int(entry.get("research_target", -1))
+				研究进度 = int(entry.get("research_progress", 0))
+				研究总进度 = int(entry.get("research_max_progress", 0))
 	var is_town_center := building_ready and building_type == _building_town_center
+	# 升时代承载建筑被占用时会回落到玩家进度实体；此时用玩家级字段在城镇中心命令区兜底显示。
+	if 研究类别 == RESEARCH_KIND_NONE and is_town_center and int(player.get("research_kind", 0)) == RESEARCH_KIND_AGE:
+		研究类别 = RESEARCH_KIND_AGE
+		研究目标 = int(player.get("research_target", -1))
+		研究进度 = int(player.get("research_progress", 0))
+		研究总进度 = int(player.get("research_max_progress", 0))
+	_更新研究进度(研究类别, 研究目标, 研究进度, 研究总进度)
 	%AgeRow.visible = is_town_center
 	if is_town_center:
 		for child in %AgeRow.get_children():
@@ -856,6 +875,25 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		var prereq_ready := prerequisite < 0 or ((research >> prerequisite) & 1) == 1
 		button.disabled = researched or not age_ready or not affordable or not prereq_ready
 		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
+
+
+## 进行中研究/升时代：名称 + 进度条 + 剩余秒数；空闲或已完成时隐藏，按钮改回已研发/置灰状态。
+func _更新研究进度(研究类别: int, 研究目标: int, 研究进度: int, 研究总进度: int) -> void:
+	var 进行中 := 研究类别 != RESEARCH_KIND_NONE and 研究总进度 > 0
+	%ResearchProgressRow.visible = 进行中
+	if not 进行中:
+		return
+	var 名称 := tr("研究中")
+	if 研究类别 == RESEARCH_KIND_AGE:
+		var 时代名: String = AGE_NAMES[研究目标] if 研究目标 > 0 and 研究目标 < AGE_NAMES.size() else tr("时代")
+		名称 = tr("升级%s") % 时代名
+	elif 研究类别 == RESEARCH_KIND_TECH:
+		var 科技名 := _bridge.TechName(研究目标)
+		名称 = tr("研究%s") % (科技名 if not 科技名.is_empty() else tr("科技"))
+	var 剩余 := ceili(maxi(0, 研究总进度 - 研究进度) / 30.0)
+	%ResearchProgressBar.max_value = maxi(1, 研究总进度)
+	%ResearchProgressBar.value = clampi(研究进度, 0, 研究总进度)
+	%ResearchProgressLabel.text = tr("%s · 剩余 %d 秒") % [名称, 剩余]
 
 
 func _rebuild_tech_buttons(building_type: int) -> void:

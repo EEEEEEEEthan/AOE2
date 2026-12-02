@@ -88,6 +88,9 @@ public partial class GameBridge
 
     public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
 
+    /// <summary>按科技编号取显示名，供 HUD 显示进行中研究而不必先枚举可研究列表。</summary>
+    public string TechName(long techId) => AoeSim.TechCatalog.TechName(techId);
+
     /// <summary>塔的固定建筑类型编号，表现层据此为选中塔显示等级名。</summary>
     public long BuildingTowerType => AoeSim.BuildingTypes.Tower;
 

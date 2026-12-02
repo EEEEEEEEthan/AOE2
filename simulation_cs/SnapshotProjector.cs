@@ -50,6 +50,10 @@ internal sealed class SnapshotProjector
     private float[] _移速 = System.Array.Empty<float>();
     private int[] _移动中 = System.Array.Empty<int>();
     private int[] _施工中 = System.Array.Empty<int>();
+    private long[] _研究类别 = System.Array.Empty<long>();
+    private long[] _研究目标 = System.Array.Empty<long>();
+    private long[] _研究进度 = System.Array.Empty<long>();
+    private long[] _研究总进度 = System.Array.Empty<long>();
 
     // 整批列都要重新转换（首次、Reset 或容量重建后）。
     private bool _全部转换 = true;
@@ -124,6 +128,10 @@ internal sealed class SnapshotProjector
                 { "speed", AoeSim.Fixed.ToFloat(entity.Speed) },
                 { "moving", entity.Moving },
                 { "constructing", entity.Constructing },
+                { "research_kind", entity.ResearchKind },
+                { "research_target", entity.ResearchTarget },
+                { "research_progress", entity.ResearchProgress },
+                { "research_max_progress", entity.ResearchMaxProgress },
             });
         }
         return result;
@@ -191,6 +199,10 @@ internal sealed class SnapshotProjector
             _移速 = new float[容量];
             _移动中 = new int[容量];
             _施工中 = new int[容量];
+            _研究类别 = new long[容量];
+            _研究目标 = new long[容量];
+            _研究进度 = new long[容量];
+            _研究总进度 = new long[容量];
             分配次数++;
             _全部转换 = true;
         }
@@ -235,6 +247,10 @@ internal sealed class SnapshotProjector
         bool 移速脏 = _全部转换;
         bool 移动中脏 = _全部转换;
         bool 施工中脏 = _全部转换;
+        bool 研究类别脏 = _全部转换;
+        bool 研究目标脏 = _全部转换;
+        bool 研究进度脏 = _全部转换;
+        bool 研究总进度脏 = _全部转换;
         // 原地写入列值，同时按「与上一 tick 的值是否相同」标记脏列。
         for (int 下标 = 0; 下标 < 数量; 下标++)
         {
@@ -403,6 +419,22 @@ internal sealed class SnapshotProjector
             int 施工中 = (int)项.Constructing;
             施工中脏 |= _施工中[下标] != 施工中;
             _施工中[下标] = 施工中;
+
+            long 研究类别 = 项.ResearchKind;
+            研究类别脏 |= _研究类别[下标] != 研究类别;
+            _研究类别[下标] = 研究类别;
+
+            long 研究目标 = 项.ResearchTarget;
+            研究目标脏 |= _研究目标[下标] != 研究目标;
+            _研究目标[下标] = 研究目标;
+
+            long 研究进度 = 项.ResearchProgress;
+            研究进度脏 |= _研究进度[下标] != 研究进度;
+            _研究进度[下标] = 研究进度;
+
+            long 研究总进度 = 项.ResearchMaxProgress;
+            研究总进度脏 |= _研究总进度[下标] != 研究总进度;
+            _研究总进度[下标] = 研究总进度;
         }
         _batch["tick"] = frame.Tick;
         _batch["count"] = 数量;
@@ -448,6 +480,10 @@ internal sealed class SnapshotProjector
         if (移速脏) { _batch["speed"] = _移速; 列转换次数++; }
         if (移动中脏) { _batch["moving"] = _移动中; 列转换次数++; }
         if (施工中脏) { _batch["constructing"] = _施工中; 列转换次数++; }
+        if (研究类别脏) { _batch["research_kind"] = _研究类别; 列转换次数++; }
+        if (研究目标脏) { _batch["research_target"] = _研究目标; 列转换次数++; }
+        if (研究进度脏) { _batch["research_progress"] = _研究进度; 列转换次数++; }
+        if (研究总进度脏) { _batch["research_max_progress"] = _研究总进度; 列转换次数++; }
         _全部转换 = false;
         _batchTick = frame.Tick;
         快照次数++;
