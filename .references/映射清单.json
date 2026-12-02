@@ -1,0 +1,283 @@
+{
+  "buildings": [
+    {
+      "name": "城镇中心",
+      "id": "TownCenter",
+      "wiki": "https://ageofempires.fandom.com/wiki/Town_Center_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/Towncenter_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "房屋",
+      "id": "House",
+      "wiki": "https://ageofempires.fandom.com/wiki/House_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/3/37/House_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "兵营",
+      "id": "Barracks",
+      "wiki": "https://ageofempires.fandom.com/wiki/Barracks_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/5/50/Barracks_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "石墙",
+      "id": "Wall",
+      "wiki": "https://ageofempires.fandom.com/wiki/Stone_Wall_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/d/d8/Palisade_wall_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "箭塔",
+      "id": "Tower",
+      "wiki": "https://ageofempires.fandom.com/wiki/Watch_Tower_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/6b/Watch_Tower_icon_AoE2DE.png/revision/latest"
+    },
+    {
+      "name": "市场",
+      "id": "Market",
+      "wiki": "https://ageofempires.fandom.com/wiki/Market_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/3/3b/Market_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "农田",
+      "id": "Farm",
+      "wiki": "https://ageofempires.fandom.com/wiki/Farm_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/9/98/FarmDE.png/revision/latest"
+    },
+    {
+      "name": "码头",
+      "id": "Dock",
+      "wiki": "https://ageofempires.fandom.com/wiki/Dock_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/4/49/Dock_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "伐木场",
+      "id": "LumberCamp",
+      "wiki": "https://ageofempires.fandom.com/wiki/Lumber_Camp_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/2/28/Lumber_camp_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "磨坊",
+      "id": "Mill",
+      "wiki": "https://ageofempires.fandom.com/wiki/Mill_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/5/5a/Mill_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "采矿营",
+      "id": "MiningCamp",
+      "wiki": "https://ageofempires.fandom.com/wiki/Mining_Camp_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/3/32/Mining_camp_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "木栅栏",
+      "id": "PalisadeWall",
+      "wiki": "https://ageofempires.fandom.com/wiki/Palisade_Wall_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/d/d8/Palisade_wall_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "城门",
+      "id": "Gate",
+      "wiki": "https://ageofempires.fandom.com/wiki/Gate_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/f/f6/Gate_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "加固墙",
+      "id": "FortifiedWall",
+      "wiki": "https://ageofempires.fandom.com/wiki/Fortified_Wall_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/d/d8/Palisade_wall_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "靶场",
+      "id": "ArcheryRange",
+      "wiki": "https://ageofempires.fandom.com/wiki/Archery_Range_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/4/42/Archery_range_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "马厩",
+      "id": "Stable",
+      "wiki": "https://ageofempires.fandom.com/wiki/Stable_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/2/2d/Stable_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "铁匠铺",
+      "id": "Blacksmith",
+      "wiki": "https://ageofempires.fandom.com/wiki/Blacksmith_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/64/Blacksmith_aoe2de.png/revision/latest"
+    },
+    {
+      "name": "修道院",
+      "id": "Monastery",
+      "wiki": "https://ageofempires.fandom.com/wiki/Monastery_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/7/78/MonasteryAoe2DE.png/revision/latest"
+    },
+    {
+      "name": "大学",
+      "id": "University",
+      "wiki": "https://ageofempires.fandom.com/wiki/University_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/9/92/University_AoE2_DE.png/revision/latest"
+    },
+    {
+      "name": "城堡",
+      "id": "Castle",
+      "wiki": "https://ageofempires.fandom.com/wiki/Castle_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/4/44/Wonder_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "攻城武器工厂",
+      "id": "SiegeWorkshop",
+      "wiki": "https://ageofempires.fandom.com/wiki/Siege_Workshop_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/5/50/Barracks_aoe2DE.png/revision/latest"
+    },
+    {
+      "name": "奇观",
+      "id": "Wonder",
+      "wiki": "https://ageofempires.fandom.com/wiki/Wonder_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/4/44/Wonder_aoe2DE.png/revision/latest"
+    }
+  ],
+  "units": [
+    {
+      "name": "村民",
+      "id": "Villager",
+      "wiki": "https://ageofempires.fandom.com/wiki/Villager_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "剑士",
+      "id": "Swordsman",
+      "wiki": "https://ageofempires.fandom.com/wiki/Militia_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "长枪兵",
+      "id": "Spearman",
+      "wiki": "https://ageofempires.fandom.com/wiki/Spearman_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "弓兵",
+      "id": "Archer",
+      "wiki": "https://ageofempires.fandom.com/wiki/Archer_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "骑士",
+      "id": "Knight",
+      "wiki": "https://ageofempires.fandom.com/wiki/Knight_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "侦察骑兵",
+      "id": "Scout",
+      "wiki": "https://ageofempires.fandom.com/wiki/Scout_Cavalry_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "骆驼兵",
+      "id": "Camel",
+      "wiki": "https://ageofempires.fandom.com/wiki/Camel_Rider_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "散兵",
+      "id": "Skirmisher",
+      "wiki": "https://ageofempires.fandom.com/wiki/Skirmisher_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "僧侣",
+      "id": "Monk",
+      "wiki": "https://ageofempires.fandom.com/wiki/Monk_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "贸易车",
+      "id": "TradeCart",
+      "wiki": "https://ageofempires.fandom.com/wiki/Trade_Cart_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "冲车",
+      "id": "BatteringRam",
+      "wiki": "https://ageofempires.fandom.com/wiki/Battering_Ram_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "投石车",
+      "id": "Mangonel",
+      "wiki": "https://ageofempires.fandom.com/wiki/Mangonel_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "投石机",
+      "id": "Trebuchet",
+      "wiki": "https://ageofempires.fandom.com/wiki/Trebuchet_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "弩炮",
+      "id": "Scorpion",
+      "wiki": "https://ageofempires.fandom.com/wiki/Scorpion_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "火枪手",
+      "id": "HandCannoneer",
+      "wiki": "https://ageofempires.fandom.com/wiki/Hand_Cannoneer",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "火炮",
+      "id": "BombardCannon",
+      "wiki": "https://ageofempires.fandom.com/wiki/Bombard_Cannon",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "骑射手",
+      "id": "CavalryArcher",
+      "wiki": "https://ageofempires.fandom.com/wiki/Cavalry_Archer_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "渔船",
+      "id": "FishingShip",
+      "wiki": "https://ageofempires.fandom.com/wiki/Fishing_Ship_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "运输船",
+      "id": "TransportShip",
+      "wiki": "https://ageofempires.fandom.com/wiki/Transport_Ship_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "战舰",
+      "id": "Warship",
+      "wiki": "https://ageofempires.fandom.com/wiki/War_Galley_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "喷火船",
+      "id": "FireShip",
+      "wiki": "https://ageofempires.fandom.com/wiki/Fire_Ship_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "爆破船",
+      "id": "DemolitionShip",
+      "wiki": "https://ageofempires.fandom.com/wiki/Demolition_Ship_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "贸易船",
+      "id": "TradeShip",
+      "wiki": "https://ageofempires.fandom.com/wiki/Trade_Cog_(Age_of_Empires_II)",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    },
+    {
+      "name": "炮船",
+      "id": "CannonGalleon",
+      "wiki": "https://ageofempires.fandom.com/wiki/Cannon_Galleon",
+      "image_url": "https://static.wikia.nocookie.net/ageofempires/images/6/68/MaleVillDE.jpg/revision/latest"
+    }
+  ],
+  "policy": "markdown_links_only_no_binaries"
+}
