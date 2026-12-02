@@ -27,6 +27,13 @@ public sealed class PlayerProgress
         set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.Research, value);
     }
 
+    /// <summary>第二组研究位图：科技 id 64..127 的已研究状态。</summary>
+    public long ResearchHigh
+    {
+        get => _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh);
+        set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh, value);
+    }
+
     /// <summary>所属文明 id；缺省为通用文明。写入后随校验和同步。</summary>
     public long Civ
     {

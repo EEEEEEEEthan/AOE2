@@ -114,8 +114,8 @@ public static class UnitFamilies
             ? Members[family][level]
             : -1;
 
-    /// <summary>当前研究位图下该家族已达成的最高等级。</summary>
-    public static long CurrentLevel(long researchMask, long family)
+    /// <summary>当前两组研究位图下该家族已达成的最高等级。</summary>
+    public static long CurrentLevel(long researchMask, long researchHigh, long family)
     {
         if (family < 0 || family >= Count)
         {
@@ -125,7 +125,7 @@ public static class UnitFamilies
         long[] techs = UpgradeTechs[family];
         for (long index = 1; index < techs.Length; index++)
         {
-            if (TechCatalog.IsResearched(researchMask, techs[index]))
+            if (TechCatalog.IsResearched(researchMask, researchHigh, techs[index]))
             {
                 level = index;
             }
@@ -133,15 +133,15 @@ public static class UnitFamilies
         return level;
     }
 
-    /// <summary>把某家族任意等级的单位解析为当前研究位图下的最新等级。</summary>
-    public static long ResolveUnit(long researchMask, long unitType)
+    /// <summary>把某家族任意等级的单位解析为当前两组研究位图下的最新等级。</summary>
+    public static long ResolveUnit(long researchMask, long researchHigh, long unitType)
     {
         long family = FamilyOf(unitType);
         if (family < 0)
         {
             return unitType;
         }
-        long resolved = UnitAtLevel(family, CurrentLevel(researchMask, family));
+        long resolved = UnitAtLevel(family, CurrentLevel(researchMask, researchHigh, family));
         return resolved >= 0 ? resolved : unitType;
     }
 

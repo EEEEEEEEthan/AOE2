@@ -25,7 +25,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 17;
+    public const int Version = 18;
 }
 
 /// <summary>聊天频道：全体广播所有连接，队伍只在同队玩家之间转发。</summary>
@@ -449,6 +449,7 @@ public readonly struct PlayerSnapshot
     public readonly long Participants;
     public readonly long Age;
     public readonly long Research;
+    public readonly long ResearchHigh;
     public readonly long ResearchKind;
     public readonly long ResearchTarget;
     public readonly long ResearchProgress;
@@ -482,6 +483,7 @@ public readonly struct PlayerSnapshot
         long participants,
         long age,
         long research,
+        long researchHigh,
         long researchKind,
         long researchTarget,
         long researchProgress,
@@ -514,6 +516,7 @@ public readonly struct PlayerSnapshot
         Participants = participants;
         Age = age;
         Research = research;
+        ResearchHigh = researchHigh;
         ResearchKind = researchKind;
         ResearchTarget = researchTarget;
         ResearchProgress = researchProgress;
@@ -887,6 +890,9 @@ public sealed class SnapshotFrame
                 long research = progressEntity >= 0
                     ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.Research)
                     : 0;
+                long researchHigh = progressEntity >= 0
+                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.ResearchHigh)
+                    : 0;
                 // 玩家级研究态取该玩家第一项进行中的研究，供旧 HUD 单槽展示；每建筑细节见实体快照。
                 ResearchSystem.TryGetActive(
                     world,
@@ -914,6 +920,7 @@ public sealed class SnapshotFrame
                     player.Participants,
                     age,
                     research,
+                    researchHigh,
                     researchKind,
                     researchTarget,
                     researchProgress,
@@ -1127,6 +1134,7 @@ public sealed class SnapshotFrame
                 writer.Write(player.Participants);
                 writer.Write(player.Age);
                 writer.Write(player.Research);
+                writer.Write(player.ResearchHigh);
                 writer.Write(player.ResearchKind);
                 writer.Write(player.ResearchTarget);
                 writer.Write(player.ResearchProgress);
@@ -1455,6 +1463,7 @@ public sealed class SnapshotFrame
         for (int index = 0; index < playerCount; index++)
         {
             players[index] = new PlayerSnapshot(
+                reader.ReadInt64(),
                 reader.ReadInt64(),
                 reader.ReadInt64(),
                 reader.ReadInt64(),

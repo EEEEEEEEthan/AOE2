@@ -14,6 +14,7 @@ public sealed partial class GameSim
                 World.SetValue(entity, SimComponents.Team, SimComponents.TeamId, team);
                 World.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Age, TechCatalog.AgeDark);
                 World.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Research, 0);
+                // ResearchHigh 不预先建列：未研究第二组科技前保持缺省 0，避免扰动既有校验和。
                 World.RegisterPlayerEntity(SimComponents.PlayerProgress, team, entity);
             }
             _progressIndex.Set(team, entity);
@@ -33,8 +34,15 @@ public sealed partial class GameSim
             ? World.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research)
             : 0;
 
+    /// <summary>第二组研究位图：科技 id 64..127 的已研究状态。</summary>
+    public long PlayerResearchHigh(long team) =>
+        _progressIndex.TryGet(team, out long entity)
+        || World.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out entity)
+            ? World.GetValue(entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh)
+            : 0;
+
     public bool IsResearched(long team, long techId) =>
-        TechCatalog.IsResearched(PlayerResearch(team), techId);
+        TechCatalog.IsResearched(PlayerResearch(team), PlayerResearchHigh(team), techId);
 
     public bool AgeUp(long team, long targetAge)
     {
@@ -84,7 +92,8 @@ public sealed partial class GameSim
     /// 只把科技前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。
     /// 升时代只写时代标记，不再给任何单位回补属性。
     /// </summary>
-    internal void ApplyProgressDelta(long team, long oldResearch, long newResearch)
+    internal void ApplyProgressDelta(
+        long team, long oldResearch, long newResearch, long oldResearchHigh, long newResearchHigh)
     {
         foreach (long id in World.Entities())
         {
@@ -101,8 +110,8 @@ public sealed partial class GameSim
             }
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
-                long delta = TechCatalog.TechBonus(newResearch, stat, target)
-                    - TechCatalog.TechBonus(oldResearch, stat, target);
+                long delta = TechCatalog.TechBonus(newResearch, newResearchHigh, stat, target)
+                    - TechCatalog.TechBonus(oldResearch, oldResearchHigh, stat, target);
                 if (delta != 0)
                 {
                     ApplyEntityStat(id, stat, delta);

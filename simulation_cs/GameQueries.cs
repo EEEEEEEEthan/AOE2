@@ -73,6 +73,7 @@ internal static class GameQueries
                 { "participants", player.Participants },
                 { "age", player.Age },
                 { "research", player.Research },
+                { "research_high", player.ResearchHigh },
                 { "research_kind", player.ResearchKind },
                 { "research_target", player.ResearchTarget },
                 { "research_progress", player.ResearchProgress },

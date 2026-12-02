@@ -213,7 +213,7 @@ public sealed partial class GameSim
     /// 当前血量按新旧上限同比缩放并封顶，避免升级直接回满。建筑、国王与不属于任何家族的
     /// 单位（渔船/运输船/贸易船等）不参与替换；作战舰船已纳入家族，随科技升级。
     /// </summary>
-    internal void ApplyUnitUpgrades(long team, long researchMask)
+    internal void ApplyUnitUpgrades(long team, long researchMask, long researchHigh)
     {
         ComponentStore combatStore = World.Store(SimComponents.Combat);
         if (combatStore.Count == 0)
@@ -240,7 +240,7 @@ public sealed partial class GameSim
             {
                 continue;
             }
-            long newType = UnitFamilies.ResolveUnit(researchMask, currentType);
+            long newType = UnitFamilies.ResolveUnit(researchMask, researchHigh, currentType);
             if (newType != currentType)
             {
                 ReapplyUnitDef(id, newType, team);
@@ -571,21 +571,21 @@ public sealed partial class GameSim
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.Warship), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.Warship), popCost);
 
     /// <summary>火船：短射程、高近战伤害，借船体护甲类克制获得对舰附加伤害。</summary>
     public long SpawnFireShip(
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.FireShip), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.FireShip), popCost);
 
     /// <summary>爆破筏：近身接敌后自爆，对周边船只造成一次性范围伤害并自我销毁。</summary>
     public long SpawnDemolitionShip(
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.DemolitionShip), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.DemolitionShip), popCost);
 
     /// <summary>炮船：水面炮击单位，复用战船的远程战斗体系，挂水面通行域。</summary>
     public long SpawnCannonGalleon(

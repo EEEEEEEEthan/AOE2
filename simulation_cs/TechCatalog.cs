@@ -70,8 +70,7 @@ public static class TechCatalog
     public const long TechTownWatch = 40;
     public const long TechChemistry = 41;
     public const long TechHeatedShot = 42;
-    // 攻城武器工厂高级升级：装甲冲车 → 攻城冲车，沿用原炮塔占位科技的 id。
-    public const long TechSiegeRam = 43;
+    public const long TechBombardTower = 43;
 
     // 修道院科技
     public const long TechRedemption = 44;
@@ -95,21 +94,24 @@ public static class TechCatalog
     // 骑射手线：骑射手 → 重装骑射手
     public const long TechHeavyCavalryArcher = 57;
 
-    // 冲车、投石车升级线：沿用原通用占位科技的两个 id，避免改动既有不列颠独特科技的位序。
-    public const long TechCappedRam = 58;
-    public const long TechOnager = 59;
-
     // 文明独特科技（城堡独特科技）：仅所属文明可研究，承载建筑为城堡。
+    // 通用文明以两条占位样板补齐维度，不列颠补「自耕农」「狼牙棒」两门原作城堡科技。
+    public const long TechCivGenericMilitiaDrill = 58;
+    public const long TechCivGenericFortifiedVillage = 59;
     public const long TechCivBritonsYeomen = 60;
-
-    // 投石车高级升级：中型投石车 → 重型投石车，沿用原狼牙棒占位科技的 id。
-    public const long TechSiegeOnager = 61;
+    public const long TechCivBritonsWarwolf = 61;
 
     // 海军升级线：码头承载、逐级前置，带动三类舰船按档位换代。
     public const long TechNavalHullUpgrade1 = 62;
     public const long TechNavalHullUpgrade2 = 63;
 
-    public const long TechCount = 64;
+    // 攻城武器升级线：id 接在既有 64 位研究位图之后，使用第二组研究位，不改动既有位序。
+    public const long TechCappedRam = 64;
+    public const long TechSiegeRam = 65;
+    public const long TechOnager = 66;
+    public const long TechSiegeOnager = 67;
+
+    public const long TechCount = 68;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -175,8 +177,12 @@ public static class TechCatalog
         AgeFeudal, AgeCastle, AgeImperial,
         // 骑射手升级
         AgeCastle,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 文明独特科技
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 海军升级
+        AgeCastle, AgeImperial,
+        // 攻城武器升级
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
     };
 
     /// <summary>
@@ -211,8 +217,13 @@ public static class TechCatalog
         -1, -1, -1,
         // 骑射手升级
         -1,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        -1, -1, CivilizationCatalog.Longbow, -1, -1, -1,
+        // 文明独特科技
+        CivilizationCatalog.Generic, CivilizationCatalog.Generic,
+        CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
+        // 海军升级
+        -1, -1,
+        // 攻城武器升级
+        -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -245,8 +256,12 @@ public static class TechCatalog
         StatNone, StatNone, StatNone,
         // 骑射手升级
         StatNone,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        StatNone, StatNone, StatRangeMax, StatNone, StatNone, StatNone,
+        // 文明独特科技
+        StatDamage, StatMaxHp, StatRangeMax, StatDamage,
+        // 海军升级
+        StatNone, StatNone,
+        // 攻城武器升级
+        StatNone, StatNone, StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -268,8 +283,8 @@ public static class TechCatalog
         TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
         TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
         TargetCavalry, TargetCavalry,
-        // 大学（末项为攻城冲车升级，作用对象为全部）
-        TargetArcher, TargetBuilding, TargetBuilding, TargetBuilding, TargetAll, TargetBuilding, TargetAll,
+        // 大学
+        TargetArcher, TargetBuilding, TargetBuilding, TargetBuilding, TargetAll, TargetBuilding, TargetBuilding,
         // 修道院
         TargetMonk, TargetMonk, TargetMonk, TargetMonk, TargetMonk,
         TargetMonk, TargetMonk, TargetMonk, TargetMonk,
@@ -279,8 +294,12 @@ public static class TechCatalog
         TargetBuilding, TargetBuilding, TargetBuilding,
         // 骑射手升级
         TargetAll,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        TargetAll, TargetAll, TargetArcher, TargetAll, TargetAll, TargetAll,
+        // 文明独特科技
+        TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
+        // 海军升级
+        TargetAll, TargetAll,
+        // 攻城武器升级
+        TargetAll, TargetAll, TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -302,8 +321,8 @@ public static class TechCatalog
         1, 2, 1, 1,
         1, 1, 1, 1,
         1, 1,
-        // 大学（末项为攻城冲车升级）
-        1, 200, 300, Fixed.FromFloat(4), 1, 2, 0,
+        // 大学
+        1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
         // 修道院
         1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
         // 攻城武器工厂
@@ -312,8 +331,12 @@ public static class TechCatalog
         0, 0, 0,
         // 骑射手升级
         0,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        0, 0, 1, 0, 0, 0,
+        // 文明独特科技
+        2, 500, 1, 2,
+        // 海军升级
+        0, 0,
+        // 攻城武器升级
+        0, 0, 0, 0,
     };
 
     /// <summary>
@@ -339,7 +362,6 @@ public static class TechCatalog
     {
         var extra = new ExtraEffect[TechCount][];
         extra[TechFletching] = new[] { new ExtraEffect(StatRangeMax, TargetArcher, 1) };
-        extra[TechCivBritonsYeomen] = new[] { new ExtraEffect(StatDamage, TargetArcher, 2) };
         return extra;
     }
 
@@ -374,8 +396,12 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         200,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        300, 400, 250, 800, 250, 400,
+        // 文明独特科技
+        200, 300, 250, 300,
+        // 海军升级
+        250, 400,
+        // 攻城武器升级
+        300, 500, 400, 800,
     };
 
     private static readonly long[] TechGoldCost =
@@ -405,8 +431,12 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         150,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        0, 300, 150, 500, 150, 300,
+        // 文明独特科技
+        100, 200, 150, 250,
+        // 海军升级
+        150, 300,
+        // 攻城武器升级
+        0, 300, 300, 500,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -436,8 +466,12 @@ public static class TechCatalog
         90, 110, 130,
         // 骑射手升级
         150,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        150, 160, 130, 200, 150, 200,
+        // 文明独特科技
+        120, 150, 130, 160,
+        // 海军升级
+        150, 200,
+        // 攻城武器升级
+        150, 160, 160, 200,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -458,8 +492,8 @@ public static class TechCatalog
         "铸铁", "高炉", "锥头箭", "护腕",
         "锁甲", "板甲", "射手皮甲", "射手锁甲",
         "骑兵鳞甲", "骑兵板甲",
-        // 大学（末项为攻城冲车升级）
-        "弹道学", "石匠", "建筑学", "城镇瞭望", "化学", "加热射击", "攻城冲车",
+        // 大学
+        "弹道学", "石匠", "建筑学", "城镇瞭望", "化学", "加热射击", "炮塔",
         // 修道院
         "救赎", "赎罪", "圣洁", "狂热", "信念", "草药", "神权", "启发", "印刷术",
         // 攻城武器工厂
@@ -468,8 +502,12 @@ public static class TechCatalog
         "警戒塔", "大型箭塔", "要塞",
         // 骑射手升级
         "重装骑射手",
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        "装甲冲车", "中型投石车", "自耕农", "重型投石车", "船体加固", "龙骨强化",
+        // 文明独特科技
+        "民兵操练", "城防工事", "自耕农", "狼牙棒",
+        // 海军升级
+        "船体加固", "龙骨强化",
+        // 攻城武器升级
+        "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -520,7 +558,7 @@ public static class TechCatalog
         "建筑视野 +4。",
         "所有单位攻击 +1。",
         "建筑对船只攻击 +2。",
-        "装甲冲车升级为攻城冲车。",
+        "暂不可研究：本项目暂无火炮塔。",
         // 修道院
         "僧侣转化速度 +1。",
         "僧侣转化速度 +1。",
@@ -539,13 +577,19 @@ public static class TechCatalog
         "大型箭塔升级为要塞。",
         // 骑射手升级
         "骑射手升级为重装骑射手。",
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        "冲车升级为装甲冲车。",
-        "投石车升级为中型投石车。",
-        "弓兵射程 +1、攻击 +2（不列颠独特科技）。",
-        "中型投石车升级为重型投石车。",
+        // 文明独特科技
+        "步兵近战攻击 +2（通用独特科技）。",
+        "建筑最大生命 +500（通用独特科技）。",
+        "弓兵射程 +1（不列颠独特科技）。",
+        "弓兵攻击 +2（不列颠独特科技）。",
+        // 海军升级
         "桨帆船升级为战船，火船升级为快速火船，爆破筏升级为爆破船。",
         "战船升级为盖伦，爆破船升级为重型爆破船。",
+        // 攻城武器升级
+        "冲车升级为装甲冲车。",
+        "装甲冲车升级为攻城冲车。",
+        "投石车升级为中型投石车。",
+        "中型投石车升级为重型投石车。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -578,10 +622,10 @@ public static class TechCatalog
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         BuildingTypes.Stable, BuildingTypes.Stable,
-        // 大学（末项为攻城冲车升级，承载建筑为攻城武器工厂）
+        // 大学
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
-        BuildingTypes.SiegeWorkshop,
+        BuildingTypes.University,
         // 修道院
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
@@ -592,11 +636,13 @@ public static class TechCatalog
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
         // 骑射手升级
         BuildingTypes.ArcheryRange,
-        // 攻城武器升级、文明独特科技、高级攻城升级与海军升级
-        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
-        BuildingTypes.Castle,
-        BuildingTypes.SiegeWorkshop,
+        // 文明独特科技：城堡独特科技，承载建筑为城堡。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        // 海军升级：码头承载。
         BuildingTypes.Dock, BuildingTypes.Dock,
+        // 攻城武器升级：攻城武器工厂承载。
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -642,14 +688,14 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
 
-    /// <summary>科技前置科技：塔升级、攻城武器升级与海军升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级、海军升级与攻城武器升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
+        TechNavalHullUpgrade2 => TechNavalHullUpgrade1,
         TechSiegeRam => TechCappedRam,
         TechSiegeOnager => TechOnager,
-        TechNavalHullUpgrade2 => TechNavalHullUpgrade1,
         _ => -1,
     };
 
@@ -694,14 +740,18 @@ public static class TechCatalog
     public static long EffectAmountOf(long techId) =>
         IsValidTech(techId) ? TechEffectAmount[(int)techId] : 0;
 
-    /// <summary>兵种对应的效果作用对象：攻城武器按家族判定，其余按护甲类型。</summary>
+    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
     public static long TargetOfUnit(long unitType, long armorClass)
     {
-        long family = UnitFamilies.FamilyOf(unitType);
-        if (family == UnitFamilies.Ram
-            || family == UnitFamilies.Mangonel
-            || family == UnitFamilies.Scorpion
-            || unitType == UnitDefs.Trebuchet)
+        if (unitType == UnitDefs.BatteringRam
+            || unitType == UnitDefs.CappedRam
+            || unitType == UnitDefs.SiegeRam
+            || unitType == UnitDefs.Mangonel
+            || unitType == UnitDefs.Onager
+            || unitType == UnitDefs.SiegeOnager
+            || unitType == UnitDefs.Trebuchet
+            || unitType == UnitDefs.Scorpion
+            || unitType == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
         }
@@ -731,16 +781,36 @@ public static class TechCatalog
 
     public static long TechResearchTicksFor(long techId) => TechResearchTicks[techId];
 
-    public static long ResearchBit(long techId) => 1L << (int)techId;
+    /// <summary>每组研究位图的位数；id 0..63 落第一组，64..127 落第二组。</summary>
+    public const long ResearchWordBits = 64;
+
+    /// <summary>第一组研究位：techId 超出 0..63 时返回 0。</summary>
+    public static long ResearchBit(long techId) =>
+        techId >= 0 && techId < ResearchWordBits ? 1L << (int)techId : 0;
+
+    /// <summary>第二组研究位：techId 64..127 映射到本地 0..63 位。</summary>
+    public static long ResearchBitHigh(long techId) =>
+        techId >= ResearchWordBits && techId < ResearchWordBits * 2
+            ? 1L << (int)(techId - ResearchWordBits)
+            : 0;
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
-    /// 当前没有全局禁用科技；保留入口供后续无玩法科技复用。
+    /// 炮塔无对应建筑与升级路径，禁用后不再是可以研究却无玩法的死科技。
     /// </summary>
-    public static readonly long GloballyDisabledTechMask = 0;
+    public static readonly long GloballyDisabledTechMask = ResearchBit(TechBombardTower);
 
+    /// <summary>仅第一组研究位的查询；第二组科技请使用带 researchHigh 的重载。</summary>
     public static bool IsResearched(long researchMask, long techId) =>
-        (researchMask & ResearchBit(techId)) != 0;
+        techId >= 0 && techId < ResearchWordBits
+        && (researchMask & (1L << (int)techId)) != 0;
+
+    /// <summary>两组研究位联合查询：id 0..63 查低位图，64..127 查高位图。</summary>
+    public static bool IsResearched(long researchMask, long researchHigh, long techId) =>
+        techId < ResearchWordBits
+            ? IsResearched(researchMask, techId)
+            : techId < ResearchWordBits * 2
+                && (researchHigh & (1L << (int)(techId - ResearchWordBits))) != 0;
 
     /// <summary>全局科技加成（只统计作用于所有对象的科技）。</summary>
     public static long TechBonus(long researchMask, long stat) =>
@@ -758,12 +828,17 @@ public static class TechCatalog
     }
 
     /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效，组合目标按规则展开。</summary>
-    public static long TechBonus(long researchMask, long stat, long target)
+    public static long TechBonus(long researchMask, long stat, long target) =>
+        TechBonus(researchMask, 0, stat, target);
+
+    /// <summary>两组研究位联合累计科技加成，第二组科技沿用同一套属性与目标规则。</summary>
+    public static long TechBonus(
+        long researchMask, long researchHigh, long stat, long target)
     {
         long bonus = 0;
         for (long techId = 0; techId < TechCount; techId++)
         {
-            if (!IsResearched(researchMask, techId))
+            if (!IsResearched(researchMask, researchHigh, techId))
             {
                 continue;
             }

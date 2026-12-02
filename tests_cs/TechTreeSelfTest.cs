@@ -21,8 +21,19 @@ public static class TechTreeSelfTest
     {
         Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
         Expect(failures,
-            TechCatalog.TechCount <= 64,
-            "tech bits fit inside the long research mask");
+            TechCatalog.TechCount <= 128,
+            "tech bits fit inside the two-word research mask");
+        Expect(failures,
+            TechCatalog.TechBombardTower == 43
+            && TechCatalog.TechCivGenericMilitiaDrill == 58
+            && TechCatalog.TechCivGenericFortifiedVillage == 59
+            && TechCatalog.TechCivBritonsYeomen == 60
+            && TechCatalog.TechCivBritonsWarwolf == 61,
+            "existing tech ids keep their bitmap meaning");
+        Expect(failures,
+            TechCatalog.ResearchBit(TechCatalog.TechCappedRam) == 0
+            && TechCatalog.ResearchBitHigh(TechCatalog.TechCappedRam) != 0,
+            "new siege techs live in the second research word");
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
             Expect(failures, TechCatalog.IsValidTech(techId), "tech id valid");
@@ -47,6 +58,9 @@ public static class TechTreeSelfTest
         {
             bool globallyDisabled =
                 (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) != 0;
+            Expect(failures,
+                TechCatalog.ResearchBit(techId) != 0 || TechCatalog.ResearchBitHigh(techId) != 0,
+                "tech id maps to a research bit");
             long requiredCiv = TechCatalog.RequiredCiv(techId);
             bool expectedForGeneric = !globallyDisabled
                 && (requiredCiv < 0 || requiredCiv == CivilizationCatalog.Generic);
@@ -69,6 +83,10 @@ public static class TechTreeSelfTest
         Expect(failures,
             !TechCatalog.IsCivUnique(TechCatalog.TechForging),
             "common tech has no civ owner");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
+            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
+            "bombard tower is disabled for every civ");
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechSiegeRam)
             && TechCatalog.PrerequisiteTech(TechCatalog.TechSiegeRam) == TechCatalog.TechCappedRam,

@@ -288,7 +288,8 @@ public static class ProductionSystem
             return sim.SpawnCannonGalleon(cellX, cellY, team, popCost: pop);
         }
         // 队列里存家族基础兵，出生时按当前研究位图解析到最新等级。
-        long resolved = UnitFamilies.ResolveUnit(sim.PlayerResearch(team), unitType);
+        long resolved = UnitFamilies.ResolveUnit(
+            sim.PlayerResearch(team), sim.PlayerResearchHigh(team), unitType);
         return sim.SpawnUnit(cellX, cellY, team, resolved, CombatStance.Aggressive, pop);
     }
 

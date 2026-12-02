@@ -141,6 +141,8 @@ public static class SimComponents
 
     public const string Age = "age";
     public const string Research = "research";
+    /// <summary>第二组研究位图：科技 id 64..127 的已研究状态，与 Research 一同读取。</summary>
+    public const string ResearchHigh = "research_high";
     public const string Civ = "civ";
     /// <summary>研究槽组件：挂在承载建筑或玩家进度实体上，每个承载实体同时只容纳一项研究。</summary>
     public const string ResearchSlot = "research_slot";
