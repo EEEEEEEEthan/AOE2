@@ -28,8 +28,8 @@ func _capture() -> void:
 	bridge.call("StartBuildingShowcase")
 	bridge.call("RevealAllVision")
 	_reset_world(scene, bridge)
-	camera.set("grid_width", 28.0)
-	camera.set("grid_height", 12.0)
+	camera.set("grid_width", 90.0)
+	camera.set("grid_height", 18.0)
 	camera.set("focus", Vector3(13.0, 0.0, 6.5))
 	camera.set("ortho_size", 24.0)
 	camera.call("refresh_view")
@@ -62,6 +62,20 @@ func _capture() -> void:
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("building_showcase_walls_open.png")
+
+	camera.set("focus", Vector3(66.0, 0.0, 9.0))
+	camera.set("ortho_size", 22.0)
+	camera.call("refresh_view")
+	for frame in SETTLE_FRAMES:
+		await get_tree().process_frame
+	await _save("building_showcase_extra.png")
+
+	camera.set("focus", Vector3(84.0, 0.0, 7.0))
+	camera.set("ortho_size", 12.0)
+	camera.call("refresh_view")
+	for frame in SETTLE_FRAMES:
+		await get_tree().process_frame
+	await _save("building_showcase_dock.png")
 
 	bridge.call("StartGeneratedMatch", SEED, PLAYERS, 0, -1, PackedInt32Array())
 	bridge.call("RevealAllVision")

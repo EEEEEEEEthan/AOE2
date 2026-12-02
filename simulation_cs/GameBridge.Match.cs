@@ -211,8 +211,8 @@ public partial class GameBridge
     {
         StopPlayback();
         _map = null;
-        var grid = new AoeSim.NavGrid(72, 16);
-        var terrain = AoeSim.TerrainGrid.Flat(72, 16);
+        var grid = new AoeSim.NavGrid(90, 18);
+        var terrain = AoeSim.TerrainGrid.Flat(90, 18);
         var sim = new AoeSim.GameSim(grid, 7, 2, 6, AoeSim.MatchConfig.Standard, terrain);
         _grid = grid;
         _terrain = terrain;
@@ -228,13 +228,17 @@ public partial class GameBridge
             AoeSim.BuildingTypes.University,
             AoeSim.BuildingTypes.Castle,
             AoeSim.BuildingTypes.SiegeWorkshop,
-            AoeSim.BuildingTypes.Wall,
-            AoeSim.BuildingTypes.Tower,
             AoeSim.BuildingTypes.Market,
             AoeSim.BuildingTypes.Farm,
+            AoeSim.BuildingTypes.LumberCamp,
+            AoeSim.BuildingTypes.Mill,
+            AoeSim.BuildingTypes.MiningCamp,
+            AoeSim.BuildingTypes.Wall,
+            AoeSim.BuildingTypes.Tower,
             AoeSim.BuildingTypes.FortifiedWall,
             AoeSim.BuildingTypes.Gate,
             AoeSim.BuildingTypes.PalisadeWall,
+            AoeSim.BuildingTypes.Wonder,
         };
         int[] originsX = new int[types.Length];
         int cursorX = 0;
@@ -262,6 +266,63 @@ public partial class GameBridge
                 }
             }
         }
+        // 码头需临水，单独在一侧水面边缘摆放，避免整排平整地形上无法放置。
+        for (int y = 0; y < 18; y++)
+        {
+            for (int x = 87; x < 90; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+            }
+        }
+        sim.SpawnDock(84, 2, 0);
+        sim.SpawnDock(84, 10, 1);
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>预览/截图专用：陈列全部兵种（含特殊单位与舰船）各一件，验收单位外观。</summary>
+    public void StartUnitShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(32, 20);
+        var terrain = new AoeSim.TerrainGrid(32, 20);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 18; x < 32; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261205, 2, 6, AoeSim.MatchConfig.Standard, terrain,
+            civIds: new long[] { AoeSim.CivilizationCatalog.Longbow, AoeSim.CivilizationCatalog.Longbow });
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 80);
+        sim.AddPopulationCap(1, 80);
+        // 正编号兵种按每行 6 个排布，覆盖步兵、弓弩、骑兵、攻城与火药。
+        for (long type = 0; type < AoeSim.UnitDefs.Count; type++)
+        {
+            int column = (int)(type % 6);
+            int row = (int)(type / 6);
+            sim.SpawnUnit(2 + column * 2, 2 + row * 3, 0, type, AoeSim.CombatStance.NoAttack);
+        }
+        // 特殊单位：村民、僧侣、贸易车、渔船、贸易船、战舰、喷火船、爆破船、运输船。
+        sim.SpawnVillager(2, 17, 0, 0.09, 20, 0.4);
+        sim.SpawnMonk(5, 17, 0, 60, 0.08, 10, 10, 3, 4.0, 0);
+        sim.SpawnTradeCart(8, 17, 0);
+        sim.SpawnTransportShip(20, 2, 0);
+        sim.SpawnTradeShip(20, 6, 0);
+        sim.SpawnFishingShip(20, 10, 0);
+        sim.SpawnWarship(20, 14, 0);
+        sim.SpawnFireShip(24, 4, 0);
+        sim.SpawnDemolitionShip(24, 10, 0);
+        // 红方留一个单位，避免陈列页因「红方无单位」立刻判负弹出结算面板。
+        sim.SpawnVillager(16, 17, 1, 0.09, 20, 0.4);
         _session = new AoeSim.LocalSession(sim);
         _accumulator = 0.0;
         ResetBatchCache();

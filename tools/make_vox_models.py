@@ -24,6 +24,14 @@ PALETTE = {
     8: (178, 184, 196),   # steel
     9: (230, 230, 230),   # white
     10: (200, 164, 77),   # gold
+    11: (120, 80, 40),    # horse brown
+    12: (186, 154, 98),   # camel tan
+    13: (74, 48, 28),     # ship hull dark wood
+    14: (232, 124, 32),   # fire orange
+    15: (58, 60, 66),     # gunmetal
+    16: (226, 214, 190),  # sail canvas
+    17: (120, 60, 140),   # monk robe
+    18: (160, 32, 32),    # deep red banner
 }
 
 
@@ -239,6 +247,415 @@ def build_fortified_wall():
     return v
 
 
+def build_dock():
+    v = {}
+    # 3x3 占地：靠水一侧是木栈桥，靠岸一侧是带顶的码头小屋。
+    box(v, 0, 23, 0, 23, 0, 1, 3)       # 木栈桥甲板
+    for x in (1, 7, 15, 22):
+        for y in (1, 12, 22):
+            box(v, x, x, y, y, 0, 2, 13)  # 立柱
+    box(v, 0, 9, 14, 23, 2, 8, 3)        # 小屋墙
+    box(v, 0, 10, 13, 23, 9, 9, 7)       # 屋顶
+    box(v, 2, 7, 13, 13, 2, 6, 2)        # 门洞
+    box(v, 0, 23, 0, 0, 2, 4, 13)        # 栏杆
+    box(v, 12, 20, 2, 10, 2, 3, 13)      # 货物堆
+    box(v, 13, 19, 3, 9, 4, 4, 3)
+    return v
+
+
+def build_lumber_camp():
+    v = {}
+    # 2x2 占地：林间小屋与成堆原木。
+    box(v, 0, 15, 0, 15, 0, 0, 3)        # 泥地
+    box(v, 1, 8, 2, 10, 1, 5, 3)         # 小屋墙
+    box(v, 0, 9, 1, 11, 6, 6, 7)         # 屋顶
+    box(v, 2, 4, 1, 1, 1, 4, 13)         # 门
+    for y in (11, 13):
+        box(v, 9, 15, y, y + 1, 1, 2, 11)  # 原木堆
+    box(v, 10, 14, 12, 14, 3, 4, 11)
+    return v
+
+
+def build_mill():
+    v = {}
+    # 2x2 占地：风车房体 + 四叶风车。
+    box(v, 0, 15, 0, 15, 0, 0, 5)
+    box(v, 4, 11, 4, 11, 1, 10, 6)       # 石砌塔身
+    box(v, 4, 11, 4, 11, 6, 6, 3)        # 木腰线
+    box(v, 3, 12, 3, 12, 11, 11, 7)      # 顶盖
+    box(v, 6, 9, 3, 3, 1, 5, 3)          # 门
+    box(v, 7, 8, 4, 4, 7, 13, 3)         # 风车主轴
+    for dx, dz in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        x0 = 7 + dx * 4
+        y0 = 4 + dz * 4
+        box(v, min(7, x0), max(7, x0), min(4, y0), max(4, y0), 8, 12, 9)  # 风车叶
+    return v
+
+
+def build_mining_camp():
+    v = {}
+    # 2x2 占地：矿洞口、矿车与矿石堆。
+    box(v, 0, 15, 0, 15, 0, 0, 5)
+    box(v, 1, 7, 1, 7, 1, 6, 6)          # 矿洞石框
+    box(v, 2, 6, 2, 6, 1, 5, 15)         # 洞内阴影
+    box(v, 1, 7, 1, 7, 7, 7, 3)          # 木梁
+    for x in (2, 6):
+        box(v, x, x, 1, 1, 1, 6, 3)
+    box(v, 9, 13, 9, 13, 1, 2, 15)       # 矿车
+    box(v, 9, 13, 9, 13, 3, 3, 6)
+    box(v, 3, 7, 10, 14, 1, 2, 10)       # 金矿堆
+    box(v, 9, 14, 2, 6, 1, 2, 8)         # 石堆
+    return v
+
+
+def build_archery_range():
+    v = {}
+    # 3x3 占地：训练场 + 箭靶 + 遮棚。
+    box(v, 0, 23, 0, 23, 0, 0, 3)
+    box(v, 1, 10, 2, 21, 1, 8, 1)        # 射箭廊棚
+    box(v, 0, 11, 1, 22, 9, 9, 7)
+    box(v, 1, 10, 12, 22, 1, 6, 2)       # 侧墙
+    for y in (4, 10, 16):
+        box(v, 17, 17, y, y, 1, 6, 3)     # 靶架
+        box(v, 16, 19, y - 1, y + 1, 5, 7, 9)  # 靶面
+        box(v, 17, 18, y, y, 6, 6, 7)     # 靶心
+    box(v, 20, 22, 2, 4, 1, 3, 3)        # 箭桶
+    return v
+
+
+def build_stable():
+    v = {}
+    # 3x3 占地：马厩长棚 + 围栏 + 马匹。
+    box(v, 0, 23, 0, 23, 0, 0, 3)
+    box(v, 1, 20, 2, 9, 1, 7, 3)         # 木棚
+    box(v, 0, 21, 1, 10, 8, 8, 7)        # 棚顶
+    box(v, 2, 19, 2, 2, 1, 5, 15)        # 内侧阴影
+    for x in (2, 8, 14, 20):
+        box(v, x, x, 2, 2, 1, 7, 3)
+    box(v, 1, 21, 12, 12, 1, 2, 13)      # 围栏横杆
+    for x in range(2, 21, 5):
+        box(v, x, x, 12, 12, 1, 4, 13)
+    box(v, 3, 7, 15, 19, 1, 3, 11)       # 马身
+    box(v, 7, 9, 16, 17, 4, 6, 11)       # 马颈
+    box(v, 9, 10, 16, 17, 5, 6, 11)      # 马头
+    for x in (3, 7):
+        box(v, x, x, 15, 16, 1, 1, 11)
+        box(v, x, x, 18, 19, 1, 1, 11)
+    return v
+
+
+def build_blacksmith():
+    v = {}
+    # 3x3 占地：铁匠铺、炉火与铁砧。
+    box(v, 0, 23, 0, 23, 0, 0, 5)
+    box(v, 1, 14, 2, 15, 1, 8, 6)        # 石屋
+    box(v, 0, 15, 1, 16, 9, 9, 7)        # 屋顶
+    box(v, 3, 6, 16, 16, 1, 6, 3)        # 门
+    box(v, 9, 13, 4, 8, 1, 3, 15)        # 熔炉
+    box(v, 10, 12, 5, 7, 3, 3, 14)       # 炉火
+    box(v, 17, 20, 6, 9, 1, 1, 15)       # 铁砧底
+    box(v, 17, 19, 7, 8, 2, 2, 8)        # 铁砧面
+    box(v, 16, 16, 14, 16, 1, 5, 3)      # 武器架
+    box(v, 16, 16, 15, 15, 4, 8, 8)
+    return v
+
+
+def build_monastery():
+    v = {}
+    # 4x4 占地：修道院教堂与钟楼。
+    box(v, 0, 31, 0, 31, 0, 1, 6)
+    box(v, 4, 27, 4, 27, 2, 12, 9)       # 主殿
+    box(v, 2, 29, 2, 29, 13, 13, 7)      # 屋顶
+    box(v, 6, 25, 6, 25, 14, 14, 7)
+    box(v, 10, 21, 6, 6, 15, 15, 7)
+    box(v, 6, 25, 6, 25, 5, 5, 10)       # 金饰带
+    box(v, 24, 31, 0, 7, 2, 22, 6)       # 钟楼
+    box(v, 24, 31, 0, 7, 23, 23, 7)
+    box(v, 26, 29, 2, 2, 6, 9, 15)       # 钟
+    box(v, 13, 18, 2, 2, 2, 8, 3)        # 大门
+    box(v, 15, 16, 2, 2, 6, 10, 10)      # 十字
+    box(v, 14, 17, 2, 2, 8, 8, 10)
+    return v
+
+
+def build_university():
+    v = {}
+    # 4x4 占地：学院主楼与观星台。
+    box(v, 0, 31, 0, 31, 0, 1, 6)
+    box(v, 2, 29, 6, 29, 2, 11, 9)       # 主楼
+    box(v, 0, 31, 4, 31, 12, 12, 7)      # 屋顶
+    box(v, 4, 27, 8, 27, 13, 13, 7)
+    box(v, 2, 29, 6, 6, 4, 4, 10)        # 金饰
+    box(v, 12, 19, 2, 2, 2, 7, 3)        # 大门
+    box(v, 25, 31, 0, 7, 2, 20, 6)       # 观星塔
+    box(v, 24, 31, 0, 8, 21, 21, 7)
+    box(v, 26, 30, 2, 6, 15, 19, 10)     # 星盘
+    box(v, 27, 29, 3, 5, 16, 18, 15)
+    box(v, 4, 9, 2, 7, 2, 4, 3)          # 书堆
+    return v
+
+
+def build_castle():
+    v = {}
+    # 5x5 占地：厚城墙、角楼、主堡与城门。
+    box(v, 0, 39, 0, 39, 0, 2, 6)
+    box(v, 2, 37, 2, 37, 3, 3, 6)
+    box(v, 2, 37, 2, 37, 4, 12, 6)       # 外墙
+    box(v, 2, 37, 2, 37, 6, 6, 1)        # 队伍色腰线
+    for x0, x1, y0, y1 in (
+        (0, 9, 0, 9), (30, 39, 0, 9), (0, 9, 30, 39), (30, 39, 30, 39),
+    ):
+        box(v, x0, x1, y0, y1, 3, 22, 6)  # 角楼
+        box(v, x0, x1, y0, y1, 18, 20, 1)
+        box(v, x0 + 1, x1 - 1, y0 + 1, y1 - 1, 23, 23, 7)
+    for x in range(2, 38, 5):
+        box(v, x, x + 1, 2, 3, 13, 14, 6)  # 城垛
+        box(v, x, x + 1, 36, 37, 13, 14, 6)
+    box(v, 12, 27, 12, 27, 4, 20, 9)     # 主堡
+    box(v, 10, 29, 10, 29, 21, 21, 7)
+    box(v, 13, 26, 13, 26, 22, 22, 7)
+    box(v, 15, 24, 15, 24, 23, 23, 7)
+    box(v, 17, 22, 17, 22, 24, 24, 10)   # 金顶
+    box(v, 16, 23, 2, 2, 4, 14, 3)       # 城门
+    box(v, 15, 24, 2, 2, 12, 15, 1)      # 门楼
+    box(v, 19, 20, 2, 2, 15, 19, 10)     # 旗杆
+    box(v, 20, 22, 2, 2, 18, 19, 18)     # 旗帜
+    return v
+
+
+def build_siege_workshop():
+    v = {}
+    # 3x3 占地：敞棚工坊、木材与半成品攻城器。
+    box(v, 0, 23, 0, 23, 0, 0, 3)
+    box(v, 2, 21, 2, 21, 1, 7, 3)        # 木棚
+    box(v, 1, 22, 1, 22, 8, 8, 7)        # 棚顶
+    for x in (2, 10, 18, 21):
+        box(v, x, x, 2, 3, 1, 8, 13)      # 立柱
+        box(v, x, x, 20, 21, 1, 8, 13)
+    box(v, 4, 12, 4, 8, 1, 2, 13)        # 木材
+    box(v, 4, 12, 4, 8, 3, 4, 3)
+    box(v, 15, 20, 4, 9, 1, 1, 15)       # 铁件
+    box(v, 15, 18, 5, 8, 2, 2, 8)
+    for x in (15, 19):
+        for y in (4, 8):
+            box(v, x, x + 2, y, y + 2, 1, 1, 4)  # 轮子
+    box(v, 14, 21, 10, 13, 1, 3, 13)     # 半成品车身
+    box(v, 16, 19, 11, 12, 4, 4, 1)
+    return v
+
+
+# 单位按 1 格 = 16 体素建模（与建筑同口径），先在小尺度拼块，再统一 upscale 到 16 体素/格。
+def _add_weapon(v, weapon):
+    if weapon == "sword":
+        box(v, 5, 5, 1, 2, 3, 9, 8)
+        box(v, 4, 5, 1, 2, 3, 3, 3)
+    elif weapon == "greatsword":
+        box(v, 5, 5, 1, 2, 3, 11, 8)
+        box(v, 4, 5, 1, 2, 3, 3, 10)
+    elif weapon == "spear":
+        box(v, 5, 5, 2, 2, 0, 12, 3)
+        box(v, 5, 5, 2, 2, 13, 15, 8)
+    elif weapon == "halberd":
+        box(v, 5, 5, 2, 2, 0, 12, 3)
+        box(v, 6, 6, 2, 2, 10, 12, 8)
+        box(v, 5, 5, 2, 2, 13, 14, 8)
+    elif weapon == "bow":
+        for z in range(4, 10):
+            x = 5 if z not in (6, 7) else 6
+            box(v, x, x, 2, 2, z, z, 3)
+        box(v, 6, 6, 2, 2, 6, 7, 9)
+    elif weapon == "crossbow":
+        box(v, 3, 7, 2, 2, 6, 6, 3)
+        box(v, 4, 6, 1, 1, 6, 6, 8)
+        box(v, 7, 7, 2, 2, 6, 6, 8)
+    elif weapon == "javelin":
+        box(v, 5, 5, 2, 2, 3, 9, 3)
+        box(v, 5, 5, 2, 2, 10, 11, 8)
+    elif weapon == "gun":
+        box(v, 4, 7, 2, 2, 6, 6, 15)
+        box(v, 7, 7, 2, 2, 7, 7, 15)
+    elif weapon == "staff":
+        box(v, 5, 5, 2, 2, 0, 11, 3)
+
+
+def build_infantry(body, head, weapon, metal=8, shield=None, helmet=None, cloth=4):
+    v = {}
+    box(v, 1, 3, 1, 2, 0, 2, cloth)          # 腿
+    box(v, 1, 3, 1, 2, 3, 6, body)           # 躯干
+    box(v, 1, 3, 1, 2, 4, 4, 1)              # 阵营色胸带
+    box(v, 0, 0, 1, 2, 3, 5, body)           # 左臂
+    box(v, 4, 4, 1, 2, 3, 5, body)           # 右臂
+    box(v, 1, 3, 1, 2, 7, 8, head)           # 头
+    box(v, 1, 3, 1, 2, 9, 9, helmet if helmet is not None else metal)
+    _add_weapon(v, weapon)
+    if shield is not None:
+        box(v, 0, 0, 1, 3, 2, 5, shield)     # 左盾
+    return v
+
+
+def build_cavalry(hide, body, head, weapon="sword", trim=1, heave=False):
+    v = {}
+    box(v, 1, 6, 1, 3, 1, 4, hide)           # 马身
+    box(v, 4, 6, 1, 2, 5, 6, hide)           # 马颈
+    box(v, 6, 7, 1, 2, 5, 6, hide)           # 马头
+    box(v, 0, 0, 2, 2, 2, 4, hide)           # 马尾
+    for x in (1, 5):
+        box(v, x, x, 1, 1, 0, 1, hide)       # 前后腿
+        box(v, x, x, 3, 3, 0, 1, hide)
+    box(v, 2, 4, 1, 3, 5, 5, body)           # 骑手座
+    box(v, 2, 4, 1, 2, 6, 9, body)           # 骑手躯干
+    box(v, 2, 4, 1, 2, 7, 7, trim)           # 阵营色
+    box(v, 2, 4, 1, 2, 10, 11, head)         # 头
+    box(v, 2, 4, 1, 2, 12, 12, 8)            # 盔
+    box(v, 0, 0, 1, 2, 6, 8, body)
+    _add_weapon(v, weapon)
+    if heave:
+        box(v, 2, 4, 1, 2, 5, 5, trim)
+    return v
+
+
+def build_camel():
+    v = {}
+    box(v, 1, 6, 1, 3, 2, 5, 12)             # 骆驼身
+    box(v, 3, 5, 1, 3, 6, 6, 12)             # 驼峰
+    box(v, 4, 6, 1, 2, 6, 7, 12)             # 颈
+    box(v, 6, 7, 1, 2, 6, 7, 12)             # 头
+    for x in (1, 5):
+        box(v, x, x, 1, 1, 0, 1, 12)
+        box(v, x, x, 3, 3, 0, 1, 12)
+    box(v, 2, 4, 1, 2, 7, 9, 2)              # 骑手
+    box(v, 2, 4, 1, 2, 8, 8, 1)
+    box(v, 2, 4, 1, 2, 10, 10, 2)
+    _add_weapon(v, "spear")
+    return v
+
+
+def build_battering_ram():
+    v = {}
+    box(v, 0, 9, 1, 4, 0, 1, 6)              # 底盘
+    box(v, 2, 8, 1, 4, 2, 4, 3)              # 车棚
+    box(v, 1, 9, 0, 5, 5, 5, 1)              # 阵营色顶棚
+    box(v, 0, 7, 2, 3, 2, 2, 13)             # 撞木
+    box(v, 7, 8, 2, 3, 2, 2, 15)             # 撞头
+    for x in (1, 7):
+        box(v, x, x + 1, 0, 0, 0, 1, 4)      # 轮
+    return v
+
+
+def build_mangonel():
+    v = {}
+    box(v, 0, 9, 1, 4, 0, 1, 3)              # 底座
+    for x in (1, 7):
+        box(v, x, x + 1, 0, 0, 0, 1, 4)
+    box(v, 1, 3, 1, 4, 2, 6, 3)              # 支架
+    box(v, 4, 8, 2, 3, 6, 7, 3)              # 抛臂
+    box(v, 8, 8, 2, 3, 8, 9, 6)              # 配重勺
+    box(v, 8, 8, 2, 3, 8, 8, 10)
+    return v
+
+
+def build_trebuchet():
+    v = {}
+    box(v, 0, 11, 1, 5, 0, 1, 3)             # 长底座
+    box(v, 1, 1, 1, 5, 2, 8, 3)              # 前立架
+    box(v, 9, 9, 1, 5, 2, 8, 3)              # 后立架
+    box(v, 1, 9, 2, 4, 8, 8, 3)              # 横梁
+    box(v, 4, 4, 3, 3, 2, 12, 3)             # 抛臂
+    box(v, 2, 3, 2, 4, 12, 13, 6)            # 配重
+    box(v, 1, 5, 0, 0, 0, 1, 4)
+    return v
+
+
+def build_bombard_cannon():
+    v = {}
+    box(v, 0, 9, 1, 4, 1, 2, 3)              # 炮架
+    box(v, 1, 8, 2, 3, 3, 3, 15)             # 炮管
+    box(v, 7, 8, 2, 3, 3, 3, 8)
+    box(v, 0, 9, 2, 3, 0, 0, 4)
+    for x in (1, 7):
+        box(v, x, x + 1, 0, 0, 0, 1, 6)
+    return v
+
+
+def build_scorpion():
+    v = {}
+    box(v, 0, 9, 1, 4, 0, 1, 3)              # 底座
+    box(v, 1, 4, 1, 4, 2, 5, 3)              # 机架
+    box(v, 5, 5, 1, 4, 4, 4, 3)
+    box(v, 0, 7, 2, 3, 5, 5, 8)              # 弩臂
+    box(v, 0, 7, 2, 3, 5, 5, 9)
+    box(v, 6, 9, 2, 3, 5, 5, 8)              # 弩箭
+    for x in (1, 6):
+        box(v, x, x, 0, 0, 0, 1, 4)
+    return v
+
+
+def build_ship(kind):
+    v = {}
+    # 船体沿 X 方向，首尾收窄；船身在水面上下各留一点。
+    box(v, 1, 10, 1, 5, 0, 1, 13)            # 船底
+    box(v, 0, 11, 2, 4, 2, 2, 3)             # 甲板
+    box(v, 0, 0, 2, 4, 1, 2, 13)             # 船首
+    box(v, 11, 11, 2, 4, 1, 2, 13)
+    box(v, 1, 10, 1, 1, 2, 3, 3)             # 船舷
+    box(v, 1, 10, 5, 5, 2, 3, 3)
+    if kind == "transport":
+        box(v, 2, 9, 2, 4, 2, 2, 3)
+        box(v, 3, 8, 2, 4, 3, 3, 1)
+    else:
+        box(v, 5, 6, 2, 4, 3, 9, 3)          # 桅杆
+        box(v, 3, 8, 2, 4, 9, 9, 16)         # 横帆
+        box(v, 5, 6, 2, 4, 10, 10, 1)        # 队伍色帆顶
+    if kind == "warship":
+        box(v, 2, 9, 2, 4, 4, 4, 1)
+        box(v, 9, 10, 2, 4, 5, 8, 8)         # 船首撞角
+    elif kind == "trade":
+        box(v, 2, 4, 2, 4, 3, 4, 10)         # 货物
+        box(v, 7, 9, 2, 4, 3, 4, 3)
+    elif kind == "fishing":
+        box(v, 2, 9, 2, 4, 3, 3, 16)         # 渔网
+        box(v, 8, 9, 2, 4, 2, 5, 3)
+    elif kind == "fire":
+        box(v, 0, 0, 2, 4, 3, 5, 14)         # 船首火盆
+        box(v, 9, 11, 2, 4, 3, 4, 14)
+    elif kind == "demolition":
+        box(v, 3, 8, 2, 4, 3, 4, 4)          # 火药桶
+        box(v, 4, 7, 2, 4, 5, 5, 14)
+    elif kind == "cannon":
+        box(v, 2, 5, 2, 4, 3, 3, 15)         # 火炮
+        box(v, 6, 6, 2, 4, 4, 5, 15)
+    return v
+
+
+def build_monk():
+    v = {}
+    box(v, 1, 3, 1, 2, 0, 4, 17)             # 长袍
+    box(v, 1, 3, 1, 2, 5, 7, 17)
+    box(v, 1, 3, 1, 2, 5, 5, 1)
+    box(v, 2, 3, 1, 2, 8, 9, 2)              # 头
+    box(v, 2, 3, 1, 2, 9, 9, 17)             # 兜帽
+    box(v, 0, 0, 1, 2, 3, 6, 17)
+    box(v, 4, 4, 1, 2, 3, 6, 17)
+    _add_weapon(v, "staff")
+    box(v, 0, 0, 3, 3, 4, 5, 10)             # 经书
+    return v
+
+
+def build_trade_cart():
+    v = {}
+    box(v, 0, 3, 1, 4, 1, 3, 3)              # 驴身
+    box(v, 3, 4, 1, 2, 4, 4, 3)              # 头
+    for x in (0, 3):
+        box(v, x, x, 1, 1, 0, 0, 3)
+        box(v, x, x, 4, 4, 0, 0, 3)
+    box(v, 5, 10, 1, 5, 1, 3, 3)             # 货厢
+    box(v, 5, 10, 1, 5, 4, 4, 1)             # 阵营色篷布
+    box(v, 5, 10, 1, 1, 2, 3, 10)            # 货物
+    for x in (6, 9):
+        box(v, x, x + 1, 0, 0, 0, 1, 4)      # 车轮
+    return v
+
+
 def upscale(voxels: dict, factor: int = 2) -> dict:
     """把模型升到 16 体素/格：每个体素扩成 factor³ 块，世界尺寸不变、分辨率翻倍。"""
     scaled = {}
@@ -296,6 +713,59 @@ def main() -> None:
         "gate.vox": build_gate_closed(),
         "gate_open.vox": build_gate_open(),
         "fortified_wall.vox": build_fortified_wall(),
+        # 补齐的 11 种建筑
+        "dock.vox": build_dock(),
+        "lumber_camp.vox": build_lumber_camp(),
+        "mill.vox": build_mill(),
+        "mining_camp.vox": build_mining_camp(),
+        "archery_range.vox": build_archery_range(),
+        "stable.vox": build_stable(),
+        "blacksmith.vox": build_blacksmith(),
+        "monastery.vox": build_monastery(),
+        "university.vox": build_university(),
+        "castle.vox": build_castle(),
+        "siege_workshop.vox": build_siege_workshop(),
+        # 基础步兵线
+        "swordsman.vox": build_infantry(8, 2, "sword", shield=1),
+        "spearman.vox": build_infantry(3, 2, "spear", shield=1),
+        "armored_infantry.vox": build_infantry(8, 2, "sword", shield=6),
+        "long_swordsman.vox": build_infantry(8, 2, "sword", shield=10),
+        "two_handed_swordsman.vox": build_infantry(8, 2, "greatsword"),
+        "champion.vox": build_infantry(8, 2, "greatsword", shield=10),
+        "pikeman.vox": build_infantry(3, 2, "spear", metal=8),
+        "halberdier.vox": build_infantry(3, 2, "halberd", metal=8),
+        # 弓弩线
+        "archer.vox": build_infantry(3, 2, "bow", cloth=4),
+        "longbowman.vox": build_infantry(3, 2, "bow", metal=10),
+        "crossbowman.vox": build_infantry(3, 2, "crossbow", metal=8),
+        "arbalest.vox": build_infantry(3, 2, "crossbow", metal=10),
+        "skirmisher.vox": build_infantry(3, 2, "javelin", cloth=5),
+        "elite_skirmisher.vox": build_infantry(3, 2, "javelin", metal=10, cloth=5),
+        "hand_cannoneer.vox": build_infantry(4, 2, "gun", metal=15),
+        # 骑兵线
+        "knight.vox": build_cavalry(11, 8, 2, "sword"),
+        "scout.vox": build_cavalry(11, 3, 2, "sword"),
+        "light_cavalry.vox": build_cavalry(11, 3, 2, "spear"),
+        "cavalier.vox": build_cavalry(11, 8, 2, "sword", trim=10),
+        "paladin.vox": build_cavalry(11, 8, 2, "sword", trim=10, heave=True),
+        "camel.vox": build_camel(),
+        # 攻城与火药
+        "battering_ram.vox": build_battering_ram(),
+        "mangonel.vox": build_mangonel(),
+        "trebuchet.vox": build_trebuchet(),
+        "bombard_cannon.vox": build_bombard_cannon(),
+        "scorpion.vox": build_scorpion(),
+        "heavy_scorpion.vox": build_scorpion(),
+        # 水域与特殊兵种
+        "transport_ship.vox": build_ship("transport"),
+        "trade_ship.vox": build_ship("trade"),
+        "fishing_ship.vox": build_ship("fishing"),
+        "warship.vox": build_ship("warship"),
+        "fire_ship.vox": build_ship("fire"),
+        "demolition_ship.vox": build_ship("demolition"),
+        "cannon_galleon.vox": build_ship("cannon"),
+        "monk.vox": build_monk(),
+        "trade_cart.vox": build_trade_cart(),
     }
     for name, voxels in models.items():
         voxels = upscale(voxels)
