@@ -8,8 +8,18 @@ signal confirmed
 signal cancelled
 
 const PLAYER_CHOICES := [2, 3, 4]
-const MAP_TYPES := [0, 1]
-const MAP_TYPE_NAMES := ["阿拉伯", "群岛"]
+const MAP_TYPES := [
+	MatchSetup.ARABIA_MAP_TYPE,
+	MatchSetup.ISLANDS_MAP_TYPE,
+	MatchSetup.BLACK_FOREST_MAP_TYPE,
+	MatchSetup.ARENA_MAP_TYPE,
+]
+const MAP_TYPE_NAMES := [
+	MatchSetup.ARABIA_MAP_NAME,
+	MatchSetup.ISLANDS_MAP_NAME,
+	MatchSetup.BLACK_FOREST_MAP_NAME,
+	MatchSetup.ARENA_MAP_NAME,
+]
 const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
 ## 胜利条件选项：首项「标准（全部）」取后端 MatchConfig.Standard 掩码，
 ## 其余各项来自后端可达集合（见 MatchSetup.可达胜利条件），与多人大厅保持同一份定义。

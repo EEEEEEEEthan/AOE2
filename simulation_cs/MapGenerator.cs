@@ -3,11 +3,13 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-/// <summary>地图类型脚本枚举：先落地一张阿拉伯，后续黑森林/岛屿按同一接口扩展。</summary>
+/// <summary>地图类型脚本枚举：各图按同一 <see cref="IMapGenerator"/> 接口扩展。</summary>
 public enum MapType
 {
     Arabia = 0,
     Islands = 1,
+    黑森林 = 2,
+    竞技场 = 3,
 }
 
 public interface IMapGenerator
@@ -26,6 +28,8 @@ public static class MapGenerator
     {
         MapType.Arabia => new ArabiaMapGenerator(width, height),
         MapType.Islands => new IslandsMapGenerator(width, height),
+        MapType.黑森林 => new 黑森林地图生成器(width, height),
+        MapType.竞技场 => new 竞技场地图生成器(width, height),
         _ => throw new ArgumentException($"unknown map type {type}"),
     };
 

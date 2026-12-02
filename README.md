@@ -63,8 +63,8 @@
 
 ## 地图生成与起始资源
 
-- `MapGenerator`（`simulation_cs/MapGenerator.cs`）提供 `IMapGenerator.Generate(seed, playerCount) -> MapData`，地图类型做脚本化枚举，先落地阿拉伯（Arabia），后续按同一接口扩展黑森林/岛屿。
-- 生成器只用整数与 `SimRng`：同种子逐格一致；阿拉伯地图草地打底、四周悬崖封边，双方起始点沿地图中轴镜像，起始资源（木材、浆果/羊、金、石）同样镜像成簇。
+- `MapGenerator`（`simulation_cs/MapGenerator.cs`）提供 `IMapGenerator.Generate(seed, playerCount) -> MapData`，地图类型做脚本化枚举，现有阿拉伯（Arabia）、群岛（Islands）、黑森林（Black Forest）与竞技场（Arena）。
+- 生成器只用整数与 `SimRng`：同种子逐格一致；陆地图草地打底、四周悬崖封边，双方起始点沿地图中轴镜像，起始资源（木材、浆果/羊、金、石）同样镜像成簇。黑森林以贯穿地图的茂密森林带分隔双方、木材极富；竞技场由断崖围墙合拢、中央金矿供争夺。
 - `MapData` 在原有的地形与阻塞之外携带资源点列表与玩家起始位置，JSON 存读与 `Checksum()` 一并覆盖这些布局数据。
 - `MapSetup`（`simulation_cs/MapSetup.cs`）把地图落进模拟层：静态阻塞随 `NavGrid` 进入寻路，资源点生成资源实体，起始位置由建筑/经济系统摆放已完工城镇中心与初始村民；城镇中心自带全资源投放能力，村民按资源就近回送。
 - `MapSelfTest` 覆盖同种子一致、双方资源与动物镜像、地形与阻塞一致、起点可建、资源点合法、JSON 往返与生成对局落地；`tests/tools/_map_preview.gd` 抓取全景与起始基地截图。

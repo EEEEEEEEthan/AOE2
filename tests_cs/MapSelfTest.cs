@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using AoeSim;
 
@@ -23,7 +24,127 @@ public static class MapSelfTest
         CheckSpawnedMatch(failures);
         CheckPlayerSettings(failures);
         CheckConfigurableMatch(failures);
+        CheckAdditionalMapVariants(failures);
         return failures;
+    }
+
+    /// <summary>黑森林与竞技场：枚举编号、生成器分发、确定性、对称性、资源合法性、JSON 往返与 1~4 人开局。</summary>
+    private static void CheckAdditionalMapVariants(List<string> failures)
+    {
+        Expect(failures, MapGenerator.For(MapType.黑森林, Size, Size).Type == MapType.黑森林,
+            "black forest generator dispatch matches enum");
+        Expect(failures, MapGenerator.For(MapType.竞技场, Size, Size).Type == MapType.竞技场,
+            "arena generator dispatch matches enum");
+        Expect(failures, LobbyRules.MapNameOf(MapType.黑森林) == "黑森林", "black forest lobby name");
+        Expect(failures, LobbyRules.MapNameOf(MapType.竞技场) == "竞技场", "arena lobby name");
+
+        foreach (MapType 类型 in new[] { MapType.黑森林, MapType.竞技场 })
+        {
+            CheckMapVariant(failures, 类型);
+        }
+        CheckBlackForestWoodRich(failures);
+        CheckArenaCentralGold(failures);
+    }
+
+    private static void CheckMapVariant(List<string> failures, MapType 类型)
+    {
+        MapData 第一份 = MapGenerator.For(类型, Size, Size).Generate(Seed, 2);
+        MapData 第二份 = MapGenerator.For(类型, Size, Size).Generate(Seed, 2);
+        Expect(failures, 第一份.Checksum() == 第二份.Checksum(), $"{类型} 同种子校验和一致");
+        Expect(failures, 第一份.ToJson() == 第二份.ToJson(), $"{类型} 同种子 JSON 一致");
+        MapData 异种 = MapGenerator.For(类型, Size, Size).Generate(Seed + 1, 2);
+        Expect(failures, 第一份.Checksum() != 异种.Checksum(), $"{类型} 不同种子地图不同");
+
+        var 资源集合 = new HashSet<(long, int, int, long)>();
+        foreach (ResourcePoint 点 in 第一份.Resources)
+        {
+            资源集合.Add((点.Type, 点.X, 点.Y, 点.Amount));
+        }
+        bool 镜像 = 第一份.Resources.Count > 0;
+        foreach (ResourcePoint 点 in 第一份.Resources)
+        {
+            镜像 &= 资源集合.Contains((点.Type, 第一份.Width - 1 - 点.X, 点.Y, 点.Amount));
+        }
+        Expect(failures, 镜像, $"{类型} 双方资源沿中轴镜像");
+
+        var 动物集合 = new HashSet<(long, int, int)>();
+        foreach (AnimalSpawn 动物 in 第一份.Animals)
+        {
+            动物集合.Add((动物.Species, 动物.X, 动物.Y));
+        }
+        bool 动物镜像 = true;
+        foreach (AnimalSpawn 动物 in 第一份.Animals)
+        {
+            动物镜像 &= 动物集合.Contains((动物.Species, 第一份.Width - 1 - 动物.X, 动物.Y));
+        }
+        Expect(failures, 动物镜像, $"{类型} 动物沿中轴镜像");
+
+        foreach (PlayerStart 起点 in 第一份.Starts)
+        {
+            Expect(failures, BuildingSystem.CanPlace(
+                第一份.Nav, 第一份.Terrain, BuildingTypes.TownCenter, 起点.X, 起点.Y),
+                $"{类型} 起点 {起点.Team} 可建城镇中心");
+        }
+
+        bool 资源合法 = true;
+        foreach (ResourcePoint 点 in 第一份.Resources)
+        {
+            byte 地形 = 第一份.Terrain.TypeAt(点.X, 点.Y);
+            资源合法 &= 地形 != TerrainGrid.TypeWater && 地形 != TerrainGrid.TypeCliff;
+            资源合法 &= !第一份.Nav.IsTerrainBlocked(点.X, 点.Y);
+            资源合法 &= !InsideTownCenter(第一份, 点);
+        }
+        Expect(failures, 资源合法, $"{类型} 资源点落在可建造地面");
+
+        MapData 还原 = MapData.FromJson(第一份.ToJson());
+        Expect(failures, 还原.Checksum() == 第一份.Checksum(), $"{类型} JSON 往返校验和不变");
+
+        for (int 玩家数 = 1; 玩家数 <= 4; 玩家数++)
+        {
+            MapData 多人 = MapGenerator.For(类型, Size, Size).Generate(Seed, 玩家数);
+            Expect(failures, 多人.Starts.Count == 玩家数, $"{类型} 支持 {玩家数} 名玩家");
+        }
+    }
+
+    private static void CheckBlackForestWoodRich(List<string> failures)
+    {
+        MapData 黑森林 = MapGenerator.For(MapType.黑森林, Size, Size).Generate(Seed, 2);
+        MapData 阿拉伯 = MapGenerator.For(MapType.Arabia, Size, Size).Generate(Seed, 2);
+        int 黑森林木材 = CountWoodPoints(黑森林);
+        int 阿拉伯木材 = CountWoodPoints(阿拉伯);
+        Expect(failures, 黑森林木材 > 阿拉伯木材, "黑森林木材点远多于阿拉伯");
+    }
+
+    private static void CheckArenaCentralGold(List<string> failures)
+    {
+        MapData 竞技场 = MapGenerator.For(MapType.竞技场, Size, Size).Generate(Seed, 2);
+        int 中心X = 竞技场.Width / 2;
+        int 中心Y = 竞技场.Height / 2;
+        int 半径 = Size / 6;
+        bool 有中心金矿 = false;
+        foreach (ResourcePoint 点 in 竞技场.Resources)
+        {
+            if (点.Type == GameSim.ResourceGold
+                && Math.Max(Math.Abs(点.X - 中心X), Math.Abs(点.Y - 中心Y)) <= 半径)
+            {
+                有中心金矿 = true;
+                break;
+            }
+        }
+        Expect(failures, 有中心金矿, "竞技场中央有争夺金矿");
+    }
+
+    private static int CountWoodPoints(MapData map)
+    {
+        int 数量 = 0;
+        foreach (ResourcePoint 点 in map.Resources)
+        {
+            if (点.Type == GameSim.ResourceWood)
+            {
+                数量++;
+            }
+        }
+        return 数量;
     }
 
     private static MapData Generate(long seed = Seed, int players = 2) =>

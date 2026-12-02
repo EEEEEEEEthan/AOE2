@@ -793,7 +793,7 @@ public sealed class DedicatedServer
     /// <summary>房主设置地图、胜利条件、尺寸、种子、起始资源与起始时代；越界值夹到合法范围。</summary>
     private bool ApplyRules(LobbyMessage message, out string error)
     {
-        if (message.MapType < (long)MapType.Arabia || message.MapType > (long)MapType.Islands)
+        if (message.MapType < (long)MapType.Arabia || message.MapType > (long)MapType.竞技场)
         {
             error = "不支持的地图类型";
             return false;
