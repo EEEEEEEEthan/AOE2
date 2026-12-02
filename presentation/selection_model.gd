@@ -33,6 +33,15 @@ func prune(alive: Dictionary) -> void:
 	ids = kept
 
 
+## 用谓词判断存活，避免为全部实体构造 id 字典。
+func 剔除不存在的(存在: Callable) -> void:
+	var kept: Array[int] = []
+	for id in ids:
+		if 存在.call(id):
+			kept.append(id)
+	ids = kept
+
+
 func assign_group(number: int, group_ids: Array) -> void:
 	_groups[number] = group_ids.duplicate()
 

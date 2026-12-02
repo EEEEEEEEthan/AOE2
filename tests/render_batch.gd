@@ -12,6 +12,7 @@ const TERRAIN_WATER := 2
 
 func run() -> void:
 	_batch_columns_match_snapshot()
+	_表现层列视图不为全量实体建字典()
 	_连续快照复用缓冲()
 	_快照不分配托管数组()
 	_快照只转换变化列()
@@ -48,6 +49,76 @@ func _batch_columns_match_snapshot() -> void:
 	check_true(columns_match, "batch columns align with snapshot rows")
 	var reused := bridge.SnapshotBatch()
 	check_eq(int(reused["tick"]), int(batch["tick"]), "same tick reuses the cached batch")
+	bridge.queue_free()
+
+
+## 表现层列视图：刷新只换列引用，不为全量实体组 30 字段 Dictionary；
+## 只有显式读取某个实体（选中/悬停）才生成条目，约束每快照的字典分配为常数级。
+func _表现层列视图不为全量实体建字典() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	var 列视图 := 实体列.new()
+	列视图.设置桥接(bridge)
+	var 数量 := 1000
+	var ids := PackedInt64Array()
+	var 浮点列 := PackedFloat32Array()
+	var 整数列 := PackedInt32Array()
+	var 长整列 := PackedInt64Array()
+	ids.resize(数量)
+	浮点列.resize(数量)
+	整数列.resize(数量)
+	长整列.resize(数量)
+	for 下标 in 数量:
+		ids[下标] = 下标 + 1
+		浮点列[下标] = float(下标)
+	var batch := {
+		"count": 数量,
+		"ids": ids,
+		"x": 浮点列,
+		"y": 浮点列,
+		"team": 整数列,
+		"kind": 整数列,
+		"hp": 整数列,
+		"max_hp": 整数列,
+		"unit_type": 整数列,
+		"building_type": 整数列,
+		"width": 整数列,
+		"height": 整数列,
+		"building_state": 整数列,
+		"tower_level": 整数列,
+		"building_progress": 浮点列,
+		"building_max_progress": 浮点列,
+		"transport_count": 整数列,
+		"transport_capacity": 整数列,
+		"trebuchet_state": 整数列,
+		"gate_state": 整数列,
+		"garrison_count": 整数列,
+		"garrison_capacity": 整数列,
+		"prod_unit": 长整列,
+		"prod_ticks_left": 长整列,
+		"prod_ticks_total": 长整列,
+		"prod_queue": 长整列,
+		"prod_repeat": 长整列,
+		"damage": 整数列,
+		"armor_melee": 整数列,
+		"armor_pierce": 整数列,
+		"armor_siege": 整数列,
+		"range_min": 整数列,
+		"range_max": 整数列,
+		"cooldown": 整数列,
+		"speed": 浮点列,
+	}
+	列视图.设置批次(batch)
+	check_eq(列视图.数量(), 数量, "列视图按 count 暴露实体数")
+	check_eq(列视图.编号下标(500), 499, "id 通过哈希映射到下标")
+	check_eq(列视图.类别(10), 0, "列视图按下标读字段")
+	check_eq(列视图.横坐标(10), 10.0, "列视图按下标读浮点字段")
+	check_eq(列视图.条目创建次数(), 0, "一次快照不为任何实体建字典")
+	列视图.设置批次(batch)
+	check_eq(列视图.条目创建次数(), 0, "连续快照仍不建字典")
+	var 条目 := 列视图.条目(42)
+	check_eq(int(条目["id"]), 43, "显式读取的实体才生成条目")
+	check_eq(列视图.条目创建次数(), 1, "条目创建次数随按需读取递增")
 	bridge.queue_free()
 
 
