@@ -68,6 +68,14 @@ public static class LobbySelfTest
                 Kind = LobbyMessage.KindRules,
                 MapType = (long)MapType.Islands,
                 RuleMask = (long)chosenRules,
+                MapWidth = 48,
+                MapHeight = 48,
+                Seed = 424242,
+                StartingWood = 1000,
+                StartingFood = 500,
+                StartingGold = 300,
+                StartingStone = 400,
+                StartingAge = TechCatalog.AgeCastle,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -78,6 +86,13 @@ public static class LobbySelfTest
                 3000), "guest seat, host map and victory conditions reach the room state");
             Expect(failures, host.Room?.MapName == "岛屿",
                 "host-selected map name is carried in room state");
+            Expect(failures,
+                host.Room?.MapWidth == 48 && host.Room?.MapHeight == 48
+                    && host.Room?.Seed == 424242
+                    && host.Room?.StartingWood == 1000 && host.Room?.StartingFood == 500
+                    && host.Room?.StartingGold == 300 && host.Room?.StartingStone == 400
+                    && host.Room?.StartingAge == TechCatalog.AgeCastle,
+                "host-selected size, seed, resources and age reach the room state");
 
             // 非房主改规则应被拒绝。
             guest.SendLobby(new LobbyMessage
@@ -103,6 +118,11 @@ public static class LobbySelfTest
             Expect(failures, host.State.Map != null && guest.State.Map != null,
                 "clients decode the generated map");
             Expect(failures, server.MatchSim != null, "server builds the match from lobby rules");
+            Expect(failures,
+                server.MatchSim?.Terrain.Width == 48 && server.MatchSim?.Terrain.Height == 48,
+                "host-selected map size takes effect in the match");
+            Expect(failures, server.MatchSim?.Progress(0).Age == TechCatalog.AgeCastle,
+                "host-selected starting age takes effect in the match");
             Expect(failures, server.MatchSim?.Teams.TeamOf(1) == 0,
                 "guest is allied with the host team in the match");
             Expect(failures, server.MatchSim?.Civ(1) == 1,

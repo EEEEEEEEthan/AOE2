@@ -10,19 +10,10 @@ signal cancelled
 const PLAYER_CHOICES := [2, 3, 4]
 const MAP_TYPES := [0, 1]
 const MAP_TYPE_NAMES := ["阿拉伯", "群岛"]
-const MAP_SIZES := [Vector2i(48, 48), Vector2i(64, 64), Vector2i(96, 96)]
-const MAP_SIZE_NAMES := ["小（48×48）", "中（64×64）", "大（96×96）"]
 const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
 ## 胜利条件选项：首项「标准（全部）」取后端 MatchConfig.Standard 掩码，
 ## 其余各项来自后端可达集合（见 MatchSetup.可达胜利条件），与多人大厅保持同一份定义。
-const STARTING_RESOURCE_PRESETS := [
-	[500, 200, 100, 200],
-	[200, 100, 50, 100],
-	[1000, 500, 300, 400],
-]
-const STARTING_RESOURCE_NAMES := ["标准", "低", "高"]
-const STARTING_AGES := [0, 1, 2, 3]
-const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
+## 地图尺寸/起始资源/起始时代的档位直接复用 MatchSetup 常量，避免两处漂移。
 
 var _civ_names: PackedStringArray = PackedStringArray()
 var _victory_rules: Array[int] = []
@@ -110,7 +101,7 @@ func _build_ui() -> void:
 
 	_map_type = _option_row(content, "地图类型", "MapTypeRow", "MapTypeOption", MAP_TYPE_NAMES)
 	_map_type.select(_matching_index(MAP_TYPES, int(MatchSetup.config.get("map_type", MatchSetup.ARABIA_MAP_TYPE))))
-	_map_size = _option_row(content, "地图尺寸", "MapSizeRow", "MapSizeOption", MAP_SIZE_NAMES)
+	_map_size = _option_row(content, "地图尺寸", "MapSizeRow", "MapSizeOption", MatchSetup.MAP_SIZE_NAMES)
 	_map_size.select(_size_index())
 	_difficulty = _option_row(content, "AI 难度", "DifficultyRow", "DifficultyOption", DIFFICULTY_NAMES)
 	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1))
@@ -118,10 +109,10 @@ func _build_ui() -> void:
 	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption",
 			["标准（全部）"] + MatchSetup.可达胜利条件名称())
 	_victory.select(_matching_index(_victory_rules, int(MatchSetup.config.get("victory_rules", MatchSetup.standard_victory_rules()))))
-	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", STARTING_RESOURCE_NAMES)
+	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", MatchSetup.STARTING_RESOURCE_NAMES)
 	_starting_resources.select(_resource_index())
-	_starting_age = _option_row(content, "起始时代", "AgeRow", "AgeOption", STARTING_AGE_NAMES)
-	_starting_age.select(_matching_index(STARTING_AGES, int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
+	_starting_age = _option_row(content, "起始时代", "AgeRow", "AgeOption", MatchSetup.STARTING_AGE_NAMES)
+	_starting_age.select(_matching_index(MatchSetup.STARTING_AGES, int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
 
 	var count_row := HBoxContainer.new()
 	count_row.name = "PlayerCountRow"
@@ -265,15 +256,15 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["seed"] = _seed_value()
 	MatchSetup.config["ai_difficulty"] = _difficulty.selected
 	MatchSetup.config["victory_rules"] = _victory_rules[_victory.selected]
-	var size: Vector2i = MAP_SIZES[_map_size.selected]
+	var size: Vector2i = MatchSetup.MAP_SIZES[_map_size.selected]
 	MatchSetup.config["map_width"] = size.x
 	MatchSetup.config["map_height"] = size.y
-	var resources: Array = STARTING_RESOURCE_PRESETS[_starting_resources.selected]
+	var resources: Array = MatchSetup.STARTING_RESOURCE_PRESETS[_starting_resources.selected]
 	MatchSetup.config["starting_wood"] = resources[0]
 	MatchSetup.config["starting_food"] = resources[1]
 	MatchSetup.config["starting_gold"] = resources[2]
 	MatchSetup.config["starting_stone"] = resources[3]
-	MatchSetup.config["starting_age"] = STARTING_AGES[_starting_age.selected]
+	MatchSetup.config["starting_age"] = MatchSetup.STARTING_AGES[_starting_age.selected]
 	if String(MatchSetup.config.get("map_path", "")).is_empty():
 		MatchSetup.config["map_type"] = MAP_TYPES[_map_type.selected]
 		MatchSetup.config["map_name"] = MAP_TYPE_NAMES[_map_type.selected]
@@ -294,10 +285,10 @@ func _seed_value() -> int:
 
 
 func _size_index() -> int:
-	for index in MAP_SIZES.size():
+	for index in MatchSetup.MAP_SIZES.size():
 		var width := int(MatchSetup.config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH))
 		var height := int(MatchSetup.config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))
-		if MAP_SIZES[index].x == width and MAP_SIZES[index].y == height:
+		if MatchSetup.MAP_SIZES[index].x == width and MatchSetup.MAP_SIZES[index].y == height:
 			return index
 	return 1
 
@@ -307,8 +298,8 @@ func _resource_index() -> int:
 	var food := int(MatchSetup.config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
 	var gold := int(MatchSetup.config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
 	var stone := int(MatchSetup.config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
-	for index in STARTING_RESOURCE_PRESETS.size():
-		var preset: Array = STARTING_RESOURCE_PRESETS[index]
+	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
+		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
 		if preset[0] == wood and preset[1] == food and preset[2] == gold and preset[3] == stone:
 			return index
 	return 0
