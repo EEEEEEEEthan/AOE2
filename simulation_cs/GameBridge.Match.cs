@@ -395,6 +395,51 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>火药演示局：已研发化学，陆地摆放火枪手与火炮、水面摆放炮船，供截图验收。</summary>
+    public void StartGunpowderShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 20);
+        var terrain = new AoeSim.TerrainGrid(40, 20);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 28; x < 40; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261203, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        AoeSim.PlayerProgress progress = sim.Progress(0);
+        progress.Age = AoeSim.TechCatalog.AgeImperial;
+        progress.Research |= AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechChemistry);
+        sim.SpawnCompletedBuilding(4, 4, 0, AoeSim.BuildingTypes.ArcheryRange);
+        sim.SpawnCompletedBuilding(9, 4, 0, AoeSim.BuildingTypes.SiegeWorkshop);
+        sim.SpawnCompletedBuilding(14, 4, 0, AoeSim.BuildingTypes.University);
+        sim.SpawnDock(25, 6, 0);
+        sim.SpawnUnit(19, 9, 0, AoeSim.UnitDefs.HandCannoneer, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(22, 9, 0, AoeSim.UnitDefs.BombardCannon, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(32, 9, 0, AoeSim.UnitDefs.CannonGalleon, AoeSim.CombatStance.NoAttack);
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
     {

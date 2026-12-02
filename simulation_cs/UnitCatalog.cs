@@ -18,6 +18,9 @@ public static class UnitCatalog
     public const long BatteringRam = UnitDefs.BatteringRam;
     public const long Mangonel = UnitDefs.Mangonel;
     public const long Trebuchet = UnitDefs.Trebuchet;
+    public const long HandCannoneer = UnitDefs.HandCannoneer;
+    public const long BombardCannon = UnitDefs.BombardCannon;
+    public const long CannonGalleon = UnitDefs.CannonGalleon;
     public const long Monk = UnitDefs.Monk;
     public const long TradeCart = UnitDefs.TradeCart;
     public const long FishingShip = UnitDefs.FishingShip;
@@ -37,9 +40,12 @@ public static class UnitCatalog
             || unitType == UnitDefs.Warship
             || unitType == UnitDefs.FireShip
             || unitType == UnitDefs.DemolitionShip
-            || unitType == UnitDefs.TradeShip)
+            || unitType == UnitDefs.TradeShip
+            || unitType == UnitDefs.CannonGalleon)
         {
-            return buildingType == BuildingTypes.Dock;
+            return buildingType == BuildingTypes.Dock
+                && (!RequiresChemistry(unitType)
+                    || sim.IsResearched(team, TechCatalog.TechChemistry));
         }
         if (unitType == UnitDefs.Monk)
         {
@@ -54,12 +60,18 @@ public static class UnitCatalog
         {
             return false;
         }
+        if (RequiresChemistry(unitType) && !sim.IsResearched(team, TechCatalog.TechChemistry))
+        {
+            return false;
+        }
         return buildingType switch
         {
             BuildingTypes.Barracks =>
                 unitType == UnitDefs.Swordsman || unitType == UnitDefs.Spearman,
             BuildingTypes.ArcheryRange =>
-                unitType == UnitDefs.Archer || unitType == UnitDefs.Skirmisher,
+                unitType == UnitDefs.Archer
+                || unitType == UnitDefs.Skirmisher
+                || unitType == UnitDefs.HandCannoneer,
             BuildingTypes.Stable =>
                 unitType == UnitDefs.Knight
                 || unitType == UnitDefs.Scout
@@ -67,11 +79,22 @@ public static class UnitCatalog
             BuildingTypes.SiegeWorkshop =>
                 unitType == UnitDefs.BatteringRam
                 || unitType == UnitDefs.Mangonel
-                || unitType == UnitDefs.Trebuchet,
+                || unitType == UnitDefs.Trebuchet
+                || unitType == UnitDefs.BombardCannon,
             BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
     }
+
+    /// <summary>火药兵种：研发化学后解锁，化学同时保留其既有属性加成。</summary>
+    public static bool RequiresChemistry(long unitType) =>
+        unitType == UnitDefs.HandCannoneer
+        || unitType == UnitDefs.BombardCannon
+        || unitType == UnitDefs.CannonGalleon;
+
+    /// <summary>该队是否已满足该兵种的解锁前置。</summary>
+    public static bool IsUnlocked(GameSim sim, long team, long unitType) =>
+        !RequiresChemistry(unitType) || sim.IsResearched(team, TechCatalog.TechChemistry);
 
     /// <summary>
     /// 某类生产建筑在本文明下可训练的单位列表，顺序即界面按钮顺序。
@@ -81,11 +104,14 @@ public static class UnitCatalog
     {
         BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
         BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
-        BuildingTypes.ArcheryRange => new[] { UnitDefs.Archer, UnitDefs.Skirmisher },
+        BuildingTypes.ArcheryRange => new[]
+        {
+            UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.HandCannoneer,
+        },
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
         BuildingTypes.SiegeWorkshop => new[]
         {
-            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet, UnitDefs.BombardCannon,
         },
         BuildingTypes.Monastery => new[] { UnitDefs.Monk },
         BuildingTypes.Market => new[] { UnitDefs.TradeCart },
@@ -93,6 +119,7 @@ public static class UnitCatalog
         {
             UnitDefs.FishingShip, UnitDefs.Warship, UnitDefs.FireShip,
             UnitDefs.DemolitionShip, UnitDefs.TransportShip, UnitDefs.TradeShip,
+            UnitDefs.CannonGalleon,
         },
         BuildingTypes.Castle => UniqueUnitList(civ),
         _ => System.Array.Empty<long>(),
@@ -118,6 +145,9 @@ public static class UnitCatalog
         UnitDefs.BatteringRam => 36,
         UnitDefs.Mangonel => 40,
         UnitDefs.Trebuchet => 50,
+        UnitDefs.HandCannoneer => 34,
+        UnitDefs.BombardCannon => 56,
+        UnitDefs.CannonGalleon => 60,
         UnitDefs.Monk => 51,
         UnitDefs.TradeCart => 51,
         UnitDefs.FishingShip => 45,

@@ -26,6 +26,7 @@ public static class WaterSelfTest
         CheckFireShipCounter(failures);
         CheckDemolitionShip(failures);
         CheckShipDeterminism(failures);
+        CheckCannonGalleonProduction(failures);
         CheckGeneratedIslandsMatch(failures);
         failures.AddRange(TransportSelfTest.Run());
         return failures;
@@ -306,6 +307,54 @@ public static class WaterSelfTest
             sim.SimulateTick();
         }
         return sim.Checksum();
+    }
+
+    private static void CheckCannonGalleonProduction(List<string> failures)
+    {
+        TerrainGrid terrain = ShoreTerrain(24, 12, 12);
+        NavGrid nav = ShoreNav(24, 12, 12);
+        var sim = new GameSim(nav, Seed + 9, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 30);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        long university = sim.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.University);
+        long dock = sim.SpawnDock(9, 4, 0);
+        Expect(failures, university >= 0 && dock >= 0, "university and dock placed for cannon galleon test");
+        Expect(failures, !sim.CanTrain(dock, 0, UnitDefs.CannonGalleon),
+            "cannon galleon locked before chemistry");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechChemistry), "chemistry research starts for cannon galleon");
+        AdvanceTicks(sim, 130);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechChemistry), "chemistry completes for cannon galleon");
+        Expect(failures, sim.Train(dock, UnitDefs.CannonGalleon), "cannon galleon training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.CannonGalleon) + 1);
+
+        long galleon = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.CannonGalleon)
+            {
+                galleon = id;
+                break;
+            }
+        }
+        Expect(failures, galleon >= 0, "cannon galleon spawns from dock");
+        Expect(failures,
+            galleon >= 0 && sim.World.HasComponent(galleon, SimComponents.Domain),
+            "cannon galleon carries water domain");
+        Expect(failures,
+            galleon >= 0
+                && sim.World.GetValue(galleon, SimComponents.Domain, SimComponents.DomainId)
+                    == MovementDomain.Water,
+            "cannon galleon moves on water");
+        Expect(failures, galleon >= 0 && CellX(sim.World, galleon) >= 12,
+            "cannon galleon spawns on water cells");
     }
 
     private static void CheckGeneratedIslandsMatch(List<string> failures)
