@@ -101,7 +101,11 @@ public static class TechCatalog
     public const long TechCivBritonsYeomen = 60;
     public const long TechCivBritonsWarwolf = 61;
 
-    public const long TechCount = 62;
+    // 海军升级线：码头承载、逐级前置，带动三类舰船按档位换代。
+    public const long TechNavalHullUpgrade1 = 62;
+    public const long TechNavalHullUpgrade2 = 63;
+
+    public const long TechCount = 64;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -137,6 +141,8 @@ public static class TechCatalog
     public const long TargetCavalryArcher = 8;
     // 步兵与近战骑兵的组合目标，供锻造等只加强近战部队的科技使用；不含骑射手。
     public const long TargetMeleeInfantryCavalry = 9;
+    // 作战舰船单独归类：供海军家族科技与升级判定。
+    public const long TargetShip = 10;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -167,6 +173,8 @@ public static class TechCatalog
         AgeCastle,
         // 文明独特科技
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 海军升级
+        AgeCastle, AgeImperial,
     };
 
     /// <summary>
@@ -204,6 +212,8 @@ public static class TechCatalog
         // 文明独特科技
         CivilizationCatalog.Generic, CivilizationCatalog.Generic,
         CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
+        // 海军升级
+        -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -238,6 +248,8 @@ public static class TechCatalog
         StatNone,
         // 文明独特科技
         StatDamage, StatMaxHp, StatRangeMax, StatDamage,
+        // 海军升级
+        StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -272,6 +284,8 @@ public static class TechCatalog
         TargetAll,
         // 文明独特科技
         TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
+        // 海军升级
+        TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -305,6 +319,8 @@ public static class TechCatalog
         0,
         // 文明独特科技
         2, 500, 1, 2,
+        // 海军升级
+        0, 0,
     };
 
     /// <summary>
@@ -366,6 +382,8 @@ public static class TechCatalog
         200,
         // 文明独特科技
         200, 300, 250, 300,
+        // 海军升级
+        250, 400,
     };
 
     private static readonly long[] TechGoldCost =
@@ -397,6 +415,8 @@ public static class TechCatalog
         150,
         // 文明独特科技
         100, 200, 150, 250,
+        // 海军升级
+        150, 300,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -428,6 +448,8 @@ public static class TechCatalog
         150,
         // 文明独特科技
         120, 150, 130, 160,
+        // 海军升级
+        150, 200,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -460,6 +482,8 @@ public static class TechCatalog
         "重装骑射手",
         // 文明独特科技
         "民兵操练", "城防工事", "自耕农", "狼牙棒",
+        // 海军升级
+        "船体加固", "龙骨强化",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -534,6 +558,9 @@ public static class TechCatalog
         "建筑最大生命 +500（通用独特科技）。",
         "弓兵射程 +1（不列颠独特科技）。",
         "弓兵攻击 +2（不列颠独特科技）。",
+        // 海军升级
+        "桨帆船升级为战船，火船升级为快速火船，爆破筏升级为爆破船。",
+        "战船升级为盖伦，爆破船升级为重型爆破船。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -582,6 +609,8 @@ public static class TechCatalog
         BuildingTypes.ArcheryRange,
         // 文明独特科技：城堡独特科技，承载建筑为城堡。
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        // 海军升级：码头承载。
+        BuildingTypes.Dock, BuildingTypes.Dock,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -627,11 +656,12 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
 
-    /// <summary>科技前置科技：塔升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级与海军升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
+        TechNavalHullUpgrade2 => TechNavalHullUpgrade1,
         _ => -1,
     };
 
@@ -693,6 +723,7 @@ public static class TechCatalog
             UnitArmorClass.Cavalry => TargetCavalry,
             UnitArmorClass.CavalryArcher => TargetCavalryArcher,
             UnitArmorClass.Building => TargetBuilding,
+            UnitArmorClass.Ship => TargetShip,
             _ => TargetInfantry,
         };
     }

@@ -210,8 +210,8 @@ public sealed partial class GameSim
 
     /// <summary>
     /// 升级科技完成后，把玩家现存该家族单位原地替换到最新等级：同步 UnitType 与 Combat 各列，
-    /// 当前血量按新旧上限同比缩放并封顶，避免升级直接回满。建筑、国王与水面单位（非步行家族）
-    /// 不参与替换。
+    /// 当前血量按新旧上限同比缩放并封顶，避免升级直接回满。建筑、国王与不属于任何家族的
+    /// 单位（渔船/运输船/贸易船等）不参与替换；作战舰船已纳入家族，随科技升级。
     /// </summary>
     internal void ApplyUnitUpgrades(long team, long researchMask)
     {
@@ -227,8 +227,7 @@ public sealed partial class GameSim
                 continue;
             }
             if (World.HasComponent(id, SimComponents.Building)
-                || World.HasComponent(id, SimComponents.King)
-                || World.HasComponent(id, SimComponents.Domain))
+                || World.HasComponent(id, SimComponents.King))
             {
                 continue;
             }
@@ -237,6 +236,10 @@ public sealed partial class GameSim
                 continue;
             }
             long currentType = World.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+            if (UnitFamilies.FamilyOf(currentType) < 0)
+            {
+                continue;
+            }
             long newType = UnitFamilies.ResolveUnit(researchMask, currentType);
             if (newType != currentType)
             {
@@ -525,86 +528,64 @@ public sealed partial class GameSim
     }
 
     /// <summary>
-    /// 水上作战单位通用生成：复用通用战斗单位，再挂水面通行域并写入舰种、船体护甲类与射击参数。
-    /// 所有作战舰统一走此入口，保证护甲类与舰种编号一致。
+    /// 水上作战单位通用生成：按舰种从 <see cref="UnitDefs"/> 取当前档位数值，再挂水面通行域。
+    /// 所有作战舰统一走此入口，保证护甲类、舰种编号与升级档位一致。
     /// </summary>
     private long SpawnCombatShip(
-        int cellX,
-        int cellY,
-        long team,
-        long unitType,
-        long maxHp,
-        long damage,
-        long attackClass,
-        double rangeMaxTiles,
-        double speedTilesPerTick,
-        long cooldown,
-        long armorMelee,
-        long armorPierce,
-        long armorSiege,
-        long popCost)
+        int cellX, int cellY, long team, long unitType, long popCost)
     {
-        long id = SpawnUnit(
-            cellX, cellY, team, maxHp, damage, 1.0, rangeMaxTiles, speedTilesPerTick,
-            CombatStance.Aggressive, popCost);
+        UnitDef def = UnitDefs.Get(unitType);
+        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long id = SpawnUnitCore(
+            cellX, cellY, team, def.MaxHp, def.AttackDamage,
+            def.MinRangeTiles, def.MaxRangeTiles, def.SpeedTilesPerTick,
+            CombatStance.Aggressive, popCost, target);
         if (id < 0)
         {
             return -1;
         }
         AttachDomain(id, MovementDomain.Water);
+        long research = PlayerResearch(team);
+        long civ = Civ(team);
         World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, unitType);
-        World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, attackClass);
+        World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, def.AttackClass);
         World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Ship);
-        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, rangeMaxTiles > 1.0 ? 1 : 0);
-        World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, cooldown);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, armorMelee);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, armorPierce);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, armorSiege);
+        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, def.IsRanged ? 1 : 0);
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.Cooldown,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatCooldown, def.Cooldown, target));
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorMelee,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorMelee, def.ArmorMelee, target));
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorPierce,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorPierce, def.ArmorPierce, target));
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorSiege,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
         return id;
     }
 
-    /// <summary>战船：远程对射舰，纳入现有战斗/护甲/弹道体系。</summary>
+    /// <summary>桨帆船：远程对射舰，出生时按玩家研究位图解析到当前档位。</summary>
     public long SpawnWarship(
-        int cellX,
-        int cellY,
-        long team,
-        long maxHp = 140,
-        long damage = 12,
-        double rangeMaxTiles = 6.0,
-        double speedTilesPerTick = 0.11,
-        long popCost = 1) =>
+        int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
-            cellX, cellY, team, UnitDefs.Warship, maxHp, damage,
-            UnitAttackClass.Pierce, rangeMaxTiles, speedTilesPerTick,
-            cooldown: 8, armorMelee: 0, armorPierce: 4, armorSiege: 0, popCost: popCost);
+            cellX, cellY, team,
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.Warship), popCost);
 
-    /// <summary>喷火船：短射程、高近战伤害，借船体护甲类克制获得对舰附加伤害。</summary>
+    /// <summary>火船：短射程、高近战伤害，借船体护甲类克制获得对舰附加伤害。</summary>
     public long SpawnFireShip(
-        int cellX,
-        int cellY,
-        long team,
-        long maxHp = 100,
-        long damage = 10,
-        double speedTilesPerTick = 0.13,
-        long popCost = 1) =>
+        int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
-            cellX, cellY, team, UnitDefs.FireShip, maxHp, damage,
-            UnitAttackClass.Melee, 1.0, speedTilesPerTick,
-            4, 0, 0, 0, popCost);
+            cellX, cellY, team,
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.FireShip), popCost);
 
-    /// <summary>爆破船：近身接敌后自爆，对周边船只造成一次性范围伤害并自我销毁。</summary>
+    /// <summary>爆破筏：近身接敌后自爆，对周边船只造成一次性范围伤害并自我销毁。</summary>
     public long SpawnDemolitionShip(
-        int cellX,
-        int cellY,
-        long team,
-        long maxHp = 60,
-        long damage = 160,
-        double speedTilesPerTick = 0.16,
-        long popCost = 1) =>
+        int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
-            cellX, cellY, team, UnitDefs.DemolitionShip, maxHp, damage,
-            UnitAttackClass.Melee, 1.0, speedTilesPerTick,
-            10, 0, 0, 0, popCost);
+            cellX, cellY, team,
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.DemolitionShip), popCost);
 
     /// <summary>炮船：水面炮击单位，复用战船的远程战斗体系，挂水面通行域。</summary>
     public long SpawnCannonGalleon(

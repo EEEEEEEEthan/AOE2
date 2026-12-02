@@ -26,6 +26,7 @@ public static class WaterSelfTest
         CheckFishingShip(failures);
         CheckWarshipCombat(failures);
         CheckShipProduction(failures);
+        CheckShipUpgrade(failures);
         CheckFireShipCounter(failures);
         CheckDemolitionShip(failures);
         CheckDemolitionSpatialQuery(failures);
@@ -280,6 +281,9 @@ public static class WaterSelfTest
     private static long MaxHp(SimWorld world, long id) =>
         world.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
 
+    private static long UnitTypeOf(SimWorld world, long id) =>
+        world.IsAlive(id) ? world.GetValue(id, SimComponents.Combat, SimComponents.UnitType) : -1;
+
     private static bool HasType(SimWorld world, long team, long unitType)
     {
         foreach (long id in world.Entities())
@@ -334,6 +338,56 @@ public static class WaterSelfTest
         Expect(failures, HasType(sim.World, 0, UnitDefs.FireShip), "fire ship spawned from dock");
         Expect(failures, HasType(sim.World, 0, UnitDefs.DemolitionShip), "demolition ship spawned from dock");
         Expect(failures, AllCombatUnitsOnWater(sim.World), "new warships stay on water domain");
+    }
+
+    private static void CheckShipUpgrade(List<string> failures)
+    {
+        TerrainGrid terrain = ShoreTerrain(24, 12, 12);
+        NavGrid nav = ShoreNav(24, 12, 12);
+        var sim = new GameSim(nav, Seed + 12, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 30);
+        long dock = sim.SpawnDock(9, 4, 0);
+        long warship = sim.SpawnWarship(13, 4, 0);
+        long fire = sim.SpawnFireShip(14, 4, 0);
+        long demolition = sim.SpawnDemolitionShip(15, 4, 0);
+        Expect(failures, dock >= 0 && warship >= 0 && fire >= 0 && demolition >= 0,
+            "dock and three ships spawned for upgrade test");
+
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        Expect(failures, !sim.Research(0, TechCatalog.TechNavalHullUpgrade2),
+            "second naval upgrade requires the first");
+
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        Expect(failures, sim.Research(0, TechCatalog.TechNavalHullUpgrade1),
+            "first naval upgrade starts at dock");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechNavalHullUpgrade1) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechNavalHullUpgrade1),
+            "first naval upgrade completes");
+        Expect(failures, UnitTypeOf(sim.World, warship) == UnitDefs.WarGalley,
+            "warship upgrades to war galley");
+        Expect(failures, UnitTypeOf(sim.World, fire) == UnitDefs.FastFireShip,
+            "fire ship upgrades to fast fire ship");
+        Expect(failures, UnitTypeOf(sim.World, demolition) == UnitDefs.DemolitionShipUpgraded,
+            "demolition raft upgrades to demolition ship");
+
+        long newWarship = sim.SpawnWarship(16, 4, 0);
+        Expect(failures, newWarship >= 0 && UnitTypeOf(sim.World, newWarship) == UnitDefs.WarGalley,
+            "newly built warship spawns at current level");
+
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        Expect(failures, sim.Research(0, TechCatalog.TechNavalHullUpgrade2),
+            "second naval upgrade starts at dock");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechNavalHullUpgrade2) + 1);
+        Expect(failures, UnitTypeOf(sim.World, warship) == UnitDefs.Galleon,
+            "war galley upgrades to galleon");
+        Expect(failures, UnitTypeOf(sim.World, demolition) == UnitDefs.HeavyDemolitionShip,
+            "demolition ship upgrades to heavy demolition ship");
+        Expect(failures, UnitTypeOf(sim.World, fire) == UnitDefs.FastFireShip,
+            "fast fire ship stays at the top fire tier");
     }
 
     private static void CheckFireShipCounter(List<string> failures)
