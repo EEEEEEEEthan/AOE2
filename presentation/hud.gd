@@ -48,7 +48,9 @@ var _building_market := 0
 var _building_gate := 0
 var _building_town_center := 0
 var _building_monastery := 0
+var _building_fish_trap := 0
 var _unit_trebuchet := 0
+var _unit_fishing_ship := 0
 var _gate_state_closed := 0
 var _gate_state_open := 0
 var _gate_state_locked := 0
@@ -149,7 +151,9 @@ func setup(bridge: GameBridge) -> void:
 	_building_gate = bridge.BuildingTypeGate
 	_building_town_center = bridge.BuildingTypeTownCenter
 	_building_monastery = bridge.BuildingTypeMonastery
+	_building_fish_trap = bridge.BuildingTypeFishTrap
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
+	_unit_fishing_ship = bridge.UnitTypeFishingShip
 	_gate_state_closed = bridge.GateStateClosed
 	_gate_state_open = bridge.GateStateOpen
 	_gate_state_locked = bridge.GateStateLocked
@@ -344,7 +348,7 @@ func activate_hotkey(action: String) -> bool:
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
-	_update_build_buttons(player)
+	_update_build_buttons(player, selection)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
 	_update_market(player, selection, my_team)
@@ -503,11 +507,19 @@ func _range_text(range_min: int, range_max: int) -> String:
 	return str(range_max)
 
 
-func _update_build_buttons(player: Dictionary) -> void:
+func _update_build_buttons(player: Dictionary, selection: Array) -> void:
 	var age: int = int(player["age"])
+	var has_fishing_ship := false
+	for entry: Dictionary in selection:
+		if int(entry.get("kind", -1)) == _kind_villager \
+			and int(entry.get("unit_type", 0)) == _unit_fishing_ship:
+			has_fishing_ship = true
+			break
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
+		# 捕鱼陷阱只能由渔船建造，只在选中渔船时露出按钮。
+		button.visible = building_type != _building_fish_trap or has_fishing_ship
 		var age_ready := age >= int(_building_ages.get(building_type, 0))
 		button.disabled = not age_ready or not _can_afford(_building_costs.get(building_type, {}), player)
 		button.tooltip_text = _build_tooltip(building_type)

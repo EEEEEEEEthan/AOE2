@@ -125,19 +125,19 @@ func _hud_build_menu_covers_all_types() -> void:
 	var seen: Dictionary = {}
 	for child in grid.get_children():
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(grid.get_child_count(), 22, "建造菜单共 22 个按钮")
-	check_eq(seen.size(), 22, "建造按钮 building_type 唯一")
-	for expected in range(1, 23):
+	check_eq(grid.get_child_count(), 23, "建造菜单共 23 个按钮")
+	check_eq(seen.size(), 23, "建造按钮 building_type 唯一")
+	for expected in range(1, 24):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	hud.setup(bridge)
 	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 0}
-	hud._update_build_buttons(rich)
+	hud._update_build_buttons(rich, [])
 	check_true(_build_button(grid, 15).disabled, "黑暗时代不能建靶场")
 	check_true(_build_button(grid, 20).disabled, "黑暗时代不能建城堡")
 	check_true(_build_button(grid, 22).disabled, "黑暗时代不能建奇观")
-	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2})
+	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [])
 	check_true(not _build_button(grid, 15).disabled, "城堡时代可建靶场")
 	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
 	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")

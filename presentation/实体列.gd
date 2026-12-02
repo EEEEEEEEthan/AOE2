@@ -328,7 +328,7 @@ func _名称(下标: int) -> String:
 		if 建筑种 == _桥接.BuildingTowerType:
 			键 += "_t%d" % 塔级
 	elif 类别 == _类别村民:
-		键 = "villager"
+		键 = "villager:%d" % 兵种类
 	elif 类别 == _类别僧侣:
 		键 = "monk"
 	elif 类别 == _类别贸易车:
@@ -348,7 +348,7 @@ func _名称(下标: int) -> String:
 		else:
 			名称 = _桥接.BuildingName(建筑种)
 	elif 类别 == _类别村民:
-		名称 = "村民"
+		名称 = _桥接.UnitName(兵种类) if 兵种类 == _桥接.UnitTypeFishingShip else "村民"
 	elif 类别 == _类别僧侣:
 		名称 = "僧侣"
 	elif 类别 == _类别贸易车:
