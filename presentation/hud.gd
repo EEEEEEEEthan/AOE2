@@ -1177,9 +1177,10 @@ func _填充玩家列表表格(玩家列表: Array) -> void:
 		for 列号 in 单元格文本.size():
 			var 标签 := _玩家列表单元格[(行号 + 1) * 玩家列表列名.size() + 列号]
 			标签.text = 单元格文本[列号]
+			标签.remove_theme_color_override("font_color")
 			if 列号 == 0:
 				标签.add_theme_color_override("font_color", PlayerColors.color_of(队伍))
-			if 是己方 and 列号 != 0:
+			elif 是己方:
 				标签.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
 
 

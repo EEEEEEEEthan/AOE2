@@ -17,6 +17,7 @@ func run() -> void:
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
 	_hud_player_list_shows_all_players()
+	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
 
 
@@ -207,6 +208,49 @@ func _hud_player_list_shows_all_players() -> void:
 	check_true(降序, "玩家列表按总分降序排列")
 	bridge.queue_free()
 	scene.queue_free()
+
+
+## 己方名次变化时，旧行必须恢复默认颜色，确保同一时刻只有当前己方行高亮。
+func _hud_player_list_highlight_follows_rank() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	hud.setup(bridge)
+	hud._确保玩家列表对话框()
+	hud._重建玩家列表表格()
+	var 单元格列表: Array = hud.get("_玩家列表单元格")
+	var 玩家数: int = bridge.PlayerStates().size()
+	var 列数 := int(单元格列表.size() / (玩家数 + 1))
+	hud._填充玩家列表表格(_构造玩家分数(0, 玩家数))
+	hud._填充玩家列表表格(_构造玩家分数(玩家数 - 1, 玩家数))
+	var 高亮行: Array = []
+	for 行号 in 玩家数:
+		var 有高亮 := false
+		for 列号 in range(1, 列数):
+			var 标签: Label = 单元格列表[(行号 + 1) * 列数 + 列号]
+			if 标签.has_theme_color_override("font_color"):
+				有高亮 = true
+		if 有高亮:
+			高亮行.append(行号)
+	check_eq(高亮行.size(), 1, "同一时刻只有己方一行高亮")
+	check_eq(int(高亮行[0]), 玩家数 - 1, "高亮跟随己方当前名次，旧行已恢复默认")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+func _构造玩家分数(己方名次: int, 玩家数: int) -> Array:
+	var 结果: Array = []
+	for 序号 in 玩家数:
+		var 队伍 := 0 if 序号 == 己方名次 else 序号 + 1
+		var 分数 := 1000 - (己方名次 if 序号 == 己方名次 else 序号)
+		结果.append({
+			"team": 队伍, "score": 分数, "score_military": 0, "score_economy": 0,
+			"score_tech": 0, "age": 0, "kills": 0, "losses": 0, "gathered": 0,
+		})
+	return 结果
 
 
 ## 训练栏随所选生产建筑动态重建：修道院→僧侣、市场→贸易车、码头→渔船/战舰/运输船/贸易船。
