@@ -785,6 +785,27 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "科技"
 
+[node name="ResearchProgressRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResearchProgressBar" type="ProgressBar" parent="Hud/CommandPanel/Margin/Scroll/Content/ResearchProgressRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+value = 0.0
+show_percentage = false
+
+[node name="ResearchProgressLabel" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content/ResearchProgressRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
+
 [node name="AgeRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2

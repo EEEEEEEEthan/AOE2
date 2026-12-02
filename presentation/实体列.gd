@@ -42,6 +42,10 @@ var _最小射程列 := PackedInt32Array()
 var _最大射程列 := PackedInt32Array()
 var _冷却列 := PackedInt32Array()
 var _移速列 := PackedFloat32Array()
+var _研究类别列 := PackedInt64Array()
+var _研究目标列 := PackedInt64Array()
+var _研究进度列 := PackedInt64Array()
+var _研究总进度列 := PackedInt64Array()
 
 var _上次编号列 := PackedInt64Array()
 var _编号到下标: Dictionary = {}
@@ -109,6 +113,10 @@ func 设置批次(批次: Dictionary) -> void:
 	_最大射程列 = 批次.get("range_max", PackedInt32Array())
 	_冷却列 = 批次.get("cooldown", PackedInt32Array())
 	_移速列 = 批次.get("speed", PackedFloat32Array())
+	_研究类别列 = 批次.get("research_kind", PackedInt64Array())
+	_研究目标列 = 批次.get("research_target", PackedInt64Array())
+	_研究进度列 = 批次.get("research_progress", PackedInt64Array())
+	_研究总进度列 = 批次.get("research_max_progress", PackedInt64Array())
 	if _编号列 != _上次编号列 or _编号到下标.size() != _数量:
 		_上次编号列 = _编号列.duplicate()
 		_重建编号索引()
@@ -268,6 +276,22 @@ func 移速(下标: int) -> float:
 	return _移速列[下标]
 
 
+func 研究类别(下标: int) -> int:
+	return int(_研究类别列[下标]) if 下标 < _研究类别列.size() else 0
+
+
+func 研究目标(下标: int) -> int:
+	return int(_研究目标列[下标]) if 下标 < _研究目标列.size() else -1
+
+
+func 研究进度(下标: int) -> int:
+	return int(_研究进度列[下标]) if 下标 < _研究进度列.size() else 0
+
+
+func 研究总进度(下标: int) -> int:
+	return int(_研究总进度列[下标]) if 下标 < _研究总进度列.size() else 0
+
+
 func 条目创建次数() -> int:
 	return _条目创建次数
 
@@ -314,6 +338,10 @@ func 条目(下标: int) -> Dictionary:
 		"range_max": _最大射程列[下标],
 		"cooldown": _冷却列[下标],
 		"speed": _移速列[下标],
+		"research_kind": 研究类别(下标),
+		"research_target": 研究目标(下标),
+		"research_progress": 研究进度(下标),
+		"research_max_progress": 研究总进度(下标),
 	}
 
 
