@@ -137,7 +137,12 @@ public static class TechCatalog
     public const long TargetVillager = 5;
     public const long TargetBuilding = 6;
     public const long TargetMonk = 7;
-    public const long TargetShip = 8;
+    // 骑射手单独归类：仍计入骑兵护甲，但不吃步兵近战攻击一类科技。
+    public const long TargetCavalryArcher = 8;
+    // 步兵与近战骑兵的组合目标，供锻造等只加强近战部队的科技使用；不含骑射手。
+    public const long TargetMeleeInfantryCavalry = 9;
+    // 作战舰船单独归类：供海军家族科技与升级判定。
+    public const long TargetShip = 10;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -214,7 +219,7 @@ public static class TechCatalog
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
     private static readonly long[] TechEffectStat =
     {
-        StatDamage, StatMaxHp, StatRangeMax,
+        StatDamage, StatArmorMelee, StatDamage,
         StatNone, StatNone, StatNone, StatNone,
         StatNone, StatNone,
         StatNone, StatNone,
@@ -250,7 +255,7 @@ public static class TechCatalog
     /// <summary>每项科技的单一效果作用对象。</summary>
     private static readonly long[] TechEffectTarget =
     {
-        TargetAll, TargetAll, TargetAll,
+        TargetMeleeInfantryCavalry, TargetInfantry, TargetArcher,
         TargetAll, TargetAll, TargetAll, TargetAll,
         TargetAll, TargetAll,
         TargetAll, TargetAll,
@@ -286,7 +291,7 @@ public static class TechCatalog
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
     private static readonly long[] TechEffectAmount =
     {
-        2, 10, 1,
+        1, 1, 1,
         0, 0, 0, 0,
         0, 0,
         0, 0,
@@ -317,6 +322,32 @@ public static class TechCatalog
         // 海军升级
         0, 0,
     };
+
+    /// <summary>
+    /// 附加效果条目：主表每项科技只承载一条效果，锥形箭这类同时加攻击与射程的科技在这里补第二条。
+    /// </summary>
+    private readonly struct ExtraEffect
+    {
+        public readonly long Stat;
+        public readonly long Target;
+        public readonly long Amount;
+
+        public ExtraEffect(long stat, long target, long amount)
+        {
+            Stat = stat;
+            Target = target;
+            Amount = amount;
+        }
+    }
+
+    private static readonly ExtraEffect[][] TechExtraEffects = BuildExtraEffects();
+
+    private static ExtraEffect[][] BuildExtraEffects()
+    {
+        var extra = new ExtraEffect[TechCount][];
+        extra[TechFletching] = new[] { new ExtraEffect(StatRangeMax, TargetArcher, 1) };
+        return extra;
+    }
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
     private static readonly long[] AgeGoldCost = { 0, 0, 200, 800 };
@@ -457,9 +488,9 @@ public static class TechCatalog
 
     private static readonly string[] TechEffectTexts =
     {
-        "所有单位攻击 +2。",
-        "所有单位最大生命 +10。",
-        "所有远程单位射程 +1。",
+        "步兵与近战骑兵近战攻击 +1。",
+        "步兵近战护甲 +1。",
+        "弓兵攻击 +1、射程 +1。",
         "剑士升级为装甲步兵。",
         "装甲步兵升级为长剑士。",
         "长剑士升级为双手剑士。",
@@ -690,7 +721,7 @@ public static class TechCatalog
         {
             UnitArmorClass.Archer => TargetArcher,
             UnitArmorClass.Cavalry => TargetCavalry,
-            UnitArmorClass.CavalryArcher => TargetCavalry,
+            UnitArmorClass.CavalryArcher => TargetCavalryArcher,
             UnitArmorClass.Building => TargetBuilding,
             UnitArmorClass.Ship => TargetShip,
             _ => TargetInfantry,
@@ -727,23 +758,60 @@ public static class TechCatalog
     public static long TechBonus(long researchMask, long stat) =>
         TechBonus(researchMask, stat, TargetAll);
 
-    /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效。</summary>
+    /// <summary>该科技的效果条目总数；锥形箭为 2，其余为 1。</summary>
+    public static long EffectCountOf(long techId)
+    {
+        if (!IsValidTech(techId))
+        {
+            return 0;
+        }
+        ExtraEffect[]? extra = TechExtraEffects[(int)techId];
+        return 1 + (extra?.Length ?? 0);
+    }
+
+    /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效，组合目标按规则展开。</summary>
     public static long TechBonus(long researchMask, long stat, long target)
     {
         long bonus = 0;
         for (long techId = 0; techId < TechCount; techId++)
         {
-            if (!IsResearched(researchMask, techId) || EffectStatOf(techId) != stat)
+            if (!IsResearched(researchMask, techId))
             {
                 continue;
             }
-            long techTarget = EffectTargetOf(techId);
-            if (techTarget == TargetAll || techTarget == target)
+            if (EffectStatOf(techId) == stat && TargetMatches(EffectTargetOf(techId), target))
             {
                 bonus += EffectAmountOf(techId);
             }
+            ExtraEffect[]? extra = TechExtraEffects[(int)techId];
+            if (extra == null)
+            {
+                continue;
+            }
+            foreach (ExtraEffect effect in extra)
+            {
+                if (effect.Stat == stat && TargetMatches(effect.Target, target))
+                {
+                    bonus += effect.Amount;
+                }
+            }
         }
         return bonus;
+    }
+
+    /// <summary>科技目标是否作用于该对象：含全局、组合目标与骑射手按骑兵护甲归类的特例。</summary>
+    private static bool TargetMatches(long techTarget, long unitTarget)
+    {
+        if (techTarget == TargetAll || techTarget == unitTarget)
+        {
+            return true;
+        }
+        if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        {
+            return true;
+        }
+        return techTarget == TargetMeleeInfantryCavalry
+            && (unitTarget == TargetInfantry || unitTarget == TargetCavalry);
     }
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>

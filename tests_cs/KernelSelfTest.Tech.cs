@@ -66,15 +66,21 @@ public static partial class KernelSelfTest
         Expect(failures, !sim.Research(0, TechCatalog.TechForging), "duplicate research rejected");
         AdvanceTicks(sim, 120);
         Expect(failures, sim.IsResearched(0, TechCatalog.TechForging), "research bit set after ticks");
-        long researchedDamage = feudalDamage + 2;
+        long researchedDamage = feudalDamage + 1;
         Expect(failures,
             sim.World.GetValue(darkUnit, SimComponents.Combat, SimComponents.Damage) == researchedDamage,
             "research recomputes existing unit damage");
+        long expectedSpawnDamage = TechCatalog.TeamEffectiveStat(
+            sim.World,
+            0,
+            TechCatalog.StatDamage,
+            UnitDefs.Get(UnitDefs.Swordsman).AttackDamage,
+            TechCatalog.TargetInfantry);
         Expect(failures,
             sim.World.GetValue(
-                sim.SpawnUnit(4, 2, 0, 50, 5, 1.0, 1.0, 0.0),
+                sim.SpawnUnit(4, 2, 0, UnitDefs.Swordsman),
                 SimComponents.Combat,
-                SimComponents.Damage) == researchedDamage,
+                SimComponents.Damage) == expectedSpawnDamage,
             "research applies to new spawn");
         Expect(failures, !sim.Research(0, TechCatalog.TechFletching), "age gated research rejected");
         Expect(failures, !sim.Research(0, 999), "unknown tech rejected");
@@ -85,16 +91,26 @@ public static partial class KernelSelfTest
         AdvanceTicks(sim, 280);
         Expect(failures, sim.PlayerAge(0) == TechCatalog.AgeCastle, "castle age applies after research ticks");
         SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 2, 12, 0);
+        long archerUnit = sim.SpawnUnit(5, 2, 0, UnitDefs.Archer);
+        long archerBaseRange = sim.World.GetValue(
+            archerUnit, SimComponents.Combat, SimComponents.RangeMax);
+        long archerBaseDamage = sim.World.GetValue(
+            archerUnit, SimComponents.Combat, SimComponents.Damage);
         Expect(failures, sim.Research(0, TechCatalog.TechFletching), "castle research starts");
         AdvanceTicks(sim, 140);
         Expect(failures, sim.IsResearched(0, TechCatalog.TechFletching), "castle research completes");
-        long expectedRange = TechCatalog.EffectiveStat(
-            sim.PlayerResearch(0),
-            TechCatalog.StatRangeMax,
-            ToRangeCellsForTest(1.0));
         Expect(failures,
-            sim.World.GetValue(darkUnit, SimComponents.Combat, SimComponents.RangeMax) == expectedRange,
-            "range bonus recomputes existing unit");
+            sim.World.GetValue(archerUnit, SimComponents.Combat, SimComponents.RangeMax)
+                == archerBaseRange + 1,
+            "fletching adds range to existing archers");
+        Expect(failures,
+            sim.World.GetValue(archerUnit, SimComponents.Combat, SimComponents.Damage)
+                == archerBaseDamage + 1,
+            "fletching adds damage to existing archers");
+        Expect(failures,
+            sim.World.GetValue(darkUnit, SimComponents.Combat, SimComponents.RangeMax)
+                == ToRangeCellsForTest(1.0),
+            "fletching leaves melee range unchanged");
 
         var dispatch = new GameSim(new NavGrid(12, 12), 405, 2, 6);
         dispatch.AddResource(0, GameSim.ResourceFood, 2000);
@@ -319,6 +335,66 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechEffectChecksum() == TechEffectChecksum(),
             "new tech effects deterministic and checksum-stable");
+    }
+
+    /// <summary>黑暗/封建铁匠铺基础科技对齐原作：锻造只加步兵与近战骑兵、鳞甲只加步兵护甲、锥形箭加弓兵攻击与射程。</summary>
+    private static void CheckBasicBlacksmithTechs(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechForging) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechForging)
+                == TechCatalog.TargetMeleeInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechForging) == 1,
+            "forging is melee-only +1 damage");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechScaleMail) == TechCatalog.StatArmorMelee
+            && TechCatalog.EffectTargetOf(TechCatalog.TechScaleMail) == TechCatalog.TargetInfantry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechScaleMail) == 1,
+            "scale mail is infantry melee armor +1");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechFletching) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechFletching) == TechCatalog.TargetArcher
+            && TechCatalog.EffectCountOf(TechCatalog.TechFletching) == 2,
+            "fletching carries both damage and range effects");
+
+        var sim = new GameSim(new NavGrid(20, 20), 524, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
+        long infantry = sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        long cavalry = sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long cavalryArcher = sim.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
+        long archer = sim.SpawnUnit(5, 2, 0, UnitDefs.Archer);
+        long siege = sim.SpawnUnit(6, 2, 0, UnitDefs.BatteringRam);
+        long infantryBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage);
+        long cavalryBase = sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage);
+        long cavalryArcherBase = sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage);
+        long archerBase = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage);
+        long siegeBase = sim.World.GetValue(siege, SimComponents.Combat, SimComponents.Damage);
+        long infantryArmorBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee);
+
+        Expect(failures, sim.Research(0, TechCatalog.TechForging), "basic: forging starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechForging) + 5);
+        Expect(failures,
+            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage) == infantryBase + 1
+            && sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage) == cavalryBase + 1,
+            "basic: forging buffs infantry and melee cavalry");
+        Expect(failures,
+            sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage) == cavalryArcherBase
+            && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage) == archerBase
+            && sim.World.GetValue(siege, SimComponents.Combat, SimComponents.Damage) == siegeBase,
+            "basic: forging leaves cavalry archers, archers and siege unchanged");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechScaleMail), "basic: scale mail starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechScaleMail) + 5);
+        Expect(failures,
+            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee) == infantryArmorBase + 1,
+            "basic: scale mail buffs infantry melee armor");
+        Expect(failures,
+            sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
+                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
+            "basic: scale mail leaves archers unchanged");
     }
 
     /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
