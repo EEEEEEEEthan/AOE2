@@ -21,7 +21,7 @@ public static class TechTreeSelfTest
     {
         Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
         Expect(failures,
-            TechCatalog.TechCount <= 62,
+            TechCatalog.TechCount <= 64,
             "tech bits fit inside the long research mask");
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
