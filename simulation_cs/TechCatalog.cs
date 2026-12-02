@@ -86,7 +86,12 @@ public static class TechCatalog
     // 攻城武器工厂升级线
     public const long TechHeavyScorpion = 53;
 
-    public const long TechCount = 54;
+    // 塔升级链：箭塔 → 警戒塔 → 大型箭塔 → 要塞，承载建筑为大学。
+    public const long TechWatchTower = 54;
+    public const long TechLargeTower = 55;
+    public const long TechKeep = 56;
+
+    public const long TechCount = 57;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -142,6 +147,8 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeImperial,
         // 攻城武器工厂
         AgeImperial,
+        // 塔升级
+        AgeFeudal, AgeCastle, AgeImperial,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -170,6 +177,8 @@ public static class TechCatalog
         StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
         // 攻城武器工厂
         StatNone,
+        // 塔升级
+        StatNone, StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -198,6 +207,8 @@ public static class TechCatalog
         TargetMonk, TargetMonk, TargetMonk, TargetMonk,
         // 攻城武器工厂
         TargetAll,
+        // 塔升级
+        TargetBuilding, TargetBuilding, TargetBuilding,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -225,6 +236,8 @@ public static class TechCatalog
         1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
         // 攻城武器工厂
         0,
+        // 塔升级
+        0, 0, 0,
     };
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
@@ -254,6 +267,8 @@ public static class TechCatalog
         200, 150, 150, 150, 250, 150, 200, 200, 250,
         // 攻城武器工厂
         300,
+        // 塔升级
+        100, 150, 200,
     };
 
     private static readonly long[] TechGoldCost =
@@ -279,6 +294,8 @@ public static class TechCatalog
         150, 100, 100, 100, 200, 100, 150, 150, 200,
         // 攻城武器工厂
         400,
+        // 塔升级
+        100, 150, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -304,6 +321,8 @@ public static class TechCatalog
         100, 90, 90, 90, 120, 90, 110, 110, 120,
         // 攻城武器工厂
         150,
+        // 塔升级
+        90, 110, 130,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -330,6 +349,8 @@ public static class TechCatalog
         "救赎", "赎罪", "圣洁", "狂热", "信念", "草药", "神权", "启发", "印刷术",
         // 攻城武器工厂
         "重型弩炮",
+        // 塔升级
+        "警戒塔", "大型箭塔", "要塞",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -393,6 +414,10 @@ public static class TechCatalog
         "僧侣转化速度 +1。",
         // 攻城武器工厂
         "弩炮升级为重型弩炮。",
+        // 塔升级
+        "箭塔升级为警戒塔。",
+        "警戒塔升级为大型箭塔。",
+        "大型箭塔升级为要塞。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -435,6 +460,8 @@ public static class TechCatalog
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
         // 攻城武器工厂
         BuildingTypes.SiegeWorkshop,
+        // 塔升级
+        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -463,6 +490,43 @@ public static class TechCatalog
     public static long RequiredAge(long techId) => TechRequiredAge[techId];
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
+
+    /// <summary>科技前置科技：塔升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    public static long PrerequisiteTech(long techId) => techId switch
+    {
+        TechLargeTower => TechWatchTower,
+        TechKeep => TechLargeTower,
+        _ => -1,
+    };
+
+    /// <summary>是否为塔升级科技：完成时需重写现存箭塔属性。</summary>
+    public static bool IsTowerUpgrade(long techId) =>
+        techId == TechWatchTower || techId == TechLargeTower || techId == TechKeep;
+
+    /// <summary>按已研发科技位图推导塔等级：无科技为基础箭塔 0，最高为要塞 3。</summary>
+    public static long TowerLevelFor(long researchMask)
+    {
+        if (IsResearched(researchMask, TechKeep))
+        {
+            return BuildingTypes.TowerLevelMax;
+        }
+        if (IsResearched(researchMask, TechLargeTower))
+        {
+            return 2;
+        }
+        return IsResearched(researchMask, TechWatchTower) ? 1 : 0;
+    }
+
+    /// <summary>读取玩家进度实体上的研究位图推导塔等级；无进度实体时按基础等级。</summary>
+    public static long TeamTowerLevel(SimWorld world, long team)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return 0;
+        }
+        return TowerLevelFor(
+            world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research));
+    }
 
     /// <summary>该科技修改的属性；升级类科技返回 StatNone。</summary>
     public static long EffectStatOf(long techId) =>

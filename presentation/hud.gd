@@ -763,8 +763,10 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		var researched := ((research >> tech_id) & 1) == 1
 		var age_ready := age >= int(option.get("required_age", 0))
 		var affordable := _can_afford(option, player)
-		button.disabled = researched or not age_ready or not affordable
-		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable)
+		var prerequisite := int(option.get("prerequisite_tech", -1))
+		var prereq_ready := prerequisite < 0 or ((research >> prerequisite) & 1) == 1
+		button.disabled = researched or not age_ready or not affordable or not prereq_ready
+		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
 
 
 func _rebuild_tech_buttons(building_type: int) -> void:
@@ -805,7 +807,7 @@ func _装饰科技按钮(button: Button, tech_id: int, building_type: int) -> vo
 			_装饰带文字按钮(button, 实体图标.图标种类.建筑, building_type)
 
 
-func _tech_tooltip(option: Dictionary, researched: bool, age_ready: bool, affordable: bool) -> String:
+func _tech_tooltip(option: Dictionary, researched: bool, age_ready: bool, affordable: bool, prereq_ready: bool = true) -> String:
 	var parts: PackedStringArray = []
 	if not str(option.get("name", "")).is_empty():
 		parts.append(str(option["name"]))
@@ -814,10 +816,14 @@ func _tech_tooltip(option: Dictionary, researched: bool, age_ready: bool, afford
 	var cost_text := _cost_text(option)
 	if not cost_text.is_empty():
 		parts.append(cost_text)
+	if not prereq_ready:
+		parts.append(tr("需要前置科技%s") % str(option.get("prerequisite_tech_name", "")))
 	if not age_ready:
 		parts.append(tr("需要%s") % str(option.get("required_age_name", "")))
 	if researched:
 		parts.append(tr("已研发"))
+	elif not prereq_ready:
+		parts.append(tr("前置科技不足"))
 	elif not age_ready:
 		parts.append(tr("时代不足"))
 	elif not affordable:

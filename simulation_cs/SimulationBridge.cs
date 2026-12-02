@@ -230,6 +230,10 @@ public partial class SimulationBridge : Node
 
     public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
 
+    public long BuildingTowerType => AoeSim.BuildingTypes.Tower;
+
+    public string TowerName(long towerLevel) => AoeSim.BuildingTypes.TowerDisplayName(towerLevel);
+
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);

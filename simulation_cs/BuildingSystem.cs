@@ -139,12 +139,21 @@ public static class BuildingSystem
         int sizeHeight = BuildingTypes.SizeHeight(type);
         l.位置.组件.Set(id, l.位置.X, Fixed.Add(Fixed.FromInt(originX), Fixed.Half));
         l.位置.组件.Set(id, l.位置.Y, Fixed.Add(Fixed.FromInt(originY), Fixed.Half));
+        // 箭塔按玩家当前塔等级出生：等级决定基础血量，再叠加建筑类科技与文明加成。
+        long towerLevel = type == BuildingTypes.Tower ? TechCatalog.TeamTowerLevel(world, team) : 0;
+        long baseMaxHp = type == BuildingTypes.Tower
+            ? BuildingTypes.TowerMaxHp(towerLevel)
+            : BuildingTypes.MaxHp(type);
         long maxHp = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatMaxHp, BuildingTypes.MaxHp(type), TechCatalog.TargetBuilding);
+            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.TargetBuilding);
         l.生命.组件.Set(id, l.生命.Hp, maxHp);
         l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
         l.阵营.组件.Set(id, l.阵营.TeamId, team);
         l.建筑.组件.Set(id, l.建筑.BuildingType, type);
+        if (type == BuildingTypes.Tower)
+        {
+            l.建筑.组件.Set(id, l.建筑.TowerLevel, towerLevel);
+        }
         l.建筑.组件.Set(id, l.建筑.SizeWidth, sizeWidth);
         l.建筑.组件.Set(id, l.建筑.SizeHeight, sizeHeight);
         l.建筑.组件.Set(id, l.建筑.Progress, 0);
@@ -195,10 +204,22 @@ public static class BuildingSystem
         long maxProgress = l.建筑.组件.Get(id, l.建筑.MaxProgress);
         l.建筑.组件.Set(id, l.建筑.Progress, maxProgress);
         l.建筑.组件.Set(id, l.建筑.State, StateComplete);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+        // 施工期间若研究完成了塔升级，完工时按最新等级重设血量，避免旧等级出生。
+        if (type == BuildingTypes.Tower)
+        {
+            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+            long level = TechCatalog.TeamTowerLevel(world, team);
+            long maxHp = TechCatalog.TeamTechStat(
+                world, team, TechCatalog.StatMaxHp,
+                BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
+            l.建筑.组件.Set(id, l.建筑.TowerLevel, level);
+            l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
+            l.生命.组件.Set(id, l.生命.Hp, maxHp);
+        }
         AddPopulationCap(world, l, id);
         AttachDropSite(world, l, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
-        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         if (type == BuildingTypes.Wonder && l.奇观.组件.Has(id))
         {
             l.奇观.组件.Set(id, l.奇观.Complete, 1);

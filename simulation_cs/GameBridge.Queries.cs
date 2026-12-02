@@ -65,6 +65,12 @@ public partial class GameBridge
 
     public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);
 
+    /// <summary>塔的固定建筑类型编号，表现层据此为选中塔显示等级名。</summary>
+    public long BuildingTowerType => AoeSim.BuildingTypes.Tower;
+
+    /// <summary>按塔等级取显示名：箭塔 / 警戒塔 / 大型箭塔 / 要塞。</summary>
+    public string TowerName(long towerLevel) => AoeSim.BuildingTypes.TowerDisplayName(towerLevel);
+
     public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
 
     public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);

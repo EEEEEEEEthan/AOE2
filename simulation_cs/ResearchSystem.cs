@@ -123,6 +123,12 @@ public static class ResearchSystem
         {
             return false;
         }
+        // 塔升级逐级研究：缺少前置科技时拒绝，避免跳级直接吃到更高等级。
+        long prerequisite = TechCatalog.PrerequisiteTech(techId);
+        if (prerequisite >= 0 && !TechCatalog.IsResearched(sim.PlayerResearch(team), prerequisite))
+        {
+            return false;
+        }
         // 同一科技不能在两处并行研究：完成位图只挡已完成，挡不住重复进行。
         if (HasActiveTech(world, l, team, techId))
         {
@@ -236,6 +242,11 @@ public static class ResearchSystem
         {
             // 升级科技只做单位替换：把现存同家族单位原地升到新等级。
             sim.ApplyUnitUpgrades(team, newResearch);
+            // 塔升级同步重写现存箭塔的血量/攻击/射程与驻军容量。
+            if (TechCatalog.IsTowerUpgrade(target))
+            {
+                sim.ApplyTowerUpgrades(team, newResearch);
+            }
         }
     }
 
