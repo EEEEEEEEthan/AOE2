@@ -2,6 +2,7 @@ extends TestBase
 
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
+const KIND_MONK := 5
 const KIND_BUILDING := 8
 const BUILDING_GATE := 13
 const GATHER_STATE_IDLE := 0
@@ -17,6 +18,7 @@ func run() -> void:
 	_plain_move_ignores_formation()
 	_formation_targets_stay_in_bounds()
 	_action_buttons_follow_selection()
+	_monk_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
 	_delete_removes_unit_and_releases_population()
@@ -168,6 +170,38 @@ func _action_buttons_follow_selection() -> void:
 		"building_type": -1, "building_state": 1, "building_progress": 1, "building_max_progress": 1}], 0)
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
 	check_true(not (scene.get_node("%ReturnWorkButton") as Button).visible, "building selection hides return to work")
+	scene.queue_free()
+
+
+## 僧侣命令卡：选中僧侣时出现治疗/招降/拾取/存放四个按钮，未携带圣物时存放置灰。
+func _monk_action_buttons_follow_selection() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var monk := {
+		"id": -999, "name": "僧侣", "hp": 10, "max_hp": 10,
+		"kind": KIND_MONK, "team": 0,
+	}
+	hud.refresh(player, [monk], 0)
+	var heal_button: Button = scene.get_node("%HealButton")
+	var convert_button: Button = scene.get_node("%ConvertButton")
+	var pickup_button: Button = scene.get_node("%PickupRelicButton")
+	var deposit_button: Button = scene.get_node("%DepositRelicButton")
+	check_true(heal_button.visible, "monk selection shows heal")
+	check_true(convert_button.visible, "monk selection shows convert")
+	check_true(pickup_button.visible, "monk selection shows pickup relic")
+	check_true(deposit_button.visible, "monk selection shows deposit relic")
+	check_true(deposit_button.disabled, "monk without relic cannot deposit")
+	check_true(not (scene.get_node("%RepairButton") as Button).visible, "monk selection hides repair")
+	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "monk selection hides attack move")
+	hud.refresh(player, [], 0)
+	check_true(not heal_button.visible and not convert_button.visible
+			and not pickup_button.visible and not deposit_button.visible,
+			"empty selection hides monk buttons")
 	scene.queue_free()
 
 

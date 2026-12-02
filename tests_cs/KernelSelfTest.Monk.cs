@@ -169,4 +169,63 @@ public static partial class KernelSelfTest
             sim.Resource(0, GameSim.ResourceGold) - goldTwoBefore == 2,
             "gold generation stacks linearly with relics");
     }
+
+    /// <summary>表现层指令工厂：治疗/招降/拾取/存放四条指令都应构造正确并落到模拟层。</summary>
+    private static void CheckMonkCommands(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 301);
+        long monk = sim.SpawnMonk(5, 5, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
+        long patient = sim.SpawnUnit(5, 6, 0, 100, 0, 0.0, 0.0, 0.0);
+        sim.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 40);
+        ApplyCommands(sim, CommandFactory.Heal(0, new[] { monk }, patient));
+        sim.SimulateTick();
+        Expect(failures,
+            sim.World.GetValue(patient, SimComponents.Health, SimComponents.Hp) == 50,
+            "command factory heal reaches simulation");
+
+        long foe = sim.SpawnUnit(6, 5, 1, 100, 0, 0.0, 0.0, 0.0);
+        ApplyCommands(sim, CommandFactory.Convert(0, new[] { monk }, foe));
+        for (int tick = 0; tick < 4; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(foe, SimComponents.Team, SimComponents.TeamId) == 0,
+            "command factory convert reaches simulation");
+
+        long relic = sim.SpawnRelic(6, 6);
+        ApplyCommands(sim, CommandFactory.PickupRelic(0, new[] { monk }, relic));
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(relic, SimComponents.Relic, SimComponents.Carrier) == monk,
+            "command factory pickup relic reaches simulation");
+
+        long slot = sim.SpawnRelicSlot(6, 5, 0, 1, 5);
+        ApplyCommands(sim, CommandFactory.DepositRelic(0, new[] { monk }, slot));
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(relic, SimComponents.Relic, SimComponents.StoredIn) == slot,
+            "command factory deposit relic reaches simulation");
+
+        var match = new GameSim(new NavGrid(24, 24), 302);
+        long monastery = match.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Monastery);
+        Expect(failures, monastery >= 0, "completed monastery is spawned");
+        Expect(failures,
+            match.World.HasComponent(monastery, SimComponents.RelicSlot),
+            "completed monastery carries a relic slot");
+    }
+
+    private static void ApplyCommands(GameSim sim, LockstepCommand[] commands)
+    {
+        foreach (LockstepCommand command in commands)
+        {
+            sim.ApplyCommand(command);
+        }
+    }
 }
