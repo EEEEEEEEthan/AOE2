@@ -19,6 +19,7 @@ func run() -> void:
 	_hud_player_list_shows_all_players()
 	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
+	_hud_tech_menu_follows_building()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -284,6 +285,59 @@ func _train_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
 	for child in hud.get_node("%TrainRow").get_children():
 		ids.append(int(child.get_meta("unit_type", -999)))
 	return ids
+
+
+## 研究栏随所选建筑动态重建：城镇中心→经济科技，铁匠铺→攻防，伐木场→采集，未选清空。
+func _hud_tech_menu_follows_building() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 3, "research": 0}
+	check_true(_tech_ids(hud, rich, 1) == [21, 22], "城镇中心显示手推车与大粮车")
+	var blacksmith := _tech_ids(hud, rich, 17)
+	check_true(blacksmith.has(0) and blacksmith.has(27) and blacksmith.size() > 3, "铁匠铺显示攻防科技")
+	check_true(_tech_ids(hud, rich, 9).has(15), "伐木场显示伐木科技")
+	check_true(_tech_ids(hud, rich, -1).is_empty(), "未选建筑时科技栏清空")
+	var poor := {"wood": 0, "food": 0, "gold": 0, "stone": 0, "age": 3, "research": 0}
+	check_true(_tech_disabled(hud, poor, 17, 0), "资源不足时科技置灰")
+	var learned := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 3, "research": 1}
+	check_true(_tech_disabled(hud, learned, 17, 0), "已研发科技置灰")
+	check_true(not _tech_disabled(hud, rich, 17, 0), "满足条件的科技可点")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+func _tech_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
+	var selection: Array = []
+	if building_type >= 0:
+		selection.append({
+			"kind": KIND_BUILDING,
+			"team": 0,
+			"building_type": building_type,
+			"building_state": 1,
+		})
+	hud._update_research_buttons(player, selection, 0)
+	var ids: Array = []
+	for child in hud.get_node("%TechRow").get_children():
+		ids.append(int(child.get_meta("tech_id", -999)))
+	return ids
+
+
+func _tech_disabled(hud: GameHud, player: Dictionary, building_type: int, tech_id: int) -> bool:
+	var selection: Array = [{
+		"kind": KIND_BUILDING,
+		"team": 0,
+		"building_type": building_type,
+		"building_state": 1,
+	}]
+	hud._update_research_buttons(player, selection, 0)
+	for child in hud.get_node("%TechRow").get_children():
+		if int(child.get_meta("tech_id", -999)) == tech_id:
+			return child.disabled
+	return true
 
 
 func _build_button(grid: GridContainer, building_type: int) -> Button:

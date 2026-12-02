@@ -53,6 +53,14 @@ public partial class GameBridge
         GameQueries.TrainableUnits(
             buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
 
+    /// <summary>
+    /// 选中某类建筑时可研究的科技列表：与模拟层 RequiredBuilding 同源，附带名称、描述、时代与造价，
+    /// 供表现层动态生成研究按钮。联机时按本地席位的文明过滤。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(long buildingType) =>
+        GameQueries.ResearchableTechs(
+            buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
+
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 
     public string BuildingName(long buildingType) => AoeSim.BuildingTypes.DisplayName(buildingType);

@@ -135,7 +135,8 @@ const TRAIN_HOTKEY_KEYCODES := [
 const AGE_HOTKEY_KEYCODES := [KEY_F9, KEY_F10, KEY_F11]
 const AGE_HOTKEY_LABELS := ["升级到封建时代", "升级到城堡时代", "升级到帝王时代"]
 const RESEARCH_HOTKEY_KEYCODES := [KEY_F12, KEY_INSERT, KEY_DELETE]
-const RESEARCH_HOTKEY_LABELS := ["研究 锻造", "研究 鳞甲", "研究 锥形箭"]
+## 研究热键按科技槽位绑定：所选建筑不同，同一槽位研究的科技随之变化。
+const RESEARCH_HOTKEY_LABELS := ["研究槽 1", "研究槽 2", "研究槽 3"]
 const FORMATION_HOTKEY_KEYCODES := [KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN, KEY_KP_0]
 const FORMATION_HOTKEY_LABELS := ["阵型 线列", "阵型 楔形", "阵型 方阵", "阵型 散开", "阵型 侧翼"]
 const COMMAND_HOTKEY_DEFINITIONS := [
