@@ -11,26 +11,26 @@ const 地图编辑器模型 := preload("res://tools/map_editor_model.gd")
 const 地图编辑器存档路径 := "user://map_editor_test.json"
 
 const MODEL_PATHS := [
-	"res://assets/vox/villager.vox",
-	"res://assets/vox/soldier.vox",
-	"res://assets/vox/tree.vox",
-	"res://assets/vox/town_center.vox",
-	"res://assets/vox/town_center_hall.vox",
-	"res://assets/vox/house.vox",
-	"res://assets/vox/barracks.vox",
-	"res://assets/vox/wall.vox",
-	"res://assets/vox/tower.vox",
-	"res://assets/vox/market.vox",
+	"res://assets/vox/村民.vox",
+	"res://assets/vox/士兵.vox",
+	"res://assets/vox/树.vox",
+	"res://assets/vox/城镇中心投放.vox",
+	"res://assets/vox/城镇中心.vox",
+	"res://assets/vox/房屋.vox",
+	"res://assets/vox/兵营.vox",
+	"res://assets/vox/石墙.vox",
+	"res://assets/vox/箭塔.vox",
+	"res://assets/vox/市场.vox",
 ]
 
 # BuildingTypes TownCenter..Market 各自一个模型文件。
 const BUILDING_MODEL_PATHS := [
-	"res://assets/vox/town_center_hall.vox",
-	"res://assets/vox/house.vox",
-	"res://assets/vox/barracks.vox",
-	"res://assets/vox/wall.vox",
-	"res://assets/vox/tower.vox",
-	"res://assets/vox/market.vox",
+	"res://assets/vox/城镇中心.vox",
+	"res://assets/vox/房屋.vox",
+	"res://assets/vox/兵营.vox",
+	"res://assets/vox/石墙.vox",
+	"res://assets/vox/箭塔.vox",
+	"res://assets/vox/市场.vox",
 ]
 
 
