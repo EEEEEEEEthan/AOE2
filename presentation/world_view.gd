@@ -213,6 +213,7 @@ func _refresh_entities(batch: Dictionary) -> void:
 	var positions_y: PackedFloat32Array = batch["y"]
 	var teams: PackedInt32Array = batch["team"]
 	var kinds: PackedInt32Array = batch["kind"]
+	var unit_types: PackedInt32Array = batch["unit_type"]
 	var node_types: PackedInt32Array = batch["node_type"]
 	var node_remainings: PackedInt32Array = batch["node_remaining"]
 	var building_types: PackedInt32Array = batch["building_type"]
@@ -278,7 +279,7 @@ func _refresh_entities(batch: Dictionary) -> void:
 			var id: int = ids[index]
 			alive[id] = true
 			_登记单位(
-				id, kind, teams[index], node_types[index],
+				id, kind, teams[index], unit_types[index], node_types[index],
 				positions_x[index], positions_y[index], interval)
 	for id in _units.keys():
 		if not alive.has(id):
@@ -299,9 +300,9 @@ func _is_visible_unit(kind: int, node_remaining: int, 种类资源点: int) -> b
 
 
 func _登记单位(
-	id: int, kind: int, team: int, node_type: int, tile_x: float, tile_y: float,
+	id: int, kind: int, team: int, unit_type: int, node_type: int, tile_x: float, tile_y: float,
 	interval: float) -> void:
-	var path: String = _种类模型路径(kind)
+	var path: String = _单位模型路径(kind, unit_type)
 	var 批次 := _取单位批次(path, _color_for(kind, team, node_type))
 	var 目标 := Vector3(tile_x, _ground_level(tile_x, tile_y), tile_y)
 	var 当前: Vector3 = _render_positions.get(id, 目标)
@@ -599,6 +600,16 @@ func _种类模型路径(kind: int) -> String:
 	if not _模型路径缓存.has(kind):
 		_模型路径缓存[kind] = _bridge.KindModelPath(kind)
 	return _模型路径缓存[kind]
+
+
+## 普通战斗单位按兵种取专属模型；村民、僧侣、船只等特殊实体仍按种类取，回退种类默认模型。
+func _单位模型路径(kind: int, unit_type: int) -> String:
+	if kind == _bridge.KindUnit:
+		var 键 := "unit:%d" % unit_type
+		if not _模型路径缓存.has(键):
+			_模型路径缓存[键] = _bridge.UnitModelPath(unit_type)
+		return _模型路径缓存[键]
+	return _种类模型路径(kind)
 
 
 func _建筑模型路径(building_type: int) -> String:

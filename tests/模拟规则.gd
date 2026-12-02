@@ -27,6 +27,7 @@ func _建筑() -> void:
 	_check_model_footprints(bridge)
 	_check_catalog_covers_known_buildings(bridge)
 	_check_unit_names(bridge)
+	_check_unit_models(bridge)
 	bridge.free()
 
 
@@ -60,7 +61,9 @@ func _check_catalog_covers_known_buildings(bridge: SimulationBridge) -> void:
 		var name: String = bridge.BuildingName(type)
 		check_true(has_model or not name.is_empty(),
 			"building %d has a model or a readable placeholder name" % type)
-	check_true(bridge.BuildingModelPath(21).is_empty(),
+	check_true(bridge.HasBuildingModel(21),
+		"siege workshop has its own model")
+	check_true(bridge.BuildingModelPath(21) != bridge.BuildingModelPath(3),
 		"siege workshop no longer borrows the barracks model")
 	check_true(bridge.BuildingName(21) == "攻城武器工厂",
 		"siege workshop keeps its own name")
@@ -72,6 +75,18 @@ func _check_unit_names(bridge: SimulationBridge) -> void:
 		check(bridge.UnitName(type) != "单位", "unit %d has a dedicated name" % type)
 	for type in [-1, -2, -3, -4, -5, -6, -7, -8, -9]:
 		check(bridge.UnitName(type) != "单位", "special unit %d has a dedicated name" % type)
+
+
+## 每个已知兵种（含负编号特殊单位）都必须有专属且可加载的 .vox 模型。
+func _check_unit_models(bridge: SimulationBridge) -> void:
+	var types: Array = range(int(bridge.UnitTypeCount))
+	types.append_array([-1, -2, -3, -4, -5, -6, -7, -8, -9])
+	for type: int in types:
+		check_true(bridge.HasUnitModel(type), "unit %d has a dedicated model" % type)
+		var path: String = bridge.UnitModelPath(type)
+		var model: Dictionary = VOX_MODEL.load_model(
+			path, Color(0.82, 0.22, 0.2), 1.0 / VOXELS_PER_CELL)
+		check(model.get("mesh") != null, "unit %d model loads: %s" % [type, path])
 
 
 func _市场() -> void:

@@ -154,6 +154,12 @@ public partial class GameBridge
     /// <summary>单位类型总数，供表现层遍历名字。</summary>
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 
+    /// <summary>兵种对应的专属模型路径；具体定义见 PresentationCatalog。</summary>
+    public string UnitModelPath(long unitType) => AoeSim.PresentationCatalog.UnitModelPath(unitType);
+
+    /// <summary>兵种是否有专属模型，供表现层回退判断与测试遍历。</summary>
+    public bool HasUnitModel(long unitType) => AoeSim.PresentationCatalog.HasUnitModel(unitType);
+
     /// <summary>该兵种在当前本地席位是否已解锁（火药兵种需研发化学）。</summary>
     public bool UnitUnlocked(long unitType) =>
         _session is not null

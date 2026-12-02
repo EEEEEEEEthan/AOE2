@@ -237,4 +237,8 @@ public partial class SimulationBridge : Node
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
+
+    public string UnitModelPath(long unitType) => AoeSim.PresentationCatalog.UnitModelPath(unitType);
+
+    public bool HasUnitModel(long unitType) => AoeSim.PresentationCatalog.HasUnitModel(unitType);
 }
