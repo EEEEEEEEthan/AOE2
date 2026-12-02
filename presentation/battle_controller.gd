@@ -6,6 +6,8 @@ var _kind_unit := 0
 var _kind_villager := 0
 var _kind_resource_node := 0
 var _kind_monk := 0
+var _kind_relic := 0
+var _kind_relic_slot := 0
 var _kind_building := 0
 var _kind_trade_cart := 0
 var _kind_hunting_animal := 0
@@ -13,6 +15,7 @@ var _kind_transport_ship := 0
 var _kind_trade_ship := 0
 var _building_market := 0
 var _building_dock := 0
+var _building_monastery := 0
 var _state_foundation := 0
 var _state_complete := 0
 var _unit_mangonel := 0
@@ -28,6 +31,10 @@ const ACTION_PATROL := 2
 const ACTION_GUARD := 3
 const ACTION_REPAIR := 4
 const ACTION_ATTACK_GROUND := 5
+const ACTION_HEAL := 6
+const ACTION_CONVERT := 7
+const ACTION_PICKUP_RELIC := 8
+const ACTION_DEPOSIT_RELIC := 9
 const 修饰_无 := 0
 const 修饰_追加 := 1
 const 修饰_剔除 := 2
@@ -71,6 +78,8 @@ func setup(value: GameBridge) -> void:
 	_kind_villager = bridge.KindVillager
 	_kind_resource_node = bridge.KindResourceNode
 	_kind_monk = bridge.KindMonk
+	_kind_relic = bridge.KindRelic
+	_kind_relic_slot = bridge.KindRelicSlot
 	_kind_building = bridge.KindBuilding
 	_kind_trade_cart = bridge.KindTradeCart
 	_kind_hunting_animal = bridge.KindHuntingAnimal
@@ -78,6 +87,7 @@ func setup(value: GameBridge) -> void:
 	_kind_trade_ship = bridge.KindTradeShip
 	_building_market = bridge.BuildingTypeMarket
 	_building_dock = bridge.BuildingTypeDock
+	_building_monastery = bridge.BuildingTypeMonastery
 	_state_foundation = bridge.BuildingStateFoundation
 	_state_complete = bridge.BuildingStateComplete
 	_unit_mangonel = bridge.UnitTypeMangonel
@@ -87,7 +97,8 @@ func setup(value: GameBridge) -> void:
 		_kind_trade_cart, _kind_trade_ship, _kind_transport_ship]
 	_targetable_kinds = [
 		_kind_unit, _kind_villager, _kind_resource_node, _kind_monk, _kind_building,
-		_kind_trade_cart, _kind_trade_ship, _kind_hunting_animal, _kind_transport_ship]
+		_kind_trade_cart, _kind_trade_ship, _kind_hunting_animal, _kind_transport_ship,
+		_kind_relic, _kind_relic_slot]
 	_settings = get_node_or_null("/root/Settings") as SettingsStore
 	world_view = %WorldView
 	camera = %Camera3D
@@ -107,6 +118,10 @@ func setup(value: GameBridge) -> void:
 	hud.patrol_requested.connect(_begin_patrol)
 	hud.guard_requested.connect(_begin_guard)
 	hud.repair_requested.connect(_begin_repair)
+	hud.heal_requested.connect(_begin_heal)
+	hud.convert_requested.connect(_begin_convert)
+	hud.pickup_relic_requested.connect(_begin_pickup_relic)
+	hud.deposit_relic_requested.connect(_begin_deposit_relic)
 	hud.delete_requested.connect(_delete_selection)
 	hud.return_to_work_requested.connect(_return_to_work)
 	hud.placement_cancelled.connect(_cancel_placement)
@@ -928,6 +943,22 @@ func _begin_repair() -> void:
 	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
 
 
+func _begin_heal() -> void:
+	_begin_pending_action(ACTION_HEAL, "治疗：左键选择受损友军或建筑，右键或 Esc 取消")
+
+
+func _begin_convert() -> void:
+	_begin_pending_action(ACTION_CONVERT, "招降：左键选择敌方单位，右键或 Esc 取消")
+
+
+func _begin_pickup_relic() -> void:
+	_begin_pending_action(ACTION_PICKUP_RELIC, "拾取圣物：左键选择地面圣物，右键或 Esc 取消")
+
+
+func _begin_deposit_relic() -> void:
+	_begin_pending_action(ACTION_DEPOSIT_RELIC, "存放圣物：左键选择己方修道院，右键或 Esc 取消")
+
+
 func _begin_attack_ground() -> void:
 	if _selected_siege_ids().is_empty():
 		hud.set_notice("攻击地面只能由投石车或投石机执行")
@@ -943,6 +974,59 @@ func _selected_siege_ids() -> Array:
 		if unit_type == _unit_mangonel or unit_type == _unit_trebuchet:
 			result.append(id)
 	return result
+
+
+func _selected_monk_ids() -> Array:
+	var result: Array = []
+	for id in _selected_unit_ids():
+		var entry: Dictionary = _entity_by_id.get(id, {})
+		if int(entry.get("kind", -1)) == _kind_monk:
+			result.append(id)
+	return result
+
+
+func _selected_relic_carrier_ids() -> Array:
+	var result: Array = []
+	for id in _selected_monk_ids():
+		if bridge.MonkCarriesRelic(int(id)):
+			result.append(id)
+	return result
+
+
+func _can_heal_target(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return false
+	if int(entry.get("team", -1)) != _my_team:
+		return false
+	var max_hp := int(entry.get("max_hp", 0))
+	if max_hp <= 0:
+		return false
+	return int(entry.get("hp", 0)) < max_hp
+
+
+func _can_convert_target(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return false
+	if int(entry.get("kind", -1)) == _kind_building:
+		return false
+	if int(entry.get("team", -1)) == _my_team:
+		return false
+	return int(entry.get("max_hp", 0)) > 0
+
+
+## 修道院完工时自身挂载圣物槽，因此己方已完工修道院或独立圣物槽都可作为存放点。
+func _is_deposit_target(entry: Dictionary) -> bool:
+	if entry.is_empty():
+		return false
+	if int(entry.get("kind", -1)) == _kind_relic_slot:
+		return int(entry.get("team", -1)) == _my_team
+	if int(entry.get("kind", -1)) != _kind_building:
+		return false
+	if int(entry.get("team", -1)) != _my_team:
+		return false
+	if int(entry.get("building_type", -1)) != _building_monastery:
+		return false
+	return int(entry.get("building_state", -1)) == _state_complete
 
 
 func _begin_pending_action(action: int, hint: String) -> void:
@@ -994,6 +1078,46 @@ func _confirm_pending_action(position: Vector2) -> void:
 				return
 			bridge.RepairUnits(PackedInt64Array(villagers), int(target["id"]))
 			hud.set_notice("已下达修理指令")
+		ACTION_HEAL:
+			if not _can_heal_target(target):
+				hud.set_notice("请选择受损的友军或友方建筑")
+				return
+			var healers := _selected_monk_ids()
+			if healers.is_empty():
+				hud.set_notice("只有僧侣可以治疗")
+				return
+			bridge.HealUnits(PackedInt64Array(healers), int(target["id"]))
+			hud.set_notice("已下达治疗指令")
+		ACTION_CONVERT:
+			if not _can_convert_target(target):
+				hud.set_notice("请选择可招降的敌方单位")
+				return
+			var converters := _selected_monk_ids()
+			if converters.is_empty():
+				hud.set_notice("只有僧侣可以招降")
+				return
+			bridge.ConvertUnits(PackedInt64Array(converters), int(target["id"]))
+			hud.set_notice("已下达招降指令")
+		ACTION_PICKUP_RELIC:
+			if target.is_empty() or int(target["kind"]) != _kind_relic:
+				hud.set_notice("请选择地面上的圣物")
+				return
+			var pickers := _selected_monk_ids()
+			if pickers.is_empty():
+				hud.set_notice("只有僧侣可以拾取圣物")
+				return
+			bridge.PickupRelicUnits(PackedInt64Array(pickers), int(target["id"]))
+			hud.set_notice("已下达拾取圣物指令")
+		ACTION_DEPOSIT_RELIC:
+			if not _is_deposit_target(target):
+				hud.set_notice("请选择己方已完工的修道院")
+				return
+			var depositors := _selected_relic_carrier_ids()
+			if depositors.is_empty():
+				hud.set_notice("所选僧侣未携带圣物")
+				return
+			bridge.DepositRelicUnits(PackedInt64Array(depositors), int(target["id"]))
+			hud.set_notice("已下达存放圣物指令")
 		ACTION_ATTACK_GROUND:
 			if cell.x < 0:
 				return

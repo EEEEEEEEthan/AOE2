@@ -84,6 +84,8 @@ public partial class GameBridge
     public long KindResourceNode => AoeSim.EntityKind.ResourceNode;
     public long KindDropSite => AoeSim.EntityKind.DropSite;
     public long KindMonk => AoeSim.EntityKind.Monk;
+    public long KindRelic => AoeSim.EntityKind.Relic;
+    public long KindRelicSlot => AoeSim.EntityKind.RelicSlot;
     public long KindBuilding => AoeSim.EntityKind.Building;
     public long KindTradeCart => AoeSim.EntityKind.TradeCart;
     public long KindHuntingAnimal => AoeSim.EntityKind.HuntingAnimal;
@@ -102,6 +104,7 @@ public partial class GameBridge
     public long BuildingTypeMarket => AoeSim.BuildingTypes.Market;
     public long BuildingTypeDock => AoeSim.BuildingTypes.Dock;
     public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
+    public long BuildingTypeMonastery => AoeSim.BuildingTypes.Monastery;
 
     public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
@@ -130,6 +133,23 @@ public partial class GameBridge
     /// <summary>经济建筑分类：小地图经济视图高亮时只读此判定。</summary>
     public bool BuildingIsEconomic(long buildingType) =>
         AoeSim.BuildingTypes.IsEconomic(buildingType);
+
+    /// <summary>
+    /// 选中僧侣当前是否携带圣物，供「存放圣物」按钮置灰。
+    /// 本地对局读权威世界；联机瘦客户端没有该查询能力，返回 true 交由模拟层裁决。
+    /// </summary>
+    public bool MonkCarriesRelic(long monk)
+    {
+        if (_联机会话.已连接)
+        {
+            return true;
+        }
+        if (_session == null)
+        {
+            return false;
+        }
+        return AoeSim.MonkSystem.CarriedRelic(_session.Server.Sim.World, monk) >= 0;
+    }
 
     /// <summary>单位类型总数，供表现层遍历名字。</summary>
     public long UnitTypeCount => AoeSim.UnitDefs.Count;

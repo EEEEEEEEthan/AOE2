@@ -31,6 +31,18 @@ internal static class CommandFactory
     public static AoeSim.LockstepCommand[] Gather(long team, long[] ids, long node) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindGather, id, 0, 0, node, -1));
 
+    public static AoeSim.LockstepCommand[] Heal(long team, long[] ids, long target) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindHeal, id, 0, 0, target));
+
+    public static AoeSim.LockstepCommand[] Convert(long team, long[] ids, long target) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindConvert, id, 0, 0, target));
+
+    public static AoeSim.LockstepCommand[] PickupRelic(long team, long[] ids, long relic) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindPickupRelic, id, 0, 0, relic));
+
+    public static AoeSim.LockstepCommand[] DepositRelic(long team, long[] ids, long slot) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindDepositRelic, id, 0, 0, slot));
+
     public static AoeSim.LockstepCommand[] Stop(long team, long[] ids) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindStop, id));
 

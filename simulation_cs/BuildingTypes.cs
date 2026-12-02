@@ -36,6 +36,12 @@ public static class BuildingTypes
     /// <summary>空田手动重播消耗的木材。</summary>
     public const long FarmReseedCost = 60;
 
+    /// <summary>修道院圣物槽每次产金的数量。</summary>
+    public const long MonasteryGoldRate = 1;
+
+    /// <summary>修道院圣物槽产金周期（tick）；每周期按存放圣物数量结算。</summary>
+    public const long MonasteryGoldPeriod = 150;
+
     public static bool IsKnown(long type) => type >= TownCenter && type <= MaxKnown;
 
     /// <summary>军事建筑：小地图「军事建筑」定位按此分类循环。</summary>
