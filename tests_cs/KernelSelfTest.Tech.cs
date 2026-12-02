@@ -321,6 +321,81 @@ public static partial class KernelSelfTest
             "new tech effects deterministic and checksum-stable");
     }
 
+    /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
+    private static void CheckUniversityTechs(List<string> failures)
+    {
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
+            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
+            "bombard tower is unavailable to every civ");
+
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTownWatch) == TechCatalog.StatSightRange
+            && TechCatalog.EffectStatOf(TechCatalog.TechTownWatch) != TechCatalog.StatRangeMax,
+            "town watch boosts sight instead of attack range");
+        Expect(failures,
+            TechCatalog.EffectTargetOf(TechCatalog.TechTownWatch) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTownWatch) == Fixed.FromFloat(4),
+            "town watch grants buildings four sight tiles");
+
+        var sightSim = new GameSim(new NavGrid(16, 16), 521, 2, 6);
+        sightSim.SpawnBuilding(8, 8, 0, 100);
+        sightSim.SimulateTick();
+        Expect(failures,
+            !sightSim.VisionFor(0)!.VisibleAt(8, 15),
+            "building base sight stops before far tile");
+        sightSim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        sightSim.SimulateTick();
+        Expect(failures,
+            sightSim.VisionFor(0)!.VisibleAt(8, 15),
+            "town watch extends building sight");
+
+        var unitSightSim = new GameSim(new NavGrid(16, 16), 522, 2, 6);
+        unitSightSim.SpawnUnit(8, 8, 0, 40, 0, 0.0, 0.0, 0.0);
+        unitSightSim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        unitSightSim.SimulateTick();
+        Expect(failures,
+            !unitSightSim.VisionFor(0)!.VisibleAt(8, 15),
+            "town watch leaves unit sight unchanged");
+
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechHeatedShot) == TechCatalog.StatDamageVsShip
+            && TechCatalog.EffectTargetOf(TechCatalog.TechHeatedShot) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechHeatedShot) == 2,
+            "heated shot adds building damage versus ships only");
+        long shipBase = TowerDamageAgainst(shipTarget: true, heatedShot: false);
+        long shipHeated = TowerDamageAgainst(shipTarget: true, heatedShot: true);
+        Expect(failures, shipHeated - shipBase == 2,
+            $"heated shot raises damage against ships (base={shipBase}, heated={shipHeated})");
+        long landBase = TowerDamageAgainst(shipTarget: false, heatedShot: false);
+        long landHeated = TowerDamageAgainst(shipTarget: false, heatedShot: true);
+        Expect(failures, landBase == landHeated, "heated shot leaves land targets unchanged");
+    }
+
+    private static long TowerDamageAgainst(bool shipTarget, bool heatedShot)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 523, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        long tower = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Tower);
+        long target = shipTarget
+            ? sim.SpawnWarship(9, 4, 1, popCost: 0)
+            : sim.SpawnUnit(9, 4, 1, UnitDefs.Swordsman);
+        if (heatedShot)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechHeatedShot);
+        }
+        long fullHp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(tower, target);
+        long after = fullHp;
+        // 建筑为远程攻击，箭矢需数 tick 才命中；只取第一次命中的伤害差值。
+        for (int tick = 0; tick < 200 && after == fullHp; tick++)
+        {
+            sim.SimulateTick();
+            after = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        }
+        return fullHp - after;
+    }
+
     private static long TechEffectChecksum()
     {
         var sim = new GameSim(new NavGrid(16, 16), 504, 2, 6);

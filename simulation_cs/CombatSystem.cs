@@ -485,7 +485,7 @@ public static class CombatSystem
                 return;
             }
         }
-        long damage = ResolveDamage(layout, attacker, target);
+        long damage = ResolveDamage(world, layout, attacker, target);
         long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
         layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
         if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
@@ -503,14 +503,35 @@ public static class CombatSystem
     /// 原作式伤害：按攻击类型扣目标对应护甲，最少 1，再叠加兵种克制附加伤害。
     /// 全程整数，保证跨端确定性。
     /// </summary>
-    private static long ResolveDamage(in CombatLayout layout, long attacker, long target)
+    private static long ResolveDamage(
+        SimWorld world, in CombatLayout layout, long attacker, long target)
     {
         long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
         long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
         long damage = Math.Max(baseDamage - ArmorValue(layout, target, attackClass), 1);
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
+        damage += ShipDamageBonus(world, layout, attacker, target);
         return Math.Max(damage, 1);
+    }
+
+    /// <summary>
+    /// 加热射击只增强建筑对船只的伤害：目标须是水面通行域上的船只（含运输/渔船/贸易/战舰），
+    /// 建筑自身的基础伤害保持不变，命中陆地单位与建筑时不附加该加成。
+    /// </summary>
+    private static long ShipDamageBonus(
+        SimWorld world, in CombatLayout layout, long attacker, long target)
+    {
+        if (!layout.建筑.组件.Has(attacker)
+            || Traversal.DomainOf(world, target) != MovementDomain.Water)
+        {
+            return 0;
+        }
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        return team >= 0
+            ? TechCatalog.TeamTechStat(
+                world, team, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding)
+            : 0;
     }
 
     private static long ArmorValue(in CombatLayout layout, long target, long attackClass)

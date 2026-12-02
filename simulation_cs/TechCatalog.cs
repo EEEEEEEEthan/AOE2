@@ -99,7 +99,11 @@ public static class TechCatalog
     public const long StatHealRate = 10;
     public const long StatConversionResistance = 11;
     public const long StatBallistics = 12;
-    public const long StatCount = 13;
+    // 建筑视野加成（定点格数），与攻击射程无关。
+    public const long StatSightRange = 13;
+    // 建筑对船只目标的额外伤害，仅在命中水面单位时生效。
+    public const long StatDamageVsShip = 14;
+    public const long StatCount = 15;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -155,7 +159,7 @@ public static class TechCatalog
         StatArmorMelee, StatArmorMelee, StatArmorPierce, StatArmorPierce,
         StatArmorMelee, StatArmorPierce,
         // 大学
-        StatBallistics, StatMaxHp, StatMaxHp, StatRangeMax, StatDamage, StatDamage, StatRangeMax,
+        StatBallistics, StatMaxHp, StatMaxHp, StatSightRange, StatDamage, StatDamageVsShip, StatNone,
         // 修道院
         StatConvertRate, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
         StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
@@ -207,7 +211,7 @@ public static class TechCatalog
         1, 1, 1, 1,
         1, 1,
         // 大学
-        1, 200, 300, 2, 1, 2, 1,
+        1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
         // 修道院
         1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
     };
@@ -354,10 +358,10 @@ public static class TechCatalog
         "弓兵弹道预判，箭矢飞行更快。",
         "建筑最大生命 +200。",
         "建筑最大生命 +300。",
-        "建筑攻击射程 +2。",
+        "建筑视野 +4。",
         "所有单位攻击 +1。",
-        "建筑攻击 +2。",
-        "建筑攻击射程 +1。",
+        "建筑对船只攻击 +2。",
+        "暂不可研究：本项目暂无火炮塔。",
         // 修道院
         "僧侣转化速度 +1。",
         "僧侣转化速度 +1。",
@@ -483,6 +487,12 @@ public static class TechCatalog
     public static long TechResearchTicksFor(long techId) => TechResearchTicks[techId];
 
     public static long ResearchBit(long techId) => 1L << (int)techId;
+
+    /// <summary>
+    /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
+    /// 炮塔无对应建筑与升级路径，禁用后不再是可以研究却无玩法的死科技。
+    /// </summary>
+    public static readonly long GloballyDisabledTechMask = ResearchBit(TechBombardTower);
 
     public static bool IsResearched(long researchMask, long techId) =>
         (researchMask & ResearchBit(techId)) != 0;
