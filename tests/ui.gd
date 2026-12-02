@@ -13,6 +13,7 @@ func run() -> void:
 	_world_view_draws_selection_rings()
 	_hud_periphery_frameworks()
 	_hud_band_keeps_panels_inside()
+	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
@@ -353,11 +354,16 @@ func _hud_band_keeps_panels_inside() -> void:
 	add_child(scene)
 	var chat: Control = scene.get_node("Hud/ChatPanel")
 	var market: Control = scene.get_node("Hud/MarketPanel")
+	var diplomacy: Control = scene.get_node("Hud/DiplomacyPanel")
 	check_true(not chat.visible, "chat panel starts collapsed")
 	check_true(not market.visible, "market panel starts collapsed")
+	check_true(not diplomacy.visible, "diplomacy panel starts collapsed")
 	chat.show()
 	market.show()
-	var panel_names := ["MinimapPanel", "SelectionPanel", "CommandPanel", "ChatPanel", "MarketPanel"]
+	diplomacy.show()
+	var panel_names := [
+		"MinimapPanel", "SelectionPanel", "CommandPanel", "ChatPanel",
+		"MarketPanel", "DiplomacyPanel"]
 	for resolution: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900), Vector2(1280, 720)]:
 		var band_top := resolution.y * 0.75
 		for panel_name: String in panel_names:
@@ -375,6 +381,67 @@ func _hud_band_keeps_panels_inside() -> void:
 			check_true(left >= 0.0 and right <= resolution.x + 0.5,
 				"%s stays inside the viewport width at %dx%d" % [panel_name, int(resolution.x), int(resolution.y)])
 	scene.queue_free()
+
+
+## 外交面板：点击顶栏「外交」打开，逐玩家列出队伍与关系，并能向其他玩家进贡。
+func _diplomacy_panel_lists_relations_and_tributes() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	bridge.FastForward(3)
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var panel: Control = scene.get_node("%DiplomacyPanel")
+	check_true(not panel.visible, "diplomacy panel starts hidden")
+	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	check_true(panel.visible, "diplomacy button opens the panel")
+	check_true(str(hud._diplomacy_relation(0, 0, 0, 0)["text"]) == "己方",
+		"own player is marked self")
+	check_true(str(hud._diplomacy_relation(1, 0, 0, 0)["text"]) == "盟友",
+		"same alliance is marked ally")
+	check_true(str(hud._diplomacy_relation(2, 1, 0, 0)["text"]) == "敌人",
+		"other alliance is marked enemy")
+	var 玩家列表: Array = bridge.PlayerStates()
+	var 队伍表: Array = bridge.PlayerTeams()
+	check_eq(队伍表.size(), 玩家列表.size(), "bridge exposes player-to-team mapping")
+	var relations: GridContainer = scene.get_node("%DiplomacyRelations")
+	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 4,
+		"diplomacy lists every player with a header")
+	var targets: OptionButton = scene.get_node("%DiplomacyTargetOption")
+	check_eq(targets.item_count, maxi(玩家列表.size() - 1, 0),
+		"tribute targets exclude the local player")
+	var amount_spin: SpinBox = scene.get_node("%DiplomacyTributeAmount")
+	amount_spin.value = 10.0
+	var button: Button = scene.get_node("%DiplomacyTributeButton")
+	check_true(not button.disabled, "tribute button enables when resources suffice")
+	var target := int(targets.get_item_id(0))
+	var before := _player_resource(bridge, target, 0)
+	var accepted_before: int = bridge.AcceptedCommands
+	var emitted := [-1, -1, -1]
+	hud.tribute_requested.connect(func(t: int, r: int, a: int) -> void:
+		emitted[0] = t
+		emitted[1] = r
+		emitted[2] = a)
+	hud.tribute_requested.connect(func(t: int, r: int, a: int) -> void: bridge.Tribute(t, r, a))
+	button.pressed.emit()
+	check_eq(emitted[0], target, "diplomacy tribute emits the selected target")
+	check_eq(emitted[2], 10, "diplomacy tribute emits the spin amount")
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > accepted_before, "diplomacy tribute reaches the simulation")
+	check_eq(_player_resource(bridge, target, 0), before + 10,
+		"diplomacy tribute changes the target's snapshot resources")
+	scene.queue_free()
+	bridge.queue_free()
+
+
+func _player_resource(bridge: GameBridge, team: int, resource: int) -> int:
+	var key: String = ["wood", "food", "gold", "stone"][resource]
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player["team"]) == team:
+			return int(player[key])
+	return -1
 
 
 ## 小地图必须具备地形 / 外交 / 经济三视图与四种快捷定位按钮。
