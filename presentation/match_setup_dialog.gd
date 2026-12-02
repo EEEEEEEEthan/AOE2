@@ -13,10 +13,8 @@ const MAP_TYPE_NAMES := ["阿拉伯", "群岛"]
 const MAP_SIZES := [Vector2i(48, 48), Vector2i(64, 64), Vector2i(96, 96)]
 const MAP_SIZE_NAMES := ["小（48×48）", "中（64×64）", "大（96×96）"]
 const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
-const VICTORY_NAMES := ["标准（全部）", "征服", "奇观", "分数"]
-## 标准项的数值来自后端 MatchConfig.Standard，其余为单选条件：征服 1、奇观 4、分数 16。
-## 弑君 / 圣物 暂无生成国王、圣物的完整链路，选中会永远无法判定胜负，故不提供。
-const VICTORY_SINGLE_RULES := [1, 4, 16]
+## 胜利条件选项：首项「标准（全部）」取后端 MatchConfig.Standard 掩码，
+## 其余各项来自后端可达集合（见 MatchSetup.可达胜利条件），与多人大厅保持同一份定义。
 const STARTING_RESOURCE_PRESETS := [
 	[500, 200, 100, 200],
 	[200, 100, 50, 100],
@@ -44,7 +42,7 @@ var _civ_rows: VBoxContainer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_civ_names = _load_civ_names()
-	_victory_rules.assign([MatchSetup.standard_victory_rules()] + VICTORY_SINGLE_RULES)
+	_victory_rules.assign([MatchSetup.standard_victory_rules()] + MatchSetup.可达胜利条件())
 	_load_selections()
 	_build_ui()
 	_rebuild_civ_rows()
@@ -117,7 +115,8 @@ func _build_ui() -> void:
 	_difficulty = _option_row(content, "AI 难度", "DifficultyRow", "DifficultyOption", DIFFICULTY_NAMES)
 	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1))
 	_seed = _seed_row(content)
-	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption", VICTORY_NAMES)
+	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption",
+			["标准（全部）"] + MatchSetup.可达胜利条件名称())
 	_victory.select(_matching_index(_victory_rules, int(MatchSetup.config.get("victory_rules", MatchSetup.standard_victory_rules()))))
 	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", STARTING_RESOURCE_NAMES)
 	_starting_resources.select(_resource_index())

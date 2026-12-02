@@ -16,14 +16,13 @@ const COLOR_VALUES := [
 ]
 const MAP_IDS := [0, 1]
 const MAP_NAMES := ["阿拉伯", "岛屿"]
-const RULE_IDS := [1, 4, 8, 16]
-const RULE_NAMES := ["征服", "奇迹", "圣物", "分数"]
 
 var _network: MultiplayerSession
 var _room_version := -1
 var _handing_off := false
 var _civ_names := PackedStringArray()
 var _map_option: OptionButton
+var _rule_ids: Array = []
 var _rule_checks: Array = []
 var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
@@ -73,9 +72,11 @@ func _build_host_settings() -> void:
 	var rule_caption := Label.new()
 	rule_caption.text = "胜利条件"
 	row.add_child(rule_caption)
-	for index in RULE_IDS.size():
+	_rule_ids = MatchSetup.可达胜利条件()
+	var rule_names: Array = MatchSetup.可达胜利条件名称()
+	for index in _rule_ids.size():
 		var check := CheckButton.new()
-		check.text = RULE_NAMES[index]
+		check.text = str(rule_names[index])
 		check.set_pressed_no_signal(true)
 		row.add_child(check)
 		_rule_checks.append(check)
@@ -150,7 +151,7 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	var rule_mask := int(room.get("rule_mask", 0))
 	for index in _rule_checks.size():
 		var check: CheckButton = _rule_checks[index]
-		check.set_pressed_no_signal((rule_mask & RULE_IDS[index]) != 0)
+		check.set_pressed_no_signal((rule_mask & int(_rule_ids[index])) != 0)
 		check.disabled = not _network.IsHost
 
 
@@ -260,7 +261,7 @@ func _push_rules(map_type: int) -> void:
 	for index in _rule_checks.size():
 		var check: CheckButton = _rule_checks[index]
 		if check.button_pressed:
-			mask |= RULE_IDS[index]
+			mask |= int(_rule_ids[index])
 	_network.SetRules(map_type, mask)
 
 

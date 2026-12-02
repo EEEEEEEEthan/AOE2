@@ -53,9 +53,9 @@ public static class LobbySelfTest
             Expect(failures, SlotColor(host.Room, 1) == 3, "slot color is carried in room state");
 
             // 客人改自己的队伍与文明；房主设置岛屿地图与胜利条件，房间快照应回传这些设置。
-            // 两家同队时 Conquest 会在开局即判定「只剩一队」，故这里只开奇迹/圣物/分数，
+            // 两家同队时 Conquest 会在开局即判定「只剩一队」，故这里只开奇迹/分数，
             // 既验证队伍同盟生效，又让对局能持续推进。
-            var chosenRules = VictoryCondition.Wonder | VictoryCondition.Relic | VictoryCondition.Score;
+            var chosenRules = VictoryCondition.Wonder | VictoryCondition.Score;
             guest.SendLobby(new LobbyMessage
             {
                 Kind = LobbyMessage.KindSeat,

@@ -80,6 +80,37 @@ func standard_victory_rules() -> int:
 	return _standard_victory_rules
 
 
+## 全部胜利条件的位值与显示名，按界面展示顺序排列。
+## 实际可选集合由后端「标准」掩码过滤得出，大厅与单人设置共用，避免两处各写一套常量。
+const 胜利条件顺序 := [
+	{"值": 1, "名称": "征服"},
+	{"值": 4, "名称": "奇观"},
+	{"值": 16, "名称": "分数"},
+	{"值": 2, "名称": "弑君"},
+	{"值": 8, "名称": "圣物"},
+]
+
+
+## 当前可实际达成的胜利条件位值，按展示顺序返回。
+func 可达胜利条件() -> Array:
+	var mask := standard_victory_rules()
+	var 结果: Array = []
+	for 项: Dictionary in 胜利条件顺序:
+		if (mask & int(项["值"])) != 0:
+			结果.append(int(项["值"]))
+	return 结果
+
+
+## 与「可达胜利条件」一一对应的显示名，按同样顺序返回。
+func 可达胜利条件名称() -> Array:
+	var mask := standard_victory_rules()
+	var 结果: Array = []
+	for 项: Dictionary in 胜利条件顺序:
+		if (mask & int(项["值"])) != 0:
+			结果.append(str(项["名称"]))
+	return 结果
+
+
 ## 读档入口：记录待加载的对局存档路径，由对局场景在启动时消费。
 func set_pending_save(path: String) -> void:
 	_pending_save_path = path
