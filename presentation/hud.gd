@@ -348,7 +348,7 @@ func activate_hotkey(action: String) -> bool:
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
-	_update_build_buttons(player, selection)
+	_update_build_buttons(player, selection, my_team)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
 	_update_market(player, selection, my_team)
@@ -507,14 +507,51 @@ func _range_text(range_min: int, range_max: int) -> String:
 	return str(range_max)
 
 
-func _update_build_buttons(player: Dictionary, selection: Array) -> void:
+## 汇总当前选择上下文：己方村民与单座己方完工城镇中心。
+## 命令卡各分组的显隐都只依赖这一处判定，避免每个更新函数各推断一套。
+func _selection_context(selection: Array, my_team: int) -> Dictionary:
+	var context := {
+		"has_own_villager": false,
+		"own_town_center": {},
+	}
+	for entry: Dictionary in selection:
+		if int(entry.get("team", -1)) == my_team and int(entry.get("kind", -1)) == _kind_villager:
+			context["has_own_villager"] = true
+	if selection.size() == 1:
+		var entry: Dictionary = selection[0]
+		if int(entry.get("team", -1)) == my_team and int(entry.get("kind", -1)) == _kind_building \
+			and int(entry.get("building_state", -1)) == _state_complete \
+			and int(entry.get("building_type", -1)) == _building_town_center:
+			context["own_town_center"] = entry
+	return context
+
+
+## 快捷区随归属出现：闲置村民按钮归村民，城镇警钟归己方城镇中心。
+func _update_utility_row(context: Dictionary) -> void:
+	var show_idle := bool(context["has_own_villager"])
+	var town_center: Dictionary = context["own_town_center"]
+	var show_bell := not town_center.is_empty()
+	%IdleVillagerButton.visible = show_idle
+	%TownBellButton.visible = show_bell
+	var row_visible := show_idle or show_bell
+	%UtilityTitle.visible = row_visible
+	%UtilityRow.visible = row_visible
+
+
+func _update_build_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
+	var context := _selection_context(selection, my_team)
+	var has_own_villager := bool(context["has_own_villager"])
 	var age: int = int(player["age"])
 	var has_fishing_ship := false
 	for entry: Dictionary in selection:
 		if int(entry.get("kind", -1)) == _kind_villager \
+			and int(entry.get("team", -1)) == my_team \
 			and int(entry.get("unit_type", 0)) == _unit_fishing_ship:
 			has_fishing_ship = true
 			break
+	_update_utility_row(context)
+	%BuildTitle.visible = has_own_villager
+	%BuildGrid.visible = has_own_villager
 	for child in %BuildGrid.get_children():
 		var button := child as Button
 		var building_type: int = button.get_meta("building_type", -1)
@@ -547,6 +584,9 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 			str(option.get("name", "")),
 			_cost_text(option) if unlocked else tr("需研发化学"))
 		button.disabled = not building_ready or not unlocked or not _can_afford(option, player)
+	var has_train := building_ready and %TrainRow.get_child_count() > 0
+	%TrainTitle.visible = has_train
+	%TrainRow.visible = has_train
 
 
 func _rebuild_train_buttons(building_type: int) -> void:
@@ -673,6 +713,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%DepositRelicButton.tooltip_text = tr("存放圣物：需携带圣物，左键选择己方修道院")
 	%DeleteButton.visible = has_deletable
 	%ReturnWorkButton.visible = has_unit
+	%StopButton.visible = has_unit
 	%FormationRow.visible = has_combat
 
 
@@ -788,7 +829,7 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 	if signature != _tech_signature:
 		_tech_signature = signature
 		_rebuild_tech_buttons(building_type if building_ready else -1)
-	var has_techs := %TechRow.get_child_count() > 0
+	var has_techs := building_ready and %TechRow.get_child_count() > 0
 	%TechTitle.visible = has_techs
 	%TechRow.visible = has_techs
 	for child in %TechRow.get_children():
@@ -1025,6 +1066,7 @@ func _cost_text(cost: Dictionary) -> String:
 func set_placement_hint(building_name: String) -> void:
 	%PlacementHint.text = tr("放置 %s：左键确认，右键或 Esc 取消") % building_name
 	%PlacementHint.show()
+	%CancelPlacementButton.show()
 
 
 func set_command_hint(text: String) -> void:
@@ -1034,6 +1076,7 @@ func set_command_hint(text: String) -> void:
 
 func clear_placement_hint() -> void:
 	%PlacementHint.hide()
+	%CancelPlacementButton.hide()
 
 
 func set_notice(text: String) -> void:

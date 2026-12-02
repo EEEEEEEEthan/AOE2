@@ -133,11 +133,11 @@ func _hud_build_menu_covers_all_types() -> void:
 	add_child(bridge)
 	hud.setup(bridge)
 	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 0}
-	hud._update_build_buttons(rich, [])
+	hud._update_build_buttons(rich, [], 0)
 	check_true(_build_button(grid, 15).disabled, "黑暗时代不能建靶场")
 	check_true(_build_button(grid, 20).disabled, "黑暗时代不能建城堡")
 	check_true(_build_button(grid, 22).disabled, "黑暗时代不能建奇观")
-	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [])
+	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [], 0)
 	check_true(not _build_button(grid, 15).disabled, "城堡时代可建靶场")
 	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
 	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")

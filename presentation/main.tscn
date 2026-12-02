@@ -556,14 +556,17 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="UtilityTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "快捷"
 
 [node name="UtilityRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="IdleVillagerButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "闲置村民"
 
@@ -602,6 +605,7 @@ layout_mode = 2
 text = "侧翼"
 
 [node name="BuildTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "建造"
 
@@ -729,6 +733,7 @@ text = "奇观"
 metadata/building_type = 22
 
 [node name="TrainTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "生产"
 
@@ -910,6 +915,7 @@ text = "上锁"
 
 [node name="CancelPlacementButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 text = "取消放置"
 
