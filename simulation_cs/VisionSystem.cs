@@ -6,6 +6,7 @@ namespace AoeSim;
 /// 每 tick 差分清可见层，再按实体 id 升序用各玩家的视距半径揭示圆形范围。
 /// 视野网格仍按玩家持有；同队玩家共享揭示结果，各自保留独立的已探索记录。
 /// 候选实体取「有队伍」组件的实体集合（单位/建筑/哨塔），跳过资源、弹道、尸体等。
+/// 视距按实体区分：单位沿用统一基础视距，建筑在其上叠加科技提供的建筑视野加成。
 /// </summary>
 public static class VisionSystem
 {
@@ -45,11 +46,15 @@ public static class VisionSystem
             }
             long x = positionAccess.Get(id, xColumn);
             long y = positionAccess.Get(id, yColumn);
+            long entityRadius = world.HasComponent(id, SimComponents.Building)
+                ? TechCatalog.TeamTechStat(
+                    world, team, TechCatalog.StatSightRange, radius, TechCatalog.TargetBuilding)
+                : radius;
             for (int player = 0; player < grids.Count; player++)
             {
                 if (gridTeams[player] == team)
                 {
-                    grids[player].RevealCircle(x, y, radius);
+                    grids[player].RevealCircle(x, y, entityRadius);
                 }
             }
         }

@@ -45,10 +45,16 @@ public static class TechTreeSelfTest
     {
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
+            bool globallyDisabled =
+                (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) != 0;
             Expect(failures,
-                TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId),
-                "generic civ keeps every tech");
+                TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId) != globallyDisabled,
+                "generic civ keeps every non-disabled tech");
         }
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
+            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
+            "bombard tower is disabled for every civ");
         Expect(failures,
             !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechScaleMail),
             "longbow civ lacks scale mail");

@@ -43,6 +43,7 @@ public static partial class KernelSelfTest
         CheckTech(failures);
         CheckParallelResearch(failures);
         CheckTechEffects(failures);
+        CheckUniversityTechs(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
         return failures;

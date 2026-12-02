@@ -54,6 +54,7 @@ public static class CivilizationCatalog
 
     public static bool IsTechEnabled(long civ, long techId) =>
         TechCatalog.IsValidTech(techId)
+        && (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
         && (Get(civ).DisabledTechMask & TechCatalog.ResearchBit(techId)) == 0;
 
     /// <summary>文明对某一属性的全局加成，叠加在时代与科技加成之上。</summary>
