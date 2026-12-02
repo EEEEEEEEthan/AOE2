@@ -54,6 +54,77 @@ internal static class GameQueries
         return result;
     }
 
+    /// <summary>
+    /// 文明百科只读数据：按文明目录顺序给出名称、独特单位、全局加成、禁用科技与
+    /// 独特科技，供场外「历史 / 文明百科」页浏览。数据全部来自 CivilizationCatalog /
+    /// TechCatalog / UnitDefs，表现层不再手抄文明元数据。
+    /// </summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        for (long civ = 0; civ < AoeSim.CivilizationCatalog.Count; civ++)
+        {
+            AoeSim.CivilizationDef def = AoeSim.CivilizationCatalog.Get(civ);
+            var bonuses = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+            foreach (long stat in StatOrder)
+            {
+                long amount = AoeSim.CivilizationCatalog.StatBonus(civ, stat);
+                if (amount == 0)
+                {
+                    continue;
+                }
+                bonuses.Add(new Godot.Collections.Dictionary
+                {
+                    { "stat", stat },
+                    { "name", StatName(stat) },
+                    { "amount", amount },
+                });
+            }
+            var disabledTechs = new Godot.Collections.Array<string>();
+            var uniqueTechs = new Godot.Collections.Array<string>();
+            for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
+            {
+                if ((def.DisabledTechMask & AoeSim.TechCatalog.ResearchBit(techId)) != 0)
+                {
+                    disabledTechs.Add(AoeSim.TechCatalog.TechName(techId));
+                }
+                if (AoeSim.TechCatalog.RequiredCiv(techId) == civ)
+                {
+                    uniqueTechs.Add(AoeSim.TechCatalog.TechName(techId));
+                }
+            }
+            bool hasUniqueUnit = def.UniqueUnit >= 0;
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "id", civ },
+                { "name", def.Name },
+                { "has_unique_unit", hasUniqueUnit },
+                { "unique_unit_name", hasUniqueUnit ? AoeSim.UnitDefs.DisplayName(def.UniqueUnit) : "" },
+                { "bonuses", bonuses },
+                { "disabled_techs", disabledTechs },
+                { "unique_techs", uniqueTechs },
+            });
+        }
+        return result;
+    }
+
+    private static readonly long[] StatOrder =
+    {
+        AoeSim.TechCatalog.StatMaxHp,
+        AoeSim.TechCatalog.StatDamage,
+        AoeSim.TechCatalog.StatRangeMax,
+        AoeSim.TechCatalog.StatCooldown,
+    };
+
+    private static string StatName(long stat) => stat switch
+    {
+        AoeSim.TechCatalog.StatMaxHp => "最大生命",
+        AoeSim.TechCatalog.StatDamage => "攻击力",
+        AoeSim.TechCatalog.StatRangeMax => "射程",
+        AoeSim.TechCatalog.StatCooldown => "攻击间隔",
+        _ => "",
+    };
+
     public static Godot.Collections.Array<Godot.Collections.Dictionary> PlayerStates(
         AoeSim.SnapshotFrame? frame)
     {
