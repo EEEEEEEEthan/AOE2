@@ -17,6 +17,7 @@ public static class GarrisonSystem
         public readonly 战斗列 战斗;
         public readonly 交战列 交战;
         public readonly 占地列 占地;
+        public readonly 生命列 生命;
         public readonly 驻军列 驻军;
         public readonly 驻守列 驻守;
         public readonly 采集列 采集;
@@ -35,6 +36,7 @@ public static class GarrisonSystem
             战斗 = new 战斗列(world);
             交战 = new 交战列(world);
             占地 = new 占地列(world);
+            生命 = new 生命列(world);
             驻军 = new 驻军列(world);
             驻守 = new 驻守列(world);
             采集 = new 采集列(world);
@@ -50,6 +52,9 @@ public static class GarrisonSystem
 
     public const long TownBellOff = 0;
     public const long TownBellSummoned = 1;
+
+    /// <summary>驻军单位每 tick 的回血点数，速率远慢于僧侣，体现建筑休整的生存价值。</summary>
+    public const long HpPerTick = 1;
 
     /// <summary>完工时为可驻军建筑挂上攻击所需的 Combat 与驻军账本；重复调用只补齐缺失列。</summary>
     public static void EnsureBuildingCombat(SimWorld world, long building)
@@ -389,10 +394,11 @@ public static class GarrisonSystem
         return dismissed;
     }
 
-    /// <summary>每 tick 按驻军数量刷新建筑伤害与冷却；弓兵（远程）计入双倍伤害，人数越多射速越快。</summary>
+    /// <summary>每 tick 让驻军单位按固定速率回血（封顶于上限），再按驻军数量刷新建筑伤害与冷却；弓兵（远程）计入双倍伤害，人数越多射速越快。</summary>
     public static void Step(SimWorld world)
     {
         var l = new GarrisonLayout(world);
+        HealGarrisonedUnits(world, l);
         ComponentStore store = l.驻军.组件.Store;
         if (store.Count == 0)
         {
@@ -415,6 +421,35 @@ public static class GarrisonSystem
                 cooldown = 2;
             }
             l.战斗.组件.Set(id, l.战斗.Cooldown, cooldown);
+        }
+    }
+
+    /// <summary>逐个存活驻军单位按所属建筑登记回血；建筑已毁（异常）或满血时跳过，整数运算随校验和同步。</summary>
+    private static void HealGarrisonedUnits(SimWorld world, in GarrisonLayout l)
+    {
+        ComponentStore store = l.驻守.组件.Store;
+        if (store.Count == 0)
+        {
+            return;
+        }
+        foreach (long id in store.ActiveIds())
+        {
+            if (!world.IsAlive(id) || !l.生命.组件.Has(id))
+            {
+                continue;
+            }
+            long building = l.驻守.组件.Get(id, l.驻守.TargetEntity);
+            if (!world.IsAlive(building) || !l.驻军.组件.Has(building))
+            {
+                continue;
+            }
+            long hp = l.生命.组件.Get(id, l.生命.Hp);
+            long maxHp = l.生命.组件.Get(id, l.生命.MaxHp);
+            if (hp >= maxHp)
+            {
+                continue;
+            }
+            l.生命.组件.Set(id, l.生命.Hp, System.Math.Min(maxHp, hp + HpPerTick));
         }
     }
 

@@ -133,5 +133,41 @@ public static partial class KernelSelfTest
         Expect(failures,
             bell.World.GetValue(bellTc, SimComponents.Garrison, SimComponents.Count) == 0,
             "town bell dismiss empties the town center");
+
+        var heal = new GameSim(new NavGrid(24, 24), 603, 2, 6);
+        heal.AddResource(0, GameSim.ResourceWood, 2000);
+        heal.AddResource(0, GameSim.ResourceStone, 2000);
+        long healTc = heal.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
+        BuildingSystem.Complete(heal.World, healTc);
+        long patient = heal.SpawnUnit(8, 8, 0, UnitDefs.Swordsman);
+        long patientMax = heal.World.GetValue(patient, SimComponents.Health, SimComponents.MaxHp);
+        heal.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 10);
+        Expect(failures, heal.IssueGarrison(patient, healTc), "damaged unit can garrison");
+        for (int tick = 0; tick < 20; tick++)
+        {
+            heal.SimulateTick();
+        }
+        long healedHp = heal.World.GetValue(patient, SimComponents.Health, SimComponents.Hp);
+        Expect(failures,
+            healedHp == 10 + GarrisonSystem.HpPerTick * 20,
+            "garrison restores hp each tick");
+        Expect(failures, heal.IssueUngarrison(patient), "healed unit ungarrisons");
+        Expect(failures,
+            heal.World.GetValue(patient, SimComponents.Health, SimComponents.Hp) == healedHp,
+            "healed hp is retained after release");
+        Expect(failures,
+            heal.World.HasComponent(patient, SimComponents.Position),
+            "released garrisoned unit regains position");
+
+        long capped = heal.SpawnUnit(10, 10, 0, UnitDefs.Swordsman);
+        heal.World.SetValue(capped, SimComponents.Health, SimComponents.Hp, patientMax - 3);
+        Expect(failures, heal.IssueGarrison(capped, healTc), "near-full unit can garrison");
+        for (int tick = 0; tick < 10; tick++)
+        {
+            heal.SimulateTick();
+        }
+        Expect(failures,
+            heal.World.GetValue(capped, SimComponents.Health, SimComponents.Hp) == patientMax,
+            "garrison heal capped at max hp");
     }
 }
