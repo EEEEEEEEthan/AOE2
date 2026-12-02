@@ -25,6 +25,8 @@ public static class UnitCatalog
     public const long TradeCart = UnitDefs.TradeCart;
     public const long FishingShip = UnitDefs.FishingShip;
     public const long Warship = UnitDefs.Warship;
+    public const long FireShip = UnitDefs.FireShip;
+    public const long DemolitionShip = UnitDefs.DemolitionShip;
     public const long TradeShip = UnitDefs.TradeShip;
 
     public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
@@ -36,6 +38,8 @@ public static class UnitCatalog
         if (unitType == UnitDefs.TransportShip
             || unitType == UnitDefs.FishingShip
             || unitType == UnitDefs.Warship
+            || unitType == UnitDefs.FireShip
+            || unitType == UnitDefs.DemolitionShip
             || unitType == UnitDefs.TradeShip
             || unitType == UnitDefs.CannonGalleon)
         {
@@ -113,7 +117,8 @@ public static class UnitCatalog
         BuildingTypes.Market => new[] { UnitDefs.TradeCart },
         BuildingTypes.Dock => new[]
         {
-            UnitDefs.FishingShip, UnitDefs.Warship, UnitDefs.TransportShip, UnitDefs.TradeShip,
+            UnitDefs.FishingShip, UnitDefs.Warship, UnitDefs.FireShip,
+            UnitDefs.DemolitionShip, UnitDefs.TransportShip, UnitDefs.TradeShip,
             UnitDefs.CannonGalleon,
         },
         BuildingTypes.Castle => UniqueUnitList(civ),
@@ -147,6 +152,8 @@ public static class UnitCatalog
         UnitDefs.TradeCart => 51,
         UnitDefs.FishingShip => 45,
         UnitDefs.Warship => 60,
+        UnitDefs.FireShip => 45,
+        UnitDefs.DemolitionShip => 45,
         UnitDefs.TradeShip => 50,
         _ => 35,
     };

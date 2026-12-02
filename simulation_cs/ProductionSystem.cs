@@ -275,6 +275,14 @@ public static class ProductionSystem
         {
             return sim.SpawnWarship(cellX, cellY, team, popCost: pop);
         }
+        if (unitType == UnitDefs.FireShip)
+        {
+            return sim.SpawnFireShip(cellX, cellY, team, popCost: pop);
+        }
+        if (unitType == UnitDefs.DemolitionShip)
+        {
+            return sim.SpawnDemolitionShip(cellX, cellY, team, popCost: pop);
+        }
         if (unitType == UnitDefs.CannonGalleon)
         {
             return sim.SpawnCannonGalleon(cellX, cellY, team, popCost: pop);
@@ -434,6 +442,8 @@ public static class ProductionSystem
         unitType == UnitDefs.TransportShip
         || unitType == UnitDefs.FishingShip
         || unitType == UnitDefs.Warship
+        || unitType == UnitDefs.FireShip
+        || unitType == UnitDefs.DemolitionShip
         || unitType == UnitDefs.TradeShip
         || unitType == UnitDefs.CannonGalleon;
 

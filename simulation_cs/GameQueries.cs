@@ -179,6 +179,8 @@ internal static class GameQueries
             AoeSim.UnitDefs.TransportShip,
             AoeSim.UnitDefs.FishingShip,
             AoeSim.UnitDefs.Warship,
+            AoeSim.UnitDefs.FireShip,
+            AoeSim.UnitDefs.DemolitionShip,
             AoeSim.UnitDefs.Monk,
             AoeSim.UnitDefs.TradeCart,
             AoeSim.UnitDefs.TradeShip,
