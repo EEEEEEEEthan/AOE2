@@ -14,7 +14,7 @@ const FLAG_POLE_HEIGHT := 18.0
 const FLAG_WIDTH := 11.0
 const FLAG_HEIGHT := 7.0
 
-var _entities: Array = []
+var _实体列: 实体列
 var _selected: Dictionary = {}
 var _groups: Dictionary = {}
 var _flags: Array = []
@@ -29,8 +29,8 @@ func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> v
 	_kind_building = bridge.KindBuilding
 
 
-func update(entities: Array, selected_ids: Array, groups: Dictionary) -> void:
-	_entities = entities
+func update(列: 实体列, selected_ids: Array, groups: Dictionary) -> void:
+	_实体列 = 列
 	_selected.clear()
 	for entity_id in selected_ids:
 		_selected[int(entity_id)] = true
@@ -92,13 +92,15 @@ func _draw() -> void:
 	var bounds := Rect2(Vector2.ZERO, size)
 	var font := get_theme_default_font()
 	var font_size := get_theme_default_font_size()
-	for entry in _entities:
-		var entity_id := int(entry["id"])
-		var screen := _entity_screen_position(entry)
+	if _实体列 == null:
+		return
+	for 下标 in _实体列.数量():
+		var entity_id := _实体列.编号(下标)
+		var screen := _entity_screen_position(下标)
 		if not bounds.has_point(screen):
 			continue
-		if _selected.has(entity_id) or int(entry["hp"]) < int(entry["max_hp"]):
-			_draw_health_bar(screen, entry)
+		if _selected.has(entity_id) or _实体列.生命值(下标) < _实体列.生命上限(下标):
+			_draw_health_bar(screen, 下标)
 		if _groups.has(entity_id):
 			_draw_group_badge(screen, int(_groups[entity_id]), font, font_size)
 	for flag in _flags:
@@ -121,18 +123,19 @@ func _draw_ping(ping: Dictionary) -> void:
 	draw_line(base - Vector2(0.0, 26.0), base, color, 2.0)
 
 
-func _entity_screen_position(entry: Dictionary) -> Vector2:
-	var center_x := float(entry["x"])
-	var center_y := float(entry["y"])
-	if int(entry["kind"]) == _kind_building:
-		center_x = center_x - 0.5 + float(entry["width"]) * 0.5
-		center_y = center_y - 0.5 + float(entry["height"]) * 0.5
+func _entity_screen_position(下标: int) -> Vector2:
+	var center_x := _实体列.横坐标(下标)
+	var center_y := _实体列.纵坐标(下标)
+	if _实体列.类别(下标) == _kind_building:
+		center_x = center_x - 0.5 + float(_实体列.占地宽(下标)) * 0.5
+		center_y = center_y - 0.5 + float(_实体列.占地高(下标)) * 0.5
 	var ground := _world_view.ground_level_at(center_x, center_y)
 	return _camera.unproject_position(Vector3(center_x, ground + HEALTH_BAR_RAISE, center_y))
 
 
-func _draw_health_bar(screen: Vector2, entry: Dictionary) -> void:
-	var ratio := clampf(float(entry["hp"]) / float(maxi(1, int(entry["max_hp"]))), 0.0, 1.0)
+func _draw_health_bar(screen: Vector2, 下标: int) -> void:
+	var ratio := clampf(
+		float(_实体列.生命值(下标)) / float(maxi(1, _实体列.生命上限(下标))), 0.0, 1.0)
 	var origin := screen + Vector2(-HEALTH_BAR_WIDTH * 0.5, 0.0)
 	draw_rect(Rect2(origin, Vector2(HEALTH_BAR_WIDTH, HEALTH_BAR_HEIGHT)), Color(0.02, 0.02, 0.02, 0.8))
 	var fill_color := Color(0.35, 0.85, 0.3)
