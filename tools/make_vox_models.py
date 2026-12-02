@@ -14,24 +14,28 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "vox"
 
 PALETTE = {
-    1: (220, 60, 50),     # team accent (replaced at render time)
-    2: (220, 174, 132),   # skin
-    3: (107, 71, 41),     # wood
-    4: (46, 46, 52),      # dark cloth
-    5: (61, 128, 51),     # leaf green
-    6: (140, 140, 150),   # stone
-    7: (153, 61, 46),     # roof
-    8: (178, 184, 196),   # steel
-    9: (230, 230, 230),   # white
-    10: (200, 164, 77),   # gold
-    11: (120, 80, 40),    # horse brown
-    12: (186, 154, 98),   # camel tan
-    13: (74, 48, 28),     # ship hull dark wood
-    14: (232, 124, 32),   # fire orange
-    15: (58, 60, 66),     # gunmetal
-    16: (226, 214, 190),  # sail canvas
-    17: (120, 60, 140),   # monk robe
-    18: (160, 32, 32),    # deep red banner
+    1: (220, 60, 50),     # 阵营色占位（渲染时替换）
+    2: (220, 174, 132),   # 肤色
+    3: (107, 71, 41),     # 木材
+    4: (46, 46, 52),      # 深色布
+    5: (61, 128, 51),     # 叶绿
+    6: (140, 140, 150),   # 石
+    7: (153, 61, 46),     # 瓦顶红
+    8: (178, 184, 196),   # 钢
+    9: (230, 230, 230),   # 白
+    10: (200, 164, 77),   # 金
+    11: (120, 80, 40),    # 马棕
+    12: (186, 154, 98),   # 驼褐
+    13: (74, 48, 28),     # 深木
+    14: (232, 124, 32),   # 火橙
+    15: (58, 60, 66),     # 枪铁
+    16: (226, 214, 190),  # 帆布
+    17: (120, 60, 140),   # 僧袍
+    18: (160, 32, 32),    # 深红旗
+    19: (198, 168, 118),  # 茅草/兽皮顶
+    20: (148, 118, 78),   # 风化原木
+    21: (92, 58, 32),     # 树皮/绳
+    22: (200, 48, 40),    # 浆果红
 }
 
 
@@ -40,6 +44,55 @@ def box(voxels, x0, x1, y0, y1, z0, z1, color):
         for y in range(y0, y1 + 1):
             for z in range(z0, z1 + 1):
                 voxels[(x, y, z)] = color
+
+
+def put(voxels, x, y, z, color):
+    voxels[(x, y, z)] = color
+
+
+def 原木柱(voxels, x, y, z0, z1, 粗=1):
+    """粗原木立柱，略不规则。"""
+    box(voxels, x, x + 粗, y, y + 粗, z0, z1, 20)
+    put(voxels, x, y, z1, 21)
+    if 粗 >= 1:
+        put(voxels, x + 粗, y + 粗, (z0 + z1) // 2, 13)
+
+
+def 人字坡顶(voxels, x0, x1, y0, y1, 檐高, 脊高, 顶色, 檐色):
+    """沿 Y 向的人字坡顶；檐边铺阵营色布条。"""
+    半宽 = (x1 - x0) / 2.0
+    中线 = (x0 + x1) / 2.0
+    for x in range(x0, x1 + 1):
+        距 = abs(x - 中线) / max(半宽, 1.0)
+        z顶 = int(round(脊高 - 距 * (脊高 - 檐高)))
+        for y in range(y0, y1 + 1):
+            put(voxels, x, y, z顶, 顶色)
+            if z顶 - 1 >= 檐高:
+                put(voxels, x, y, z顶 - 1, 顶色)
+        put(voxels, x, y0, 檐高, 檐色)
+        put(voxels, x, y1, 檐高, 檐色)
+        if x in (x0, x1):
+            for y in range(y0, y1 + 1):
+                put(voxels, x, y, 檐高, 檐色)
+
+
+def 四坡帐篷顶(voxels, x0, x1, y0, y1, 檐高, 脊高, 顶色, 檐色):
+    """中央高台的四坡帐篷顶。"""
+    cx = (x0 + x1) / 2.0
+    cy = (y0 + y1) / 2.0
+    rx = max((x1 - x0) / 2.0, 1.0)
+    ry = max((y1 - y0) / 2.0, 1.0)
+    for x in range(x0, x1 + 1):
+        for y in range(y0, y1 + 1):
+            距 = max(abs(x - cx) / rx, abs(y - cy) / ry)
+            if 距 > 1.02:
+                continue
+            z顶 = int(round(脊高 - 距 * (脊高 - 檐高)))
+            put(voxels, x, y, z顶, 顶色)
+            if z顶 > 檐高:
+                put(voxels, x, y, z顶 - 1, 顶色)
+            if abs(距 - 1.0) < 0.12:
+                put(voxels, x, y, 檐高, 檐色)
 
 
 def build_villager():
@@ -91,18 +144,105 @@ def build_town_center():
 
 
 # 建筑按 1 格 = 16 体素建模，尺寸贴合 BuildingTypes 的占地，渲染时按 1/16 缩放即与 footprint 对齐。
+# 城镇中心对照暗黑时代原作：高台木构 + 两侧披棚 U 形院落，原生 64³ 精细度（不再 2× 放大）。
 def build_town_center_hall():
     v = {}
-    box(v, 0, 31, 0, 31, 0, 1, 6)    # stone base (4x4 footprint)
-    box(v, 2, 29, 2, 29, 2, 12, 1)   # team-colored main hall
-    for x0, x1, y0, y1 in ((0, 5, 0, 5), (26, 31, 0, 5), (0, 5, 26, 31), (26, 31, 26, 31)):
-        box(v, x0, x1, y0, y1, 2, 16, 6)  # stone corner towers
-    box(v, 2, 29, 2, 29, 12, 12, 10)  # gold trim
-    box(v, 3, 28, 3, 28, 13, 13, 7)   # roof pyramid
-    box(v, 7, 24, 7, 24, 14, 14, 7)
-    box(v, 11, 20, 11, 20, 15, 15, 7)
-    box(v, 14, 17, 14, 17, 16, 16, 7)
-    box(v, 13, 18, 2, 2, 2, 8, 3)     # gate
+
+    def 披棚(x0, x1, y0, y1):
+        柱x = [x0 + 2, (x0 + x1) // 2 - 1, x1 - 3]
+        柱y = list(range(y0 + 2, y1 - 1, 8))
+        for x in 柱x:
+            for y in 柱y:
+                原木柱(v, x, y, 0, 13, 1)
+                box(v, x, x + 1, y, y + 1, 0, 0, 13)
+        for y in (y0 + 1, y1 - 1):
+            box(v, x0 + 1, x1 - 1, y, y, 13, 13, 13)
+        for y in 柱y:
+            box(v, x0 + 1, x1 - 1, y, y + 1, 13, 13, 20)
+        人字坡顶(v, x0, x1, y0, y1, 14, 22, 19, 1)
+        for x in range(x0, x1 + 1):
+            for yy in (y0, y1):
+                put(v, x, yy, 13, 1)
+                put(v, x, yy, 14, 1)
+
+    # 两侧披棚靠前，中央高台靠后 → U 形院落
+    披棚(1, 16, 6, 44)
+    披棚(47, 62, 6, 44)
+    for bx, by in ((5, 14), (8, 26), (6, 36), (52, 14), (55, 26), (53, 36)):
+        box(v, bx, bx + 2, by, by + 2, 0, 2, 21)
+        box(v, bx, bx + 2, by, by + 2, 3, 4, 22)
+        put(v, bx + 1, by + 1, 5, 22)
+    for gx, gy in ((3, 10), (14, 22), (4, 40), (48, 10), (60, 22), (49, 40)):
+        box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
+
+    # 中央高台（靠后）
+    for x, y in ((20, 34), (40, 34), (20, 56), (40, 56)):
+        原木柱(v, x, y, 0, 16, 2)
+        box(v, x - 1, x + 3, y - 1, y + 3, 0, 1, 13)
+    for x, y in ((30, 34), (20, 45), (40, 45), (30, 56)):
+        原木柱(v, x, y, 0, 16, 1)
+    box(v, 20, 42, 34, 35, 16, 17, 13)
+    box(v, 20, 42, 56, 57, 16, 17, 13)
+    box(v, 20, 21, 34, 57, 16, 17, 13)
+    box(v, 41, 42, 34, 57, 16, 17, 13)
+    for y in range(34, 58):
+        色 = 3 if (y % 2 == 0) else 20
+        box(v, 20, 42, y, y, 18, 18, 色)
+    box(v, 20, 42, 34, 57, 19, 19, 3)
+
+    # 栏杆（前缘中段开口给梯子）
+    for x in range(20, 43):
+        if 29 <= x <= 33:
+            continue
+        h = 21 + ((x * 3) % 4)
+        box(v, x, x, 34, 34, 20, h, 20)
+        put(v, x, 34, h, 21)
+    for x in range(20, 43):
+        box(v, x, x, 57, 57, 20, 21 + ((x * 5) % 3), 20)
+    for y in range(35, 57):
+        box(v, 20, 20, y, y, 20, 21 + ((y * 2) % 3), 20)
+        box(v, 42, 42, y, y, 20, 21 + ((y * 7) % 4), 20)
+
+    # 帐篷顶：檐抬高，露出甲板与栏杆
+    for x, y in ((22, 36), (40, 36), (22, 55), (40, 55), (31, 36), (31, 55)):
+        box(v, x, x, y, y, 20, 32, 21)
+    四坡帐篷顶(v, 18, 44, 32, 59, 26, 38, 19, 1)
+    for x in range(18, 45):
+        put(v, x, 32, 25, 1)
+        put(v, x, 32, 26, 1)
+        put(v, x, 59, 25, 1)
+        put(v, x, 59, 26, 1)
+    for y in range(32, 60):
+        put(v, 18, y, 25, 1)
+        put(v, 18, y, 26, 1)
+        put(v, 44, y, 25, 1)
+        put(v, 44, y, 26, 1)
+    box(v, 29, 33, 43, 47, 37, 38, 16)
+
+    # 甲板陈设
+    box(v, 23, 29, 38, 44, 20, 20, 9)
+    put(v, 23, 38, 20, 11)
+    put(v, 29, 44, 20, 11)
+    box(v, 33, 40, 46, 54, 20, 20, 11)
+    put(v, 33, 46, 20, 13)
+    for sx, sy in ((24, 48), (27, 51), (30, 48)):
+        box(v, sx, sx + 2, sy, sy + 2, 20, 23, 16)
+        put(v, sx + 1, sy + 1, 23, 12)
+    box(v, 35, 40, 37, 42, 20, 22, 21)
+
+    # 梯子伸入院落
+    for step in range(0, 20):
+        z = step
+        y = 33 - (step + 1) // 2
+        if y < 16:
+            break
+        box(v, 29, 33, y, y, z, z, 3)
+        put(v, 29, y, z, 13)
+        put(v, 33, y, z, 13)
+    box(v, 28, 34, 16, 16, 0, 1, 21)
+
+    for gx, gy in ((24, 10), (32, 14), (38, 8), (28, 20), (22, 18)):
+        box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
     return v
 
 
@@ -782,8 +922,11 @@ def main() -> None:
     for old in OUT.glob("*.vox"):
         if old.name not in models:
             old.unlink(missing_ok=True)
+    # 已按 16 体素/格原生精细建模的不升采样；其余仍 2× 放大到同口径。
+    原生精细 = {"城镇中心.vox"}
     for name, voxels in models.items():
-        voxels = upscale(voxels)
+        if name not in 原生精细:
+            voxels = upscale(voxels)
         write_vox(OUT / name, voxels)
         print(f"{name}: {len(voxels)} voxels")
 
