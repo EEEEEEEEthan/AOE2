@@ -7,6 +7,9 @@ const MIN_ORTHO_SIZE := 8.0
 const MAX_ORTHO_SIZE := 24.0
 const EDGE_SCROLL_SPEED := 14.0
 const EDGE_SCROLL_MARGIN := 24.0
+const DEFAULT_SPEED_PERCENT := 100.0
+const SCROLL_SPEED_KEY := "scroll_speed"
+const ZOOM_SPEED_KEY := "zoom_speed"
 const ACTION_PAN_FORWARD := "camera_pan_forward"
 const ACTION_PAN_BACK := "camera_pan_back"
 const ACTION_PAN_LEFT := "camera_pan_left"
@@ -50,9 +53,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if InputMap.has_action(ACTION_ZOOM_IN) and event.is_action_pressed(ACTION_ZOOM_IN):
-		_zoom_by(-ZOOM_STEP)
+		_zoom_by(-ZOOM_STEP * _speed_multiplier(ZOOM_SPEED_KEY))
 	elif InputMap.has_action(ACTION_ZOOM_OUT) and event.is_action_pressed(ACTION_ZOOM_OUT):
-		_zoom_by(ZOOM_STEP)
+		_zoom_by(ZOOM_STEP * _speed_multiplier(ZOOM_SPEED_KEY))
 
 func _keyboard_velocity() -> Vector3:
 	var pan := Vector3.ZERO
@@ -66,7 +69,9 @@ func _keyboard_velocity() -> Vector3:
 		pan -= right
 	if _action_pressed(ACTION_PAN_RIGHT):
 		pan += right
-	return pan.normalized() * PAN_SPEED if pan != Vector3.ZERO else Vector3.ZERO
+	if pan == Vector3.ZERO:
+		return Vector3.ZERO
+	return pan.normalized() * PAN_SPEED * _speed_multiplier(SCROLL_SPEED_KEY)
 
 func _edge_scroll_velocity() -> Vector3:
 	if not _edge_scroll_allowed() or _dragging:
@@ -87,7 +92,7 @@ func _edge_scroll_velocity() -> Vector3:
 func _edge_velocity(horizontal: float, vertical: float) -> Vector3:
 	if horizontal == 0.0 and vertical == 0.0:
 		return Vector3.ZERO
-	return (_right() * horizontal - _forward() * vertical) * EDGE_SCROLL_SPEED
+	return (_right() * horizontal - _forward() * vertical) * EDGE_SCROLL_SPEED * _speed_multiplier(SCROLL_SPEED_KEY)
 
 func _edge_amount(position: float, length: float) -> float:
 	if edge_scroll_margin <= 0.0 or length <= 0.0:
@@ -105,6 +110,16 @@ func _edge_scroll_allowed() -> bool:
 	if store == null:
 		return true
 	return bool(store.value("game", "edge_scroll"))
+
+func _speed_multiplier(key: String) -> float:
+	var store := get_node_or_null("/root/Settings")
+	if store == null:
+		return 1.0
+	var percent: Variant = store.value("game", key)
+	if percent == null:
+		return 1.0
+	return maxf(float(percent) / DEFAULT_SPEED_PERCENT, 0.0)
+
 
 func _drag_by(relative: Vector2) -> void:
 	var viewport := get_viewport()

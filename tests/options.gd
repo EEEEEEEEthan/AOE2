@@ -86,6 +86,12 @@ func _check_persistence(store: SettingsStore) -> void:
 	check(not bool(store.value(SettingsStore.SECTION_GAME, "edge_scroll")),
 			"edge scroll toggle survives a save/reload")
 	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", true)
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", 150)
+	store.save()
+	store.reload()
+	check_eq(int(store.value(SettingsStore.SECTION_GAME, "scroll_speed")), 150,
+			"scroll speed survives a save/reload")
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", 100)
 
 
 func _check_default_difficulty(store: SettingsStore) -> void:
