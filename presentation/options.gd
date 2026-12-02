@@ -9,6 +9,7 @@ var _pending: Dictionary = {}
 var _pending_bindings: Dictionary = {}
 var _binding_labels: Dictionary = {}
 var _capture_action := ""
+var _initial_locale := ""
 
 var _window_mode: OptionButton
 var _resolution: OptionButton
@@ -16,8 +17,6 @@ var _vsync: CheckButton
 var _quality: OptionButton
 var _ui_scale: HSlider
 var _ui_scale_label: Label
-var _color_blind: OptionButton
-var _subtitles: CheckButton
 var _master: HSlider
 var _master_label: Label
 var _sfx: HSlider
@@ -26,6 +25,7 @@ var _music: HSlider
 var _music_label: Label
 var _difficulty: OptionButton
 var _game_speed: OptionButton
+var _locale: OptionButton
 var _tips: CheckButton
 var _edge_scroll: CheckButton
 var _status: Label
@@ -59,6 +59,7 @@ func _load_pending() -> void:
 	_pending_bindings = {}
 	for definition: Dictionary in _store().action_definitions():
 		_pending_bindings[definition["action"]] = _store().bindings_for(definition["action"])
+	_initial_locale = str(_pending[SettingsStore.SECTION_GAME]["locale"])
 
 
 func _build_ui() -> void:
@@ -130,16 +131,12 @@ func _build_display_tab() -> Control:
 	var ui_scale_row := _slider_row(grid, "UI 缩放", 80, 150, 10)
 	_ui_scale = ui_scale_row[0]
 	_ui_scale_label = ui_scale_row[1]
-	_color_blind = _option(grid, "色盲配色（预留）", SettingsStore.COLOR_BLIND_LABELS)
-	_subtitles = _check(grid, "字幕（预留）")
 
 	_window_mode.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "window_mode"))
 	_resolution.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "resolution"))
 	_vsync.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_DISPLAY, "vsync"))
 	_quality.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "quality"))
 	_ui_scale.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_DISPLAY, "ui_scale"))
-	_color_blind.item_selected.connect(_on_option.bind(SettingsStore.SECTION_DISPLAY, "color_blind"))
-	_subtitles.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_DISPLAY, "subtitles"))
 	return body
 
 
@@ -166,10 +163,13 @@ func _build_game_tab() -> Control:
 	var grid := _grid(body)
 	_difficulty = _option(grid, "默认难度", SettingsStore.DIFFICULTY_LABELS)
 	_game_speed = _option(grid, "默认游戏速度", SettingsStore.GAME_SPEED_LABELS)
+	_locale = _option(grid, "语言", ["中文", "English"])
+	_locale.name = "LocaleOption"
 	_tips = _check(grid, "提示与教程")
 	_edge_scroll = _check(grid, "镜头边缘滚屏")
 	_difficulty.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "difficulty"))
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
+	_locale.item_selected.connect(_on_locale_selected)
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
 	_edge_scroll.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "edge_scroll"))
 	return body
@@ -309,13 +309,13 @@ func _refresh_widgets() -> void:
 	_vsync.set_pressed_no_signal(bool(display["vsync"]))
 	_quality.select(clampi(int(display["quality"]), 0, SettingsStore.QUALITY_LABELS.size() - 1))
 	_ui_scale.set_value_no_signal(int(display["ui_scale"]))
-	_color_blind.select(clampi(int(display["color_blind"]), 0, SettingsStore.COLOR_BLIND_LABELS.size() - 1))
-	_subtitles.set_pressed_no_signal(bool(display["subtitles"]))
 	_master.set_value_no_signal(int(audio["master"]))
 	_sfx.set_value_no_signal(int(audio["sfx"]))
 	_music.set_value_no_signal(int(audio["music"]))
 	_difficulty.select(clampi(int(game["difficulty"]), 0, SettingsStore.DIFFICULTY_LABELS.size() - 1))
 	_game_speed.select(clampi(int(game["game_speed"]), 0, SettingsStore.GAME_SPEED_LABELS.size() - 1))
+	var locale_index := SettingsStore.SUPPORTED_LOCALES.find(str(game["locale"]))
+	_locale.select(clampi(locale_index, 0, SettingsStore.SUPPORTED_LOCALES.size() - 1))
 	_tips.set_pressed_no_signal(bool(game["tips"]))
 	_edge_scroll.set_pressed_no_signal(bool(game["edge_scroll"]))
 	_refresh_slider_labels()
@@ -343,6 +343,14 @@ func _refresh_binding_labels() -> void:
 
 func _on_option(index: int, section: String, key: String) -> void:
 	_pending[section][key] = index
+
+
+## 语言下拉即时预览：先切换 TranslationServer，取消时再还原为打开时的语言。
+func _on_locale_selected(index: int) -> void:
+	var code: String = SettingsStore.SUPPORTED_LOCALES[
+		clampi(index, 0, SettingsStore.SUPPORTED_LOCALES.size() - 1)]
+	_pending[SettingsStore.SECTION_GAME]["locale"] = code
+	_store().set_locale(code)
 
 
 func _on_toggle(pressed: bool, section: String, key: String) -> void:
@@ -434,6 +442,7 @@ func _on_reset_pressed() -> void:
 		SettingsStore.SECTION_GAME: _store().defaults_for(SettingsStore.SECTION_GAME),
 	}
 	_pending_bindings = _store().default_bindings()
+	_store().set_locale(str(_pending[SettingsStore.SECTION_GAME]["locale"]))
 	_refresh_widgets()
 	_status.text = tr("已恢复默认值，点击“应用”后生效。")
 
@@ -451,5 +460,6 @@ func _on_apply_pressed() -> void:
 
 
 func _on_cancel_pressed() -> void:
+	_store().set_locale(_initial_locale)
 	closed.emit(false)
 	queue_free()

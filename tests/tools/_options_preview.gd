@@ -25,6 +25,10 @@ func _capture() -> void:
 	var options := menu.get_node_or_null("Options")
 	if options != null:
 		var tabs: TabContainer = options.get_node("Center/Panel/Margin/Content/TabContainer")
+		tabs.current_tab = 2
+		for frame in WARMUP_FRAMES:
+			await get_tree().process_frame
+		await _save("options_game.png")
 		tabs.current_tab = 3
 		for frame in WARMUP_FRAMES:
 			await get_tree().process_frame

@@ -57,8 +57,8 @@ const DIFFICULTY_LABELS := ["简单", "普通", "困难"]
 const GAME_SPEED_LABELS := ["0.5×", "1×", "1.5×", "2×"]
 const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 
-## color_blind / subtitles 为预留设置位：当前仓库无色盲配色与字幕渲染系统，
-## 仅保留可持久化的值，后续接入时在此处消费。
+## color_blind / subtitles 为历史预留键：当前仓库无色盲配色与字幕渲染系统，
+## 界面已不再展示这两个开关，仅保留可持久化的值以免破坏旧配置，接入渲染后再复用。
 const DISPLAY_DEFAULTS := {
 	"window_mode": 0,
 	"resolution": 0,
