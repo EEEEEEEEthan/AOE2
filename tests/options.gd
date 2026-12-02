@@ -17,7 +17,7 @@ func run() -> void:
 	_check_conflict(store)
 	_check_persistence(store)
 	_check_default_difficulty(store)
-	_check_options_scene()
+	_check_options_scene(store)
 	_check_locale(store)
 	_check_instantiated_refresh(store)
 	store.reset_defaults()
@@ -99,7 +99,7 @@ func _check_default_difficulty(store: SettingsStore) -> void:
 			"default difficulty follows the settings index")
 
 
-func _check_options_scene() -> void:
+func _check_options_scene(store: SettingsStore) -> void:
 	var scene := load(OPTIONS_SCENE) as PackedScene
 	check_true(scene != null, "options scene loads")
 	if scene == null:
@@ -120,6 +120,14 @@ func _check_options_scene() -> void:
 			"options has a cancel button")
 	check_true(options.get_node("Center/Panel/Margin/Content/ButtonRow/ResetButton") is Button,
 			"options has a reset button")
+	var locale_option := options.find_child("LocaleOption", true, false) as OptionButton
+	check_true(locale_option != null, "options exposes a language selector")
+	if locale_option != null:
+		check_eq(locale_option.item_count, 2, "language selector lists Chinese and English")
+		locale_option.item_selected.emit(1)
+		check(store.locale() == "en", "selecting English in options switches the locale")
+		locale_option.item_selected.emit(0)
+		check(store.locale() == "zh", "selecting Chinese in options restores the locale")
 	options.queue_free()
 
 
