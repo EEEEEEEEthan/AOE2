@@ -186,6 +186,8 @@ internal static class GameQueries
             AoeSim.UnitDefs.TradeShip,
             AoeSim.UnitDefs.BatteringRam,
             AoeSim.UnitDefs.Mangonel,
+            AoeSim.UnitDefs.Scorpion,
+            AoeSim.UnitDefs.HeavyScorpion,
             AoeSim.UnitDefs.HandCannoneer,
             AoeSim.UnitDefs.BombardCannon,
             AoeSim.UnitDefs.CannonGalleon,

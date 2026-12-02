@@ -87,8 +87,12 @@ public static class UnitDefs
     public const long BombardCannon = 24;
     public const long CannonGalleon = 25;
 
+    /// <summary>弩炮线：攻城武器工厂的反步兵远程单位，编号接在火药兵种之后。</summary>
+    public const long Scorpion = 26;
+    public const long HeavyScorpion = 27;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 26;
+    public const long Count = 28;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -256,6 +260,18 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.10, Cooldown = 12,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
         },
+        new UnitDef
+        {
+            MaxHp = 40, AttackDamage = 12, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.08, Cooldown = 4,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 55, AttackDamage = 16, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.08, Cooldown = 4,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
     };
 
     public const long Villager = -1;
@@ -324,6 +340,8 @@ public static class UnitDefs
         HandCannoneer => "火枪手",
         BombardCannon => "火炮",
         CannonGalleon => "炮船",
+        Scorpion => "弩炮",
+        HeavyScorpion => "重型弩炮",
         _ => "单位",
     };
 
@@ -358,6 +376,7 @@ public static class UnitDefs
         HandCannoneer => new ResourceCost(wood: 45, food: 0, gold: 60, stone: 0),
         BombardCannon => new ResourceCost(wood: 225, food: 0, gold: 225, stone: 0),
         CannonGalleon => new ResourceCost(wood: 200, food: 0, gold: 150, stone: 0),
+        Scorpion or HeavyScorpion => new ResourceCost(wood: 75, food: 0, gold: 75, stone: 0),
         _ => default,
     };
 
@@ -441,6 +460,10 @@ public static class UnitDefs
         if (family == UnitFamilies.Archer && targetArmorClass == UnitArmorClass.Infantry)
         {
             return 1 + level;
+        }
+        if (family == UnitFamilies.Scorpion && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 10 + level * 4;
         }
         return 0;
     }

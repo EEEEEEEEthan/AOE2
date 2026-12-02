@@ -21,6 +21,8 @@ public static class UnitCatalog
     public const long HandCannoneer = UnitDefs.HandCannoneer;
     public const long BombardCannon = UnitDefs.BombardCannon;
     public const long CannonGalleon = UnitDefs.CannonGalleon;
+    public const long Scorpion = UnitDefs.Scorpion;
+    public const long HeavyScorpion = UnitDefs.HeavyScorpion;
     public const long Monk = UnitDefs.Monk;
     public const long TradeCart = UnitDefs.TradeCart;
     public const long FishingShip = UnitDefs.FishingShip;
@@ -80,6 +82,7 @@ public static class UnitCatalog
                 unitType == UnitDefs.BatteringRam
                 || unitType == UnitDefs.Mangonel
                 || unitType == UnitDefs.Trebuchet
+                || unitType == UnitDefs.Scorpion
                 || unitType == UnitDefs.BombardCannon,
             BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
@@ -111,7 +114,8 @@ public static class UnitCatalog
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
         BuildingTypes.SiegeWorkshop => new[]
         {
-            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet, UnitDefs.BombardCannon,
+            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+            UnitDefs.Scorpion, UnitDefs.BombardCannon,
         },
         BuildingTypes.Monastery => new[] { UnitDefs.Monk },
         BuildingTypes.Market => new[] { UnitDefs.TradeCart },
@@ -145,6 +149,8 @@ public static class UnitCatalog
         UnitDefs.BatteringRam => 36,
         UnitDefs.Mangonel => 40,
         UnitDefs.Trebuchet => 50,
+        UnitDefs.Scorpion => 32,
+        UnitDefs.HeavyScorpion => 32,
         UnitDefs.HandCannoneer => 34,
         UnitDefs.BombardCannon => 56,
         UnitDefs.CannonGalleon => 60,
