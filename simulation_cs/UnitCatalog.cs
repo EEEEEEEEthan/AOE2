@@ -167,6 +167,11 @@ public static class UnitCatalog
         UnitDefs.FireShip => 45,
         UnitDefs.DemolitionShip => 45,
         UnitDefs.TradeShip => 50,
+        UnitDefs.ThrowingAxeman => 36,
+        UnitDefs.Huskarl => 34,
+        UnitDefs.Mangudai => 38,
+        UnitDefs.TeutonicKnight => 42,
+        UnitDefs.Cataphract => 40,
         _ => 35,
     };
 
