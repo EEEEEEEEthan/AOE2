@@ -207,6 +207,45 @@ internal static class GameQueries
         return result;
     }
 
+    /// <summary>
+    /// 选中某类建筑时可研究的科技列表：与模拟层 <see cref="AoeSim.TechCatalog.RequiredBuilding"/>
+    /// 同源，只给出该文明可用、且承载建筑匹配的科技，附带名称、描述、时代、造价与研发 tick，
+    /// 供表现层随所选建筑动态生成研究按钮。联机时按本地席位文明过滤。
+    /// </summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(
+        long buildingType, long civ)
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
+        {
+            if (AoeSim.TechCatalog.RequiredBuilding(techId) != buildingType
+                || !AoeSim.TechCatalog.IsAvailable(civ, techId))
+            {
+                continue;
+            }
+            result.Add(TechOption(techId));
+        }
+        return result;
+    }
+
+    private static Godot.Collections.Dictionary TechOption(long techId)
+    {
+        long requiredAge = AoeSim.TechCatalog.RequiredAge(techId);
+        return new Godot.Collections.Dictionary
+        {
+            { "id", techId },
+            { "name", AoeSim.TechCatalog.TechName(techId) },
+            { "description", AoeSim.TechCatalog.TechDescription(techId) },
+            { "required_age", requiredAge },
+            { "required_age_name", AoeSim.TechCatalog.AgeName(requiredAge) },
+            { "wood", 0 },
+            { "food", AoeSim.TechCatalog.TechFoodCostOf(techId) },
+            { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
+            { "stone", 0 },
+            { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
+        };
+    }
+
     private static Godot.Collections.Dictionary UnitOption(long type)
     {
         AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);

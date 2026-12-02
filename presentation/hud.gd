@@ -41,6 +41,7 @@ var _state_foundation := 0
 var _state_complete := 0
 var _building_market := 0
 var _building_gate := 0
+var _building_town_center := 0
 var _unit_trebuchet := 0
 var _gate_state_closed := 0
 var _gate_state_open := 0
@@ -60,6 +61,7 @@ const TICKS_PER_SECOND := 30.0
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
+const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 
 var _building_costs: Dictionary = {}
@@ -76,6 +78,8 @@ var _selected_gate_id := -1
 var _production_signature := ""
 var _production_building_id := -1
 var _train_signature := ""
+var _tech_signature := ""
+var _tech_costs: Dictionary = {}
 var _objectives_dialog: AcceptDialog
 var _objectives_text: RichTextLabel
 var _玩家列表对话框: AcceptDialog
@@ -136,6 +140,7 @@ func setup(bridge: GameBridge) -> void:
 	_state_complete = bridge.BuildingStateComplete
 	_building_market = bridge.BuildingTypeMarket
 	_building_gate = bridge.BuildingTypeGate
+	_building_town_center = bridge.BuildingTypeTownCenter
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_gate_state_closed = bridge.GateStateClosed
 	_gate_state_open = bridge.GateStateOpen
@@ -164,10 +169,6 @@ func _map_hotkey_buttons() -> void:
 		var button := child as Button
 		if button != null:
 			_bind_hotkey(button, "age_up_%d" % int(button.get_meta("target_age", -1)))
-	for child in %TechRow.get_children():
-		var button := child as Button
-		if button != null:
-			_bind_hotkey(button, "research_%d" % int(button.get_meta("tech_id", -1)))
 	var formation_index := 0
 	for child in %FormationRow.get_children():
 		var button := child as Button
@@ -217,14 +218,6 @@ func _装饰命令卡() -> void:
 		if button == null:
 			continue
 		var 编号: int = 实体图标.指令.升封建 + maxi(0, int(button.get_meta("target_age", 1)) - 1)
-		_装饰带文字按钮(button, 实体图标.图标种类.指令, 编号)
-	for child in %TechRow.get_children():
-		var button := child as Button
-		if button == null:
-			continue
-		var 科技编号 := int(button.get_meta("tech_id", 0))
-		var 科技图标 := [实体图标.指令.锻造, 实体图标.指令.鳞甲, 实体图标.指令.锥形箭]
-		var 编号: int = int(科技图标[clampi(科技编号, 0, 2)])
 		_装饰带文字按钮(button, 实体图标.图标种类.指令, 编号)
 	var 阵型图标 := [实体图标.指令.线列, 实体图标.指令.楔形, 实体图标.指令.方阵,
 		实体图标.指令.散开, 实体图标.指令.侧翼]
@@ -345,7 +338,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
 	_update_build_buttons(player)
 	_update_train_buttons(player, selection, my_team)
-	_update_research_buttons(player)
+	_update_research_buttons(player, selection, my_team)
 	_update_market(player, selection, my_team)
 	_update_transport_unload(selection, my_team)
 	_update_garrison_release(selection, my_team)
@@ -733,16 +726,98 @@ func _on_production_queue_slot_pressed(slot: int) -> void:
 
 
 
-func _update_research_buttons(player: Dictionary) -> void:
-	var age: int = player["age"]
-	var research: int = player["research"]
-	for child in %AgeRow.get_children():
-		var button := child as Button
-		button.disabled = int(button.get_meta("target_age", -1)) != age + 1
+## 研究栏按所选建筑动态重建：选中己方完工建筑时向桥接层要该建筑可研究的科技，
+## 升时代按钮只在选中城镇中心时出现；按钮按已研发/时代/造价三条件置灰，并给出造价与前置提示。
+func _update_research_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
+	var age: int = int(player["age"])
+	var research: int = int(player["research"])
+	var building_type := -1
+	var building_ready := false
+	if selection.size() == 1:
+		var entry: Dictionary = selection[0]
+		if int(entry["kind"]) == _kind_building and int(entry["team"]) == my_team:
+			building_type = int(entry["building_type"])
+			building_ready = int(entry["building_state"]) == _state_complete
+	var is_town_center := building_ready and building_type == _building_town_center
+	%AgeRow.visible = is_town_center
+	if is_town_center:
+		for child in %AgeRow.get_children():
+			var button := child as Button
+			button.disabled = int(button.get_meta("target_age", -1)) != age + 1
+	var signature := str(building_type) if building_ready else "-1"
+	if signature != _tech_signature:
+		_tech_signature = signature
+		_rebuild_tech_buttons(building_type if building_ready else -1)
+	var has_techs := %TechRow.get_child_count() > 0
+	%TechTitle.visible = has_techs
+	%TechRow.visible = has_techs
 	for child in %TechRow.get_children():
 		var button := child as Button
-		var tech_id: int = button.get_meta("tech_id", -1)
-		button.disabled = ((research >> tech_id) & 1) == 1
+		var tech_id: int = int(button.get_meta("tech_id", -1))
+		var option: Dictionary = _tech_costs.get(tech_id, {})
+		var researched := ((research >> tech_id) & 1) == 1
+		var age_ready := age >= int(option.get("required_age", 0))
+		var affordable := _can_afford(option, player)
+		button.disabled = researched or not age_ready or not affordable
+		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable)
+
+
+func _rebuild_tech_buttons(building_type: int) -> void:
+	for slot in TECH_HOTKEY_SLOTS:
+		_hotkey_buttons.erase("research_%d" % slot)
+	for child in %TechRow.get_children():
+		%TechRow.remove_child(child)
+		child.queue_free()
+	if building_type < 0 or _bridge == null:
+		_refresh_hotkey_labels()
+		return
+	var slot := 0
+	for option: Dictionary in _bridge.ResearchableTechs(building_type):
+		var tech_id := int(option["id"])
+		_tech_costs[tech_id] = option
+		var button := Button.new()
+		button.text = str(option["name"])
+		button.set_meta("tech_id", tech_id)
+		button.pressed.connect(_on_tech_button_pressed.bind(tech_id))
+		_装饰科技按钮(button, tech_id, building_type)
+		%TechRow.add_child(button)
+		if slot < TECH_HOTKEY_SLOTS:
+			_bind_hotkey(button, "research_%d" % slot)
+		slot += 1
+	_refresh_hotkey_labels()
+
+
+## 基础三项沿用专属图标，其余科技回退到承载建筑图标，避免为每项科技手绘图标。
+func _装饰科技按钮(button: Button, tech_id: int, building_type: int) -> void:
+	match tech_id:
+		0:
+			_装饰带文字按钮(button, 实体图标.图标种类.指令, 实体图标.指令.锻造)
+		1:
+			_装饰带文字按钮(button, 实体图标.图标种类.指令, 实体图标.指令.鳞甲)
+		2:
+			_装饰带文字按钮(button, 实体图标.图标种类.指令, 实体图标.指令.锥形箭)
+		_:
+			_装饰带文字按钮(button, 实体图标.图标种类.建筑, building_type)
+
+
+func _tech_tooltip(option: Dictionary, researched: bool, age_ready: bool, affordable: bool) -> String:
+	var parts: PackedStringArray = []
+	if not str(option.get("name", "")).is_empty():
+		parts.append(str(option["name"]))
+	if not str(option.get("description", "")).is_empty():
+		parts.append(str(option["description"]))
+	var cost_text := _cost_text(option)
+	if not cost_text.is_empty():
+		parts.append(cost_text)
+	if not age_ready:
+		parts.append(tr("需要%s") % str(option.get("required_age_name", "")))
+	if researched:
+		parts.append(tr("已研发"))
+	elif not age_ready:
+		parts.append(tr("时代不足"))
+	elif not affordable:
+		parts.append(tr("资源不足"))
+	return "　".join(parts)
 
 
 func _update_market(player: Dictionary, selection: Array, my_team: int) -> void:
