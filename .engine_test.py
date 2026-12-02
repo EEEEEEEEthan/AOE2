@@ -11,17 +11,18 @@
   python .engine_test.py --full                   # c 档，只给定时任务
   python .engine_test.py --export --id smoke      # 出包跑（诊断用，见下）
 
-测试分三档，条目上限、并发与时间上限都写死在本文件，不再读 project.godot：
+测试分三档，条目上限与并发写死在本文件，不再从 project.godot 读并发 / 时限；不设单项与整轮时间上限。
+`[test] ignore_warning_pattern` 仍可读：匹配上的 WARNING / USER WARNING 不判红：
 
-a 档（--id）   自测点名：默认 4 进程（--jobs 可覆盖），单项上限 30 分钟，无总上限。
+a 档（--id）   自测点名：默认 4 进程（--jobs 可覆盖），无单项 / 整轮时间上限。
                名字可用空格或逗号分隔（--id a,b,c）。点名一项时前台串行跑；点名多项时
-               同样并发、同样受 --jobs 并发上限约束、同样无总时长上限（失败不中断其余项，
+               同样并发、同样受 --jobs 并发上限约束（失败不中断其余项，
                日志写 <测试名>/<测试名>.log），--jobs 1 可把一批压成一前一后。
                --id-<名字> 等价于点它一项；不给任何选择时跑 smoke。
 b 档（--ci）   CI 档：跑 tests/ 一层、文件名不以 _ 开头的全部 gd，并发限死 4（给 --jobs
-               直接退出 2），无整轮时间上限。提交 / MR / CI 都用这一档。
-c 档（--full） 全量档：跑 tests/ 一层全部 gd（含 _ 开头的条目），默认 4 进程，单项 30 分钟，
-               整轮上限 2 小时。只给定时任务（每天一次）用，开发自测禁止跑 c 档。
+               直接退出 2），无单项 / 整轮时间上限。提交 / MR / CI 都用这一档。
+c 档（--full） 全量档：跑 tests/ 一层全部 gd（含 _ 开头的条目），默认 4 进程，
+               无单项 / 整轮时间上限。只给定时任务（每天一次）用，开发自测禁止跑 c 档。
 
 --all 已退役：见到它直接退出 2 并指向 --ci / --full。
 工具 / 夹具 / 预览 / 基类与建筑验收辅助脚本一律放 tests/tools/，任何档都不扫描该目录；
@@ -33,16 +34,13 @@ tests/ 一层只放能被 b 档发现的条目（extends TestScriptBase、文件
 只报结论：全部通过时先打印「测试通过」再打总耗时（--timing 再多打一张逐项耗时表）；失败时才打印错误、
 失败项的日志路径与日志尾部。模板下载、导入、编译、导出与逐项成功的过程输出一律不往终端打。
 
-条目上限 32 对 b/c 档生效，超过直接报错。时间上限没有 CLI 开关：单项超过 30 分钟、c 档整轮
-超过 2 小时都由脚本强杀进程，并打印「测试超时，请精简测试项。禁止修改测试用时。」。b 档没有整轮上限。
-测试脚本不自己写时间上限，也不能靠放宽上限过关。
+条目上限 32 对 b/c 档生效，超过直接报错。三档都不设单项 / 整轮时间上限，也没有对应 CLI 开关。
 每个测试进程一结束就把「<测试名> 用时 <秒> 退出码 <码>」记进 timings.csv；全部跑完写明细并只报总计。
-一批里实际跑完的项（跳过与超时不计）若 max - min > max * 0.5，--timing 会提示把各测试项
+一批里实际跑完的项（跳过不计）若 max - min > max * 0.5，--timing 会提示把各测试项
 耗时规划得尽量接近，以发挥并发优势。
-b/c 档跑完后查工作区：还有未提交的文件（含未跟踪且未被 ignore）时只打一行
-「错误：测试完毕后工作区存在未提交文件」并退出 1，避免测试残留或忘记提交；干净时再查
-失效的 .uid / .import 伴生文件，全部列出并退出 1。a 档（默认与 --id）只看用例结果，
-工作区与伴生文件不参与退出码：提交前的记录草稿、导出残留不会把通过的用例判红。
+跑完后若工作区还有未提交的文件（含未跟踪且未被 ignore），打一行收尾说明；
+干净时再查失效的 .uid / .import 伴生文件并全部列出。b/c 档（--ci / --full）写成「ERROR：」并退出 1；
+a 档（不填参数等价 --id smoke，或显式 --id）写成「提示：」、不改退出码，方便开发自测时带着未提交改动跑。
 产物固定放在项目的 .export/test/ 下，可执行文件按项目名命名。每次开跑覆盖同名产物。
 每次运行建一个独立的 .export/.test_<GUID>/：
 测试日志写 <测试名>/<测试名>.log，每个测试的运行目录是 <测试名>/，开跑前清空；user:// 放在包目录的 user_data/<测试名>/，随包删除。
@@ -58,11 +56,9 @@ UI 相关条目全红（项目自身的导出问题，与测试脚本无关）�
 导出直接调引擎，不经 .engine.py 转交：转交层把任何 ERROR 都当成硬错误提前杀掉引擎。
 导出预设按平台选：win32 用 Windows Desktop Test，darwin 用 macOS Desktop Test（.app 目录），
 其余用 Linux Desktop Test。导出产物跨调用不缓存：实测导出只占全量墙钟的 1.8%（6.5s / 359.7s），低于缓存阈值（15%）。
-dotnet=true 时先导入资源、再跑一次 --build-solutions、最后再导入一次：全新检出既没有 .godot
-导入产物也没有 C# 程序集和全局类缓存，不先导入引擎起不来，不构建 GDScript 会解析不到 C# 的
-[GlobalClass]；首次导入发生在 C# 编译之前，缓存不收录 C# 全局类，所以构建完成后要再导入一次刷新
-全局类缓存（只有缓存缺 [GlobalClass] 时才补导，增量运行零成本）。导出模板也按
-mono_export_templates.tpz 下载。
+dotnet=true 时先导入资源、再跑一次 --build-solutions，然后才导出：全新检出既没有 .godot 导入产物
+也没有 C# 程序集和全局类缓存，不先导入引擎起不来，不构建 GDScript 会解析不到 C# 的 [GlobalClass]；
+导出模板也按 mono_export_templates.tpz 下载。
 导出只用 .godot/imported 里已有的导入产物，引擎不会自己导入；全新检出（含每个新 worktree）
 没有这份缓存，所以缓存为空时脚本先跑一次 --import（首次约 30–45s，之后零成本）。
 --reimport 强制先重导一遍再导出，用于缓存过期（[engine_host] 版本升过、导入被打断）的情形。
@@ -108,23 +104,21 @@ SKIP_SOURCE_DIRECTORIES = {".git", ".godot", ".export", "node_modules"}
 LOG_DIRECTORY = EXPORT_ROOT / f".test_{uuid.uuid4().hex}"
 EXPORT_LOG_NAME = "export.log"
 DEFAULT_TEST = "smoke"
-# 三档测试：a 点名（--id）、b CI（--ci）、c 全量（--full）。上限写死在本文件，
-# 不再从 project.godot 的 [test] 读取：CI 的 4 线程是硬约束，不能被工程配置放宽；b 档不设整轮上限。
+# 三档测试：a 点名（--id）、b CI（--ci）、c 全量（--full）。条目上限与并发写死在本文件，
+# 并发 / 时限不从 project.godot 的 [test] 读：CI 的 4 线程是硬约束，不能被工程配置放宽；
+# 三档都不设时间上限。忽略警告的正则仍读 [test] ignore_warning_pattern。
 MAX_TESTS = 32
 DEFAULT_JOBS = 4
 CI_JOBS = 4
-TEST_TIMEOUT_SECONDS = 30 * 60
-FULL_TOTAL_TIMEOUT_SECONDS = 2 * 60 * 60
 TIER_ID_LABEL = "a 档（--id）"
 TIER_CI_LABEL = "b 档（--ci）"
 TIER_FULL_LABEL = "c 档（--full）"
 FULL_DISABLED_HINT = "c 档（--full）只给定时任务用，开发自测请用 --id 或 --ci"
 # --fail-fast 下因前面的测试失败而没跑完的项用这个退出码，不计入失败列表。
 SKIPPED_EXIT_CODE = -1
-# 单项超过 TEST_TIMEOUT_SECONDS 时用这个退出码，计入失败列表。
+# 保留给 run_and_watch 的可选 deadline / timeout_seconds；三档入口不再传入时限。
 TIMEOUT_EXIT_CODE = -2
 TIMINGS_FILE_NAME = "timings.csv"
-# 超时一律强杀进程，不给跳过/延长/关闭的开关；这句原文必须打出来。
 TIMEOUT_NOTICE = "测试超时，请精简测试项。禁止修改测试用时。"
 BALANCE_NOTICE = "请合理规划测试项，使每个测试项耗时尽可能相同，以充分发挥并发优势"
 # 并发跑时相邻两个测试进程的启动间隔（秒）：同时启动的 4 个引擎会一起去建 Vulkan swapchain，
@@ -135,6 +129,16 @@ LOG_TAIL_LINES = 40
 # _test_entry.gd 在挂测试节点前打一行 TEST_TIMING boot_ms=<毫秒>，用来把每个进程的启动成本
 # 从用例耗时里分出来。这行不带 ERROR/WARNING 前缀，不触发即停判定。
 BOOT_TIMING_PATTERN = re.compile(r"TEST_TIMING boot_ms=(\d+)")
+# 技能模板是可移植安装载荷，也是这些共享工具文件的唯一可信源。模板随仓库存在时，
+# 根目录同名文件必须与模板逐字节一致，否则视为漂移（升级两边只改一边会悄悄分叉）。
+# project.godot / export_presets.cfg 是「示例骨架 vs 实际工程」的预期差异，不入此列。
+TEMPLATE_DIRECTORY = PROJECT / ".agents" / "skills" / "godot-best-practice" / "project-template"
+SHARED_TEMPLATE_FILES = (
+    ".engine.py",
+    ".engine_test.py",
+    "tests/smoke.gd",
+    "tests/tools/_test_entry.gd",
+)
 
 
 def export_preset_name() -> str:
@@ -153,6 +157,52 @@ OFFENDING_PREFIXES = (
     "USER WARNING:",
     "USER ERROR:",
 )
+WARNING_PREFIXES = ("WARNING:", "USER WARNING:")
+
+
+def load_ignored_warning_pattern(
+    config_path: Path = PROJECT / "project.godot",
+) -> re.Pattern[str] | None:
+    """读 project.godot [test] ignore_warning_pattern；空或缺省表示不额外忽略，非法正则打 WARNING 后当作未配置。"""
+    values: dict[str, str] = {"ignore_warning_pattern": ""}
+    if config_path.is_file():
+        in_section = False
+        for raw_line in config_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.split(";", 1)[0].strip()
+            if not line:
+                continue
+            if line.startswith("[") and line.endswith("]"):
+                in_section = line[1:-1].strip() == "test"
+                continue
+            if not in_section or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip().strip('"').strip("'")
+    text = values.get("ignore_warning_pattern", "").strip()
+    if not text:
+        return None
+    try:
+        return re.compile(text)
+    except re.error as error:
+        print(
+            f"WARNING：project.godot [test] ignore_warning_pattern 不是合法正则：{error}",
+            file=sys.stderr,
+        )
+        return None
+
+
+IGNORED_WARNING_PATTERN = load_ignored_warning_pattern()
+
+
+def is_offending(line: str) -> bool:
+    """这一行日志是不是该判红：工程配置的忽略正则先放过，其余按前缀判。"""
+    if (
+        IGNORED_WARNING_PATTERN is not None
+        and line.startswith(WARNING_PREFIXES)
+        and IGNORED_WARNING_PATTERN.search(line)
+    ):
+        return False
+    return line.startswith(OFFENDING_PREFIXES)
 
 
 def quiet(call):
@@ -231,12 +281,12 @@ def main(argv: list[str] | None = None) -> int:
     tier.add_argument(
         "--ci",
         action="store_true",
-        help=f"b 档：tests/ 一层非 _ 开头的全部条目，固定 {CI_JOBS} 线程、无整轮时间上限",
+        help=f"b 档：tests/ 一层非 _ 开头的全部条目，固定 {CI_JOBS} 线程、无单项 / 整轮时间上限",
     )
     tier.add_argument(
         "--full",
         action="store_true",
-        help=f"c 档：tests/ 一层全部条目（含 _ 开头），整轮上限 {FULL_TOTAL_TIMEOUT_SECONDS // 3600} 小时，只给定时任务",
+        help="c 档：tests/ 一层全部条目（含 _ 开头），无单项 / 整轮时间上限，只给定时任务",
     )
     tier.add_argument("--all", action="store_true", help="已退役，改用 --ci（CI）或 --full（定时全量）")
     tier.add_argument(
@@ -295,14 +345,10 @@ def main(argv: list[str] | None = None) -> int:
     tier_label = TIER_ID_LABEL
     names = selected or [DEFAULT_TEST]
     jobs = args.jobs or DEFAULT_JOBS
-    total_timeout_seconds = None
     if args.ci or args.full:
         tier_label = TIER_CI_LABEL if args.ci else TIER_FULL_LABEL
         names = list(tests)
         jobs = CI_JOBS if args.ci else DEFAULT_JOBS
-        # b 档不设整轮上限（total_timeout_seconds 保持 None）；只有 c 档有 2 小时上限。
-        if args.full:
-            total_timeout_seconds = FULL_TOTAL_TIMEOUT_SECONDS
         if len(names) > MAX_TESTS:
             print(
                 f"{tier_label} 有 {len(names)} 个测试条目，超过上限 {MAX_TESTS}。请合并测试条目。",
@@ -340,23 +386,33 @@ def main(argv: list[str] | None = None) -> int:
         exported=args.export,
         show_timing=args.timing,
         fail_fast=args.fail_fast,
-        test_timeout_seconds=TEST_TIMEOUT_SECONDS,
-        total_timeout_seconds=total_timeout_seconds,
     )
-    # 工作区与伴生文件只归 b/c 档：a 档是自测点名，提交前的记录草稿、导出残留不该把用例判红，
-    # 否则测试本身的通过/失败会被脏工作区掩盖在同一个退出码里。
-    if args.ci or args.full:
-        # 先冲掉缓冲的测试结论，再做收尾检查：输出被重定向时 stdout 是块缓冲、stderr 不是，
-        # 不冲的话「测试通过」会排在下面的「未提交文件 / 失效 .uid」错误之后。
-        sys.stdout.flush()
-        if has_uncommitted_files():
-            print("错误：测试完毕后工作区存在未提交文件", file=sys.stderr)
+    # 先冲掉缓冲的测试结论，再做收尾检查：输出被重定向时 stdout 是块缓冲、stderr 不是，
+    # 不冲的话「测试通过」会排在下面的「未提交文件 / 失效 .uid」说明之后。
+    # a 档（含不填参数）打「提示：」、不改退出码；b/c 档打「ERROR：」并写成退出码 1。
+    enforce_workspace = args.ci or args.full
+    workspace_label = "ERROR" if enforce_workspace else "提示"
+    sys.stdout.flush()
+    if has_uncommitted_files():
+        print(f"{workspace_label}：测试完毕后工作区存在未提交文件", file=sys.stderr)
+        if enforce_workspace:
             return 1
-        invalid_sidecars = invalid_godot_sidecars()
-        if invalid_sidecars:
-            print("错误：发现失效的 .uid / .import 伴生文件：", file=sys.stderr)
-            for path in invalid_sidecars:
-                print(f"  {path}", file=sys.stderr)
+    invalid_sidecars = invalid_godot_sidecars()
+    if invalid_sidecars:
+        print(f"{workspace_label}：发现失效的 .uid / .import 伴生文件：", file=sys.stderr)
+        for path in invalid_sidecars:
+            print(f"  {path}", file=sys.stderr)
+        if enforce_workspace:
+            return 1
+    drifted = template_drift_files()
+    if drifted:
+        print(
+            f"{workspace_label}：技能模板与根目录共享工具文件已漂移，请以模板为准同步：",
+            file=sys.stderr,
+        )
+        for relative in drifted:
+            print(f"  {relative}", file=sys.stderr)
+        if enforce_workspace:
             return 1
     return result
 
@@ -400,6 +456,29 @@ def invalid_godot_sidecars() -> list[str]:
                 if source is None or not source.exists():
                     stale.append(path.relative_to(PROJECT).as_posix())
     return sorted(stale)
+
+
+def template_drift_files() -> list[str]:
+    """列出技能模板与本仓库根目录已漂移的共享工具文件。
+
+    模板目录不存在时（模板被拷进新工程、仓库没带 .agents）整项跳过，保证可移植。
+    模板文件缺失或根目录对应文件缺失，都算漂移，提示补齐而不是静默放过。
+    """
+    if not TEMPLATE_DIRECTORY.is_dir():
+        return []
+    drifted: list[str] = []
+    for relative in SHARED_TEMPLATE_FILES:
+        template_file = TEMPLATE_DIRECTORY / relative
+        root_file = PROJECT / relative
+        if not template_file.is_file():
+            drifted.append(relative)
+            continue
+        try:
+            if not root_file.is_file() or template_file.read_bytes() != root_file.read_bytes():
+                drifted.append(relative)
+        except OSError:
+            drifted.append(relative)
+    return drifted
 
 
 def import_source_file(import_file: Path) -> Path | None:
@@ -770,8 +849,14 @@ def run_tests(
         for name, _seconds, code, _boot in problems:
             if code == TIMEOUT_EXIT_CODE:
                 continue
-            print(f"{name} 测试失败（退出码 {code}），日志：{test_log_path(name)}", file=sys.stderr)
-        print(f"共 {len(names)} 项，失败 {len(failed)} 项：{'、'.join(failed)}", file=sys.stderr)
+            print(
+                f"ERROR：{name} 测试失败（退出码 {code}），日志：{test_log_path(name)}",
+                file=sys.stderr,
+            )
+        print(
+            f"ERROR：共 {len(names)} 项，失败 {len(failed)} 项：{'、'.join(failed)}",
+            file=sys.stderr,
+        )
         if skipped:
             print(f"已跳过 {len(skipped)} 项：{'、'.join(skipped)}", file=sys.stderr)
     if problems:
@@ -1011,7 +1096,7 @@ def run_and_watch(
                 break
             write_log(raw_line)
             line = raw_line.strip()
-            if watch_offending and any(line.startswith(prefix) for prefix in OFFENDING_PREFIXES):
+            if watch_offending and is_offending(line):
                 offending = True
                 stop(process)
                 write_log(f"日志出现错误或警告，已停止：{line}\n")

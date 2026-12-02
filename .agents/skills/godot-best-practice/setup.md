@@ -20,3 +20,16 @@
 - `.engine_test.py` 在导出前先跑一次 `--build-solutions`：全新检出既没有 C# 程序集也没有全局类缓存，不构建的话 GDScript 会解析不到 C# 的 `[GlobalClass]`。
 
 dotnet 只影响引擎、导出与构建。测试脚本仍然是 `tests/` 下的 GDScript（`smoke` 等），不依赖 C#。
+
+## 模板是安装载荷，不是可删的重复副本
+
+`project-template/` 是拷进新仓库根的最小可运行骨架，也是共享工具文件的**唯一可信源**。当模板与真实工程同处一个仓库（如本仓库）时，根目录的这些文件必须与模板逐字节一致：
+
+- `.engine.py`
+- `.engine_test.py`
+- `tests/smoke.gd`
+- `tests/tools/_test_entry.gd`
+
+`.engine_test.py` 在收尾检查里会逐个比对，根目录与模板不一致即判为漂移：b/c 档（`--ci` / `--full`）写成「ERROR：」并退出 1，a 档只提示、不改退出码。模板目录不存在时（模板被拷进新工程、仓库没带 `.agents`）整项跳过，不影响新工程。
+
+`project.godot`、`export_presets.cfg` 是示例骨架，与真实工程本就不同（版本、主场景、导出预设各异），**不在同步与校验范围内**，请勿拿模板版本覆盖根工程配置。

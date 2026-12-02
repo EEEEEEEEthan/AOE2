@@ -92,6 +92,8 @@ python .engine.py --path . -- --test=res://tests/_world.gd --case=terrain_view
 6. 跑完删掉包目录（出包模式），只留 `.test_<GUID>/` 下的日志、运行目录和 `timings.csv`。
 7. 跑完检查 `git status`：有未提交或未跟踪且未被 ignore 的文件就打一行收尾说明。测试产物放 `.export/`，模板 `.gitignore` 已忽略它。工作区干净后再查失效的 `.uid` / `.import` 伴生文件（源已删的 `.uid`、源不存在或无法解析的 `.import`）并全部列出。b/c 档（`--ci` / `--full`）写成「ERROR：」并退出 1；a 档（不填参数等价 `--id smoke`，或显式 `--id`）写成「提示：」、不改退出码。按 `res://` 解析，嵌套的独立 Godot 工程不参与。
 
+跑完还会比对技能模板 `project-template/` 与根目录的共享工具文件（`.engine.py`、`.engine_test.py`、`tests/smoke.gd`、`tests/tools/_test_entry.gd`），不一致即漂移，处理方式同上面的「未提交文件 / 失效伴生文件」（b/c 档判红，a 档只提示）；模板目录不存在时跳过。`project.godot`、`export_presets.cfg` 是示例骨架，不参与比对。
+
 并发跑时相邻测试进程的启动错开 2 秒（`LAUNCH_SPACING_SECONDS`）：同时启动的多个引擎会一起去建 Vulkan swapchain，显存吃紧的机器（实测 3G 的 GTX 1060 连 2 路并发都会撞）会随机报 `VK_ERROR_OUT_OF_HOST_MEMORY` 而判红。b 档的 4 线程要在显存 ≥6G 的机器上跑；这是机器容量问题，不是用例回归，也不要用降并发或复跑掩盖。
 
 Autoload `tests/tools/_test_entry.gd` 读 `--test=`，脚本必须 `extends Node`，`load` 后 `new()`，挂到自己下面。不要 `set_script()`。导出包不接受编辑器的场景路径。
