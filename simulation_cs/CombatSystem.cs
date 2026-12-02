@@ -15,6 +15,9 @@ public static class CombatSystem
     [ThreadStatic]
     private static List<long>? _candidates;
 
+    /// <summary>最近一次爆破船自爆经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
+    public static int LastDetonationCandidates { get; private set; }
+
     /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct CombatLayout
     {
@@ -91,7 +94,7 @@ public static class CombatSystem
             {
                 if (InRange(layout, id, explicitTarget))
                 {
-                    Attack(world, layout, id, explicitTarget, deaths, deathSet, killEvents);
+                    Attack(world, layout, spatial, id, explicitTarget, deaths, deathSet, killEvents);
                 }
                 continue;
             }
@@ -229,7 +232,7 @@ public static class CombatSystem
         if (InRange(layout, attacker, target))
         {
             StopMoving(layout, attacker);
-            Attack(world, layout, attacker, target, deaths, deathSet, killEvents);
+            Attack(world, layout, spatial, attacker, target, deaths, deathSet, killEvents);
             return;
         }
         if (CombatStance.LeashTiles(stance) == 0)
@@ -466,6 +469,7 @@ public static class CombatSystem
     private static void Attack(
         SimWorld world,
         in CombatLayout layout,
+        SpatialHash spatial,
         long attacker,
         long target,
         List<long> deaths,
@@ -488,7 +492,7 @@ public static class CombatSystem
         // 爆破船不做常规对射：进入近战射程后立即自爆，对周围敌船造成一次性范围伤害。
         if (layout.战斗.组件.Get(attacker, layout.战斗.UnitType) == UnitDefs.DemolitionShip)
         {
-            DetonateShip(world, layout, attacker, deaths, deathSet, killEvents);
+            DetonateShip(world, layout, spatial, attacker, deaths, deathSet, killEvents);
             return;
         }
         long damage = ResolveDamage(world, layout, attacker, target);
@@ -506,12 +510,13 @@ public static class CombatSystem
     }
 
     /// <summary>
-    /// 爆破船自爆：对半径内所有存活敌船结算一次性固定伤害，随后把自身标记死亡。
-    /// 只遍历 Combat 实体、按 id 升序结算，全整数，保证锁步确定性。
+    /// 爆破船自爆：以自身坐标走空间哈希取半径内候选，再按现有「只伤水面非同队敌船」条件
+    /// 精确过滤，按实体 id 升序结算一次性固定伤害，随后把自身标记死亡。全整数，保证锁步确定性。
     /// </summary>
     private static void DetonateShip(
         SimWorld world,
         in CombatLayout layout,
+        SpatialHash spatial,
         long attacker,
         List<long> deaths,
         HashSet<long> deathSet,
@@ -522,7 +527,12 @@ public static class CombatSystem
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long radius = UnitDefs.DemolitionSplashRadiusCells;
-        foreach (long victim in layout.战斗.组件.Store.ActiveIds())
+        List<long> candidates = _candidates ??= new List<long>();
+        spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
+        // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
+        candidates.Sort();
+        LastDetonationCandidates = candidates.Count;
+        foreach (long victim in candidates)
         {
             if (victim == attacker || !world.IsAlive(victim) || !layout.生命.组件.Has(victim))
             {
