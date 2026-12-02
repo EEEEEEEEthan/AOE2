@@ -362,6 +362,14 @@ public sealed class DedicatedServer
                     MapName = _lobbyRules?.MapName ?? "",
                     MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
                     RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
+                    MapWidth = _lobbyRules?.MapWidth ?? ArabiaMapGenerator.DefaultWidth,
+                    MapHeight = _lobbyRules?.MapHeight ?? ArabiaMapGenerator.DefaultHeight,
+                    Seed = _lobbyRules?.Seed ?? 0,
+                    StartingWood = _lobbyRules?.StartingWood ?? MapSetup.StartingWood,
+                    StartingFood = _lobbyRules?.StartingFood ?? MapSetup.StartingFood,
+                    StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
+                    StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
+                    StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -782,7 +790,7 @@ public sealed class DedicatedServer
         return true;
     }
 
-    /// <summary>房主设置地图与胜利条件；只接受已实现的地图与胜利条件，至少保留一项。</summary>
+    /// <summary>房主设置地图、胜利条件、尺寸、种子、起始资源与起始时代；越界值夹到合法范围。</summary>
     private bool ApplyRules(LobbyMessage message, out string error)
     {
         if (message.MapType < (long)MapType.Arabia || message.MapType > (long)MapType.Islands)
@@ -798,9 +806,31 @@ public sealed class DedicatedServer
         }
         _lobbyRules!.SetMap((MapType)message.MapType);
         _lobbyRules.Rules = rules;
+        // 非房主改规则时旧客户端可能不带新字段：0 表示沿用当前值，避免把尺寸/种子打回空。
+        if (message.MapWidth > 0 && message.MapHeight > 0)
+        {
+            _lobbyRules.MapWidth = (int)System.Math.Clamp(message.MapWidth, MinLobbyMapSize, MaxLobbyMapSize);
+            _lobbyRules.MapHeight = (int)System.Math.Clamp(message.MapHeight, MinLobbyMapSize, MaxLobbyMapSize);
+        }
+        if (message.Seed > 0)
+        {
+            _lobbyRules.Seed = message.Seed;
+        }
+        if (message.StartingWood > 0) _lobbyRules.StartingWood = message.StartingWood;
+        if (message.StartingFood > 0) _lobbyRules.StartingFood = message.StartingFood;
+        if (message.StartingGold > 0) _lobbyRules.StartingGold = message.StartingGold;
+        if (message.StartingStone > 0) _lobbyRules.StartingStone = message.StartingStone;
+        if (TechCatalog.IsValidAge(message.StartingAge))
+        {
+            _lobbyRules.StartingAge = (int)message.StartingAge;
+        }
         error = "";
         return true;
     }
+
+    /// <summary>大厅可选地图尺寸的上下限，防止异常值把生成器撑爆或压到不可用。</summary>
+    private const int MinLobbyMapSize = 32;
+    private const int MaxLobbyMapSize = 256;
 
     private bool TryStartMatch(out string error)
     {
@@ -832,9 +862,18 @@ public sealed class DedicatedServer
         GameSim sim;
         try
         {
+            long[] startingResources =
+            {
+                _lobbyRules!.StartingWood,
+                _lobbyRules.StartingFood,
+                _lobbyRules.StartingGold,
+                _lobbyRules.StartingStone,
+            };
             sim = MapSetup.BuildGeneratedMatch(
-                _lobbyRules!.Map, _lobbyRules.Seed, playerCount, 6,
-                new MatchConfig { Rules = _lobbyRules.Rules }, civs, teams);
+                _lobbyRules.Map, _lobbyRules.Seed, playerCount, 6,
+                new MatchConfig { Rules = _lobbyRules.Rules },
+                _lobbyRules.MapWidth, _lobbyRules.MapHeight, civs, teams,
+                startingResources, _lobbyRules.StartingAge);
         }
         catch (System.Exception exception)
         {
@@ -850,6 +889,14 @@ public sealed class DedicatedServer
             MapName = _lobbyRules.MapName,
             MapType = (long)_lobbyRules.Map,
             RuleMask = (long)_lobbyRules.Rules,
+            MapWidth = _lobbyRules.MapWidth,
+            MapHeight = _lobbyRules.MapHeight,
+            Seed = _lobbyRules.Seed,
+            StartingWood = _lobbyRules.StartingWood,
+            StartingFood = _lobbyRules.StartingFood,
+            StartingGold = _lobbyRules.StartingGold,
+            StartingStone = _lobbyRules.StartingStone,
+            StartingAge = _lobbyRules.StartingAge,
             Started = true,
             HostSeat = 0,
         };
@@ -901,6 +948,14 @@ public sealed class DedicatedServer
                 MapName = _lobbyRules?.MapName ?? "",
                 MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
                 RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
+                MapWidth = _lobbyRules?.MapWidth ?? ArabiaMapGenerator.DefaultWidth,
+                MapHeight = _lobbyRules?.MapHeight ?? ArabiaMapGenerator.DefaultHeight,
+                Seed = _lobbyRules?.Seed ?? 0,
+                StartingWood = _lobbyRules?.StartingWood ?? MapSetup.StartingWood,
+                StartingFood = _lobbyRules?.StartingFood ?? MapSetup.StartingFood,
+                StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
+                StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
+                StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,

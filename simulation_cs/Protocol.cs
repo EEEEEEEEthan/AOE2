@@ -1816,6 +1816,19 @@ public sealed class LobbyRules
     public string MapName = "阿拉伯";
     public long Seed = 20261127;
 
+    /// <summary>地图宽高，按格计；房主可在大厅按小/中/大档位调整。</summary>
+    public int MapWidth = ArabiaMapGenerator.DefaultWidth;
+    public int MapHeight = ArabiaMapGenerator.DefaultHeight;
+
+    /// <summary>每名玩家的起始资源，缺省沿用单人的标准档位。</summary>
+    public long StartingWood = MapSetup.StartingWood;
+    public long StartingFood = MapSetup.StartingFood;
+    public long StartingGold = MapSetup.StartingGold;
+    public long StartingStone = MapSetup.StartingStone;
+
+    /// <summary>开局起始时代，取 TechCatalog.Age* 常量。</summary>
+    public int StartingAge = (int)TechCatalog.AgeDark;
+
     /// <summary>本局启用的胜利条件位掩码，房主可在大厅调整；至少保留一项。</summary>
     public VictoryCondition Rules = MatchConfig.Standard.Rules;
 
@@ -1896,6 +1909,16 @@ public sealed class LobbyMessage
     public long MapType;
     public long RuleMask;
 
+    /// <summary>KindRules 的其余房主设置：地图宽高、种子、起始资源与起始时代，KindRoom 一并回显。</summary>
+    public long MapWidth;
+    public long MapHeight;
+    public long Seed;
+    public long StartingWood;
+    public long StartingFood;
+    public long StartingGold;
+    public long StartingStone;
+    public long StartingAge;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -1914,6 +1937,14 @@ public sealed class LobbyMessage
             writer.Write(Civ);
             writer.Write(MapType);
             writer.Write(RuleMask);
+            writer.Write(MapWidth);
+            writer.Write(MapHeight);
+            writer.Write(Seed);
+            writer.Write(StartingWood);
+            writer.Write(StartingFood);
+            writer.Write(StartingGold);
+            writer.Write(StartingStone);
+            writer.Write(StartingAge);
             writer.Write(Slots.Length);
             foreach (LobbySlot slot in Slots)
             {
@@ -1947,6 +1978,14 @@ public sealed class LobbyMessage
             Civ = reader.ReadInt64(),
             MapType = reader.ReadInt64(),
             RuleMask = reader.ReadInt64(),
+            MapWidth = reader.ReadInt64(),
+            MapHeight = reader.ReadInt64(),
+            Seed = reader.ReadInt64(),
+            StartingWood = reader.ReadInt64(),
+            StartingFood = reader.ReadInt64(),
+            StartingGold = reader.ReadInt64(),
+            StartingStone = reader.ReadInt64(),
+            StartingAge = reader.ReadInt64(),
         };
         int count = reader.ReadInt32();
         var slots = new LobbySlot[count];

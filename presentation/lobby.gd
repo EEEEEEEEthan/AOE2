@@ -22,6 +22,10 @@ var _room_version := -1
 var _handing_off := false
 var _civ_names := PackedStringArray()
 var _map_option: OptionButton
+var _size_option: OptionButton
+var _resource_option: OptionButton
+var _age_option: OptionButton
+var _seed_edit: LineEdit
 var _rule_ids: Array = []
 var _rule_checks: Array = []
 var _slot_teams: Dictionary = {}
@@ -51,38 +55,89 @@ func _load_civ_names() -> PackedStringArray:
 	return names
 
 
-## 房主设置区：地图与胜利条件。放在槽位列表下方，非房主只读显示。
+## 房主设置区：地图类型/尺寸、起始资源、起始时代、种子与胜利条件。
+## 放在槽位列表下方，非房主只读显示。选项档位复用 MatchSetup 常量，与单人设置保持一致。
 func _build_host_settings() -> void:
 	var room_content := %SlotsList.get_parent()
 	var title := Label.new()
 	title.text = "房主设置"
 	room_content.add_child(title)
 	room_content.move_child(title, %SlotsList.get_index() + 1)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	room_content.add_child(row)
-	room_content.move_child(row, title.get_index() + 1)
+
+	var type_row := HBoxContainer.new()
+	type_row.add_theme_constant_override("separation", 12)
+	room_content.add_child(type_row)
+	room_content.move_child(type_row, title.get_index() + 1)
 	var map_caption := Label.new()
 	map_caption.text = "地图"
-	row.add_child(map_caption)
+	type_row.add_child(map_caption)
 	_map_option = OptionButton.new()
 	for index in MAP_IDS.size():
 		_map_option.add_item(MAP_NAMES[index], MAP_IDS[index])
-	row.add_child(_map_option)
+	type_row.add_child(_map_option)
+	var size_caption := Label.new()
+	size_caption.text = "尺寸"
+	type_row.add_child(size_caption)
+	_size_option = OptionButton.new()
+	for index in MatchSetup.MAP_SIZE_NAMES.size():
+		_size_option.add_item(str(MatchSetup.MAP_SIZE_NAMES[index]), index)
+	_size_option.select(1)
+	type_row.add_child(_size_option)
+
+	var economy_row := HBoxContainer.new()
+	economy_row.add_theme_constant_override("separation", 12)
+	room_content.add_child(economy_row)
+	room_content.move_child(economy_row, type_row.get_index() + 1)
+	var resource_caption := Label.new()
+	resource_caption.text = "起始资源"
+	economy_row.add_child(resource_caption)
+	_resource_option = OptionButton.new()
+	for index in MatchSetup.STARTING_RESOURCE_NAMES.size():
+		_resource_option.add_item(str(MatchSetup.STARTING_RESOURCE_NAMES[index]), index)
+	economy_row.add_child(_resource_option)
+	var age_caption := Label.new()
+	age_caption.text = "起始时代"
+	economy_row.add_child(age_caption)
+	_age_option = OptionButton.new()
+	for index in MatchSetup.STARTING_AGE_NAMES.size():
+		_age_option.add_item(str(MatchSetup.STARTING_AGE_NAMES[index]), index)
+	economy_row.add_child(_age_option)
+	var seed_caption := Label.new()
+	seed_caption.text = "种子"
+	economy_row.add_child(seed_caption)
+	_seed_edit = LineEdit.new()
+	_seed_edit.text = str(MatchSetup.DEFAULT_SEED)
+	_seed_edit.custom_minimum_size = Vector2(140, 0)
+	economy_row.add_child(_seed_edit)
+	var seed_button := Button.new()
+	seed_button.text = "随机"
+	seed_button.pressed.connect(_on_random_seed_pressed)
+	economy_row.add_child(seed_button)
+
+	var rule_row := HBoxContainer.new()
+	rule_row.add_theme_constant_override("separation", 12)
+	room_content.add_child(rule_row)
+	room_content.move_child(rule_row, economy_row.get_index() + 1)
 	var rule_caption := Label.new()
 	rule_caption.text = "胜利条件"
-	row.add_child(rule_caption)
+	rule_row.add_child(rule_caption)
 	_rule_ids = MatchSetup.可达胜利条件()
 	var rule_names: Array = MatchSetup.可达胜利条件名称()
 	for index in _rule_ids.size():
 		var check := CheckButton.new()
 		check.text = str(rule_names[index])
 		check.set_pressed_no_signal(true)
-		row.add_child(check)
+		rule_row.add_child(check)
 		_rule_checks.append(check)
-	_map_option.item_selected.connect(_on_map_selected)
+
+	_map_option.item_selected.connect(_on_settings_changed)
+	_size_option.item_selected.connect(_on_settings_changed)
+	_resource_option.item_selected.connect(_on_settings_changed)
+	_age_option.item_selected.connect(_on_settings_changed)
+	_seed_edit.text_submitted.connect(_on_seed_submitted)
+	_seed_edit.focus_exited.connect(_on_settings_changed)
 	for check: CheckButton in _rule_checks:
-		check.toggled.connect(_on_rule_toggled)
+		check.toggled.connect(_on_settings_changed)
 
 
 func _process(_delta: float) -> void:
@@ -122,8 +177,11 @@ func _refresh_room(room: Dictionary) -> void:
 	for slot: Dictionary in slots:
 		if int(slot["seat"]) == host_seat:
 			host_name = str(slot["name"])
-	%RoomInfo.text = "地图：%s　　房主：%s　　玩家：%d 人" % [
-		str(room.get("map_name", "阿拉伯")), host_name, slots.size()]
+	%RoomInfo.text = "地图：%s（%d×%d）　　房主：%s　　玩家：%d 人" % [
+		str(room.get("map_name", "阿拉伯")),
+		int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
+		host_name, slots.size()]
 	_slot_teams.clear()
 	_slot_civs.clear()
 	for slot: Dictionary in slots:
@@ -144,15 +202,50 @@ func _refresh_room(room: Dictionary) -> void:
 
 
 func _refresh_host_settings(room: Dictionary) -> void:
+	var host: bool = _network.IsHost
 	var map_type := int(room.get("map_type", 0))
 	var map_index := MAP_IDS.find(map_type)
 	_map_option.select(map_index if map_index >= 0 else 0)
-	_map_option.disabled = not _network.IsHost
+	_map_option.disabled = not host
+	var width := int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH))
+	var height := int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))
+	var size_index := _matching_index_of_sizes(width, height)
+	_size_option.select(size_index)
+	_size_option.disabled = not host
+	_resource_option.select(_resource_index(int(room.get("starting_wood", -1)),
+		int(room.get("starting_food", -1)), int(room.get("starting_gold", -1)),
+		int(room.get("starting_stone", -1))))
+	_resource_option.disabled = not host
+	var age := int(room.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))
+	var age_index := MatchSetup.STARTING_AGES.find(age)
+	_age_option.select(age_index if age_index >= 0 else 0)
+	_age_option.disabled = not host
+	var seed := int(room.get("seed", MatchSetup.DEFAULT_SEED))
+	if not _seed_edit.has_focus():
+		_seed_edit.text = str(seed)
+	_seed_edit.editable = host
 	var rule_mask := int(room.get("rule_mask", 0))
 	for index in _rule_checks.size():
 		var check: CheckButton = _rule_checks[index]
 		check.set_pressed_no_signal((rule_mask & int(_rule_ids[index])) != 0)
-		check.disabled = not _network.IsHost
+		check.disabled = not host
+
+
+func _matching_index_of_sizes(width: int, height: int) -> int:
+	for index in MatchSetup.MAP_SIZES.size():
+		var size: Vector2i = MatchSetup.MAP_SIZES[index]
+		if size.x == width and size.y == height:
+			return index
+	return 1
+
+
+func _resource_index(wood: int, food: int, gold: int, stone: int) -> int:
+	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
+		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
+		if int(preset[0]) == wood and int(preset[1]) == food \
+			and int(preset[2]) == gold and int(preset[3]) == stone:
+			return index
+	return 0
 
 
 func _slot_row(slot: Dictionary, player_count: int) -> HBoxContainer:
@@ -248,21 +341,41 @@ func _on_slot_civ_selected(index: int, seat: int) -> void:
 	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), index)
 
 
-func _on_map_selected(index: int) -> void:
-	_push_rules(int(_map_option.get_item_id(index)))
+func _on_settings_changed(_unused: Variant = null) -> void:
+	_push_rules()
 
 
-func _on_rule_toggled(_pressed: bool) -> void:
-	_push_rules(int(_map_option.get_item_id(_map_option.selected)))
+func _on_seed_submitted(_text: String) -> void:
+	_push_rules()
 
 
-func _push_rules(map_type: int) -> void:
+func _on_random_seed_pressed() -> void:
+	_seed_edit.text = str(randi_range(1, 2147483646))
+	_push_rules()
+
+
+func _seed_value() -> int:
+	var text := _seed_edit.text.strip_edges()
+	if text.is_valid_int():
+		return maxi(1, int(text))
+	return MatchSetup.DEFAULT_SEED
+
+
+func _push_rules() -> void:
+	if _network == null or not _network.IsHost:
+		return
+	var map_type := int(_map_option.get_item_id(_map_option.selected))
 	var mask := 0
 	for index in _rule_checks.size():
 		var check: CheckButton = _rule_checks[index]
 		if check.button_pressed:
 			mask |= int(_rule_ids[index])
-	_network.SetRules(map_type, mask)
+	var size: Vector2i = MatchSetup.MAP_SIZES[_size_option.selected]
+	var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[_resource_option.selected]
+	var age: int = MatchSetup.STARTING_AGES[_age_option.selected]
+	_network.SetRules(
+		map_type, mask, size.x, size.y, _seed_value(),
+		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age)
 
 
 func _on_ready_toggled(pressed: bool) -> void:
@@ -274,6 +387,7 @@ func _on_name_submitted(_text: String) -> void:
 
 
 func _on_start_pressed() -> void:
+	_push_rules()
 	_network.RequestStart()
 
 

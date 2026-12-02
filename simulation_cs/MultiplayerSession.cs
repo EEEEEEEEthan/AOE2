@@ -125,13 +125,24 @@ public partial class MultiplayerSession : Node
             Civ = civ,
         });
 
-    /// <summary>房主改地图与胜利条件位掩码。</summary>
-    public void SetRules(long mapType, long ruleMask) =>
+    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源与起始时代。</summary>
+    public void SetRules(
+        long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        long startingAge) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindRules,
             MapType = mapType,
             RuleMask = ruleMask,
+            MapWidth = mapWidth,
+            MapHeight = mapHeight,
+            Seed = seed,
+            StartingWood = startingWood,
+            StartingFood = startingFood,
+            StartingGold = startingGold,
+            StartingStone = startingStone,
+            StartingAge = startingAge,
         });
 
     /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
@@ -251,6 +262,14 @@ public partial class MultiplayerSession : Node
             { "error", error },
             { "map_name", room?.MapName ?? "" },
             { "map_type", room?.MapType ?? 0 },
+            { "map_width", room?.MapWidth ?? 0 },
+            { "map_height", room?.MapHeight ?? 0 },
+            { "seed", room?.Seed ?? 0 },
+            { "starting_wood", room?.StartingWood ?? 0 },
+            { "starting_food", room?.StartingFood ?? 0 },
+            { "starting_gold", room?.StartingGold ?? 0 },
+            { "starting_stone", room?.StartingStone ?? 0 },
+            { "starting_age", room?.StartingAge ?? 0 },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },

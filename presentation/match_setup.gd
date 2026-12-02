@@ -16,6 +16,17 @@ const DEFAULT_STARTING_FOOD := 200
 const DEFAULT_STARTING_GOLD := 100
 const DEFAULT_STARTING_STONE := 200
 const DEFAULT_STARTING_AGE := 0
+## 地图尺寸、起始资源与起始时代的可选档位，单人对局设置与多人大厅共用，避免两处各写一套常量。
+const MAP_SIZES := [Vector2i(48, 48), Vector2i(64, 64), Vector2i(96, 96)]
+const MAP_SIZE_NAMES := ["小（48×48）", "中（64×64）", "大（96×96）"]
+const STARTING_RESOURCE_PRESETS := [
+	[500, 200, 100, 200],
+	[200, 100, 50, 100],
+	[1000, 500, 300, 400],
+]
+const STARTING_RESOURCE_NAMES := ["标准", "低", "高"]
+const STARTING_AGES := [0, 1, 2, 3]
+const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
 
 var config: Dictionary = {
 	"seed": DEFAULT_SEED,

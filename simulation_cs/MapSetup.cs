@@ -28,6 +28,16 @@ public static class MapSetup
             MapGenerator.Generate(type, seed, playerCount), seed, playerCount, ticksPerTurn, config,
             civIds, playerTeams);
 
+    /// <summary>按房主选定的地图宽高生成地图，并套用起始资源与起始时代。</summary>
+    public static GameSim BuildGeneratedMatch(
+        MapType type, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
+        int width, int height, long[]? civIds, long[]? playerTeams,
+        long[]? startingResources, int startingAge) =>
+        BuildGeneratedMatch(
+            MapGenerator.For(type, width, height).Generate(seed, playerCount),
+            seed, playerCount, ticksPerTurn, config, civIds, playerTeams,
+            startingResources, startingAge);
+
     public static GameSim BuildGeneratedMatch(
         MapData map, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
         BuildGeneratedMatch(map, seed, playerCount, 6, MatchConfig.Standard, civIds, playerTeams);
