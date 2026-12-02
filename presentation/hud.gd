@@ -11,6 +11,10 @@ signal attack_move_requested
 signal patrol_requested
 signal guard_requested
 signal repair_requested
+signal heal_requested
+signal convert_requested
+signal pickup_relic_requested
+signal deposit_relic_requested
 signal delete_requested
 signal return_to_work_requested
 signal placement_cancelled
@@ -35,6 +39,7 @@ const TOOLTIP_MARGIN := 8.0
 # 实体种类、建筑状态与建筑/单位编号由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
 var _kind_unit := 0
 var _kind_villager := 0
+var _kind_monk := 0
 var _kind_building := 0
 var _kind_transport_ship := 0
 var _state_foundation := 0
@@ -42,6 +47,7 @@ var _state_complete := 0
 var _building_market := 0
 var _building_gate := 0
 var _building_town_center := 0
+var _building_monastery := 0
 var _unit_trebuchet := 0
 var _gate_state_closed := 0
 var _gate_state_open := 0
@@ -134,6 +140,7 @@ func setup(bridge: GameBridge) -> void:
 	_bridge = bridge
 	_kind_unit = bridge.KindUnit
 	_kind_villager = bridge.KindVillager
+	_kind_monk = bridge.KindMonk
 	_kind_building = bridge.KindBuilding
 	_kind_transport_ship = bridge.KindTransportShip
 	_state_foundation = bridge.BuildingStateFoundation
@@ -141,6 +148,7 @@ func setup(bridge: GameBridge) -> void:
 	_building_market = bridge.BuildingTypeMarket
 	_building_gate = bridge.BuildingTypeGate
 	_building_town_center = bridge.BuildingTypeTownCenter
+	_building_monastery = bridge.BuildingTypeMonastery
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_gate_state_closed = bridge.GateStateClosed
 	_gate_state_open = bridge.GateStateOpen
@@ -620,6 +628,8 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	var has_villager := false
 	var has_unit := false
 	var has_deletable := false
+	var has_monk := false
+	var monk_carrying := false
 	for entry: Dictionary in selection:
 		if int(entry["team"]) != my_team:
 			continue
@@ -630,12 +640,25 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 		has_deletable = true
 		if int(entry["kind"]) == _kind_villager:
 			has_villager = true
+		elif int(entry["kind"]) == _kind_monk:
+			has_monk = true
+			if _bridge != null and _bridge.MonkCarriesRelic(int(entry.get("id", -1))):
+				monk_carrying = true
 		elif int(entry["kind"]) == _kind_unit:
 			has_combat = true
 	%AttackMoveButton.visible = has_combat
 	%PatrolButton.visible = has_combat
 	%GuardButton.visible = has_combat
 	%RepairButton.visible = has_villager
+	%HealButton.visible = has_monk
+	%ConvertButton.visible = has_monk
+	%PickupRelicButton.visible = has_monk
+	%DepositRelicButton.visible = has_monk
+	%DepositRelicButton.disabled = not monk_carrying
+	%HealButton.tooltip_text = tr("治疗：左键选择受损友军或建筑")
+	%ConvertButton.tooltip_text = tr("招降：左键选择敌方单位")
+	%PickupRelicButton.tooltip_text = tr("拾取圣物：左键选择地面圣物")
+	%DepositRelicButton.tooltip_text = tr("存放圣物：需携带圣物，左键选择己方修道院")
 	%DeleteButton.visible = has_deletable
 	%ReturnWorkButton.visible = has_unit
 	%FormationRow.visible = has_combat
@@ -1461,6 +1484,22 @@ func _on_guard_pressed() -> void:
 
 func _on_repair_pressed() -> void:
 	repair_requested.emit()
+
+
+func _on_heal_pressed() -> void:
+	heal_requested.emit()
+
+
+func _on_convert_pressed() -> void:
+	convert_requested.emit()
+
+
+func _on_pickup_relic_pressed() -> void:
+	pickup_relic_requested.emit()
+
+
+func _on_deposit_relic_pressed() -> void:
+	deposit_relic_requested.emit()
 
 
 func _on_delete_pressed() -> void:

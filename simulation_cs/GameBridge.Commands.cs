@@ -41,6 +41,22 @@ public partial class GameBridge
     public void GatherUnits(long[] ids, long node) =>
         SubmitCommands(CommandFactory.Gather(MyTeam, ids, node));
 
+    /// <summary>僧侣对友军/己方建筑下达治疗；每个僧侣一条指令，非法目标由模拟层丢弃。</summary>
+    public void HealUnits(long[] ids, long target) =>
+        SubmitCommands(CommandFactory.Heal(MyTeam, ids, target));
+
+    /// <summary>僧侣对敌军下达招降；招降进度与打断由模拟层判定。</summary>
+    public void ConvertUnits(long[] ids, long target) =>
+        SubmitCommands(CommandFactory.Convert(MyTeam, ids, target));
+
+    /// <summary>僧侣前往拾取地面圣物；每个僧侣一条指令。</summary>
+    public void PickupRelicUnits(long[] ids, long relic) =>
+        SubmitCommands(CommandFactory.PickupRelic(MyTeam, ids, relic));
+
+    /// <summary>携带圣物的僧侣前往存放点（修道院/圣物槽）；每个僧侣一条指令。</summary>
+    public void DepositRelicUnits(long[] ids, long slot) =>
+        SubmitCommands(CommandFactory.DepositRelic(MyTeam, ids, slot));
+
     public void StopUnits(long[] ids) => SubmitCommands(CommandFactory.Stop(MyTeam, ids));
 
     public void AttackMoveUnits(long[] ids, long cellX, long cellY) =>

@@ -197,6 +197,7 @@ public static class BuildingSystem
         l.建筑.组件.Set(id, l.建筑.State, StateComplete);
         AddPopulationCap(world, l, id);
         AttachDropSite(world, l, id);
+        AttachRelicSlot(world, l, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         if (type == BuildingTypes.Wonder && l.奇观.组件.Has(id))
@@ -365,6 +366,28 @@ public static class BuildingSystem
             l.投放点.组件.Attach(id);
         }
         l.投放点.组件.Set(id, l.投放点.AcceptMask, mask);
+    }
+
+    /// <summary>
+    /// 完工的修道院具备圣物槽：可直接作为「存放圣物」的目标并按周期产金。
+    /// 只在完工时挂载，地基与其它建筑不提供存放点。
+    /// </summary>
+    private static void AttachRelicSlot(SimWorld world, in BuildingLayout l, long id)
+    {
+        if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Monastery)
+        {
+            return;
+        }
+        var slot = new 圣物槽列(world);
+        if (!slot.组件.Has(id))
+        {
+            slot.组件.Attach(id);
+        }
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+        slot.组件.Set(id, slot.TeamId, team);
+        slot.组件.Set(id, slot.GoldRate, BuildingTypes.MonasteryGoldRate);
+        slot.组件.Set(id, slot.GoldPeriod, BuildingTypes.MonasteryGoldPeriod);
+        slot.组件.Set(id, slot.GoldProgress, 0);
     }
 
     /// <summary>
