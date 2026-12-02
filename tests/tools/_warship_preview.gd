@@ -30,6 +30,8 @@ func _capture() -> void:
 	var world: Variant = demo.get_node("WorldView")
 	var camera: Variant = demo.get_node("Camera3D")
 	bridge.call("StartFleetShowcase")
+	# 冻结演示局，避免截图前舰队交火导致红方被歼灭而弹出结算面板。
+	demo.set_process(false)
 	bridge.call("RevealAllVision")
 	for child in world.get_children():
 		child.free()
