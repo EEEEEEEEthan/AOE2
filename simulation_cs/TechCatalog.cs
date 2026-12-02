@@ -83,12 +83,15 @@ public static class TechCatalog
     public const long TechIllumination = 51;
     public const long TechBlockPrinting = 52;
 
-    // 塔升级链：箭塔 → 警戒塔 → 大型箭塔 → 要塞，承载建筑为大学。
-    public const long TechWatchTower = 53;
-    public const long TechLargeTower = 54;
-    public const long TechKeep = 55;
+    // 攻城武器工厂升级线
+    public const long TechHeavyScorpion = 53;
 
-    public const long TechCount = 56;
+    // 塔升级链：箭塔 → 警戒塔 → 大型箭塔 → 要塞，承载建筑为大学。
+    public const long TechWatchTower = 54;
+    public const long TechLargeTower = 55;
+    public const long TechKeep = 56;
+
+    public const long TechCount = 57;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -142,6 +145,8 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 修道院
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeImperial,
+        // 攻城武器工厂
+        AgeImperial,
         // 塔升级
         AgeFeudal, AgeCastle, AgeImperial,
     };
@@ -170,6 +175,8 @@ public static class TechCatalog
         // 修道院
         StatConvertRate, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
         StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
+        // 攻城武器工厂
+        StatNone,
         // 塔升级
         StatNone, StatNone, StatNone,
     };
@@ -198,6 +205,8 @@ public static class TechCatalog
         // 修道院
         TargetMonk, TargetMonk, TargetMonk, TargetMonk, TargetMonk,
         TargetMonk, TargetMonk, TargetMonk, TargetMonk,
+        // 攻城武器工厂
+        TargetAll,
         // 塔升级
         TargetBuilding, TargetBuilding, TargetBuilding,
     };
@@ -225,6 +234,8 @@ public static class TechCatalog
         1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
         // 修道院
         1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
+        // 攻城武器工厂
+        0,
         // 塔升级
         0, 0, 0,
     };
@@ -254,6 +265,8 @@ public static class TechCatalog
         300, 175, 300, 100, 300, 200, 400,
         // 修道院
         200, 150, 150, 150, 250, 150, 200, 200, 250,
+        // 攻城武器工厂
+        300,
         // 塔升级
         100, 150, 200,
     };
@@ -279,6 +292,8 @@ public static class TechCatalog
         175, 150, 200, 0, 200, 100, 300,
         // 修道院
         150, 100, 100, 100, 200, 100, 150, 150, 200,
+        // 攻城武器工厂
+        400,
         // 塔升级
         100, 150, 200,
     };
@@ -304,6 +319,8 @@ public static class TechCatalog
         120, 100, 130, 80, 120, 100, 140,
         // 修道院
         100, 90, 90, 90, 120, 90, 110, 110, 120,
+        // 攻城武器工厂
+        150,
         // 塔升级
         90, 110, 130,
     };
@@ -330,6 +347,8 @@ public static class TechCatalog
         "弹道学", "石匠", "建筑学", "城镇瞭望", "化学", "加热射击", "炮塔",
         // 修道院
         "救赎", "赎罪", "圣洁", "狂热", "信念", "草药", "神权", "启发", "印刷术",
+        // 攻城武器工厂
+        "重型弩炮",
         // 塔升级
         "警戒塔", "大型箭塔", "要塞",
     };
@@ -393,6 +412,8 @@ public static class TechCatalog
         "僧侣转化速度 +1。",
         "僧侣转化速度 +1。",
         "僧侣转化速度 +1。",
+        // 攻城武器工厂
+        "弩炮升级为重型弩炮。",
         // 塔升级
         "箭塔升级为警戒塔。",
         "警戒塔升级为大型箭塔。",
@@ -437,6 +458,8 @@ public static class TechCatalog
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
         BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
+        // 攻城武器工厂
+        BuildingTypes.SiegeWorkshop,
         // 塔升级
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
     };
@@ -522,7 +545,9 @@ public static class TechCatalog
     {
         if (unitType == UnitDefs.BatteringRam
             || unitType == UnitDefs.Mangonel
-            || unitType == UnitDefs.Trebuchet)
+            || unitType == UnitDefs.Trebuchet
+            || unitType == UnitDefs.Scorpion
+            || unitType == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
         }

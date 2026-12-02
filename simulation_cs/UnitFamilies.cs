@@ -14,7 +14,8 @@ public static class UnitFamilies
     public const long Cavalry = 5;
     public const long Camel = 6;
     public const long Unique = 7;
-    public const long Count = 8;
+    public const long Scorpion = 8;
+    public const long Count = 9;
 
     private const long MaxUnits = 32;
 
@@ -33,6 +34,7 @@ public static class UnitFamilies
         new long[] { UnitDefs.Knight, UnitDefs.Cavalier, UnitDefs.Paladin },
         new long[] { UnitDefs.Camel },
         new long[] { UnitDefs.Longbowman },
+        new long[] { UnitDefs.Scorpion, UnitDefs.HeavyScorpion },
     };
 
     /// <summary>到达某等级所需的升级科技；等级 0 无科技，记 -1。</summary>
@@ -50,6 +52,7 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechCavalier, TechCatalog.TechPaladin },
         new long[] { -1 },
         new long[] { -1 },
+        new long[] { -1, TechCatalog.TechHeavyScorpion },
     };
 
     private static readonly long[] FamilyIndex = BuildFamilyIndex();
