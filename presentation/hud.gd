@@ -80,6 +80,9 @@ var _war_cry_index := 0
 var _town_bell_enabled := false
 var _bridge: GameBridge
 var _market_targets_signature := ""
+var _diplomacy_open := false
+var _diplomacy_relations_signature := ""
+var _diplomacy_targets_signature := ""
 var _selected_transport_id := -1
 var _selected_garrison_building_id := -1
 var _selected_gate_id := -1
@@ -104,8 +107,17 @@ func _ready() -> void:
 	%NoticeLabel.text = ""
 	%TooltipPanel.hide()
 	%MarketPanel.hide()
+	%DiplomacyPanel.hide()
 	for resource: int in TRIBUTE_RESOURCES:
 		%MarketResourceOption.add_item(RESOURCE_NAMES[resource], resource)
+		%DiplomacyResourceOption.add_item(RESOURCE_NAMES[resource], resource)
+	%DiplomacyTributeButton.pressed.connect(_on_diplomacy_tribute_pressed)
+	%DiplomacyTargetOption.item_selected.connect(
+		func(_index: int) -> void: _update_diplomacy_tribute_button())
+	%DiplomacyResourceOption.item_selected.connect(
+		func(_index: int) -> void: _update_diplomacy_tribute_button())
+	%DiplomacyTributeAmount.value_changed.connect(
+		func(_value: float) -> void: _update_diplomacy_tribute_button())
 	for row in %TradeRows.get_children():
 		var resource := int(row.get_meta("market_resource", -1))
 		row.get_child(3).pressed.connect(_on_market_buy_pressed.bind(resource))
@@ -352,6 +364,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
 	_update_market(player, selection, my_team)
+	_update_diplomacy(my_team)
 	_update_transport_unload(selection, my_team)
 	_update_garrison_release(selection, my_team)
 	_update_gate_buttons(selection, my_team)
@@ -909,8 +922,8 @@ func _tech_tooltip(option: Dictionary, researched: bool, age_ready: bool, afford
 
 func _update_market(player: Dictionary, selection: Array, my_team: int) -> void:
 	var market := _selected_market(selection, my_team)
-	%MarketPanel.visible = not market.is_empty()
-	if market.is_empty() or _bridge == null:
+	%MarketPanel.visible = not _diplomacy_open and not market.is_empty()
+	if _diplomacy_open or market.is_empty() or _bridge == null:
 		return
 	_ensure_market_targets(my_team)
 	for row in %TradeRows.get_children():
@@ -975,6 +988,132 @@ func _update_tribute_button() -> void:
 	button.disabled = not _bridge.CanTribute(target, resource, amount)
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
 		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
+
+
+## 外交面板每帧仅在打开时刷新；关系行按签名变化重建，避免逐 tick 重排节点。
+func _update_diplomacy(_my_team: int) -> void:
+	if not _diplomacy_open or _bridge == null:
+		return
+	_refresh_diplomacy()
+
+
+func _refresh_diplomacy() -> void:
+	if _bridge == null:
+		return
+	var my_team := int(_bridge.MyTeam)
+	var players: Array = _bridge.PlayerStates()
+	var player_teams: Array = _bridge.PlayerTeams()
+	var signature := _diplomacy_signature(players, player_teams)
+	if signature != _diplomacy_relations_signature:
+		_diplomacy_relations_signature = signature
+		_rebuild_diplomacy_relations(players, player_teams, my_team)
+	_ensure_diplomacy_targets(players, my_team)
+	_update_diplomacy_tribute_button()
+
+
+func _diplomacy_signature(players: Array, player_teams: Array) -> String:
+	var parts: PackedStringArray = []
+	for player: Dictionary in players:
+		parts.append("%d:%d:%d:%d" % [
+			int(player.get("team", -1)),
+			int(player.get("defeated", 0)),
+			int(player.get("winner", 0)),
+			int(player.get("age", 0)),
+		])
+	return "%s|%s" % [str(player_teams), ",".join(parts)]
+
+
+func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: int) -> void:
+	var grid: GridContainer = %DiplomacyRelations
+	for child in grid.get_children():
+		child.free()
+	for text: String in ["玩家", "队伍", "关系", "状态"]:
+		grid.add_child(_diplomacy_cell(text, HORIZONTAL_ALIGNMENT_CENTER, Color(0.85, 0.88, 0.95)))
+	var my_alliance := _alliance_of(player_teams, my_team)
+	for player: Dictionary in players:
+		var player_id := int(player.get("team", -1))
+		var alliance := _alliance_of(player_teams, player_id)
+		var 名称 := PlayerColors.name_of(player_id) + ("（你）" if player_id == my_team else "")
+		grid.add_child(_diplomacy_cell(名称, HORIZONTAL_ALIGNMENT_LEFT, PlayerColors.color_of(player_id)))
+		var 队伍文本 := "中立" if alliance < 0 else "队伍 %d" % (alliance + 1)
+		grid.add_child(_diplomacy_cell(队伍文本, HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
+		var relation := _diplomacy_relation(player_id, alliance, my_alliance, my_team)
+		grid.add_child(_diplomacy_cell(str(relation["text"]), HORIZONTAL_ALIGNMENT_CENTER, relation["color"]))
+		grid.add_child(_diplomacy_cell(_玩家状态文本(player), HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
+
+
+func _diplomacy_cell(text: String, alignment: int, color: Color) -> Label:
+	var cell := Label.new()
+	cell.text = text
+	cell.horizontal_alignment = alignment
+	cell.custom_minimum_size = Vector2(0, 24)
+	cell.add_theme_color_override("font_color", color)
+	return cell
+
+
+func _alliance_of(player_teams: Array, player_id: int) -> int:
+	if player_id < 0 or player_id >= player_teams.size():
+		return -1
+	return int(player_teams[player_id])
+
+
+## 己方与盟友明确区分：同联盟队伍的非本人玩家为盟友，其余有效玩家为敌人。
+func _diplomacy_relation(player_id: int, alliance: int, my_alliance: int, my_team: int) -> Dictionary:
+	if player_id == my_team:
+		return {"text": "己方", "color": Color(0.35, 0.86, 0.42)}
+	if alliance < 0 or my_alliance < 0:
+		return {"text": "中立", "color": Color(0.86, 0.8, 0.45)}
+	if alliance == my_alliance:
+		return {"text": "盟友", "color": Color(0.35, 0.72, 0.92)}
+	return {"text": "敌人", "color": Color(0.93, 0.32, 0.26)}
+
+
+func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:
+	var teams: Array = []
+	for player: Dictionary in players:
+		var team := int(player["team"])
+		if team != my_team:
+			teams.append(team)
+	var signature := str(teams)
+	if signature == _diplomacy_targets_signature:
+		return
+	_diplomacy_targets_signature = signature
+	%DiplomacyTargetOption.clear()
+	for team: int in teams:
+		%DiplomacyTargetOption.add_item(PlayerColors.name_of(team), team)
+	if %DiplomacyTargetOption.item_count > 0:
+		%DiplomacyTargetOption.select(0)
+
+
+func _update_diplomacy_tribute_button() -> void:
+	var button: Button = %DiplomacyTributeButton
+	if _bridge == null or %DiplomacyTargetOption.item_count == 0:
+		button.disabled = true
+		button.tooltip_text = tr("没有可进贡的玩家")
+		return
+	var target_index: int = %DiplomacyTargetOption.selected
+	if target_index < 0:
+		button.disabled = true
+		button.tooltip_text = tr("请选择进贡目标")
+		return
+	var target := int(%DiplomacyTargetOption.get_item_id(target_index))
+	var resource_index: int = %DiplomacyResourceOption.selected
+	var resource := int(%DiplomacyResourceOption.get_item_id(resource_index))
+	var amount := _trade_amount(%DiplomacyTributeAmount)
+	button.disabled = not _bridge.CanTribute(target, resource, amount)
+	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
+		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
+
+
+func _on_diplomacy_tribute_pressed() -> void:
+	var target_index: int = %DiplomacyTargetOption.selected
+	var resource_index: int = %DiplomacyResourceOption.selected
+	if target_index < 0 or resource_index < 0:
+		return
+	tribute_requested.emit(
+		int(%DiplomacyTargetOption.get_item_id(target_index)),
+		int(%DiplomacyResourceOption.get_item_id(resource_index)),
+		_trade_amount(%DiplomacyTributeAmount))
 
 
 func _market_trade_hint(resource: int, amount: int, buying: bool) -> String:
@@ -1207,8 +1346,14 @@ func _on_menu_pressed() -> void:
 	open_pause_menu()
 
 
+## 外交面板：按玩家/队伍展示关系，并提供独立的进贡入口；再次点击关闭。
 func _on_diplomacy_pressed() -> void:
-	_show_unavailable("外交功能开发中，敬请期待。")
+	_diplomacy_open = not _diplomacy_open
+	%DiplomacyPanel.visible = _diplomacy_open
+	if _diplomacy_open:
+		%MarketPanel.hide()
+		_diplomacy_relations_signature = ""
+		_refresh_diplomacy()
 
 
 func _on_objectives_pressed() -> void:

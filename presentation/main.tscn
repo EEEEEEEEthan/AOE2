@@ -1102,6 +1102,85 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "进贡"
 
+[node name="DiplomacyPanel" type="PanelContainer" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchor_left = 1.0
+anchor_top = 0.75
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -636.0
+offset_top = 8.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Hud/DiplomacyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="Scroll" type="ScrollContainer" parent="Hud/DiplomacyPanel/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Hud/DiplomacyPanel/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="DiplomacyTitle" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+text = "外交关系"
+
+[node name="DiplomacyRelations" type="GridContainer" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
+
+[node name="TributeTitle" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+text = "进贡"
+
+[node name="TributeRow" type="HBoxContainer" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TargetCaption" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+layout_mode = 2
+text = "目标"
+
+[node name="DiplomacyTargetOption" type="OptionButton" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ResourceCaption" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+layout_mode = 2
+text = "资源"
+
+[node name="DiplomacyResourceOption" type="OptionButton" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DiplomacyTributeAmount" type="SpinBox" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 10000.0
+step = 1.0
+value = 100.0
+
+[node name="DiplomacyTributeButton" type="Button" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "进贡"
+
 [node name="SelectionBox" type="ColorRect" parent="Hud"]
 unique_name_in_owner = true
 color = Color(0.4, 1, 0.4, 0.22)

@@ -32,6 +32,25 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> PlayerStates() =>
         GameQueries.PlayerStates(ClientState?.Latest);
 
+    /// <summary>
+    /// 玩家到联盟队伍的只读映射：下标为玩家 id，值为队伍 id，取自模拟层 TeamAlliance。
+    /// 表现层据此区分己方/盟友/敌人；无快照时返回空数组。
+    /// </summary>
+    public Godot.Collections.Array<long> PlayerTeams()
+    {
+        var result = new Godot.Collections.Array<long>();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        foreach (long team in frame.PlayerTeams)
+        {
+            result.Add(team);
+        }
+        return result;
+    }
+
     /// <summary>本局胜利规则与阈值，供目标面板展示胜利条件与实时进度。</summary>
     public Godot.Collections.Dictionary MatchRules() => GameQueries.MatchRules(ClientState?.Latest);
 
