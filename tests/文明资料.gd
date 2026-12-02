@@ -1,0 +1,78 @@
+extends TestBase
+
+## 场外学习资料自测合并入口：科技树目录与文明百科在同一个 Godot 进程内顺序运行，
+## 复用已加载的引擎、autoload 与 C# 程序集，减少逐项重启。合并自原 tech_tree / 文明百科。
+
+
+func run() -> void:
+	_科技树目录()
+	_科技树桥接()
+	_文明百科()
+
+
+func _科技树目录() -> void:
+	var sim := SimulationBridge.new()
+	var failures := sim.TechTreeSelfTest()
+	for failure in failures:
+		print("FAIL: %s" % failure)
+	check_eq(failures.size(), 0, "c# tech tree self test")
+	sim.free()
+
+
+func _科技树桥接() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	check_true(bridge.CivilizationCount >= 2, "catalog lists civilizations")
+	check_true(bridge.TechCount > 0, "catalog lists techs")
+	var disabled_seen := false
+	for civ in range(bridge.CivilizationCount):
+		var tree := bridge.TechTree(civ)
+		check_eq(tree.size(), bridge.TechCount, "civ tree covers every tech")
+		var available := 0
+		for entry: Dictionary in tree:
+			check_true(not str(entry["name"]).is_empty(), "tech name present")
+			check_true(not str(entry["description"]).is_empty(), "tech description present")
+			check_true(not str(entry["required_age_name"]).is_empty(), "tech age name present")
+			check_true(not str(entry["required_building_name"]).is_empty(), "tech building name present")
+			check_true(int(entry["research_ticks"]) > 0, "tech research ticks positive")
+			check_true(int(entry["food"]) >= 0 and int(entry["gold"]) >= 0, "tech cost non-negative")
+			if entry["available"]:
+				available += 1
+		if available < tree.size():
+			disabled_seen = true
+	check_true(disabled_seen, "some civilization disables a tech")
+	bridge.queue_free()
+
+
+func _文明百科() -> void:
+	var 桥接 := GameBridge.new()
+	add_child(桥接)
+	var 条目表 := 桥接.Civilizations()
+	check_eq(条目表.size(), 桥接.CivilizationCount, "civilopedia covers every civilization")
+	check_true(条目表.size() >= 2, "civilopedia lists civilizations")
+
+	var 有独特单位 := false
+	var 有加成 := false
+	var 有独特科技 := false
+	var 有禁用科技 := false
+	for 条目: Dictionary in 条目表:
+		check_true(not str(条目["name"]).is_empty(), "civilization name present")
+		if 条目["has_unique_unit"]:
+			有独特单位 = true
+			check_true(not str(条目["unique_unit_name"]).is_empty(), "unique unit named")
+		for 加成: Dictionary in 条目["bonuses"]:
+			有加成 = true
+			check_true(not str(加成["name"]).is_empty(), "bonus stat named")
+			check_true(int(加成["amount"]) != 0, "bonus amount non-zero")
+		for 名称 in 条目["unique_techs"]:
+			有独特科技 = true
+			check_true(not str(名称).is_empty(), "unique tech named")
+		for 名称 in 条目["disabled_techs"]:
+			有禁用科技 = true
+			check_true(not str(名称).is_empty(), "disabled tech named")
+
+	check_true(有独特单位, "some civilization has a unique unit")
+	check_true(有加成, "some civilization has a stat bonus")
+	check_true(有独特科技, "some civilization has a unique tech")
+	check_true(有禁用科技, "some civilization disables a tech")
+	桥接.queue_free()
