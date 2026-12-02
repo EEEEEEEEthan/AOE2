@@ -94,7 +94,14 @@ public static class TechCatalog
     // 骑射手线：骑射手 → 重装骑射手
     public const long TechHeavyCavalryArcher = 57;
 
-    public const long TechCount = 58;
+    // 文明独特科技（城堡独特科技）：仅所属文明可研究，承载建筑为城堡。
+    // 通用文明以两条占位样板补齐维度，不列颠补「自耕农」「狼牙棒」两门原作城堡科技。
+    public const long TechCivGenericMilitiaDrill = 58;
+    public const long TechCivGenericFortifiedVillage = 59;
+    public const long TechCivBritonsYeomen = 60;
+    public const long TechCivBritonsWarwolf = 61;
+
+    public const long TechCount = 62;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -154,6 +161,45 @@ public static class TechCatalog
         AgeFeudal, AgeCastle, AgeImperial,
         // 骑射手升级
         AgeCastle,
+        // 文明独特科技
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+    };
+
+    /// <summary>
+    /// 每项科技所属的文明：-1 表示通用科技，任何文明都可研究；否则仅该文明可研究。
+    /// 与全局禁用、文明缺科技位图叠加，共同决定 <see cref="IsAvailable"/>。
+    /// </summary>
+    private static readonly long[] TechRequiredCiv =
+    {
+        -1, -1, -1,
+        -1, -1, -1, -1,
+        -1, -1,
+        -1, -1,
+        -1,
+        -1, -1,
+        -1,
+        // 经济
+        -1, -1, -1,
+        -1, -1, -1,
+        -1, -1,
+        -1, -1, -1, -1,
+        // 铁匠铺
+        -1, -1, -1, -1,
+        -1, -1, -1, -1,
+        -1, -1,
+        // 大学
+        -1, -1, -1, -1, -1, -1, -1,
+        // 修道院
+        -1, -1, -1, -1, -1, -1, -1, -1, -1,
+        // 攻城武器工厂
+        -1,
+        // 塔升级
+        -1, -1, -1,
+        // 骑射手升级
+        -1,
+        // 文明独特科技
+        CivilizationCatalog.Generic, CivilizationCatalog.Generic,
+        CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -186,6 +232,8 @@ public static class TechCatalog
         StatNone, StatNone, StatNone,
         // 骑射手升级
         StatNone,
+        // 文明独特科技
+        StatDamage, StatMaxHp, StatRangeMax, StatDamage,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -218,6 +266,8 @@ public static class TechCatalog
         TargetBuilding, TargetBuilding, TargetBuilding,
         // 骑射手升级
         TargetAll,
+        // 文明独特科技
+        TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -249,6 +299,8 @@ public static class TechCatalog
         0, 0, 0,
         // 骑射手升级
         0,
+        // 文明独特科技
+        2, 500, 1, 2,
     };
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
@@ -282,6 +334,8 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         200,
+        // 文明独特科技
+        200, 300, 250, 300,
     };
 
     private static readonly long[] TechGoldCost =
@@ -311,6 +365,8 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         150,
+        // 文明独特科技
+        100, 200, 150, 250,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -340,6 +396,8 @@ public static class TechCatalog
         90, 110, 130,
         // 骑射手升级
         150,
+        // 文明独特科技
+        120, 150, 130, 160,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -370,6 +428,8 @@ public static class TechCatalog
         "警戒塔", "大型箭塔", "要塞",
         // 骑射手升级
         "重装骑射手",
+        // 文明独特科技
+        "民兵操练", "城防工事", "自耕农", "狼牙棒",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -439,6 +499,11 @@ public static class TechCatalog
         "大型箭塔升级为要塞。",
         // 骑射手升级
         "骑射手升级为重装骑射手。",
+        // 文明独特科技
+        "步兵近战攻击 +2（通用独特科技）。",
+        "建筑最大生命 +500（通用独特科技）。",
+        "弓兵射程 +1（不列颠独特科技）。",
+        "弓兵攻击 +2（不列颠独特科技）。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -485,6 +550,8 @@ public static class TechCatalog
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
         // 骑射手升级
         BuildingTypes.ArcheryRange,
+        // 文明独特科技：城堡独特科技，承载建筑为城堡。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -507,8 +574,24 @@ public static class TechCatalog
 
     public static string AgeName(long age) => IsValidAge(age) ? AgeDisplayNames[(int)age] : "";
 
-    /// <summary>本文明是否可研究该科技：全局合法且不在该文明的禁用清单内。</summary>
+    /// <summary>
+    /// 本文明是否可研究该科技：全局合法、不在该文明禁用清单内，且属于该文明（通用科技无归属限制）。
+    /// </summary>
     public static bool IsAvailable(long civ, long techId) => CivilizationCatalog.IsTechEnabled(civ, techId);
+
+    /// <summary>该科技所属文明：-1 表示通用科技，否则仅该文明可研究。</summary>
+    public static long RequiredCiv(long techId) =>
+        IsValidTech(techId) ? TechRequiredCiv[(int)techId] : -1;
+
+    /// <summary>是否为文明独特科技（有明确所属文明）。</summary>
+    public static bool IsCivUnique(long techId) => RequiredCiv(techId) >= 0;
+
+    /// <summary>该科技所属文明名称；通用科技返回空串。</summary>
+    public static string RequiredCivName(long techId)
+    {
+        long civ = RequiredCiv(techId);
+        return civ >= 0 ? CivilizationCatalog.Name(civ) : "";
+    }
 
     public static long RequiredAge(long techId) => TechRequiredAge[techId];
 

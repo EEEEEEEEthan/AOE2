@@ -19,6 +19,7 @@ public static class CivilizationSelfTest
         CheckUniqueUnits(failures);
         CheckStatBonus(failures);
         CheckTechClipping(failures);
+        CheckUniqueTechs(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
         return failures;
@@ -123,6 +124,48 @@ public static class CivilizationSelfTest
             "generic scale mail research starts");
         Expect(failures, !longbow.Research(0, TechCatalog.TechScaleMail),
             "longbow scale mail research rejected");
+    }
+
+    /// <summary>文明独特科技：仅所属文明可研究，且在城堡承载、完成即生效。</summary>
+    private static void CheckUniqueTechs(List<string> failures)
+    {
+        GameSim generic = Build(616, GenericCivs);
+        GameSim longbow = Build(616, LongbowCivs);
+        foreach (GameSim sim in new[] { generic, longbow })
+        {
+            sim.Progress(0).Age = TechCatalog.AgeCastle;
+            sim.AddResource(0, GameSim.ResourceFood, 5000);
+            sim.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 8, 0);
+        }
+
+        Expect(failures,
+            generic.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "generic starts its own unique tech");
+        Expect(failures,
+            !longbow.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "foreign civ cannot research generic unique tech");
+        AdvanceTicks(generic, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCivGenericMilitiaDrill) + 5);
+        Expect(failures,
+            generic.IsResearched(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "generic unique tech completes");
+
+        Expect(failures,
+            !generic.Research(0, TechCatalog.TechCivBritonsYeomen),
+            "generic civ cannot research britons unique tech");
+        long archer = longbow.SpawnUnit(3, 2, 0, UnitDefs.Archer);
+        long baseRange = longbow.World.GetValue(archer, SimComponents.Combat, SimComponents.RangeMax);
+        Expect(failures,
+            longbow.Research(0, TechCatalog.TechCivBritonsYeomen),
+            "longbow starts its own unique tech");
+        AdvanceTicks(longbow, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCivBritonsYeomen) + 5);
+        Expect(failures,
+            longbow.IsResearched(0, TechCatalog.TechCivBritonsYeomen),
+            "longbow unique tech completes");
+        Expect(failures,
+            longbow.World.GetValue(archer, SimComponents.Combat, SimComponents.RangeMax)
+                == baseRange + TechCatalog.EffectAmountOf(TechCatalog.TechCivBritonsYeomen),
+            "longbow unique tech boosts archer range");
     }
 
     private static void CheckChecksum(List<string> failures)

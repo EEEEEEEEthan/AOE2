@@ -30,6 +30,9 @@ internal static class GameQueries
                 { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
                 { "available", AoeSim.TechCatalog.IsAvailable(civ, techId) },
+                { "civ_unique", AoeSim.TechCatalog.IsCivUnique(techId) },
+                { "required_civ", AoeSim.TechCatalog.RequiredCiv(techId) },
+                { "required_civ_name", AoeSim.TechCatalog.RequiredCivName(techId) },
             });
         }
         // 科技树界面按「时代 → 建筑」顺序连续分组，先稳定排序，避免相邻同组被拆成多列。
@@ -255,6 +258,8 @@ internal static class GameQueries
             { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
             { "stone", 0 },
             { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
+            { "civ_unique", AoeSim.TechCatalog.IsCivUnique(techId) },
+            { "required_civ_name", AoeSim.TechCatalog.RequiredCivName(techId) },
         };
     }
 

@@ -47,10 +47,36 @@ public static class TechTreeSelfTest
         {
             bool globallyDisabled =
                 (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) != 0;
+            long requiredCiv = TechCatalog.RequiredCiv(techId);
+            bool expectedForGeneric = !globallyDisabled
+                && (requiredCiv < 0 || requiredCiv == CivilizationCatalog.Generic);
             Expect(failures,
-                TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId) != globallyDisabled,
-                "generic civ keeps every non-disabled tech");
+                TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId) == expectedForGeneric,
+                "generic civ keeps every non-disabled common tech");
         }
+        // 文明独特科技归属：通用专属只对通用开放，不列颠专属只对不列颠开放。
+        Expect(failures,
+            TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
+            && TechCatalog.RequiredCiv(TechCatalog.TechCivGenericMilitiaDrill) == CivilizationCatalog.Generic,
+            "generic unique tech belongs to generic civ");
+        Expect(failures,
+            TechCatalog.IsCivUnique(TechCatalog.TechCivBritonsYeomen)
+            && TechCatalog.RequiredCiv(TechCatalog.TechCivBritonsYeomen) == CivilizationCatalog.Longbow,
+            "britons unique tech belongs to longbow civ");
+        Expect(failures,
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivGenericMilitiaDrill)
+            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivGenericMilitiaDrill),
+            "generic unique tech is exclusive to generic civ");
+        Expect(failures,
+            TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivBritonsYeomen)
+            && !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivBritonsYeomen),
+            "britons unique tech is exclusive to longbow civ");
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechCivBritonsYeomen) == BuildingTypes.Castle,
+            "unique tech is researched at the castle");
+        Expect(failures,
+            !TechCatalog.IsCivUnique(TechCatalog.TechForging),
+            "common tech has no civ owner");
         Expect(failures,
             !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
             && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),

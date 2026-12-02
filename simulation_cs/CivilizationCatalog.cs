@@ -52,10 +52,19 @@ public static class CivilizationCatalog
 
     public static long UniqueUnit(long civ) => Get(civ).UniqueUnit;
 
-    public static bool IsTechEnabled(long civ, long techId) =>
-        TechCatalog.IsValidTech(techId)
-        && (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
-        && (Get(civ).DisabledTechMask & TechCatalog.ResearchBit(techId)) == 0;
+    /// <summary>
+    /// 本文明是否可研究该科技：全局合法、不在全局/本文明禁用位图内、且通过文明独特科技归属校验。
+    /// 未知文明与 <see cref="Get"/> 一致回落到通用文明，避免非法 civ 误放开他文明独特科技。
+    /// </summary>
+    public static bool IsTechEnabled(long civ, long techId)
+    {
+        long effectiveCiv = IsValid(civ) ? civ : Generic;
+        return TechCatalog.IsValidTech(techId)
+            && (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
+            && (Get(effectiveCiv).DisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
+            && (TechCatalog.RequiredCiv(techId) < 0
+                || TechCatalog.RequiredCiv(techId) == effectiveCiv);
+    }
 
     /// <summary>文明对某一属性的全局加成，叠加在时代与科技加成之上。</summary>
     public static long StatBonus(long civ, long stat)
