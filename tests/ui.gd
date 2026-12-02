@@ -16,6 +16,7 @@ func run() -> void:
 	_minimap_exposes_mode_and_locate_controls()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
+	_hud_player_list_shows_all_players()
 	_hud_train_menu_follows_building()
 
 
@@ -170,6 +171,41 @@ func _hud_top_bar_shows_resources_clock_score() -> void:
 	check_true((scene.get_node("%人口数值") as Label).text == "12 / 25", "人口显示已用/上限")
 	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
 	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")
+	scene.queue_free()
+
+
+## 玩家列表：菜单可呼出，覆盖全部玩家、展示分数对比并按总分降序。
+func _hud_player_list_shows_all_players() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	hud.setup(bridge)
+	check_true(scene.get_node_or_null("%PlayerListButton") != null, "菜单栏提供玩家列表入口")
+	hud._确保玩家列表对话框()
+	hud._刷新玩家列表()
+	var 对话框: AcceptDialog = hud.get("_玩家列表对话框")
+	check_true(对话框 != null, "玩家列表对话框可创建")
+	var 单元格列表: Array = hud.get("_玩家列表单元格")
+	var 单元格文本: Array = []
+	for 单元格: Label in 单元格列表:
+		单元格文本.append(单元格.text)
+	var 文本 := " ".join(单元格文本)
+	check_true("总分" in 文本, "玩家列表显示总分列")
+	check_true("军事" in 文本 and "科技" in 文本, "玩家列表显示军事与科技分")
+	check_true("时代" in 文本 and "存活" in 文本, "玩家列表显示时代与存活状态")
+	var 玩家列表: Array = bridge.PlayerStates()
+	check_eq(单元格列表.size(), 玩家列表.size() * 10 + 10, "表头与每个玩家各占一行单元格")
+	var 排序后: Array = hud._排序后的玩家列表()
+	check_eq(排序后.size(), 玩家列表.size(), "玩家列表覆盖全部玩家")
+	var 降序 := true
+	for 序号 in range(1, 排序后.size()):
+		if int(排序后[序号 - 1]["score"]) < int(排序后[序号]["score"]):
+			降序 = false
+	check_true(降序, "玩家列表按总分降序排列")
+	bridge.queue_free()
 	scene.queue_free()
 
 
