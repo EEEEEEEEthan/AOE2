@@ -443,6 +443,15 @@ public partial class GameBridge
         sim.SpawnWarship(11, 12, 0);
         sim.SpawnFireShip(12, 10, 0);
         sim.SpawnDemolitionShip(14, 14, 0);
+        // 海军升级线：分别展示基础、中间与顶级舰船同屏。
+        AoeSim.PlayerProgress progress = sim.Progress(0);
+        progress.Research |= AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechNavalHullUpgrade1);
+        sim.SpawnWarship(17, 13, 0);
+        sim.SpawnFireShip(18, 11, 0);
+        sim.SpawnDemolitionShip(19, 15, 0);
+        progress.Research |= AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechNavalHullUpgrade2);
+        sim.SpawnWarship(21, 9, 0);
+        sim.SpawnDemolitionShip(22, 14, 0);
         sim.SpawnWarship(26, 10, 1);
         sim.SpawnWarship(27, 14, 1);
         sim.SpawnFireShip(29, 12, 1);

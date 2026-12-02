@@ -397,13 +397,13 @@ public static partial class KernelSelfTest
             "basic: scale mail leaves archers unchanged");
     }
 
-    /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
+    /// <summary>大学科技对齐原作：攻城冲车承接冲车升级线、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
     private static void CheckUniversityTechs(List<string> failures)
     {
         Expect(failures,
-            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
-            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
-            "bombard tower is unavailable to every civ");
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechSiegeRam)
+            && TechCatalog.RequiredBuilding(TechCatalog.TechSiegeRam) == BuildingTypes.SiegeWorkshop,
+            "siege ram is researched at the siege workshop");
 
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechTownWatch) == TechCatalog.StatSightRange

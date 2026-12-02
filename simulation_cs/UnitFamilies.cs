@@ -16,11 +16,19 @@ public static class UnitFamilies
     public const long Unique = 7;
     public const long Scorpion = 8;
     public const long CavalryArcher = 9;
-    public const long Ram = 10;
-    public const long Mangonel = 11;
-    public const long Count = 12;
+    public const long ShipWarship = 10;
+    public const long ShipFire = 11;
+    public const long ShipDemolition = 12;
+    public const long Ram = 13;
+    public const long Mangonel = 14;
+    public const long Count = 15;
 
-    private const long MaxUnits = 34;
+    private const long MaxUnits = 39;
+
+    /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
+    private const long MaxNegative = 9;
+
+    private const long IndexCount = MaxUnits + MaxNegative;
 
     /// <summary>每家族按等级升序的成员；家族基础兵即索引 0。</summary>
     private static readonly long[][] Members =
@@ -39,6 +47,9 @@ public static class UnitFamilies
         new long[] { UnitDefs.Longbowman },
         new long[] { UnitDefs.Scorpion, UnitDefs.HeavyScorpion },
         new long[] { UnitDefs.CavalryArcher, UnitDefs.HeavyCavalryArcher },
+        new long[] { UnitDefs.Warship, UnitDefs.WarGalley, UnitDefs.Galleon },
+        new long[] { UnitDefs.FireShip, UnitDefs.FastFireShip },
+        new long[] { UnitDefs.DemolitionShip, UnitDefs.DemolitionShipUpgraded, UnitDefs.HeavyDemolitionShip },
         new long[] { UnitDefs.BatteringRam, UnitDefs.CappedRam, UnitDefs.SiegeRam },
         new long[] { UnitDefs.Mangonel, UnitDefs.Onager, UnitDefs.SiegeOnager },
     };
@@ -60,6 +71,9 @@ public static class UnitFamilies
         new long[] { -1 },
         new long[] { -1, TechCatalog.TechHeavyScorpion },
         new long[] { -1, TechCatalog.TechHeavyCavalryArcher },
+        new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
+        new long[] { -1, TechCatalog.TechNavalHullUpgrade1 },
+        new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
         new long[] { -1, TechCatalog.TechCappedRam, TechCatalog.TechSiegeRam },
         new long[] { -1, TechCatalog.TechOnager, TechCatalog.TechSiegeOnager },
     };
@@ -67,11 +81,30 @@ public static class UnitFamilies
     private static readonly long[] FamilyIndex = BuildFamilyIndex();
     private static readonly long[] LevelIndex = BuildLevelIndex();
 
-    public static long FamilyOf(long unitType) =>
-        unitType >= 0 && unitType < MaxUnits ? FamilyIndex[unitType] : -1;
+    private static long IndexOf(long unitType)
+    {
+        if (unitType >= 0 && unitType < MaxUnits)
+        {
+            return unitType;
+        }
+        if (unitType < 0 && unitType > -MaxNegative - 1)
+        {
+            return MaxUnits + (-unitType - 1);
+        }
+        return -1;
+    }
 
-    public static long LevelOf(long unitType) =>
-        unitType >= 0 && unitType < MaxUnits ? LevelIndex[unitType] : -1;
+    public static long FamilyOf(long unitType)
+    {
+        long index = IndexOf(unitType);
+        return index >= 0 ? FamilyIndex[index] : -1;
+    }
+
+    public static long LevelOf(long unitType)
+    {
+        long index = IndexOf(unitType);
+        return index >= 0 ? LevelIndex[index] : -1;
+    }
 
     public static long BaseUnit(long family) =>
         family >= 0 && family < Count ? Members[family][0] : -1;
@@ -118,16 +151,16 @@ public static class UnitFamilies
 
     private static long[] BuildFamilyIndex()
     {
-        var index = new long[MaxUnits];
-        for (long unit = 0; unit < MaxUnits; unit++)
+        var index = new long[IndexCount];
+        for (long slot = 0; slot < IndexCount; slot++)
         {
-            index[unit] = -1;
+            index[slot] = -1;
         }
         for (long family = 0; family < Count; family++)
         {
             foreach (long member in Members[family])
             {
-                index[member] = family;
+                index[IndexOf(member)] = family;
             }
         }
         return index;
@@ -135,17 +168,17 @@ public static class UnitFamilies
 
     private static long[] BuildLevelIndex()
     {
-        var index = new long[MaxUnits];
-        for (long unit = 0; unit < MaxUnits; unit++)
+        var index = new long[IndexCount];
+        for (long slot = 0; slot < IndexCount; slot++)
         {
-            index[unit] = -1;
+            index[slot] = -1;
         }
         for (long family = 0; family < Count; family++)
         {
             long[] members = Members[family];
             for (long level = 0; level < members.Length; level++)
             {
-                index[members[level]] = level;
+                index[IndexOf(members[level])] = level;
             }
         }
         return index;

@@ -490,7 +490,7 @@ public static class CombatSystem
             }
         }
         // 爆破船不做常规对射：进入近战射程后立即自爆，对周围敌船造成一次性范围伤害。
-        if (layout.战斗.组件.Get(attacker, layout.战斗.UnitType) == UnitDefs.DemolitionShip)
+        if (UnitDefs.IsDemolitionShip(layout.战斗.组件.Get(attacker, layout.战斗.UnitType)))
         {
             DetonateShip(world, layout, spatial, attacker, deaths, deathSet, killEvents);
             return;

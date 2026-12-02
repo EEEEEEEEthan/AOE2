@@ -69,6 +69,11 @@ public static class PresentationCatalog
         UnitDefs.TradeShip => "res://assets/vox/贸易船.vox",
         UnitDefs.FireShip => "res://assets/vox/喷火船.vox",
         UnitDefs.DemolitionShip => "res://assets/vox/爆破船.vox",
+        UnitDefs.WarGalley => "res://assets/vox/战舰.vox",
+        UnitDefs.Galleon => "res://assets/vox/战舰.vox",
+        UnitDefs.FastFireShip => "res://assets/vox/喷火船.vox",
+        UnitDefs.DemolitionShipUpgraded => "res://assets/vox/爆破船.vox",
+        UnitDefs.HeavyDemolitionShip => "res://assets/vox/爆破船.vox",
         _ => "res://assets/vox/长枪兵.vox",
     };
 

@@ -101,16 +101,23 @@ public static class UnitDefs
     public const long CavalryArcher = 28;
     public const long HeavyCavalryArcher = 29;
 
-    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在骑射手线之后。</summary>
-    public const long CappedRam = 30;
-    public const long SiegeRam = 31;
+    /// <summary>海军升级线：桨帆船/火船/爆破筏的低阶舰船保留负编号，升级档位接在正编号表末。</summary>
+    public const long WarGalley = 30;
+    public const long Galleon = 31;
+    public const long FastFireShip = 32;
+    public const long DemolitionShipUpgraded = 33;
+    public const long HeavyDemolitionShip = 34;
+
+    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在海军升级档位之后。</summary>
+    public const long CappedRam = 35;
+    public const long SiegeRam = 36;
 
     /// <summary>投石车升级线：中型投石车、重型投石车，编号接在冲车线之后。</summary>
-    public const long Onager = 32;
-    public const long SiegeOnager = 33;
+    public const long Onager = 37;
+    public const long SiegeOnager = 38;
 
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 34;
+    public const long Count = 39;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -306,6 +313,36 @@ public static class UnitDefs
         },
         new UnitDef
         {
+            MaxHp = 160, AttackDamage = 14, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 5, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 200, AttackDamage = 17, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 6, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 120, AttackDamage = 14, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.13, Cooldown = 4,
+            ArmorMelee = 0, ArmorPierce = 2, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 80, AttackDamage = 220, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 100, AttackDamage = 280, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
             MaxHp = 200, AttackDamage = 10, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 4,
@@ -328,6 +365,28 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.055, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 3,
         },
+    };
+
+    /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
+    private static readonly UnitDef WarshipDef = new()
+    {
+        MaxHp = 140, AttackDamage = 12, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
+        IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
+        ArmorMelee = 0, ArmorPierce = 4, ArmorSiege = 0,
+    };
+
+    private static readonly UnitDef FireShipDef = new()
+    {
+        MaxHp = 100, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
+        IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.13, Cooldown = 4,
+        ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+    };
+
+    private static readonly UnitDef DemolitionShipDef = new()
+    {
+        MaxHp = 60, AttackDamage = 160, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
+        IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
+        ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
     };
 
     public const long Villager = -1;
@@ -353,8 +412,17 @@ public static class UnitDefs
     /// <summary>爆破船自爆的溅射半径（格）。</summary>
     public const long DemolitionSplashRadiusCells = 2;
 
-    public static UnitDef Get(long unitType) =>
-        unitType >= 0 && unitType < Table.Length ? Table[(int)unitType] : Table[Swordsman];
+    public static UnitDef Get(long unitType) => unitType switch
+    {
+        Warship => WarshipDef,
+        FireShip => FireShipDef,
+        DemolitionShip => DemolitionShipDef,
+        _ => unitType >= 0 && unitType < Table.Length ? Table[(int)unitType] : Table[Swordsman],
+    };
+
+    /// <summary>是否属于爆破船家族：自爆逻辑按家族而非单一编号判定，升级档位同样生效。</summary>
+    public static bool IsDemolitionShip(long unitType) =>
+        UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
     /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
     public static bool IsUnique(long unitType) => unitType == Longbowman;
@@ -366,10 +434,10 @@ public static class UnitDefs
         Monk => "僧侣",
         TradeCart => "贸易车",
         FishingShip => "渔船",
-        Warship => "战舰",
+        Warship => "桨帆船",
         TradeShip => "贸易船",
-        FireShip => "喷火船",
-        DemolitionShip => "爆破船",
+        FireShip => "火船",
+        DemolitionShip => "爆破筏",
         Swordsman => "剑士",
         Spearman => "长枪兵",
         Archer => "弓兵",
@@ -400,6 +468,11 @@ public static class UnitDefs
         HeavyScorpion => "重型弩炮",
         CavalryArcher => "骑射手",
         HeavyCavalryArcher => "重装骑射手",
+        WarGalley => "战船",
+        Galleon => "盖伦",
+        FastFireShip => "快速火船",
+        DemolitionShipUpgraded => "爆破船",
+        HeavyDemolitionShip => "重型爆破船",
         CappedRam => "装甲冲车",
         SiegeRam => "攻城冲车",
         Onager => "中型投石车",
@@ -414,10 +487,11 @@ public static class UnitDefs
         Monk => new ResourceCost(wood: 0, food: 0, gold: 100, stone: 0),
         TradeCart => new ResourceCost(wood: 100, food: 0, gold: 50, stone: 0),
         FishingShip => new ResourceCost(wood: 75, food: 0, gold: 0, stone: 0),
-        Warship => new ResourceCost(wood: 90, food: 0, gold: 30, stone: 0),
+        Warship or WarGalley or Galleon => new ResourceCost(wood: 90, food: 0, gold: 30, stone: 0),
         TradeShip => new ResourceCost(wood: 100, food: 0, gold: 50, stone: 0),
-        FireShip => new ResourceCost(wood: 75, food: 0, gold: 25, stone: 0),
-        DemolitionShip => new ResourceCost(wood: 70, food: 0, gold: 25, stone: 0),
+        FireShip or FastFireShip => new ResourceCost(wood: 75, food: 0, gold: 25, stone: 0),
+        DemolitionShip or DemolitionShipUpgraded or HeavyDemolitionShip =>
+            new ResourceCost(wood: 70, food: 0, gold: 25, stone: 0),
         Swordsman or ArmoredInfantry or LongSwordsman or TwoHandedSwordsman or Champion =>
             new ResourceCost(wood: 0, food: 60, gold: 0, stone: 0),
         Spearman or Pikeman or Halberdier =>
@@ -476,10 +550,11 @@ public static class UnitDefs
     /// </summary>
     public static long BonusDamage(long attackerType, long targetArmorClass)
     {
-        // 喷火船专克船只：对船体护甲类叠加高额近战附加伤害。
-        if (attackerType == FireShip && targetArmorClass == UnitArmorClass.Ship)
+        // 火船家族专克船只：对船体护甲类叠加随等级提高的近战附加伤害。
+        if (UnitFamilies.FamilyOf(attackerType) == UnitFamilies.ShipFire
+            && targetArmorClass == UnitArmorClass.Ship)
         {
-            return 30;
+            return 30 + UnitFamilies.LevelOf(attackerType) * 10;
         }
         if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
         {
