@@ -456,6 +456,55 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>捕鱼陷阱演示局：岸边码头、水面上两张已完工渔网与正在采集的渔船，供截图验收。</summary>
+    public void StartFishTrapShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = new AoeSim.TerrainGrid(40, 24);
+        for (int y = 0; y < 24; y++)
+        {
+            for (int x = 8; x < 40; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261204, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 20);
+        long dock = sim.SpawnDock(5, 11, 0);
+        long firstTrap = sim.SpawnCompletedBuilding(12, 10, 0, AoeSim.BuildingTypes.FishTrap);
+        long secondTrap = sim.SpawnCompletedBuilding(15, 13, 0, AoeSim.BuildingTypes.FishTrap);
+        long firstShip = sim.SpawnFishingShip(11, 12, 0);
+        long secondShip = sim.SpawnFishingShip(14, 11, 0);
+        if (firstTrap >= 0 && firstShip >= 0)
+        {
+            sim.IssueGather(firstShip, firstTrap, dock);
+        }
+        if (secondTrap >= 0 && secondShip >= 0)
+        {
+            sim.IssueGather(secondShip, secondTrap, dock);
+        }
+        // 红方留一艘船，避免演示局因红方无单位立刻判负。
+        sim.SpawnWarship(30, 4, 1);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>火药演示局：已研发化学，陆地摆放火枪手与火炮、水面摆放炮船，供截图验收。</summary>
     public void StartGunpowderShowcase()
     {

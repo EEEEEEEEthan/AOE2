@@ -105,9 +105,11 @@ public partial class GameBridge
     public long BuildingTypeDock => AoeSim.BuildingTypes.Dock;
     public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
     public long BuildingTypeMonastery => AoeSim.BuildingTypes.Monastery;
+    public long BuildingTypeFishTrap => AoeSim.BuildingTypes.FishTrap;
 
     public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
+    public long UnitTypeFishingShip => AoeSim.UnitDefs.FishingShip;
 
     /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
     public string KindModelPath(long kind) => AoeSim.PresentationCatalog.KindModelPath(kind);

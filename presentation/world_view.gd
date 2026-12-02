@@ -604,7 +604,9 @@ func _种类模型路径(kind: int) -> String:
 
 ## 普通战斗单位按兵种取专属模型；村民、僧侣、船只等特殊实体仍按种类取，回退种类默认模型。
 func _单位模型路径(kind: int, unit_type: int) -> String:
-	if kind == _bridge.KindUnit:
+	var 按兵种: bool = kind == _bridge.KindUnit \
+		or (kind == _bridge.KindVillager and unit_type == _bridge.UnitTypeFishingShip)
+	if 按兵种:
 		var 键 := "unit:%d" % unit_type
 		if not _模型路径缓存.has(键):
 			_模型路径缓存[键] = _bridge.UnitModelPath(unit_type)

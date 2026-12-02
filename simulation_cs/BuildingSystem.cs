@@ -69,6 +69,8 @@ public static class BuildingSystem
         }
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
+        // 捕鱼陷阱建在水面，其余建筑建在陆地；两者的占地判定方向相反。
+        bool waterBuilding = type == BuildingTypes.FishTrap;
         int footprintMinHeight = int.MaxValue;
         int footprintMaxHeight = int.MinValue;
         bool waterAdjacent = false;
@@ -76,15 +78,19 @@ public static class BuildingSystem
         {
             for (int cellX = originX; cellX < originX + sizeWidth; cellX++)
             {
-                if (!grid.InBounds(cellX, cellY))
+                if (!grid.InBounds(cellX, cellY) || grid.IsBuildingBlocked(cellX, cellY))
                 {
                     return false;
                 }
-                if (grid.IsTerrainBlocked(cellX, cellY) || grid.IsBuildingBlocked(cellX, cellY))
+                if (waterBuilding)
                 {
-                    return false;
+                    if (!terrain.IsWaterPassable(cellX, cellY))
+                    {
+                        return false;
+                    }
+                    continue;
                 }
-                if (!IsBuildableGround(terrain, cellX, cellY))
+                if (grid.IsTerrainBlocked(cellX, cellY) || !IsBuildableGround(terrain, cellX, cellY))
                 {
                     return false;
                 }
@@ -95,6 +101,10 @@ public static class BuildingSystem
                     waterAdjacent = true;
                 }
             }
+        }
+        if (waterBuilding)
+        {
+            return true;
         }
         if (type == BuildingTypes.Dock && !waterAdjacent)
         {
@@ -220,6 +230,7 @@ public static class BuildingSystem
         AddPopulationCap(world, l, id);
         AttachDropSite(world, l, id);
         AttachRelicSlot(world, l, id);
+        AttachFoodNode(world, l, id);
         GarrisonSystem.EnsureBuildingCombat(world, id);
         if (type == BuildingTypes.Wonder && l.奇观.组件.Has(id))
         {
@@ -441,7 +452,21 @@ public static class BuildingSystem
 
     private static void AttachFoodNode(SimWorld world, in BuildingLayout l, long id)
     {
-        if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Farm)
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+        long amount;
+        long subtype;
+        if (type == BuildingTypes.Farm)
+        {
+            amount = BuildingTypes.FarmFoodAmount;
+            subtype = ResourceSubtype.None;
+        }
+        else if (type == BuildingTypes.FishTrap)
+        {
+            amount = BuildingTypes.FishTrapFoodAmount;
+            // 鱼群子类型让渔船沿用既有采集节奏与鱼群表现。
+            subtype = ResourceSubtype.Fish;
+        }
+        else
         {
             return;
         }
@@ -450,7 +475,12 @@ public static class BuildingSystem
             l.资源节点.组件.Attach(id);
         }
         l.资源节点.组件.Set(id, l.资源节点.NodeType, GameSim.ResourceFood);
-        l.资源节点.组件.Set(id, l.资源节点.Remaining, BuildingTypes.FarmFoodAmount);
+        // 农田子类型为 None，等同默认值；不写可避免为纯农田局创建空列、扰动既有校验和。
+        if (subtype != ResourceSubtype.None)
+        {
+            l.资源节点.组件.Set(id, l.资源节点.Subtype, subtype);
+        }
+        l.资源节点.组件.Set(id, l.资源节点.Remaining, amount);
     }
 
     private static void StepWorker(SimWorld world, in BuildingLayout l, NavGrid grid, TerrainGrid terrain, long id)
@@ -513,7 +543,6 @@ public static class BuildingSystem
         {
             Complete(world, buildingId);
             l.施工.组件.Detach(workerId);
-            AttachFoodNode(world, l, buildingId);
             return;
         }
         l.建筑.组件.Set(buildingId, l.建筑.Progress, progress);
@@ -548,8 +577,10 @@ public static class BuildingSystem
         {
             return;
         }
-        (int approachX, int approachY) = ApproachCell(
-            grid, terrain, workerX, workerY, originX, originY, sizeWidth, sizeHeight);
+        // 施工者按自身通行域找相邻空格：村民在陆地、渔船在水面，互不越界。
+        (int approachX, int approachY) = ApproachCellInDomain(
+            grid, terrain, workerX, workerY, originX, originY, sizeWidth, sizeHeight,
+            Traversal.DomainOf(world, workerId));
         if (approachX < 0)
         {
             return;
@@ -557,51 +588,6 @@ public static class BuildingSystem
         l.移动.组件.Set(workerId, l.移动.TargetX, approachX);
         l.移动.组件.Set(workerId, l.移动.TargetY, approachY);
         l.移动.组件.Set(workerId, l.移动.Active, 1);
-    }
-
-    private static (int, int) ApproachCell(
-        NavGrid grid,
-        TerrainGrid terrain,
-        int workerX,
-        int workerY,
-        int originX,
-        int originY,
-        int sizeWidth,
-        int sizeHeight)
-    {
-        int bestX = -1;
-        int bestY = -1;
-        int bestDistance = 0;
-        for (int cellY = originY - 1; cellY <= originY + sizeHeight; cellY++)
-        {
-            for (int cellX = originX - 1; cellX <= originX + sizeWidth; cellX++)
-            {
-                if (Inside(cellX, cellY, originX, originY, sizeWidth, sizeHeight))
-                {
-                    continue;
-                }
-                if (!grid.InBounds(cellX, cellY) || grid.IsBlocked(cellX, cellY))
-                {
-                    continue;
-                }
-                if (!IsBuildableGround(terrain, cellX, cellY))
-                {
-                    continue;
-                }
-                int distance = System.Math.Abs(cellX - workerX) + System.Math.Abs(cellY - workerY);
-                bool better = bestX < 0
-                    || distance < bestDistance
-                    || (distance == bestDistance
-                        && (cellX < bestX || (cellX == bestX && cellY < bestY)));
-                if (better)
-                {
-                    bestX = cellX;
-                    bestY = cellY;
-                    bestDistance = distance;
-                }
-            }
-        }
-        return (bestX, bestY);
     }
 
     /// <summary>

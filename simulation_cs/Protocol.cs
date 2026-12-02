@@ -683,9 +683,7 @@ public sealed class SnapshotFrame
             long maxHp = layout.生命.组件.Has(id)
                 ? layout.生命.组件.Get(id, layout.生命.MaxHp)
                 : hp;
-            long unitType = layout.战斗.组件.Has(id)
-                ? layout.战斗.组件.Get(id, layout.战斗.UnitType)
-                : -1;
+            long unitType = ResolveUnitType(id, layout);
             // 战斗与移动属性取实体上的生效值（已叠加文明/时代/科技加成），与模拟层结算一致。
             long damage = 0;
             long armorMelee = 0;
@@ -988,6 +986,25 @@ public sealed class SnapshotFrame
             HasVision = true,
             VisionStates = vision.States(),
         };
+    }
+
+    /// <summary>
+    /// 快照里的兵种编号：战斗单位取战斗列；不带战斗的采集单位按通行域区分，
+    /// 水面采集者标记为渔船，其余（村民）沿用村民编号。
+    /// </summary>
+    private static long ResolveUnitType(long id, in SnapshotLayout layout)
+    {
+        if (layout.战斗.组件.Has(id))
+        {
+            return layout.战斗.组件.Get(id, layout.战斗.UnitType);
+        }
+        if (!layout.采集.组件.Has(id))
+        {
+            return -1;
+        }
+        bool isWaterGatherer = layout.领域.组件.Has(id)
+            && layout.领域.组件.Get(id, layout.领域.DomainId) == MovementDomain.Water;
+        return isWaterGatherer ? UnitDefs.FishingShip : UnitDefs.Villager;
     }
 
     private static long ClassifyEntity(long id, in SnapshotLayout layout)

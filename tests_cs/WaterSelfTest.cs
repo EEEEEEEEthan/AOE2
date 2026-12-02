@@ -20,6 +20,9 @@ public static class WaterSelfTest
         CheckIslandsMap(failures);
         CheckDomainTraversal(failures);
         CheckDockPlacement(failures);
+        CheckFishTrapPlacement(failures);
+        CheckFishTrapBuildAndGather(failures);
+        CheckFishTrapDeterminism(failures);
         CheckFishingShip(failures);
         CheckWarshipCombat(failures);
         CheckShipProduction(failures);
@@ -141,6 +144,92 @@ public static class WaterSelfTest
         Expect(failures,
             !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Dock, 9, 3),
             "dock rejected on water");
+    }
+
+    private static void CheckFishTrapPlacement(List<string> failures)
+    {
+        TerrainGrid terrain = ShoreTerrain(16, 8, 8);
+        NavGrid nav = ShoreNav(16, 8, 8);
+        Expect(failures,
+            BuildingSystem.CanPlace(nav, terrain, BuildingTypes.FishTrap, 10, 4),
+            "fish trap can be placed on water");
+        Expect(failures,
+            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.FishTrap, 4, 4),
+            "fish trap rejected on land");
+        Expect(failures,
+            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Farm, 10, 4),
+            "farm rejected on water");
+        Expect(failures, BuildingTypes.Cost(BuildingTypes.FishTrap).Wood == 100,
+            "fish trap costs wood");
+        Expect(failures, BuildingTypes.MaxHp(BuildingTypes.FishTrap) > 0,
+            "fish trap has health");
+    }
+
+    private static void CheckFishTrapBuildAndGather(List<string> failures)
+    {
+        TerrainGrid terrain = ShoreTerrain(16, 8, 8);
+        NavGrid nav = ShoreNav(16, 8, 8);
+        var sim = new GameSim(nav, Seed + 20, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 1000);
+        }
+        long dock = sim.SpawnDock(5, 3, 0);
+        Expect(failures, dock >= 0, "dock spawned for fish trap test");
+        long foundation = sim.IssuePlaceBuilding(BuildingTypes.FishTrap, 10, 4, 0);
+        Expect(failures, foundation >= 0, "fish trap foundation placed on water");
+        long ship = sim.SpawnFishingShip(9, 4, 0, 0.12, 10, 1.0);
+        Expect(failures, ship >= 0, "fishing ship spawned for fish trap test");
+        sim.IssueConstruct(ship, foundation);
+        AdvanceTicks(sim, (int)BuildingTypes.BuildTicks(BuildingTypes.FishTrap) + 20);
+        long state = sim.World.GetValue(
+            foundation, SimComponents.Building, SimComponents.State);
+        Expect(failures, state == BuildingSystem.StateComplete,
+            "fishing ship completes the fish trap");
+        Expect(failures, sim.World.HasComponent(foundation, SimComponents.ResourceNode),
+            "completed fish trap carries a food node");
+        Expect(failures,
+            sim.World.GetValue(foundation, SimComponents.ResourceNode, SimComponents.Subtype)
+                == ResourceSubtype.Fish,
+            "fish trap node uses the fish subtype");
+        Expect(failures,
+            sim.World.GetValue(foundation, SimComponents.ResourceNode, SimComponents.Remaining)
+                == BuildingTypes.FishTrapFoodAmount,
+            "fish trap node starts with a full food amount");
+
+        sim.IssueGather(ship, foundation, dock);
+        AdvanceTicks(sim, 260);
+        Expect(failures, sim.Resource(0, GameSim.ResourceFood) > 0,
+            "fishing ship gathers food from the fish trap");
+    }
+
+    private static void CheckFishTrapDeterminism(List<string> failures)
+    {
+        Expect(failures, FishTrapRunChecksum() == FishTrapRunChecksum(),
+            "fish trap build and gather run is deterministic");
+        Expect(failures, FishTrapRunChecksum() != 0, "fish trap checksum is populated");
+    }
+
+    private static long FishTrapRunChecksum()
+    {
+        TerrainGrid terrain = ShoreTerrain(16, 8, 8);
+        NavGrid nav = ShoreNav(16, 8, 8);
+        var sim = new GameSim(nav, Seed + 21, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 1000);
+        }
+        long dock = sim.SpawnDock(5, 3, 0);
+        long trap = sim.IssuePlaceBuilding(BuildingTypes.FishTrap, 10, 4, 0);
+        long ship = sim.SpawnFishingShip(9, 4, 0, 0.12, 10, 1.0);
+        if (dock >= 0 && trap >= 0 && ship >= 0)
+        {
+            sim.IssueConstruct(ship, trap);
+            AdvanceTicks(sim, (int)BuildingTypes.BuildTicks(BuildingTypes.FishTrap) + 20);
+            sim.IssueGather(ship, trap, dock);
+            AdvanceTicks(sim, 120);
+        }
+        return sim.Checksum();
     }
 
     private static void CheckFishingShip(List<string> failures)

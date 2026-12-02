@@ -26,12 +26,16 @@ public static class BuildingTypes
     public const long Castle = 20;
     public const long SiegeWorkshop = 21;
     public const long Wonder = 22;
+    public const long FishTrap = 23;
 
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
-    public const long MaxKnown = Wonder;
+    public const long MaxKnown = FishTrap;
 
     /// <summary>一块农田完工后挂载的食物节点总量，耗尽后需重播。</summary>
     public const long FarmFoodAmount = 250;
+
+    /// <summary>一张捕鱼陷阱完工后挂载的食物节点总量，耗尽后需重新放置。</summary>
+    public const long FishTrapFoodAmount = 250;
 
     /// <summary>空田手动重播消耗的木材。</summary>
     public const long FarmReseedCost = 60;
@@ -53,7 +57,8 @@ public static class BuildingTypes
     public static bool IsEconomic(long type) =>
         type == TownCenter || type == House || type == Market || type == Farm ||
         type == Dock || type == LumberCamp || type == Mill || type == MiningCamp ||
-        type == Blacksmith || type == Monastery || type == University;
+        type == Blacksmith || type == Monastery || type == University
+        || type == FishTrap;
 
     /// <summary>建筑中文名，供科技树等只读界面展示分组；未知类型返回空串。</summary>
     public static string DisplayName(long type) => type switch
@@ -80,6 +85,7 @@ public static class BuildingTypes
         Castle => "城堡",
         SiegeWorkshop => "攻城武器工厂",
         Wonder => "奇观",
+        FishTrap => "捕鱼陷阱",
         _ => "",
     };
 
@@ -114,6 +120,7 @@ public static class BuildingTypes
         Castle => TechCatalog.AgeCastle,
         SiegeWorkshop => TechCatalog.AgeCastle,
         Wonder => TechCatalog.AgeCastle,
+        FishTrap => TechCatalog.AgeDark,
         _ => TechCatalog.AgeDark,
     };
 
@@ -141,6 +148,7 @@ public static class BuildingTypes
         Castle => 5,
         SiegeWorkshop => 3,
         Wonder => 5,
+        FishTrap => 1,
         _ => 0,
     };
 
@@ -168,6 +176,7 @@ public static class BuildingTypes
         Castle => 5,
         SiegeWorkshop => 3,
         Wonder => 5,
+        FishTrap => 1,
         _ => 0,
     };
 
@@ -195,6 +204,7 @@ public static class BuildingTypes
         Castle => 4800,
         SiegeWorkshop => 1500,
         Wonder => 4800,
+        FishTrap => 250,
         _ => 0,
     };
 
@@ -222,6 +232,7 @@ public static class BuildingTypes
         Castle => 300,
         SiegeWorkshop => 150,
         Wonder => 600,
+        FishTrap => 60,
         _ => 0,
     };
 
@@ -258,6 +269,7 @@ public static class BuildingTypes
         Castle => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 650),
         SiegeWorkshop => new ResourceCost(wood: 200, food: 0, gold: 0, stone: 0),
         Wonder => new ResourceCost(wood: 1000, food: 0, gold: 1000, stone: 1000),
+        FishTrap => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
         _ => default,
     };
 
