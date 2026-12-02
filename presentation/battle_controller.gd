@@ -28,6 +28,9 @@ const ACTION_PATROL := 2
 const ACTION_GUARD := 3
 const ACTION_REPAIR := 4
 const ACTION_ATTACK_GROUND := 5
+const 修饰_无 := 0
+const 修饰_追加 := 1
+const 修饰_剔除 := 2
 
 var bridge: GameBridge
 var world_view: WorldView
@@ -397,7 +400,7 @@ func _on_mouse_motion(event: InputEventMouseMotion) -> void:
 func _on_mouse_button(event: InputEventMouseButton) -> void:
 	if not event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT and _dragging:
-			_finish_drag(event.position)
+			_finish_drag(event.position, event.shift_pressed, event.ctrl_pressed)
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		if _pending_action != ACTION_NONE:
@@ -501,52 +504,86 @@ func _selection_center() -> Vector3:
 	return total / float(count)
 
 
-func _finish_drag(end_position: Vector2) -> void:
+func _finish_drag(end_position: Vector2, shift: bool, ctrl: bool) -> void:
 	_dragging = false
 	hud.hide_selection_box()
 	var rect := _drag_rect(end_position)
 	if rect.size.length() < DRAG_THRESHOLD:
-		_click_select(end_position)
+		_click_select(end_position, shift, ctrl)
 	else:
-		_box_select(rect)
+		_box_select(rect, shift, ctrl)
 
 
 func _drag_rect(end_position: Vector2) -> Rect2:
 	return Rect2(_drag_origin, end_position - _drag_origin).abs()
 
 
-func _click_select(position: Vector2) -> void:
+static func 点击后选择(当前选择: Array, 命中: int, 修饰: int) -> Array:
+	var 结果: Array = 当前选择.duplicate()
+	if 修饰 == 修饰_剔除:
+		结果.erase(命中)
+	elif 修饰 == 修饰_追加:
+		if not 结果.has(命中):
+			结果.append(命中)
+	else:
+		结果 = [命中]
+	return 结果
+
+
+static func 框选后选择(当前选择: Array, 框内: Array, 修饰: int) -> Array:
+	var 结果: Array = []
+	if 修饰 == 修饰_剔除:
+		结果 = 当前选择.duplicate()
+		for id in 框内:
+			结果.erase(int(id))
+		return 结果
+	结果 = 当前选择.duplicate() if 修饰 == 修饰_追加 else []
+	for id in 框内:
+		id = int(id)
+		if not 结果.has(id):
+			结果.append(id)
+	return 结果
+
+
+func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
+	var 修饰 := 修饰_剔除 if ctrl else (修饰_追加 if shift else 修饰_无)
 	var hit := _pick(position, true)
 	if hit.is_empty():
+		if 修饰 != 修饰_无:
+			return
 		selection.clear()
 		world_view.set_selection(selection.ids)
 		_push_hud()
 		return
 	var id: int = hit["id"]
 	var now := Time.get_ticks_msec()
-	if id == _last_click_id and now - _last_click_msec <= DOUBLE_CLICK_MS:
-		_select_same_type(hit)
-	else:
-		selection.set_ids([id])
+	var 双击 := id == _last_click_id and now - _last_click_msec <= DOUBLE_CLICK_MS
 	_last_click_id = id
 	_last_click_msec = now
+	if 双击 and 修饰 == 修饰_追加:
+		_select_same_type(hit, true)
+	elif 双击 and 修饰 == 修饰_无:
+		_select_same_type(hit, false)
+	else:
+		selection.set_ids(点击后选择(selection.ids, id, 修饰))
 	world_view.set_selection(selection.ids)
 	_push_hud()
 
 
-func _box_select(rect: Rect2) -> void:
+func _box_select(rect: Rect2, shift: bool, ctrl: bool) -> void:
 	var ids: Array = []
 	for entry in _entities:
 		if not _is_selectable(entry) or int(entry["team"]) != _my_team:
 			continue
 		if rect.has_point(_entity_screen_position(entry)):
 			ids.append(int(entry["id"]))
-	selection.set_ids(ids)
+	var 修饰 := 修饰_剔除 if ctrl else (修饰_追加 if shift else 修饰_无)
+	selection.set_ids(框选后选择(selection.ids, ids, 修饰))
 	world_view.set_selection(selection.ids)
 	_push_hud()
 
 
-func _select_same_type(entry: Dictionary) -> void:
+func _select_same_type(entry: Dictionary, 追加: bool) -> void:
 	var ids: Array = []
 	var viewport_rect := get_viewport().get_visible_rect()
 	for candidate in _entities:
@@ -560,7 +597,10 @@ func _select_same_type(entry: Dictionary) -> void:
 			continue
 		if viewport_rect.has_point(_entity_screen_position(candidate)):
 			ids.append(int(candidate["id"]))
-	selection.set_ids(ids)
+	if 追加:
+		selection.set_ids(框选后选择(selection.ids, ids, 修饰_追加))
+	else:
+		selection.set_ids(ids)
 	world_view.set_selection(selection.ids)
 	_push_hud()
 
