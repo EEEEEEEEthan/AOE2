@@ -226,6 +226,7 @@ func _interpolation_scales_to_many_units() -> void:
 		"y": ys,
 		"team": teams,
 		"kind": kinds,
+		"unit_type": 零整数,
 		"node_type": 零整数,
 		"node_remaining": 零整数,
 		"building_type": 零整数,

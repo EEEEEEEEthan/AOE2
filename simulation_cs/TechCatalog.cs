@@ -91,7 +91,10 @@ public static class TechCatalog
     public const long TechLargeTower = 55;
     public const long TechKeep = 56;
 
-    public const long TechCount = 57;
+    // 骑射手线：骑射手 → 重装骑射手
+    public const long TechHeavyCavalryArcher = 57;
+
+    public const long TechCount = 58;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -149,6 +152,8 @@ public static class TechCatalog
         AgeImperial,
         // 塔升级
         AgeFeudal, AgeCastle, AgeImperial,
+        // 骑射手升级
+        AgeCastle,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -179,6 +184,8 @@ public static class TechCatalog
         StatNone,
         // 塔升级
         StatNone, StatNone, StatNone,
+        // 骑射手升级
+        StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -209,6 +216,8 @@ public static class TechCatalog
         TargetAll,
         // 塔升级
         TargetBuilding, TargetBuilding, TargetBuilding,
+        // 骑射手升级
+        TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -238,6 +247,8 @@ public static class TechCatalog
         0,
         // 塔升级
         0, 0, 0,
+        // 骑射手升级
+        0,
     };
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
@@ -269,6 +280,8 @@ public static class TechCatalog
         300,
         // 塔升级
         100, 150, 200,
+        // 骑射手升级
+        200,
     };
 
     private static readonly long[] TechGoldCost =
@@ -296,6 +309,8 @@ public static class TechCatalog
         400,
         // 塔升级
         100, 150, 200,
+        // 骑射手升级
+        150,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -323,6 +338,8 @@ public static class TechCatalog
         150,
         // 塔升级
         90, 110, 130,
+        // 骑射手升级
+        150,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -351,6 +368,8 @@ public static class TechCatalog
         "重型弩炮",
         // 塔升级
         "警戒塔", "大型箭塔", "要塞",
+        // 骑射手升级
+        "重装骑射手",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -418,6 +437,8 @@ public static class TechCatalog
         "箭塔升级为警戒塔。",
         "警戒塔升级为大型箭塔。",
         "大型箭塔升级为要塞。",
+        // 骑射手升级
+        "骑射手升级为重装骑射手。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -462,6 +483,8 @@ public static class TechCatalog
         BuildingTypes.SiegeWorkshop,
         // 塔升级
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
+        // 骑射手升级
+        BuildingTypes.ArcheryRange,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -555,6 +578,7 @@ public static class TechCatalog
         {
             UnitArmorClass.Archer => TargetArcher,
             UnitArmorClass.Cavalry => TargetCavalry,
+            UnitArmorClass.CavalryArcher => TargetCavalry,
             UnitArmorClass.Building => TargetBuilding,
             _ => TargetInfantry,
         };

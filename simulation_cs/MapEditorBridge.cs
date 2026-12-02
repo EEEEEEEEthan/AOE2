@@ -381,6 +381,7 @@ public partial class MapEditorBridge : Node
             AoeSim.UnitFamilies.Skirmisher => "散兵",
             AoeSim.UnitFamilies.Scout => "侦察骑兵",
             AoeSim.UnitFamilies.Cavalry => "骑兵",
+            AoeSim.UnitFamilies.CavalryArcher => "骑射手",
             AoeSim.UnitFamilies.Camel => "骆驼",
             AoeSim.UnitFamilies.Unique => "独特单位",
             _ => "攻城武器",

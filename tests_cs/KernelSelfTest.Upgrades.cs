@@ -16,7 +16,94 @@ public static partial class KernelSelfTest
         CheckCounterMatrix(failures);
         CheckGunpowderUnits(failures);
         CheckScorpionLine(failures);
+        CheckCavalryArcherLine(failures);
         CheckUpgradeSnapshotAndChecksum(failures);
+    }
+
+    private static void CheckCavalryArcherLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(711, TechCatalog.AgeCastle);
+        long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
+
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.CavalryArcher),
+            "archery range trains cavalry archer");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HeavyCavalryArcher),
+            "heavy cavalry archer is not directly trainable");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.CavalryArcher, UnitArmorClass.Infantry) > 0,
+            "cavalry archer has an anti-infantry bonus");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.HeavyCavalryArcher, UnitArmorClass.Infantry)
+                > UnitDefs.BonusDamage(UnitDefs.CavalryArcher, UnitArmorClass.Infantry),
+            "heavy cavalry archer out-damages cavalry archer against infantry");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Skirmisher, UnitArmorClass.CavalryArcher) > 0,
+            "skirmisher counters cavalry archer");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Pikeman, UnitArmorClass.CavalryArcher) > 0,
+            "pikeman counters cavalry archer");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Skirmisher, UnitArmorClass.Cavalry) == 0,
+            "skirmisher does not counter plain cavalry");
+
+        Expect(failures, sim.Train(archery, UnitDefs.CavalryArcher), "cavalry archer training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.CavalryArcher) + 1);
+        Expect(failures, CountUnitType(sim, 0, UnitDefs.CavalryArcher) == 1,
+            "cavalry archer spawns after training");
+
+        long archerId = -1;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.CavalryArcher)
+            {
+                archerId = id;
+                break;
+            }
+        }
+        Expect(failures,
+            sim.Research(0, TechCatalog.TechHeavyCavalryArcher),
+            "heavy cavalry archer upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyCavalryArcher) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechHeavyCavalryArcher),
+            "heavy cavalry archer upgrade completes");
+        Expect(failures,
+            archerId >= 0
+                && sim.World.GetValue(archerId, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.HeavyCavalryArcher,
+            "existing cavalry archer upgraded in place");
+
+        long heavyBefore = CountUnitType(sim, 0, UnitDefs.HeavyCavalryArcher);
+        Expect(failures, sim.Train(archery, UnitDefs.CavalryArcher),
+            "archery range still queues base cavalry archer");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.CavalryArcher) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.HeavyCavalryArcher) == heavyBefore + 1,
+            "trained cavalry archer spawns at current heavy level");
+
+        Expect(failures,
+            CavalryArcherChecksum(true) == CavalryArcherChecksum(true),
+            "cavalry archer upgrade run deterministic");
+    }
+
+    private static long CavalryArcherChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(712, TechCatalog.AgeCastle);
+        SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.CavalryArcher);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechHeavyCavalryArcher);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyCavalryArcher) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
     }
 
     private static void CheckScorpionLine(List<string> failures)

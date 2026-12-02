@@ -23,6 +23,8 @@ public static class UnitCatalog
     public const long CannonGalleon = UnitDefs.CannonGalleon;
     public const long Scorpion = UnitDefs.Scorpion;
     public const long HeavyScorpion = UnitDefs.HeavyScorpion;
+    public const long CavalryArcher = UnitDefs.CavalryArcher;
+    public const long HeavyCavalryArcher = UnitDefs.HeavyCavalryArcher;
     public const long Monk = UnitDefs.Monk;
     public const long TradeCart = UnitDefs.TradeCart;
     public const long FishingShip = UnitDefs.FishingShip;
@@ -73,6 +75,7 @@ public static class UnitCatalog
             BuildingTypes.ArcheryRange =>
                 unitType == UnitDefs.Archer
                 || unitType == UnitDefs.Skirmisher
+                || unitType == UnitDefs.CavalryArcher
                 || unitType == UnitDefs.HandCannoneer,
             BuildingTypes.Stable =>
                 unitType == UnitDefs.Knight
@@ -109,7 +112,8 @@ public static class UnitCatalog
         BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
         BuildingTypes.ArcheryRange => new[]
         {
-            UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.HandCannoneer,
+            UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
+            UnitDefs.HandCannoneer,
         },
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
         BuildingTypes.SiegeWorkshop => new[]
@@ -151,6 +155,8 @@ public static class UnitCatalog
         UnitDefs.Trebuchet => 50,
         UnitDefs.Scorpion => 32,
         UnitDefs.HeavyScorpion => 32,
+        UnitDefs.CavalryArcher => 34,
+        UnitDefs.HeavyCavalryArcher => 34,
         UnitDefs.HandCannoneer => 34,
         UnitDefs.BombardCannon => 56,
         UnitDefs.CannonGalleon => 60,
