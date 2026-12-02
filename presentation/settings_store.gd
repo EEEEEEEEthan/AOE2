@@ -76,6 +76,8 @@ const GAME_DEFAULTS := {
 	"game_speed": 1,
 	"tips": true,
 	"edge_scroll": true,
+	"scroll_speed": 100,
+	"zoom_speed": 100,
 	"locale": DEFAULT_LOCALE,
 }
 

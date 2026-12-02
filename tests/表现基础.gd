@@ -127,6 +127,12 @@ func _check_edge_scroll_setting() -> void:
 	camera.edge_scroll_enabled = false
 	check(not camera._edge_scroll_allowed(), "local flag can force edge scroll off")
 	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", original)
+	var original_speed := int(store.value(SettingsStore.SECTION_GAME, "scroll_speed"))
+	var base_speed := camera._edge_velocity(1.0, 0.0).length()
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", original_speed * 2)
+	check(is_equal_approx(camera._edge_velocity(1.0, 0.0).length(), base_speed * 2.0),
+			"edge scroll speed follows the scroll speed setting")
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", original_speed)
 	camera.queue_free()
 
 
