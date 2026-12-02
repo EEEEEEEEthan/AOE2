@@ -485,6 +485,12 @@ public static class CombatSystem
                 return;
             }
         }
+        // 爆破船不做常规对射：进入近战射程后立即自爆，对周围敌船造成一次性范围伤害。
+        if (layout.战斗.组件.Get(attacker, layout.战斗.UnitType) == UnitDefs.DemolitionShip)
+        {
+            DetonateShip(world, layout, attacker, deaths, deathSet, killEvents);
+            return;
+        }
         long damage = ResolveDamage(world, layout, attacker, target);
         long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
         layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
@@ -496,6 +502,52 @@ public static class CombatSystem
         else
         {
             ProjectileSystem.Launch(world, attacker, target, damage);
+        }
+    }
+
+    /// <summary>
+    /// 爆破船自爆：对半径内所有存活敌船结算一次性固定伤害，随后把自身标记死亡。
+    /// 只遍历 Combat 实体、按 id 升序结算，全整数，保证锁步确定性。
+    /// </summary>
+    private static void DetonateShip(
+        SimWorld world,
+        in CombatLayout layout,
+        long attacker,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
+    {
+        long attackerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        long damage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
+        long x = layout.位置.组件.Get(attacker, layout.位置.X);
+        long y = layout.位置.组件.Get(attacker, layout.位置.Y);
+        long radius = UnitDefs.DemolitionSplashRadiusCells;
+        foreach (long victim in layout.战斗.组件.Store.ActiveIds())
+        {
+            if (victim == attacker || !world.IsAlive(victim) || !layout.生命.组件.Has(victim))
+            {
+                continue;
+            }
+            if (Traversal.DomainOf(world, victim) != MovementDomain.Water
+                || !layout.阵营.组件.Has(victim)
+                || world.Teams.SameTeam(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+            {
+                continue;
+            }
+            long distance = CellDistanceBetween(
+                x,
+                y,
+                layout.位置.组件.Get(victim, layout.位置.X),
+                layout.位置.组件.Get(victim, layout.位置.Y));
+            if (distance > radius)
+            {
+                continue;
+            }
+            ApplyDamage(layout, victim, damage, deaths, deathSet, killEvents, attackerTeam);
+        }
+        if (deathSet.Add(attacker))
+        {
+            deaths.Add(attacker);
         }
     }
 

@@ -168,8 +168,10 @@ public static class ProductionSelfTest
         Expect(failures,
             UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.FishingShip)
             && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Warship)
+            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.FireShip)
+            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.DemolitionShip)
             && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.TransportShip),
-            "dock trains fishing ship, warship and transport");
+            "dock trains fishing ship, warship, fire ship, demolition ship and transport");
         Expect(failures,
             !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Monk),
             "dock cannot train monk");

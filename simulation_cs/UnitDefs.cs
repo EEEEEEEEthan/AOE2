@@ -7,6 +7,9 @@ public static class UnitArmorClass
     public const long Archer = 1;
     public const long Cavalry = 2;
     public const long Building = 3;
+
+    /// <summary>船只护甲类：供喷火船等专克船只的兵种结算附加伤害。</summary>
+    public const long Ship = 4;
 }
 
 /// <summary>攻击类型：决定基础攻击抵扣目标哪一档护甲。</summary>
@@ -246,6 +249,15 @@ public static class UnitDefs
     /// <summary>贸易船：码头生产，水面往返于两座码头之间产金。</summary>
     public const long TradeShip = -7;
 
+    /// <summary>喷火船：近距高伤、专克船只的短程舰。</summary>
+    public const long FireShip = -8;
+
+    /// <summary>爆破船：接近目标后自爆，对周围船只造成一次性范围伤害。</summary>
+    public const long DemolitionShip = -9;
+
+    /// <summary>爆破船自爆的溅射半径（格）。</summary>
+    public const long DemolitionSplashRadiusCells = 2;
+
     public static UnitDef Get(long unitType) =>
         unitType >= 0 && unitType < Table.Length ? Table[(int)unitType] : Table[Swordsman];
 
@@ -261,6 +273,8 @@ public static class UnitDefs
         FishingShip => "渔船",
         Warship => "战舰",
         TradeShip => "贸易船",
+        FireShip => "喷火船",
+        DemolitionShip => "爆破船",
         Swordsman => "剑士",
         Spearman => "长枪兵",
         Archer => "弓兵",
@@ -296,6 +310,8 @@ public static class UnitDefs
         FishingShip => new ResourceCost(wood: 75, food: 0, gold: 0, stone: 0),
         Warship => new ResourceCost(wood: 90, food: 0, gold: 30, stone: 0),
         TradeShip => new ResourceCost(wood: 100, food: 0, gold: 50, stone: 0),
+        FireShip => new ResourceCost(wood: 75, food: 0, gold: 25, stone: 0),
+        DemolitionShip => new ResourceCost(wood: 70, food: 0, gold: 25, stone: 0),
         Swordsman or ArmoredInfantry or LongSwordsman or TwoHandedSwordsman or Champion =>
             new ResourceCost(wood: 0, food: 60, gold: 0, stone: 0),
         Spearman or Pikeman or Halberdier =>
@@ -324,6 +340,8 @@ public static class UnitDefs
         || unitType == TradeShip
         || unitType == FishingShip
         || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
         || unitType >= 0
             ? 1
             : 0;
@@ -344,6 +362,11 @@ public static class UnitDefs
     /// </summary>
     public static long BonusDamage(long attackerType, long targetArmorClass)
     {
+        // 喷火船专克船只：对船体护甲类叠加高额近战附加伤害。
+        if (attackerType == FireShip && targetArmorClass == UnitArmorClass.Ship)
+        {
+            return 30;
+        }
         if (attackerType == BatteringRam && targetArmorClass == UnitArmorClass.Building)
         {
             return 90;

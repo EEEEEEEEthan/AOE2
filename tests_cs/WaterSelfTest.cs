@@ -22,6 +22,10 @@ public static class WaterSelfTest
         CheckDockPlacement(failures);
         CheckFishingShip(failures);
         CheckWarshipCombat(failures);
+        CheckShipProduction(failures);
+        CheckFireShipCounter(failures);
+        CheckDemolitionShip(failures);
+        CheckShipDeterminism(failures);
         CheckGeneratedIslandsMatch(failures);
         failures.AddRange(TransportSelfTest.Run());
         return failures;
@@ -175,6 +179,133 @@ public static class WaterSelfTest
             ? sim.World.GetValue(defender, SimComponents.Health, SimComponents.Hp)
             : 0;
         Expect(failures, hp < maxHp, "warship damages enemy ship on water");
+    }
+
+    private static long Hp(SimWorld world, long id) =>
+        world.IsAlive(id)
+            ? world.GetValue(id, SimComponents.Health, SimComponents.Hp)
+            : 0;
+
+    private static long MaxHp(SimWorld world, long id) =>
+        world.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
+
+    private static bool HasType(SimWorld world, long team, long unitType)
+    {
+        foreach (long id in world.Entities())
+        {
+            if (world.IsAlive(id)
+                && world.HasComponent(id, SimComponents.Combat)
+                && world.GetValue(id, SimComponents.Team, SimComponents.TeamId) == team
+                && world.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == unitType)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool AllCombatUnitsOnWater(SimWorld world)
+    {
+        foreach (long id in world.Entities())
+        {
+            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Combat))
+            {
+                continue;
+            }
+            if (Traversal.DomainOf(world, id) != MovementDomain.Water)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void CheckShipProduction(List<string> failures)
+    {
+        TerrainGrid terrain = ShoreTerrain(16, 8, 8);
+        NavGrid nav = ShoreNav(16, 8, 8);
+        var sim = new GameSim(nav, Seed + 7, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 3000);
+        }
+        sim.AddPopulationCap(0, 30);
+        long dock = sim.SpawnDock(5, 3, 0);
+        Expect(failures, dock >= 0, "dock spawned for ship production");
+        Expect(failures, sim.Train(dock, UnitDefs.FireShip), "dock queues fire ship");
+        Expect(failures, sim.Train(dock, UnitDefs.DemolitionShip), "dock queues demolition ship");
+        int ticks = (int)(UnitCatalog.Ticks(UnitDefs.FireShip)
+            + UnitCatalog.Ticks(UnitDefs.DemolitionShip) + 5);
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, HasType(sim.World, 0, UnitDefs.FireShip), "fire ship spawned from dock");
+        Expect(failures, HasType(sim.World, 0, UnitDefs.DemolitionShip), "demolition ship spawned from dock");
+        Expect(failures, AllCombatUnitsOnWater(sim.World), "new warships stay on water domain");
+    }
+
+    private static void CheckFireShipCounter(List<string> failures)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(16, 8, TerrainGrid.TypeWater);
+        var nav = new NavGrid(16, 8);
+        var sim = new GameSim(nav, Seed + 8, 2, 6, null, terrain);
+        long fire = sim.SpawnFireShip(4, 4, 0);
+        long warship = sim.SpawnWarship(5, 4, 1);
+        Expect(failures, fire >= 0 && warship >= 0, "fire ship and warship spawned on water");
+        long shipMax = MaxHp(sim.World, warship);
+        sim.IssueAttack(fire, warship);
+        for (int tick = 0; tick < 4; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, Hp(sim.World, warship) <= shipMax - 30,
+            "fire ship deals bonus damage to ship armor class");
+    }
+
+    private static void CheckDemolitionShip(List<string> failures)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(16, 8, TerrainGrid.TypeWater);
+        var nav = new NavGrid(16, 8);
+        var sim = new GameSim(nav, Seed + 9, 2, 6, null, terrain);
+        long demolition = sim.SpawnDemolitionShip(4, 4, 0);
+        long firstWarship = sim.SpawnWarship(5, 4, 1);
+        long secondWarship = sim.SpawnWarship(6, 4, 1);
+        Expect(
+            failures,
+            demolition >= 0 && firstWarship >= 0 && secondWarship >= 0,
+            "demolition ship and escorts spawned on water");
+        sim.IssueAttack(demolition, firstWarship);
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(demolition), "demolition ship self-destructs on attack");
+        Expect(failures, !sim.World.IsAlive(firstWarship) && !sim.World.IsAlive(secondWarship),
+            "demolition splash sinks nearby enemy ships");
+    }
+
+    private static void CheckShipDeterminism(List<string> failures)
+    {
+        Expect(failures, ShipRunChecksum() == ShipRunChecksum(), "ship combat run is deterministic");
+        Expect(failures, ShipRunChecksum() != 0, "ship combat checksum is populated");
+    }
+
+    private static long ShipRunChecksum()
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(16, 8, TerrainGrid.TypeWater);
+        var nav = new NavGrid(16, 8);
+        var sim = new GameSim(nav, Seed + 10, 2, 6, null, terrain);
+        long fire = sim.SpawnFireShip(3, 4, 0);
+        long warship = sim.SpawnWarship(9, 4, 1);
+        long demolition = sim.SpawnDemolitionShip(5, 4, 0);
+        sim.IssueAttack(fire, warship);
+        sim.IssueAttack(demolition, warship);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckGeneratedIslandsMatch(List<string> failures)

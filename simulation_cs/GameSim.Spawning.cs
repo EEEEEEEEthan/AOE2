@@ -444,7 +444,46 @@ public sealed partial class GameSim
         return id;
     }
 
-    /// <summary>战船：水面作战单位，纳入现有战斗/护甲/弹道体系，水战即单位对射。</summary>
+    /// <summary>
+    /// 水上作战单位通用生成：复用通用战斗单位，再挂水面通行域并写入舰种、船体护甲类与射击参数。
+    /// 所有作战舰统一走此入口，保证护甲类与舰种编号一致。
+    /// </summary>
+    private long SpawnCombatShip(
+        int cellX,
+        int cellY,
+        long team,
+        long unitType,
+        long maxHp,
+        long damage,
+        long attackClass,
+        double rangeMaxTiles,
+        double speedTilesPerTick,
+        long cooldown,
+        long armorMelee,
+        long armorPierce,
+        long armorSiege,
+        long popCost)
+    {
+        long id = SpawnUnit(
+            cellX, cellY, team, maxHp, damage, 1.0, rangeMaxTiles, speedTilesPerTick,
+            CombatStance.Aggressive, popCost);
+        if (id < 0)
+        {
+            return -1;
+        }
+        AttachDomain(id, MovementDomain.Water);
+        World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, unitType);
+        World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, attackClass);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Ship);
+        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, rangeMaxTiles > 1.0 ? 1 : 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, cooldown);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, armorMelee);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, armorPierce);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, armorSiege);
+        return id;
+    }
+
+    /// <summary>战船：远程对射舰，纳入现有战斗/护甲/弹道体系。</summary>
     public long SpawnWarship(
         int cellX,
         int cellY,
@@ -453,17 +492,39 @@ public sealed partial class GameSim
         long damage = 12,
         double rangeMaxTiles = 6.0,
         double speedTilesPerTick = 0.11,
-        long popCost = 1)
-    {
-        long id = SpawnUnit(
-            cellX, cellY, team, maxHp, damage, 1.0, rangeMaxTiles, speedTilesPerTick,
-            CombatStance.Aggressive, popCost);
-        if (id >= 0)
-        {
-            AttachDomain(id, MovementDomain.Water);
-        }
-        return id;
-    }
+        long popCost = 1) =>
+        SpawnCombatShip(
+            cellX, cellY, team, UnitDefs.Warship, maxHp, damage,
+            UnitAttackClass.Pierce, rangeMaxTiles, speedTilesPerTick,
+            cooldown: 8, armorMelee: 0, armorPierce: 4, armorSiege: 0, popCost: popCost);
+
+    /// <summary>喷火船：短射程、高近战伤害，借船体护甲类克制获得对舰附加伤害。</summary>
+    public long SpawnFireShip(
+        int cellX,
+        int cellY,
+        long team,
+        long maxHp = 100,
+        long damage = 10,
+        double speedTilesPerTick = 0.13,
+        long popCost = 1) =>
+        SpawnCombatShip(
+            cellX, cellY, team, UnitDefs.FireShip, maxHp, damage,
+            UnitAttackClass.Melee, 1.0, speedTilesPerTick,
+            4, 0, 0, 0, popCost);
+
+    /// <summary>爆破船：近身接敌后自爆，对周边船只造成一次性范围伤害并自我销毁。</summary>
+    public long SpawnDemolitionShip(
+        int cellX,
+        int cellY,
+        long team,
+        long maxHp = 60,
+        long damage = 160,
+        double speedTilesPerTick = 0.16,
+        long popCost = 1) =>
+        SpawnCombatShip(
+            cellX, cellY, team, UnitDefs.DemolitionShip, maxHp, damage,
+            UnitAttackClass.Melee, 1.0, speedTilesPerTick,
+            10, 0, 0, 0, popCost);
 
     /// <summary>
     /// 运输船：水面移动、无攻击能力，带乘员容量。陆地单位经装载指令上船后随船移动，

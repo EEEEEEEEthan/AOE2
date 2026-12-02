@@ -350,6 +350,51 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>
+    /// 海战演示局：一侧完工码头，水面摆开战舰 / 喷火船 / 爆破船三系舰种与敌方舰队，
+    /// 供截图验收多舰种与海战克制。
+    /// </summary>
+    public void StartFleetShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = new AoeSim.TerrainGrid(40, 24);
+        for (int y = 0; y < 24; y++)
+        {
+            for (int x = 8; x < 40; x++)
+            {
+                terrain.Set(x, y, AoeSim.TerrainGrid.TypeWater, 0);
+                grid.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new AoeSim.GameSim(
+            grid, 20261203, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 2000);
+        }
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        sim.SpawnDock(5, 11, 0);
+        sim.SpawnWarship(11, 12, 0);
+        sim.SpawnFireShip(12, 10, 0);
+        sim.SpawnDemolitionShip(14, 14, 0);
+        sim.SpawnWarship(26, 10, 1);
+        sim.SpawnWarship(27, 14, 1);
+        sim.SpawnFireShip(29, 12, 1);
+        for (int tick = 0; tick < 12; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>生产队列演示局：一座完工兵营带排队单位，供截图与目视验证。</summary>
     public void StartProductionDemo()
     {

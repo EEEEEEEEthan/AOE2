@@ -70,7 +70,7 @@ func _check_catalog_covers_known_buildings(bridge: SimulationBridge) -> void:
 func _check_unit_names(bridge: SimulationBridge) -> void:
 	for type in range(int(bridge.UnitTypeCount)):
 		check(bridge.UnitName(type) != "单位", "unit %d has a dedicated name" % type)
-	for type in [-1, -2, -3, -4, -5, -6, -7]:
+	for type in [-1, -2, -3, -4, -5, -6, -7, -8, -9]:
 		check(bridge.UnitName(type) != "单位", "special unit %d has a dedicated name" % type)
 
 
