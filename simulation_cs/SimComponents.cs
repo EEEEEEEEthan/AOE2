@@ -55,6 +55,11 @@ public static class SimComponents
     public const string TargetY = "target_y";
     public const string Speed = "speed";
     public const string Active = "active";
+    public const string FormationActive = "formation_active";
+    public const string FormationAnchorX = "formation_anchor_x";
+    public const string FormationAnchorY = "formation_anchor_y";
+    public const string FormationSlotX = "formation_slot_x";
+    public const string FormationSlotY = "formation_slot_y";
     public const string Hp = "hp";
     public const string MaxHp = "max_hp";
     public const string Damage = "damage";

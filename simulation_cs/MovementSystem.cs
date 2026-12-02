@@ -96,10 +96,37 @@ public static class MovementSystem
             return;
         }
         long domain = layout.领域.组件.Has(id) ? layout.领域.组件.Get(id, layout.领域.DomainId) : MovementDomain.Land;
+        // 编队移动：停靠点是各自槽位，长距离共享锚点流场；只有目标仍等于登记的槽位时才认作编队，
+        // 一旦被战斗/采集等系统改写目标，就自动退回普通逐单位寻路，避免用过期锚点乱走。
+        bool formation = false;
+        int anchorX = targetX;
+        int anchorY = targetY;
+        // 列未创建说明本局从未下达编队移动，直接跳过，避免热路径按名查找。
+        if (layout.移动.FormationActive.Id >= 0
+            && layout.移动.组件.Get(id, layout.移动.FormationActive) != 0)
+        {
+            int slotX = (int)layout.移动.组件.Get(id, layout.移动.FormationSlotX);
+            int slotY = (int)layout.移动.组件.Get(id, layout.移动.FormationSlotY);
+            if (slotX == targetX && slotY == targetY)
+            {
+                int candidateX = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorX);
+                int candidateY = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorY);
+                if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+                {
+                    formation = true;
+                    anchorX = candidateX;
+                    anchorY = candidateY;
+                }
+            }
+            else
+            {
+                layout.移动.组件.Set(id, layout.移动.FormationActive, 0);
+            }
+        }
         // 目标格不可站立（例如点在被战斗锁定的建筑占地上）时改走向最近的可站立邻格，
         // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
-        int goalX = targetX;
-        int goalY = targetY;
+        int goalX = formation ? anchorX : targetX;
+        int goalY = formation ? anchorY : targetY;
         if (!Traversal.CellPassable(grid, terrain, goalX, goalY, domain)
             && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, out goalX, out goalY))
         {
@@ -112,7 +139,27 @@ public static class MovementSystem
             Stop(layout, id);
             return;
         }
-        if (!ChooseNextCell(id, grid, occupancy, field, cellX, cellY, terrain, domain, out int nextX, out int nextY))
+        // 编队到达停靠点计数；普通移动到达实际落点（可能被建筑占地改写为邻格）即停。
+        int arrivalX = formation ? targetX : goalX;
+        int arrivalY = formation ? targetY : goalY;
+        bool picked;
+        int nextX;
+        int nextY;
+        if (formation && Chebyshev(cellX, cellY, anchorX, anchorY)
+            <= Chebyshev(targetX, targetY, anchorX, anchorY) + 1)
+        {
+            // 已接近阵型外圈，脱离共享流场，按槽位做局部让位微调。
+            picked = ChooseSlotCell(
+                id, grid, occupancy, terrain, domain, cellX, cellY, targetX, targetY,
+                out nextX, out nextY);
+        }
+        else
+        {
+            picked = ChooseNextCell(
+                id, grid, occupancy, field, cellX, cellY, terrain, domain,
+                out nextX, out nextY);
+        }
+        if (!picked)
         {
             layout.速度.组件.Set(id, layout.速度.X, 0);
             layout.速度.组件.Set(id, layout.速度.Y, 0);
@@ -142,10 +189,81 @@ public static class MovementSystem
         layout.速度.组件.Set(id, layout.速度.Y, stepY);
         layout.位置.组件.Set(id, layout.位置.X, newX);
         layout.位置.组件.Set(id, layout.位置.Y, newY);
-        if (nextX == goalX && nextY == goalY && newX == centerX && newY == centerY)
+        if (nextX == arrivalX && nextY == arrivalY && newX == centerX && newY == centerY)
         {
             Stop(layout, id);
         }
+    }
+
+    /// <summary>棋盘距离：编队判断离开共享流场、转入槽位局部微调的阈值。</summary>
+    private static int Chebyshev(int x1, int y1, int x2, int y2)
+    {
+        int dx = x1 > x2 ? x1 - x2 : x2 - x1;
+        int dy = y1 > y2 ? y1 - y2 : y2 - y1;
+        return dx > dy ? dx : dy;
+    }
+
+    /// <summary>
+    /// 槽位局部微调：在八邻域里挑一个更靠近槽位、可站立且未被占用的下一格。
+    /// 只做短距离让位，不新建流场，保证整队共享锚点流场后仍能各自落到不同槽位。
+    /// </summary>
+    private static bool ChooseSlotCell(
+        long id,
+        NavGrid grid,
+        OccupancyMap occupancy,
+        TerrainGrid? terrain,
+        long domain,
+        int cellX,
+        int cellY,
+        int slotX,
+        int slotY,
+        out int nextX,
+        out int nextY)
+    {
+        nextX = cellX;
+        nextY = cellY;
+        int bestDistance = Chebyshev(cellX, cellY, slotX, slotY);
+        int bestSquared = int.MaxValue;
+        bool found = false;
+        for (int index = 0; index < Neighbors.GetLength(0); index++)
+        {
+            int offsetX = Neighbors[index, 0];
+            int offsetY = Neighbors[index, 1];
+            int candidateX = cellX + offsetX;
+            int candidateY = cellY + offsetY;
+            if (!Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+            {
+                continue;
+            }
+            if (offsetX != 0 && offsetY != 0
+                && (!Traversal.CellPassable(grid, terrain, cellX + offsetX, cellY, domain)
+                    || !Traversal.CellPassable(grid, terrain, cellX, cellY + offsetY, domain)))
+            {
+                continue;
+            }
+            if (terrain != null && !terrain.CanTraverse(cellX, cellY, candidateX, candidateY, domain))
+            {
+                continue;
+            }
+            long owner = occupancy.OwnerAt(candidateX, candidateY);
+            if (owner != -1 && owner != id)
+            {
+                continue;
+            }
+            int distance = Chebyshev(candidateX, candidateY, slotX, slotY);
+            int deltaX = candidateX - slotX;
+            int deltaY = candidateY - slotY;
+            int squared = deltaX * deltaX + deltaY * deltaY;
+            if (distance < bestDistance || (distance == bestDistance && squared < bestSquared))
+            {
+                bestDistance = distance;
+                bestSquared = squared;
+                nextX = candidateX;
+                nextY = candidateY;
+                found = true;
+            }
+        }
+        return found;
     }
 
     /// <summary>

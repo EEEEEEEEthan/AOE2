@@ -215,15 +215,56 @@ public static class OrderSystem
         {
             return;
         }
+        ClearOrders(id, l);
+        ClearFormation(id, l);
+        l.移动.组件.Set(id, l.移动.TargetX, cellX);
+        l.移动.组件.Set(id, l.移动.TargetY, cellY);
+        l.移动.组件.Set(id, l.移动.Active, 1);
+    }
+
+    /// <summary>
+    /// 编队移动：槽位已由模拟层按锚点展开，这里只登记「槽位 = 停靠点、锚点 = 共享流场目标」。
+    /// 整队共享锚点流场，MovementSystem 在接近锚点时切换到局部槽位微调。
+    /// </summary>
+    public static void IssueFormationMove(
+        SimWorld world, long id, long slotX, long slotY, long anchorX, long anchorY)
+    {
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(id) || !l.移动.组件.Has(id))
+        {
+            return;
+        }
+        ClearOrders(id, l);
+        l.移动.组件.Set(id, l.移动.TargetX, slotX);
+        l.移动.组件.Set(id, l.移动.TargetY, slotY);
+        l.移动.组件.Set(id, l.移动.Active, 1);
+        l.移动.组件.Set(id, l.移动.FormationActive, 1);
+        l.移动.组件.Set(id, l.移动.FormationAnchorX, anchorX);
+        l.移动.组件.Set(id, l.移动.FormationAnchorY, anchorY);
+        l.移动.组件.Set(id, l.移动.FormationSlotX, slotX);
+        l.移动.组件.Set(id, l.移动.FormationSlotY, slotY);
+    }
+
+    private static void ClearOrders(long id, OrderLayout l)
+    {
         l.攻击目标.组件.Detach(id);
         l.交战.组件.Detach(id);
         l.指令.组件.Detach(id);
         l.修理.组件.Detach(id);
         l.贸易.组件.Detach(id);
         l.攻地.组件.Detach(id);
-        l.移动.组件.Set(id, l.移动.TargetX, cellX);
-        l.移动.组件.Set(id, l.移动.TargetY, cellY);
-        l.移动.组件.Set(id, l.移动.Active, 1);
+    }
+
+    /// <summary>
+    /// 普通移动要撤掉编队路径：仅当该列已经存在且为激活态时才写 0，
+    /// 避免给从未编队过的单位凭空建出阵型列、改变既有场景校验和。
+    /// </summary>
+    private static void ClearFormation(long id, OrderLayout l)
+    {
+        if (l.移动.组件.Get(id, l.移动.FormationActive) != 0)
+        {
+            l.移动.组件.Set(id, l.移动.FormationActive, 0);
+        }
     }
 
     public static void IssueStop(SimWorld world, long id)

@@ -22,6 +22,23 @@ internal static class CommandFactory
     public static AoeSim.LockstepCommand[] Move(long team, long[] ids, long cellX, long cellY) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindMove, id, cellX, cellY));
 
+    /// <summary>
+    /// 编队移动：每条指令携带锚点、阵型编号、队伍人数与序号，模拟层据此展开各自槽位，
+    /// 但整队共享同一个锚点格，只会建一张流场。序号即单位在阵型中的位置，固定顺序保证确定性。
+    /// </summary>
+    public static AoeSim.LockstepCommand[] FormationMove(
+        long team, long[] ids, long cellX, long cellY, long formation)
+    {
+        var commands = new AoeSim.LockstepCommand[ids.Length];
+        for (int index = 0; index < ids.Length; index++)
+        {
+            commands[index] = new AoeSim.LockstepCommand(
+                team, AoeSim.LockstepCommand.KindFormationMove, ids[index],
+                cellX, cellY, -1, ids.Length, -1, 0, 0, formation, index);
+        }
+        return commands;
+    }
+
     public static AoeSim.LockstepCommand[] Attack(long team, long[] ids, long target) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttack, id, 0, 0, target));
 

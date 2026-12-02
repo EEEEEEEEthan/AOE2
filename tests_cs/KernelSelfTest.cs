@@ -20,6 +20,7 @@ public static partial class KernelSelfTest
         CheckSimulationTickAllocation(failures);
         CheckPathfinding(failures);
         CheckFlowFieldCache(failures);
+        CheckFormationMove(failures);
         CheckCombat(failures);
         CheckAcquireThrottle(failures);
         CheckUnitTypes(failures);

@@ -183,6 +183,13 @@ internal readonly struct 移动列
     public readonly ColumnSlot TargetX;
     public readonly ColumnSlot TargetY;
     public readonly ColumnSlot Speed;
+    // 阵型移动列按需惰性建列：只有真正下达编队移动的单位才写入，避免给普通移动也建列、
+    // 进而改变既有场景的校验和列集合。
+    public readonly ColumnSlot FormationActive;
+    public readonly ColumnSlot FormationAnchorX;
+    public readonly ColumnSlot FormationAnchorY;
+    public readonly ColumnSlot FormationSlotX;
+    public readonly ColumnSlot FormationSlotY;
 
     public 移动列(SimWorld world, bool 立即建列 = false)
     {
@@ -191,6 +198,11 @@ internal readonly struct 移动列
         TargetX = 立即建列 ? 列槽.立即(组件, SimComponents.TargetX) : 组件.Slot(SimComponents.TargetX);
         TargetY = 立即建列 ? 列槽.立即(组件, SimComponents.TargetY) : 组件.Slot(SimComponents.TargetY);
         Speed = 组件.Slot(SimComponents.Speed);
+        FormationActive = 组件.Slot(SimComponents.FormationActive);
+        FormationAnchorX = 组件.Slot(SimComponents.FormationAnchorX);
+        FormationAnchorY = 组件.Slot(SimComponents.FormationAnchorY);
+        FormationSlotX = 组件.Slot(SimComponents.FormationSlotX);
+        FormationSlotY = 组件.Slot(SimComponents.FormationSlotY);
     }
 }
 
