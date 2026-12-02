@@ -530,6 +530,15 @@ def build_camel():
     return v
 
 
+def build_cavalry_archer(elite: bool = False):
+    """马上弓手：轻装骑手 + 弓，对照 wiki 骑射手外观。"""
+    hide = 11
+    body = 10 if elite else 3
+    v = build_cavalry(hide, body, 2, weapon="bow", trim=1, heave=elite)
+    box(v, 5, 5, 0, 0, 8, 10, 9)  # 箭囊
+    return v
+
+
 def build_battering_ram():
     v = {}
     box(v, 0, 9, 1, 4, 0, 1, 6)              # 底盘
@@ -696,77 +705,83 @@ def write_vox(path: Path, voxels: dict) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    # 文件名一律中文，与 .references 实体名对齐；升级变体另有专属外观。
     models = {
-        "villager.vox": build_villager(),
-        "soldier.vox": build_soldier(),
-        "tree.vox": build_tree(),
-        "town_center.vox": build_town_center(),
-        "town_center_hall.vox": build_town_center_hall(),
-        "wonder.vox": build_wonder(),
-        "house.vox": build_house(),
-        "barracks.vox": build_barracks(),
-        "wall.vox": build_wall(),
-        "tower.vox": build_tower(),
-        "market.vox": build_market(),
-        "farm.vox": build_farm(),
-        "palisade_wall.vox": build_palisade_wall(),
-        "gate.vox": build_gate_closed(),
-        "gate_open.vox": build_gate_open(),
-        "fortified_wall.vox": build_fortified_wall(),
-        # 补齐的 11 种建筑
-        "dock.vox": build_dock(),
-        "lumber_camp.vox": build_lumber_camp(),
-        "mill.vox": build_mill(),
-        "mining_camp.vox": build_mining_camp(),
-        "archery_range.vox": build_archery_range(),
-        "stable.vox": build_stable(),
-        "blacksmith.vox": build_blacksmith(),
-        "monastery.vox": build_monastery(),
-        "university.vox": build_university(),
-        "castle.vox": build_castle(),
-        "siege_workshop.vox": build_siege_workshop(),
-        # 基础步兵线
-        "swordsman.vox": build_infantry(8, 2, "sword", shield=1),
-        "spearman.vox": build_infantry(3, 2, "spear", shield=1),
-        "armored_infantry.vox": build_infantry(8, 2, "sword", shield=6),
-        "long_swordsman.vox": build_infantry(8, 2, "sword", shield=10),
-        "two_handed_swordsman.vox": build_infantry(8, 2, "greatsword"),
-        "champion.vox": build_infantry(8, 2, "greatsword", shield=10),
-        "pikeman.vox": build_infantry(3, 2, "spear", metal=8),
-        "halberdier.vox": build_infantry(3, 2, "halberd", metal=8),
+        "村民.vox": build_villager(),
+        "士兵.vox": build_soldier(),
+        "树.vox": build_tree(),
+        "城镇中心投放.vox": build_town_center(),
+        "城镇中心.vox": build_town_center_hall(),
+        "奇观.vox": build_wonder(),
+        "房屋.vox": build_house(),
+        "兵营.vox": build_barracks(),
+        "石墙.vox": build_wall(),
+        "箭塔.vox": build_tower(),
+        "市场.vox": build_market(),
+        "农田.vox": build_farm(),
+        "木栅栏.vox": build_palisade_wall(),
+        "城门.vox": build_gate_closed(),
+        "城门开启.vox": build_gate_open(),
+        "加固墙.vox": build_fortified_wall(),
+        "码头.vox": build_dock(),
+        "伐木场.vox": build_lumber_camp(),
+        "磨坊.vox": build_mill(),
+        "采矿营.vox": build_mining_camp(),
+        "靶场.vox": build_archery_range(),
+        "马厩.vox": build_stable(),
+        "铁匠铺.vox": build_blacksmith(),
+        "修道院.vox": build_monastery(),
+        "大学.vox": build_university(),
+        "城堡.vox": build_castle(),
+        "攻城武器工厂.vox": build_siege_workshop(),
+        # 步兵线
+        "剑士.vox": build_infantry(8, 2, "sword", shield=1),
+        "长枪兵.vox": build_infantry(3, 2, "spear", shield=1),
+        "武装步兵.vox": build_infantry(8, 2, "sword", shield=6),
+        "长剑士.vox": build_infantry(8, 2, "sword", shield=10),
+        "双手剑士.vox": build_infantry(8, 2, "greatsword"),
+        "冠军剑士.vox": build_infantry(8, 2, "greatsword", shield=10),
+        "长矛兵.vox": build_infantry(3, 2, "spear", metal=8),
+        "戟兵.vox": build_infantry(3, 2, "halberd", metal=8),
         # 弓弩线
-        "archer.vox": build_infantry(3, 2, "bow", cloth=4),
-        "longbowman.vox": build_infantry(3, 2, "bow", metal=10),
-        "crossbowman.vox": build_infantry(3, 2, "crossbow", metal=8),
-        "arbalest.vox": build_infantry(3, 2, "crossbow", metal=10),
-        "skirmisher.vox": build_infantry(3, 2, "javelin", cloth=5),
-        "elite_skirmisher.vox": build_infantry(3, 2, "javelin", metal=10, cloth=5),
-        "hand_cannoneer.vox": build_infantry(4, 2, "gun", metal=15),
+        "弓兵.vox": build_infantry(3, 2, "bow", cloth=4),
+        "长弓兵.vox": build_infantry(3, 2, "bow", metal=10),
+        "弩兵.vox": build_infantry(3, 2, "crossbow", metal=8),
+        "强弩兵.vox": build_infantry(3, 2, "crossbow", metal=10),
+        "散兵.vox": build_infantry(3, 2, "javelin", cloth=5),
+        "精锐散兵.vox": build_infantry(3, 2, "javelin", metal=10, cloth=5),
+        "火枪手.vox": build_infantry(4, 2, "gun", metal=15),
         # 骑兵线
-        "knight.vox": build_cavalry(11, 8, 2, "sword"),
-        "scout.vox": build_cavalry(11, 3, 2, "sword"),
-        "light_cavalry.vox": build_cavalry(11, 3, 2, "spear"),
-        "cavalier.vox": build_cavalry(11, 8, 2, "sword", trim=10),
-        "paladin.vox": build_cavalry(11, 8, 2, "sword", trim=10, heave=True),
-        "camel.vox": build_camel(),
+        "骑士.vox": build_cavalry(11, 8, 2, "sword"),
+        "侦察骑兵.vox": build_cavalry(11, 3, 2, "sword"),
+        "轻骑兵.vox": build_cavalry(11, 3, 2, "spear"),
+        "骑兵.vox": build_cavalry(11, 8, 2, "sword", trim=10),
+        "圣骑士.vox": build_cavalry(11, 8, 2, "sword", trim=10, heave=True),
+        "骆驼兵.vox": build_camel(),
+        "骑射手.vox": build_cavalry_archer(False),
+        "重装骑射手.vox": build_cavalry_archer(True),
         # 攻城与火药
-        "battering_ram.vox": build_battering_ram(),
-        "mangonel.vox": build_mangonel(),
-        "trebuchet.vox": build_trebuchet(),
-        "bombard_cannon.vox": build_bombard_cannon(),
-        "scorpion.vox": build_scorpion(),
-        "heavy_scorpion.vox": build_scorpion(),
-        # 水域与特殊兵种
-        "transport_ship.vox": build_ship("transport"),
-        "trade_ship.vox": build_ship("trade"),
-        "fishing_ship.vox": build_ship("fishing"),
-        "warship.vox": build_ship("warship"),
-        "fire_ship.vox": build_ship("fire"),
-        "demolition_ship.vox": build_ship("demolition"),
-        "cannon_galleon.vox": build_ship("cannon"),
-        "monk.vox": build_monk(),
-        "trade_cart.vox": build_trade_cart(),
+        "冲车.vox": build_battering_ram(),
+        "投石车.vox": build_mangonel(),
+        "投石机.vox": build_trebuchet(),
+        "火炮.vox": build_bombard_cannon(),
+        "弩炮.vox": build_scorpion(),
+        "重型弩炮.vox": build_scorpion(),
+        # 水域与特殊
+        "运输船.vox": build_ship("transport"),
+        "贸易船.vox": build_ship("trade"),
+        "渔船.vox": build_ship("fishing"),
+        "战舰.vox": build_ship("warship"),
+        "喷火船.vox": build_ship("fire"),
+        "爆破船.vox": build_ship("demolition"),
+        "炮船.vox": build_ship("cannon"),
+        "僧侣.vox": build_monk(),
+        "贸易车.vox": build_trade_cart(),
     }
+    # 清理旧英文文件名，避免双份并存
+    for old in OUT.glob("*.vox"):
+        if old.name not in models:
+            old.unlink(missing_ok=True)
     for name, voxels in models.items():
         voxels = upscale(voxels)
         write_vox(OUT / name, voxels)
