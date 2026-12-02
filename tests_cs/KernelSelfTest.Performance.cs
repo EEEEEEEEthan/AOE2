@@ -14,6 +14,9 @@ public static partial class KernelSelfTest
     private const int NoCombatAllocationTicks = 300;
     private const long NoCombatTickAllocationBudget = 1150;
 
+    private const int MovingCombatAllocationTicks = 120;
+    private const long MovingCombatTickAllocationBudget = 1150;
+
     /// <summary>
     /// 无战斗场景连续推进时，每 tick 托管分配应稳定在固定预算内：
     /// 模拟内核复用死亡/击杀/弹道缓冲后不再逐 tick 新建容器，超预算即说明热路径又热分配了。
@@ -30,6 +33,40 @@ public static partial class KernelSelfTest
         Expect(failures,
             perTick <= NoCombatTickAllocationBudget,
             $"no-combat tick allocation {perTick} exceeds {NoCombatTickAllocationBudget}");
+    }
+
+    /// <summary>
+    /// 数百单位持续行进、同时另有单位贴脸交战：占位层/空间哈希每 tick 的脏集合快照应复用常驻缓冲，
+    /// 每 tick 托管分配稳定在上界内，不再随脏实体数线性新分配数组。
+    /// </summary>
+    private static void CheckMovingCombatTickAllocation(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(80, 80), 951);
+        const int marchingPerSide = 100;
+        for (int index = 0; index < marchingPerSide; index++)
+        {
+            int column = index % 10;
+            int row = index / 10;
+            long left = sim.SpawnUnit(2 + column * 2, 2 + row * 2, 0, UnitDefs.Swordsman);
+            long right = sim.SpawnUnit(58 + column * 2, 2 + row * 2, 1, UnitDefs.Swordsman);
+            sim.IssueAttackMove(left, 70, 40);
+            sim.IssueAttackMove(right, 10, 40);
+        }
+        const int brawlingPerSide = 20;
+        for (int index = 0; index < brawlingPerSide; index++)
+        {
+            int column = index % 8;
+            int row = index / 8;
+            sim.SpawnUnit(2 + column, 60 + row, 0, 100_000, 5, 1.0, 1.0, 0.0, CombatStance.Aggressive);
+            sim.SpawnUnit(11 + column, 60 + row, 1, 100_000, 5, 1.0, 1.0, 0.0, CombatStance.Aggressive);
+        }
+        AdvanceTicks(sim, 40);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        AdvanceTicks(sim, MovingCombatAllocationTicks);
+        long perTick = (GC.GetAllocatedBytesForCurrentThread() - start) / MovingCombatAllocationTicks;
+        Expect(failures,
+            perTick <= MovingCombatTickAllocationBudget,
+            $"moving-combat tick allocation {perTick} exceeds {MovingCombatTickAllocationBudget}");
     }
 
     private static void CheckColumnBinding(List<string> failures)
