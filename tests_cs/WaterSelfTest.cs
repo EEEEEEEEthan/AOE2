@@ -25,6 +25,7 @@ public static class WaterSelfTest
         CheckShipProduction(failures);
         CheckFireShipCounter(failures);
         CheckDemolitionShip(failures);
+        CheckDemolitionSpatialQuery(failures);
         CheckShipDeterminism(failures);
         CheckCannonGalleonProduction(failures);
         CheckGeneratedIslandsMatch(failures);
@@ -284,6 +285,29 @@ public static class WaterSelfTest
         Expect(failures, !sim.World.IsAlive(demolition), "demolition ship self-destructs on attack");
         Expect(failures, !sim.World.IsAlive(firstWarship) && !sim.World.IsAlive(secondWarship),
             "demolition splash sinks nearby enemy ships");
+    }
+
+    private static void CheckDemolitionSpatialQuery(List<string> failures)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(64, 64, TerrainGrid.TypeWater);
+        var nav = new NavGrid(64, 64);
+        var sim = new GameSim(nav, Seed + 11, 2, 6, null, terrain);
+        long demolition = sim.SpawnDemolitionShip(4, 4, 0);
+        long nearWarship = sim.SpawnWarship(5, 4, 1);
+        for (int index = 0; index < 400; index++)
+        {
+            sim.SpawnWarship(36 + index % 24, 36 + index / 24, 1);
+        }
+        sim.IssueAttack(demolition, nearWarship);
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(demolition), "demolition self-destructs amid a sparse crowd");
+        Expect(failures, !sim.World.IsAlive(nearWarship), "demolition still sinks the adjacent warship");
+        Expect(failures,
+            CombatSystem.LastDetonationCandidates < sim.World.Entities().Length / 4,
+            "demolition query only scans the spatial-hash neighbourhood");
     }
 
     private static void CheckShipDeterminism(List<string> failures)
