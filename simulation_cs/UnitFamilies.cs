@@ -16,9 +16,11 @@ public static class UnitFamilies
     public const long Unique = 7;
     public const long Scorpion = 8;
     public const long CavalryArcher = 9;
-    public const long Count = 10;
+    public const long Ram = 10;
+    public const long Mangonel = 11;
+    public const long Count = 12;
 
-    private const long MaxUnits = 32;
+    private const long MaxUnits = 34;
 
     /// <summary>每家族按等级升序的成员；家族基础兵即索引 0。</summary>
     private static readonly long[][] Members =
@@ -37,6 +39,8 @@ public static class UnitFamilies
         new long[] { UnitDefs.Longbowman },
         new long[] { UnitDefs.Scorpion, UnitDefs.HeavyScorpion },
         new long[] { UnitDefs.CavalryArcher, UnitDefs.HeavyCavalryArcher },
+        new long[] { UnitDefs.BatteringRam, UnitDefs.CappedRam, UnitDefs.SiegeRam },
+        new long[] { UnitDefs.Mangonel, UnitDefs.Onager, UnitDefs.SiegeOnager },
     };
 
     /// <summary>到达某等级所需的升级科技；等级 0 无科技，记 -1。</summary>
@@ -56,6 +60,8 @@ public static class UnitFamilies
         new long[] { -1 },
         new long[] { -1, TechCatalog.TechHeavyScorpion },
         new long[] { -1, TechCatalog.TechHeavyCavalryArcher },
+        new long[] { -1, TechCatalog.TechCappedRam, TechCatalog.TechSiegeRam },
+        new long[] { -1, TechCatalog.TechOnager, TechCatalog.TechSiegeOnager },
     };
 
     private static readonly long[] FamilyIndex = BuildFamilyIndex();

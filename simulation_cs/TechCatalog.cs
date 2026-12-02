@@ -94,14 +94,19 @@ public static class TechCatalog
     // 骑射手线：骑射手 → 重装骑射手
     public const long TechHeavyCavalryArcher = 57;
 
+    // 冲车、投石车升级线：沿用原通用占位科技的两个 id，避免改动既有不列颠独特科技的位序。
+    public const long TechCappedRam = 58;
+    public const long TechOnager = 59;
+
     // 文明独特科技（城堡独特科技）：仅所属文明可研究，承载建筑为城堡。
-    // 通用文明以两条占位样板补齐维度，不列颠补「自耕农」「狼牙棒」两门原作城堡科技。
-    public const long TechCivGenericMilitiaDrill = 58;
-    public const long TechCivGenericFortifiedVillage = 59;
     public const long TechCivBritonsYeomen = 60;
     public const long TechCivBritonsWarwolf = 61;
 
-    public const long TechCount = 62;
+    // 攻城武器工厂高级升级线：装甲冲车→攻城冲车、中型投石车→重型投石车。
+    public const long TechSiegeRam = 62;
+    public const long TechSiegeOnager = 63;
+
+    public const long TechCount = 64;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -165,8 +170,8 @@ public static class TechCatalog
         AgeFeudal, AgeCastle, AgeImperial,
         // 骑射手升级
         AgeCastle,
-        // 文明独特科技
-        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 攻城武器升级（冲车/投石车）、文明独特科技与高级攻城升级
+        AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeImperial, AgeImperial,
     };
 
     /// <summary>
@@ -201,9 +206,10 @@ public static class TechCatalog
         -1, -1, -1,
         // 骑射手升级
         -1,
-        // 文明独特科技
-        CivilizationCatalog.Generic, CivilizationCatalog.Generic,
+        // 攻城武器升级（通用）、文明独特科技与高级攻城升级（通用）
+        -1, -1,
         CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
+        -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -236,8 +242,8 @@ public static class TechCatalog
         StatNone, StatNone, StatNone,
         // 骑射手升级
         StatNone,
-        // 文明独特科技
-        StatDamage, StatMaxHp, StatRangeMax, StatDamage,
+        // 攻城武器升级（冲车/投石车）、文明独特科技与高级攻城升级
+        StatNone, StatNone, StatRangeMax, StatDamage, StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -270,8 +276,8 @@ public static class TechCatalog
         TargetBuilding, TargetBuilding, TargetBuilding,
         // 骑射手升级
         TargetAll,
-        // 文明独特科技
-        TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        TargetAll, TargetAll, TargetArcher, TargetArcher, TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -303,8 +309,8 @@ public static class TechCatalog
         0, 0, 0,
         // 骑射手升级
         0,
-        // 文明独特科技
-        2, 500, 1, 2,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        0, 0, 1, 2, 0, 0,
     };
 
     /// <summary>
@@ -364,8 +370,8 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         200,
-        // 文明独特科技
-        200, 300, 250, 300,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        300, 400, 250, 300, 500, 800,
     };
 
     private static readonly long[] TechGoldCost =
@@ -395,8 +401,8 @@ public static class TechCatalog
         100, 150, 200,
         // 骑射手升级
         150,
-        // 文明独特科技
-        100, 200, 150, 250,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        0, 300, 150, 250, 300, 500,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -426,8 +432,8 @@ public static class TechCatalog
         90, 110, 130,
         // 骑射手升级
         150,
-        // 文明独特科技
-        120, 150, 130, 160,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        150, 160, 130, 160, 180, 200,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -458,8 +464,8 @@ public static class TechCatalog
         "警戒塔", "大型箭塔", "要塞",
         // 骑射手升级
         "重装骑射手",
-        // 文明独特科技
-        "民兵操练", "城防工事", "自耕农", "狼牙棒",
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        "装甲冲车", "中型投石车", "自耕农", "狼牙棒", "攻城冲车", "重型投石车",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -529,11 +535,13 @@ public static class TechCatalog
         "大型箭塔升级为要塞。",
         // 骑射手升级
         "骑射手升级为重装骑射手。",
-        // 文明独特科技
-        "步兵近战攻击 +2（通用独特科技）。",
-        "建筑最大生命 +500（通用独特科技）。",
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        "冲车升级为装甲冲车。",
+        "投石车升级为中型投石车。",
         "弓兵射程 +1（不列颠独特科技）。",
         "弓兵攻击 +2（不列颠独特科技）。",
+        "装甲冲车升级为攻城冲车。",
+        "中型投石车升级为重型投石车。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -580,8 +588,10 @@ public static class TechCatalog
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
         // 骑射手升级
         BuildingTypes.ArcheryRange,
-        // 文明独特科技：城堡独特科技，承载建筑为城堡。
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        // 攻城武器升级、文明独特科技与高级攻城升级
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
+        BuildingTypes.Castle, BuildingTypes.Castle,
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -627,11 +637,13 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
 
-    /// <summary>科技前置科技：塔升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级与攻城武器升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
+        TechSiegeRam => TechCappedRam,
+        TechSiegeOnager => TechOnager,
         _ => -1,
     };
 
@@ -676,14 +688,14 @@ public static class TechCatalog
     public static long EffectAmountOf(long techId) =>
         IsValidTech(techId) ? TechEffectAmount[(int)techId] : 0;
 
-    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
+    /// <summary>兵种对应的效果作用对象：攻城武器按家族判定，其余按护甲类型。</summary>
     public static long TargetOfUnit(long unitType, long armorClass)
     {
-        if (unitType == UnitDefs.BatteringRam
-            || unitType == UnitDefs.Mangonel
-            || unitType == UnitDefs.Trebuchet
-            || unitType == UnitDefs.Scorpion
-            || unitType == UnitDefs.HeavyScorpion)
+        long family = UnitFamilies.FamilyOf(unitType);
+        if (family == UnitFamilies.Ram
+            || family == UnitFamilies.Mangonel
+            || family == UnitFamilies.Scorpion
+            || unitType == UnitDefs.Trebuchet)
         {
             return TargetSiege;
         }

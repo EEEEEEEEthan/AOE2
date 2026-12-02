@@ -17,7 +17,177 @@ public static partial class KernelSelfTest
         CheckGunpowderUnits(failures);
         CheckScorpionLine(failures);
         CheckCavalryArcherLine(failures);
+        CheckRamLine(failures);
+        CheckMangonelLine(failures);
         CheckUpgradeSnapshotAndChecksum(failures);
+    }
+
+    private static void CheckRamLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(713, TechCatalog.AgeImperial);
+        long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BatteringRam),
+            "siege workshop trains battering ram");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.CappedRam),
+            "capped ram is not directly trainable");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.CappedRam, UnitArmorClass.Building)
+                > UnitDefs.BonusDamage(UnitDefs.BatteringRam, UnitArmorClass.Building),
+            "capped ram out-damages battering ram against buildings");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.SiegeRam, UnitArmorClass.Building)
+                > UnitDefs.BonusDamage(UnitDefs.CappedRam, UnitArmorClass.Building),
+            "siege ram out-damages capped ram against buildings");
+
+        Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "battering ram training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BatteringRam) + 1);
+        long ram = FindUnitType(sim, 0, UnitDefs.BatteringRam);
+        Expect(failures, ram >= 0, "battering ram spawns after training");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechCappedRam), "capped ram upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCappedRam) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechCappedRam), "capped ram upgrade completes");
+        Expect(failures,
+            ram >= 0
+                && sim.World.GetValue(ram, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.CappedRam,
+            "existing battering ram upgraded to capped ram in place");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechSiegeRam), "siege ram upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechSiegeRam) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechSiegeRam), "siege ram upgrade completes");
+        Expect(failures,
+            ram >= 0
+                && sim.World.GetValue(ram, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.SiegeRam,
+            "existing capped ram upgraded to siege ram in place");
+
+        long siegeBefore = CountUnitType(sim, 0, UnitDefs.SiegeRam);
+        Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop still queues base ram");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BatteringRam) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.SiegeRam) == siegeBefore + 1,
+            "trained ram spawns at current siege ram level");
+
+        Expect(failures, RamChecksum(true) == RamChecksum(true), "ram upgrade run deterministic");
+    }
+
+    private static long RamChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(714, TechCatalog.AgeImperial);
+        SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.BatteringRam);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechCappedRam);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCappedRam) + 1);
+            sim.Research(0, TechCatalog.TechSiegeRam);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechSiegeRam) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
+    }
+
+    private static void CheckMangonelLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(715, TechCatalog.AgeImperial);
+        long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Mangonel),
+            "siege workshop trains mangonel");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Onager),
+            "onager is not directly trainable");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.Onager, UnitArmorClass.Building)
+                > UnitDefs.BonusDamage(UnitDefs.Mangonel, UnitArmorClass.Building),
+            "onager out-damages mangonel against buildings");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.SiegeOnager, UnitArmorClass.Building)
+                > UnitDefs.BonusDamage(UnitDefs.Onager, UnitArmorClass.Building),
+            "siege onager out-damages onager against buildings");
+        Expect(failures,
+            UnitDefs.SplashRadiusCells(UnitDefs.Onager) > 0
+            && UnitDefs.SplashRadiusCells(UnitDefs.SiegeOnager) > 0,
+            "upgraded mangonel line keeps splash damage");
+
+        Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "mangonel training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Mangonel) + 1);
+        long mangonel = FindUnitType(sim, 0, UnitDefs.Mangonel);
+        Expect(failures, mangonel >= 0, "mangonel spawns after training");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechOnager), "onager upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechOnager) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechOnager), "onager upgrade completes");
+        Expect(failures,
+            mangonel >= 0
+                && sim.World.GetValue(mangonel, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.Onager,
+            "existing mangonel upgraded to onager in place");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechSiegeOnager), "siege onager upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechSiegeOnager) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechSiegeOnager),
+            "siege onager upgrade completes");
+        Expect(failures,
+            mangonel >= 0
+                && sim.World.GetValue(mangonel, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.SiegeOnager,
+            "existing onager upgraded to siege onager in place");
+
+        long upgradedBefore = CountUnitType(sim, 0, UnitDefs.SiegeOnager);
+        Expect(failures, sim.Train(siege, UnitDefs.Mangonel),
+            "siege workshop still queues base mangonel");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Mangonel) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.SiegeOnager) == upgradedBefore + 1,
+            "trained mangonel spawns at current siege onager level");
+
+        Expect(failures, MangonelChecksum(true) == MangonelChecksum(true),
+            "mangonel upgrade run deterministic");
+    }
+
+    private static long MangonelChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(716, TechCatalog.AgeImperial);
+        SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Mangonel);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechOnager);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechOnager) + 1);
+            sim.Research(0, TechCatalog.TechSiegeOnager);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechSiegeOnager) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
+    }
+
+    private static long FindUnitType(GameSim sim, long team, long unitType)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id)
+                && sim.World.HasComponent(id, SimComponents.Combat)
+                && sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) == team
+                && sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == unitType)
+            {
+                return id;
+            }
+        }
+        return -1;
     }
 
     private static void CheckCavalryArcherLine(List<string> failures)

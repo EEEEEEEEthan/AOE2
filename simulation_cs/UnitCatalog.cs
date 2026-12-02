@@ -16,7 +16,11 @@ public static class UnitCatalog
     public const long Knight = UnitDefs.Knight;
     public const long TransportShip = UnitDefs.TransportShip;
     public const long BatteringRam = UnitDefs.BatteringRam;
+    public const long CappedRam = UnitDefs.CappedRam;
+    public const long SiegeRam = UnitDefs.SiegeRam;
     public const long Mangonel = UnitDefs.Mangonel;
+    public const long Onager = UnitDefs.Onager;
+    public const long SiegeOnager = UnitDefs.SiegeOnager;
     public const long Trebuchet = UnitDefs.Trebuchet;
     public const long HandCannoneer = UnitDefs.HandCannoneer;
     public const long BombardCannon = UnitDefs.BombardCannon;
@@ -151,7 +155,11 @@ public static class UnitCatalog
         UnitDefs.Scout => 28,
         UnitDefs.Camel => 32,
         UnitDefs.BatteringRam => 36,
+        UnitDefs.CappedRam => 36,
+        UnitDefs.SiegeRam => 36,
         UnitDefs.Mangonel => 40,
+        UnitDefs.Onager => 40,
+        UnitDefs.SiegeOnager => 40,
         UnitDefs.Trebuchet => 50,
         UnitDefs.Scorpion => 32,
         UnitDefs.HeavyScorpion => 32,

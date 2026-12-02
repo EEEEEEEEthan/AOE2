@@ -140,17 +140,6 @@ public static class CivilizationSelfTest
         }
 
         Expect(failures,
-            generic.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic starts its own unique tech");
-        Expect(failures,
-            !longbow.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
-            "foreign civ cannot research generic unique tech");
-        AdvanceTicks(generic, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCivGenericMilitiaDrill) + 5);
-        Expect(failures,
-            generic.IsResearched(0, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic unique tech completes");
-
-        Expect(failures,
             !generic.Research(0, TechCatalog.TechCivBritonsYeomen),
             "generic civ cannot research britons unique tech");
         long archer = longbow.SpawnUnit(3, 2, 0, UnitDefs.Archer);

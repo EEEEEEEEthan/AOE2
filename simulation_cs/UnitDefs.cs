@@ -101,13 +101,23 @@ public static class UnitDefs
     public const long CavalryArcher = 28;
     public const long HeavyCavalryArcher = 29;
 
-    /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 30;
+    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在骑射手线之后。</summary>
+    public const long CappedRam = 30;
+    public const long SiegeRam = 31;
 
-    /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
+    /// <summary>投石车升级线：中型投石车、重型投石车，编号接在冲车线之后。</summary>
+    public const long Onager = 32;
+    public const long SiegeOnager = 33;
+
+    /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
+    public const long Count = 34;
+
+    /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
     {
         Mangonel => 2,
+        Onager => 2,
+        SiegeOnager => 3,
         Trebuchet => 1,
         _ => 0,
     };
@@ -294,6 +304,30 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
             ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
         },
+        new UnitDef
+        {
+            MaxHp = 200, AttackDamage = 10, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 4,
+        },
+        new UnitDef
+        {
+            MaxHp = 270, AttackDamage = 15, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 6,
+        },
+        new UnitDef
+        {
+            MaxHp = 60, AttackDamage = 30, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.06, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 2,
+        },
+        new UnitDef
+        {
+            MaxHp = 70, AttackDamage = 35, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.055, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 3,
+        },
     };
 
     public const long Villager = -1;
@@ -366,6 +400,10 @@ public static class UnitDefs
         HeavyScorpion => "重型弩炮",
         CavalryArcher => "骑射手",
         HeavyCavalryArcher => "重装骑射手",
+        CappedRam => "装甲冲车",
+        SiegeRam => "攻城冲车",
+        Onager => "中型投石车",
+        SiegeOnager => "重型投石车",
         _ => "单位",
     };
 
@@ -394,8 +432,10 @@ public static class UnitDefs
             new ResourceCost(wood: 0, food: 80, gold: 0, stone: 0),
         Camel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
         Longbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
-        BatteringRam => new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
-        Mangonel => new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
+        BatteringRam or CappedRam or SiegeRam =>
+            new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
+        Mangonel or Onager or SiegeOnager =>
+            new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
         Trebuchet => new ResourceCost(wood: 200, food: 0, gold: 200, stone: 0),
         HandCannoneer => new ResourceCost(wood: 45, food: 0, gold: 60, stone: 0),
         BombardCannon => new ResourceCost(wood: 225, food: 0, gold: 225, stone: 0),
@@ -441,14 +481,6 @@ public static class UnitDefs
         {
             return 30;
         }
-        if (attackerType == BatteringRam && targetArmorClass == UnitArmorClass.Building)
-        {
-            return 90;
-        }
-        if (attackerType == Mangonel && targetArmorClass == UnitArmorClass.Building)
-        {
-            return 40;
-        }
         if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
         {
             return 200;
@@ -467,6 +499,14 @@ public static class UnitDefs
         }
         long family = UnitFamilies.FamilyOf(attackerType);
         long level = UnitFamilies.LevelOf(attackerType);
+        if (family == UnitFamilies.Ram && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 90 + level * 30;
+        }
+        if (family == UnitFamilies.Mangonel && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 40 + level * 20;
+        }
         if (level < 0)
         {
             return 0;

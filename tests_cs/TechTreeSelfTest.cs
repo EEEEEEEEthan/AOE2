@@ -21,7 +21,7 @@ public static class TechTreeSelfTest
     {
         Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
         Expect(failures,
-            TechCatalog.TechCount <= 62,
+            TechCatalog.TechCount <= 64,
             "tech bits fit inside the long research mask");
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
@@ -54,19 +54,11 @@ public static class TechTreeSelfTest
                 TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId) == expectedForGeneric,
                 "generic civ keeps every non-disabled common tech");
         }
-        // 文明独特科技归属：通用专属只对通用开放，不列颠专属只对不列颠开放。
-        Expect(failures,
-            TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
-            && TechCatalog.RequiredCiv(TechCatalog.TechCivGenericMilitiaDrill) == CivilizationCatalog.Generic,
-            "generic unique tech belongs to generic civ");
+        // 文明独特科技归属：不列颠专属只对不列颠开放。
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivBritonsYeomen)
             && TechCatalog.RequiredCiv(TechCatalog.TechCivBritonsYeomen) == CivilizationCatalog.Longbow,
             "britons unique tech belongs to longbow civ");
-        Expect(failures,
-            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivGenericMilitiaDrill)
-            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic unique tech is exclusive to generic civ");
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivBritonsYeomen)
             && !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivBritonsYeomen),
