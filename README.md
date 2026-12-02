@@ -156,8 +156,9 @@
 ## 运行与测试
 
 ```text
-python .engine_test.py --ci              # CI 测试档（内核语义 + 协议 + 服务器/客户端 + 黄金校验和）
-python .engine_test.py --id determinism  # 只跑黄金校验和回归
+python .engine_test.py --ci           # CI 测试档：tests/ 一层全部条目、固定 4 线程，实测约 40s（目标 < 5 分钟）
+python .engine_test.py --id 模拟流程   # 只跑黄金校验和与对局流程回归
+python .engine_test.py --full         # 全量档（含 _ 开头条目），只给定时任务用
 python .engine.py --headless --path . -- --server --port=27015   # 本机 headless dedicated server
 dotnet build AOE2Framework.sln           # 单独编译 C# 内核
 ```
