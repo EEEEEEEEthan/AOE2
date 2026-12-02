@@ -54,6 +54,8 @@ public static class PresentationCatalog
         UnitDefs.CannonGalleon => "res://assets/vox/cannon_galleon.vox",
         UnitDefs.Scorpion => "res://assets/vox/scorpion.vox",
         UnitDefs.HeavyScorpion => "res://assets/vox/heavy_scorpion.vox",
+        UnitDefs.CavalryArcher => "res://assets/vox/scout.vox",
+        UnitDefs.HeavyCavalryArcher => "res://assets/vox/light_cavalry.vox",
         UnitDefs.Villager => "res://assets/vox/villager.vox",
         UnitDefs.TransportShip => "res://assets/vox/transport_ship.vox",
         UnitDefs.Monk => "res://assets/vox/monk.vox",

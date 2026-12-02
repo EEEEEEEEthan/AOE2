@@ -10,6 +10,12 @@ public static class UnitArmorClass
 
     /// <summary>船只护甲类：供喷火船等专克船只的兵种结算附加伤害。</summary>
     public const long Ship = 4;
+
+    /// <summary>
+    /// 骑射手护甲类：同吃骑射手专属克制（枪兵、散兵、骆驼），并享受骑兵系护甲科技，
+    /// 与纯骑兵区分开，避免散兵克制误伤所有骑兵。
+    /// </summary>
+    public const long CavalryArcher = 5;
 }
 
 /// <summary>攻击类型：决定基础攻击抵扣目标哪一档护甲。</summary>
@@ -91,8 +97,12 @@ public static class UnitDefs
     public const long Scorpion = 26;
     public const long HeavyScorpion = 27;
 
+    /// <summary>骑射手线：靶场的机动骑乘远程单位，编号接在弩炮线之后。</summary>
+    public const long CavalryArcher = 28;
+    public const long HeavyCavalryArcher = 29;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 28;
+    public const long Count = 30;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -272,6 +282,18 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.08, Cooldown = 4,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
         },
+        new UnitDef
+        {
+            MaxHp = 50, AttackDamage = 6, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
     };
 
     public const long Villager = -1;
@@ -342,6 +364,8 @@ public static class UnitDefs
         CannonGalleon => "炮船",
         Scorpion => "弩炮",
         HeavyScorpion => "重型弩炮",
+        CavalryArcher => "骑射手",
+        HeavyCavalryArcher => "重装骑射手",
         _ => "单位",
     };
 
@@ -377,6 +401,8 @@ public static class UnitDefs
         BombardCannon => new ResourceCost(wood: 225, food: 0, gold: 225, stone: 0),
         CannonGalleon => new ResourceCost(wood: 200, food: 0, gold: 150, stone: 0),
         Scorpion or HeavyScorpion => new ResourceCost(wood: 75, food: 0, gold: 75, stone: 0),
+        CavalryArcher or HeavyCavalryArcher =>
+            new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
         _ => default,
     };
 
@@ -445,19 +471,26 @@ public static class UnitDefs
         {
             return 0;
         }
-        if (family == UnitFamilies.Spear && targetArmorClass == UnitArmorClass.Cavalry)
+        if (family == UnitFamilies.Spear
+            && (targetArmorClass == UnitArmorClass.Cavalry
+                || targetArmorClass == UnitArmorClass.CavalryArcher))
         {
             return 15 + level * 7;
         }
-        if (family == UnitFamilies.Camel && targetArmorClass == UnitArmorClass.Cavalry)
+        if (family == UnitFamilies.Camel
+            && (targetArmorClass == UnitArmorClass.Cavalry
+                || targetArmorClass == UnitArmorClass.CavalryArcher))
         {
             return 18;
         }
-        if (family == UnitFamilies.Skirmisher && targetArmorClass == UnitArmorClass.Archer)
+        if (family == UnitFamilies.Skirmisher
+            && (targetArmorClass == UnitArmorClass.Archer
+                || targetArmorClass == UnitArmorClass.CavalryArcher))
         {
             return 3 + level * 2;
         }
-        if (family == UnitFamilies.Archer && targetArmorClass == UnitArmorClass.Infantry)
+        if ((family == UnitFamilies.Archer || family == UnitFamilies.CavalryArcher)
+            && targetArmorClass == UnitArmorClass.Infantry)
         {
             return 1 + level;
         }
