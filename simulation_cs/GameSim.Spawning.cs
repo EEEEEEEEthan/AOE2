@@ -465,6 +465,20 @@ public sealed partial class GameSim
         return id;
     }
 
+    /// <summary>炮船：水面炮击单位，复用战船的远程战斗体系，挂水面通行域。</summary>
+    public long SpawnCannonGalleon(
+        int cellX, int cellY, long team, long popCost = 1)
+    {
+        long id = SpawnUnit(
+            cellX, cellY, team, UnitDefs.CannonGalleon,
+            CombatStance.Aggressive, popCost);
+        if (id >= 0)
+        {
+            AttachDomain(id, MovementDomain.Water);
+        }
+        return id;
+    }
+
     /// <summary>
     /// 运输船：水面移动、无攻击能力，带乘员容量。陆地单位经装载指令上船后随船移动，
     /// 靠岸或临码头时再卸载；被击沉时船上乘员一并损失。

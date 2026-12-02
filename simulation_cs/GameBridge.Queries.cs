@@ -128,6 +128,11 @@ public partial class GameBridge
     /// <summary>单位类型总数，供表现层遍历名字。</summary>
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 
+    /// <summary>该兵种在当前本地席位是否已解锁（火药兵种需研发化学）。</summary>
+    public bool UnitUnlocked(long unitType) =>
+        _session is not null
+        && AoeSim.UnitCatalog.IsUnlocked(_session.Server.Sim, MyTeam, unitType);
+
     public long ServerChecksum() => _session?.Server.Checksum() ?? -1;
 
     public long AcceptedCommands => _session?.Server.AcceptedCommands ?? 0;

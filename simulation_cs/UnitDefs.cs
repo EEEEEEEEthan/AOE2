@@ -79,8 +79,13 @@ public static class UnitDefs
     public const long Mangonel = 21;
     public const long Trebuchet = 22;
 
+    /// <summary>火药兵种：研发化学后解锁，编号接在攻城武器之后。</summary>
+    public const long HandCannoneer = 23;
+    public const long BombardCannon = 24;
+    public const long CannonGalleon = 25;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 23;
+    public const long Count = 26;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -230,6 +235,24 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 16.0, SpeedTilesPerTick = 0.045, Cooldown = 12,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
         },
+        new UnitDef
+        {
+            MaxHp = 35, AttackDamage = 17, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 80, AttackDamage = 40, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 10.0, SpeedTilesPerTick = 0.05, Cooldown = 12,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 150, AttackDamage = 35, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.10, Cooldown = 12,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
     };
 
     public const long Villager = -1;
@@ -284,6 +307,9 @@ public static class UnitDefs
         BatteringRam => "冲车",
         Mangonel => "投石车",
         Trebuchet => "投石机",
+        HandCannoneer => "火枪手",
+        BombardCannon => "火炮",
+        CannonGalleon => "炮船",
         _ => "单位",
     };
 
@@ -313,6 +339,9 @@ public static class UnitDefs
         BatteringRam => new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
         Mangonel => new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
         Trebuchet => new ResourceCost(wood: 200, food: 0, gold: 200, stone: 0),
+        HandCannoneer => new ResourceCost(wood: 45, food: 0, gold: 60, stone: 0),
+        BombardCannon => new ResourceCost(wood: 225, food: 0, gold: 225, stone: 0),
+        CannonGalleon => new ResourceCost(wood: 200, food: 0, gold: 150, stone: 0),
         _ => default,
     };
 
@@ -355,6 +384,18 @@ public static class UnitDefs
         if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
         {
             return 200;
+        }
+        if (attackerType == HandCannoneer && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 8;
+        }
+        if (attackerType == BombardCannon && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 200;
+        }
+        if (attackerType == CannonGalleon && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 150;
         }
         long family = UnitFamilies.FamilyOf(attackerType);
         long level = UnitFamilies.LevelOf(attackerType);

@@ -14,7 +14,58 @@ public static partial class KernelSelfTest
         CheckCavalryUpgrade(failures);
         CheckTrainingMapping(failures);
         CheckCounterMatrix(failures);
+        CheckGunpowderUnits(failures);
         CheckUpgradeSnapshotAndChecksum(failures);
+    }
+
+    private static void CheckGunpowderUnits(List<string> failures)
+    {
+        var sim = NewUpgradeSim(708, TechCatalog.AgeImperial);
+        long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 2, 2, 0);
+        long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.University, 14, 2, 0);
+
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
+            "hand cannoneer locked before chemistry");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
+            "bombard cannon locked before chemistry");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechChemistry), "chemistry research starts");
+        AdvanceTicks(sim, 130);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechChemistry), "chemistry completes");
+
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
+            "archery range trains hand cannoneer after chemistry");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
+            "siege workshop trains bombard cannon after chemistry");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.CannonGalleon),
+            "dock trains cannon galleon after chemistry");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.BombardCannon),
+            "archery range cannot train bombard cannon");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.HandCannoneer, UnitArmorClass.Infantry)
+                > UnitDefs.BonusDamage(UnitDefs.Archer, UnitArmorClass.Infantry),
+            "hand cannoneer out-damages archer against infantry");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.BombardCannon, UnitArmorClass.Building)
+                > UnitDefs.BonusDamage(UnitDefs.HandCannoneer, UnitArmorClass.Building),
+            "bombard cannon out-damages hand cannoneer against buildings");
+
+        Expect(failures, sim.Train(archery, UnitDefs.HandCannoneer), "hand cannoneer training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.HandCannoneer) + 1);
+        Expect(failures, CountUnitType(sim, 0, UnitDefs.HandCannoneer) == 1,
+            "hand cannoneer spawns after training");
+
+        Expect(failures, sim.Train(siege, UnitDefs.BombardCannon), "bombard cannon training accepted");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BombardCannon) + 1);
+        Expect(failures, CountUnitType(sim, 0, UnitDefs.BombardCannon) == 1,
+            "bombard cannon spawns after training");
     }
 
     private static void CheckInfantryUpgrade(List<string> failures)
