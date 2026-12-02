@@ -1,15 +1,29 @@
 extends TestBase
 
+## 纯 C# 自测合并入口：同一进程内顺序跑多项，复用已加载的引擎、autoload 与 C# 程序集，
+## 只去掉逐项重启 Godot 的重复加载。合并自 civilization / building / market / map / water。
+
 const VOX_MODEL := preload("res://presentation/vox_model.gd")
 const VOXELS_PER_CELL := 16.0
 
 
 func run() -> void:
+	_文明()
+	_建筑()
+	_市场()
+	_地图()
+	_水域()
+
+
+func _文明() -> void:
 	var bridge := SimulationBridge.new()
-	var failures := bridge.BuildingSelfTest()
-	for failure in failures:
-		print("FAIL: %s" % failure)
-	check_eq(failures.size(), 0, "c# building self test")
+	_断言无失败(bridge.CivilizationSelfTest(), "c# civilization self test")
+	bridge.free()
+
+
+func _建筑() -> void:
+	var bridge := SimulationBridge.new()
+	_断言无失败(bridge.BuildingSelfTest(), "c# building self test")
 	_check_model_footprints(bridge)
 	_check_catalog_covers_known_buildings(bridge)
 	_check_unit_names(bridge)
@@ -58,3 +72,27 @@ func _check_unit_names(bridge: SimulationBridge) -> void:
 		check(bridge.UnitName(type) != "单位", "unit %d has a dedicated name" % type)
 	for type in [-1, -2, -3, -4, -5, -6, -7]:
 		check(bridge.UnitName(type) != "单位", "special unit %d has a dedicated name" % type)
+
+
+func _市场() -> void:
+	var bridge := SimulationBridge.new()
+	_断言无失败(bridge.MarketSelfTest(), "c# market self test")
+	bridge.free()
+
+
+func _地图() -> void:
+	var bridge := SimulationBridge.new()
+	_断言无失败(bridge.MapSelfTest(), "c# map generator self test")
+	bridge.free()
+
+
+func _水域() -> void:
+	var bridge := SimulationBridge.new()
+	_断言无失败(bridge.WaterSelfTest(), "c# water gameplay self test")
+	bridge.free()
+
+
+func _断言无失败(failures, 描述: String) -> void:
+	for failure in failures:
+		print("FAIL: %s" % failure)
+	check_eq(failures.size(), 0, 描述)
