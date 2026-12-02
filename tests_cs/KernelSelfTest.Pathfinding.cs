@@ -153,6 +153,84 @@ public static partial class KernelSelfTest
             "invalidated goal rebuilds on demand");
     }
 
+    /// <summary>
+    /// 编队移动必须整队共享一张锚点流场：100+ 单位一次编队移动，新建流场数应为常数级，
+    /// 不随单位数线性增长，且槽位仍由模拟层按阵型展开为互不相同的格。
+    /// </summary>
+    private static void CheckFormationMove(List<string> failures)
+    {
+        FormationLayout.Offset(FormationLayout.Line, 3, 0, out int lineLeftX, out int lineLeftY);
+        FormationLayout.Offset(FormationLayout.Line, 3, 2, out int lineRightX, out int lineRightY);
+        Expect(failures,
+            lineLeftX == -1 && lineLeftY == 0 && lineRightX == 1 && lineRightY == 0,
+            "line formation offsets center the anchor");
+        FormationLayout.Offset(FormationLayout.Flank, 2, 0, out int flankLeftX, out _);
+        FormationLayout.Offset(FormationLayout.Flank, 2, 1, out int flankRightX, out _);
+        Expect(failures, flankLeftX == -2 && flankRightX == 2,
+            "flank formation puts two columns west and east");
+
+        var sim = new GameSim(new NavGrid(64, 64), 210, 1, 6);
+        var ids = new List<long>();
+        for (int index = 0; index < 120; index++)
+        {
+            int spawnX = 2 + index % 16;
+            int spawnY = 2 + index / 16;
+            ids.Add(sim.SpawnUnit(
+                spawnX, spawnY, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack));
+        }
+        long createdBefore = sim.FieldsCreatedTotal;
+        sim.IssueFormationMove(ids.ToArray(), 40, 40, FormationLayout.Box);
+        sim.SimulateTick();
+        Expect(failures, sim.FieldsCreatedThisTick <= 1,
+            $"formation move builds one anchor flow field, got {sim.FieldsCreatedThisTick}");
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, sim.FieldsCreatedTotal - createdBefore <= 1,
+            $"formation move never builds per-unit flow fields, got {sim.FieldsCreatedTotal - createdBefore}");
+        Expect(failures, sim.FieldCacheCount <= 1,
+            "formation move keeps a single cached flow field");
+
+        var settledLayout = new GameSim(new NavGrid(48, 48), 211, 1, 6);
+        var squad = new List<long>();
+        for (int index = 0; index < 36; index++)
+        {
+            squad.Add(settledLayout.SpawnUnit(
+                3 + index % 12, 3 + index / 12, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack));
+        }
+        settledLayout.IssueFormationMove(squad.ToArray(), 30, 30, FormationLayout.Box);
+        for (int tick = 0; tick < 300; tick++)
+        {
+            settledLayout.SimulateTick();
+        }
+        var occupied = new HashSet<long>();
+        int arrived = 0;
+        foreach (long id in squad)
+        {
+            int unitX = (int)Fixed.ToInt(
+                settledLayout.World.GetValue(id, SimComponents.Position, SimComponents.X));
+            int unitY = (int)Fixed.ToInt(
+                settledLayout.World.GetValue(id, SimComponents.Position, SimComponents.Y));
+            if (Chebyshev(unitX, unitY, 30, 30) <= 6)
+            {
+                arrived += 1;
+            }
+            occupied.Add(((long)unitX << 32) ^ (uint)unitY);
+        }
+        Expect(failures, arrived >= squad.Count - 4,
+            $"formation units settle around the anchor, arrived {arrived}/{squad.Count}");
+        Expect(failures, occupied.Count >= squad.Count - 4,
+            $"formation units occupy distinct slots, distinct {occupied.Count}/{squad.Count}");
+    }
+
+    private static int Chebyshev(int x1, int y1, int x2, int y2)
+    {
+        int dx = x1 > x2 ? x1 - x2 : x2 - x1;
+        int dy = y1 > y2 ? y1 - y2 : y2 - y1;
+        return dx > dy ? dx : dy;
+    }
+
     private static void CheckOccupancy(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(12, 12), 61);

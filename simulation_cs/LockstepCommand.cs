@@ -41,6 +41,7 @@ public sealed class LockstepCommand
     public const long KindDelete = 36;
     public const long KindUngarrisonBuilding = 37;
     public const long KindAttackGround = 38;
+    public const long KindFormationMove = 39;
 
     public const int FieldCount = 12;
 

@@ -28,6 +28,33 @@ public sealed partial class GameSim
     public void IssueMove(long id, long cellX, long cellY) =>
         OrderSystem.IssueMove(World, id, cellX, cellY);
 
+    /// <summary>
+    /// 整队编队移动：按固定顺序为每个单位展开槽位，但全部共享同一个锚点格。
+    /// 这是表现层多单位编队的唯一入口，避免逐单位不同落点把流场缓存击穿。
+    /// </summary>
+    public void IssueFormationMove(long[] ids, long anchorX, long anchorY, long formation)
+    {
+        for (int index = 0; index < ids.Length; index++)
+        {
+            IssueFormationUnit(ids[index], anchorX, anchorY, formation, ids.Length, index);
+        }
+    }
+
+    private void IssueFormationUnit(
+        long id, long anchorX, long anchorY, long formation, int count, int index)
+    {
+        FormationLayout.Offset(formation, count, index, out int offsetX, out int offsetY);
+        long slotX = anchorX + offsetX;
+        long slotY = anchorY + offsetY;
+        if (Grid.Width > 0 && Grid.Height > 0
+            && (slotX < 0 || slotY < 0 || slotX >= Grid.Width || slotY >= Grid.Height))
+        {
+            slotX = anchorX;
+            slotY = anchorY;
+        }
+        OrderSystem.IssueFormationMove(World, id, slotX, slotY, anchorX, anchorY);
+    }
+
     public long IssuePlaceBuilding(long type, int cellX, int cellY, long player) =>
         BuildingSystem.IssuePlace(this, type, cellX, cellY, player);
 
@@ -229,6 +256,7 @@ public sealed partial class GameSim
 
     private static bool IsEntityCommand(long kind) =>
         kind == LockstepCommand.KindMove
+        || kind == LockstepCommand.KindFormationMove
         || kind == LockstepCommand.KindAttack
         || kind == LockstepCommand.KindAttackGround
         || kind == LockstepCommand.KindStop
@@ -268,6 +296,11 @@ public sealed partial class GameSim
         {
             case LockstepCommand.KindMove:
                 IssueMove(command.Entity, command.CellX, command.CellY);
+                break;
+            case LockstepCommand.KindFormationMove:
+                IssueFormationUnit(
+                    command.Entity, command.CellX, command.CellY,
+                    command.Aux, (int)command.DropEntity, (int)command.Queue);
                 break;
             case LockstepCommand.KindAttack:
                 IssueAttack(command.Entity, command.TargetEntity);

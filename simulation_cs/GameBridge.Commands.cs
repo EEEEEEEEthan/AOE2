@@ -32,6 +32,10 @@ public partial class GameBridge
     public void MoveUnits(long[] ids, long cellX, long cellY) =>
         SubmitCommands(CommandFactory.Move(MyTeam, ids, cellX, cellY));
 
+    /// <summary>编队移动：只下发一个锚点格与阵型编号，槽位由模拟层展开，整队共享锚点流场。</summary>
+    public void FormationMoveUnits(long[] ids, long formation, long cellX, long cellY) =>
+        SubmitCommands(CommandFactory.FormationMove(MyTeam, ids, cellX, cellY, formation));
+
     public void AttackUnits(long[] ids, long target) =>
         SubmitCommands(CommandFactory.Attack(MyTeam, ids, target));
 
