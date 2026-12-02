@@ -64,7 +64,7 @@ public sealed class OccupancyMap
     /// </summary>
     public void Sync(SimWorld world)
     {
-        long[] dirty = world.OccupancyDirtySorted();
+        System.ReadOnlySpan<long> dirty = world.OccupancyDirtySorted();
         LastSyncedEntities = 0;
         for (int index = 0; index < dirty.Length; index++)
         {

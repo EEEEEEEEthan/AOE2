@@ -42,7 +42,7 @@ public sealed class SpatialHash
     /// <summary>增量同步：只对位置变化的实体做删旧桶/插新桶，静止实体不参与。</summary>
     public void Sync(SimWorld world)
     {
-        long[] dirty = world.SpatialDirtySorted();
+        System.ReadOnlySpan<long> dirty = world.SpatialDirtySorted();
         LastSyncedEntities = 0;
         for (int index = 0; index < dirty.Length; index++)
         {

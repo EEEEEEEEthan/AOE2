@@ -39,6 +39,8 @@ public sealed class SimWorld
     /// </summary>
     private readonly HashSet<long> _occupancyDirty = new();
     private readonly HashSet<long> _spatialDirty = new();
+    private long[] _occupancyDirtyBuffer = Array.Empty<long>();
+    private long[] _spatialDirtyBuffer = Array.Empty<long>();
 
     public SimWorld(long seed = 1)
     {
@@ -260,32 +262,44 @@ public sealed class SimWorld
         }
     }
 
-    /// <summary>占位层待同步实体，升序保证增量落章顺序与全量重建一致。</summary>
-    public long[] OccupancyDirtySorted()
+    /// <summary>
+    /// 占位层待同步实体，升序保证增量落章顺序与全量重建一致。返回的是常驻缓冲的有效前缀，
+    /// 仅在下次同步前有效且不得持有，避免每 tick 新建数组。
+    /// </summary>
+    public ReadOnlySpan<long> OccupancyDirtySorted()
     {
-        long[] ids = SortedSnapshot(_occupancyDirty);
+        ReadOnlySpan<long> ids = SortedSnapshot(_occupancyDirty, ref _occupancyDirtyBuffer);
         _occupancyDirty.Clear();
         return ids;
     }
 
-    /// <summary>空间哈希待同步实体，升序保证确定性。</summary>
-    public long[] SpatialDirtySorted()
+    /// <summary>空间哈希待同步实体，升序保证确定性。返回常驻缓冲前缀，语义同上。</summary>
+    public ReadOnlySpan<long> SpatialDirtySorted()
     {
-        long[] ids = SortedSnapshot(_spatialDirty);
+        ReadOnlySpan<long> ids = SortedSnapshot(_spatialDirty, ref _spatialDirtyBuffer);
         _spatialDirty.Clear();
         return ids;
     }
 
-    private static long[] SortedSnapshot(HashSet<long> source)
+    private static ReadOnlySpan<long> SortedSnapshot(HashSet<long> source, ref long[] buffer)
     {
-        if (source.Count == 0)
+        int count = source.Count;
+        if (count == 0)
         {
-            return Array.Empty<long>();
+            return ReadOnlySpan<long>.Empty;
         }
-        var ids = new long[source.Count];
-        source.CopyTo(ids);
-        Array.Sort(ids);
-        return ids;
+        if (buffer.Length < count)
+        {
+            int capacity = buffer.Length == 0 ? 16 : buffer.Length;
+            while (capacity < count)
+            {
+                capacity *= 2;
+            }
+            buffer = new long[capacity];
+        }
+        source.CopyTo(buffer);
+        Array.Sort(buffer, 0, count);
+        return buffer.AsSpan(0, count);
     }
 
     public long GetValue(long id, string component, string column) =>
