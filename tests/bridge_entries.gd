@@ -13,6 +13,7 @@ func run() -> void:
 	_match_entry_starts_session()
 	_demo_entry_spawns_units()
 	_move_command_is_accepted()
+	_idle_villager_tracks_snapshot_busy_flags()
 	_train_command_spawns_unit()
 	_place_and_construct_via_bridge()
 	_market_endpoints_reach_lockstep()
@@ -54,6 +55,27 @@ func _move_command_is_accepted() -> void:
 	bridge.queue_free()
 
 
+func _idle_villager_tracks_snapshot_busy_flags() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalMatch()
+	var id := _train_idle_villager(bridge)
+	check_true(id >= 0, "a freshly trained villager is idle for busy flag checks")
+	if id < 0:
+		bridge.queue_free()
+		return
+	var villager := _entity_by_id(bridge, id)
+	check_true(int(villager.get("moving", -1)) == 0, "idle villager reports not moving in snapshot")
+	check_true(int(villager.get("constructing", -1)) == 0, "idle villager reports not constructing in snapshot")
+	check_true(bridge.IdleVillagerIds().has(id), "idle villager is listed before any order")
+	bridge.MoveUnits(PackedInt64Array([id]), int(villager["x"]) + 4, int(villager["y"]))
+	bridge.FastForward(8)
+	var moving := _entity_by_id(bridge, id)
+	check_true(int(moving["moving"]) == 1, "moving villager is flagged in snapshot")
+	check_true(not bridge.IdleVillagerIds().has(id), "moving villager is excluded from idle list")
+	bridge.queue_free()
+
+
 func _train_command_spawns_unit() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
@@ -82,6 +104,8 @@ func _place_and_construct_via_bridge() -> void:
 		return
 	var center_x := int(town_center["x"])
 	var center_y := int(town_center["y"])
+	var idle_builder := _train_idle_villager(bridge)
+	check_true(idle_builder >= 0, "a freshly trained villager is available for construction")
 	var site := Vector2i(-1, -1)
 	for radius in range(2, 13):
 		for offset_y in range(-radius, radius + 1):
@@ -105,6 +129,7 @@ func _place_and_construct_via_bridge() -> void:
 		return
 	var builder := bridge.NearestAvailableVillager(site.x, site.y)
 	check_true(builder >= 0, "an available villager exists for construction")
+	check_true(builder == idle_builder, "nearest available villager is the idle one, not a busy gatherer")
 	bridge.PlaceBuilding(BUILDING_TYPE_HOUSE, site.x, site.y)
 	bridge.FastForward(8)
 	var foundation := {}
@@ -122,7 +147,13 @@ func _place_and_construct_via_bridge() -> void:
 		bridge.queue_free()
 		return
 	bridge.ConstructUnits(PackedInt64Array([builder]), int(foundation["id"]))
-	bridge.FastForward(1200)
+	bridge.FastForward(8)
+	var busy_builder := _entity_by_id(bridge, builder)
+	check_true(
+		int(busy_builder.get("moving", 0)) + int(busy_builder.get("constructing", 0)) >= 1,
+		"builder is busy in snapshot after construction order")
+	check_true(not bridge.IdleVillagerIds().has(builder), "busy builder is excluded from idle list")
+	bridge.FastForward(1198)
 	var completed := false
 	for entity: Dictionary in bridge.Snapshot():
 		if int(entity["id"]) != int(foundation["id"]):
@@ -236,3 +267,29 @@ func _find_entity(bridge: GameBridge, kind: int, building_type: int = -1) -> Dic
 			continue
 		return entity
 	return {}
+
+
+func _entity_by_id(bridge: GameBridge, id: int) -> Dictionary:
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["id"]) == id:
+			return entity
+	return {}
+
+
+func _train_idle_villager(bridge: GameBridge) -> int:
+	var before := {}
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["team"]) == bridge.MyTeam and int(entity["kind"]) == KIND_VILLAGER:
+			before[int(entity["id"])] = true
+	var town_center := _find_entity(bridge, KIND_BUILDING, BUILDING_TYPE_TOWN_CENTER)
+	if town_center.is_empty():
+		return -1
+	bridge.Train(int(town_center["id"]), -1)
+	bridge.FastForward(90)
+	for entity: Dictionary in bridge.Snapshot():
+		if int(entity["team"]) != bridge.MyTeam or int(entity["kind"]) != KIND_VILLAGER:
+			continue
+		var entity_id := int(entity["id"])
+		if not before.has(entity_id):
+			return entity_id
+	return -1

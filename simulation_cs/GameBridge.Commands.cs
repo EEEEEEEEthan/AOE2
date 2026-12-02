@@ -122,7 +122,6 @@ public partial class GameBridge
         {
             return result;
         }
-        AoeSim.SimWorld? world = _session?.Server.Sim.World;
         foreach (AoeSim.EntitySnapshot entity in frame.Entities)
         {
             if (entity.Team != MyTeam || entity.Kind != AoeSim.EntityKind.Villager)
@@ -131,11 +130,9 @@ public partial class GameBridge
             }
             if (entity.GatherState != AoeSim.GatherSystem.GatherStateIdle
                 || entity.CarryAmount != 0
-                || entity.RepairState != 0)
-            {
-                continue;
-            }
-            if (world != null && IsBusy(world, entity.Id))
+                || entity.RepairState != 0
+                || entity.Moving != 0
+                || entity.Constructing != 0)
             {
                 continue;
             }
@@ -144,24 +141,7 @@ public partial class GameBridge
         return result;
     }
 
-    private static bool IsBusy(AoeSim.SimWorld world, long id)
-    {
-        if (!world.IsAlive(id))
-        {
-            return false;
-        }
-        if (world.HasComponent(id, AoeSim.SimComponents.Construct))
-        {
-            return true;
-        }
-        if (!world.HasComponent(id, AoeSim.SimComponents.Move))
-        {
-            return false;
-        }
-        return world.GetValue(id, AoeSim.SimComponents.Move, AoeSim.SimComponents.Active) != 0;
-    }
-
-    /// <summary>本队距目标格最近的可用村民 id（未在施工），无则返回 -1；距离相同取 id 较小者。</summary>
+    /// <summary>本队距目标格最近、未移动且未施工的可用村民 id，无则返回 -1；距离相同取 id 较小者。</summary>
     public long NearestAvailableVillager(long cellX, long cellY)
     {
         AoeSim.SnapshotFrame? frame = ClientState?.Latest;
@@ -169,7 +149,6 @@ public partial class GameBridge
         {
             return -1;
         }
-        AoeSim.SimWorld? world = _session?.Server.Sim.World;
         double targetX = cellX + 0.5;
         double targetY = cellY + 0.5;
         long best = -1;
@@ -180,7 +159,7 @@ public partial class GameBridge
             {
                 continue;
             }
-            if (world != null && world.HasComponent(entity.Id, AoeSim.SimComponents.Construct))
+            if (entity.Moving != 0 || entity.Constructing != 0)
             {
                 continue;
             }
