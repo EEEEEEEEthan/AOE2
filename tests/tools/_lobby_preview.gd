@@ -33,6 +33,15 @@ func _capture() -> void:
 	guest.SetSeat(1, 0, 1)
 	lobby._map_option.select(1)
 	lobby._map_option.item_selected.emit(1)
+	# 演示本次新增的房主设置：大地图、高资源、封建时代与固定种子。
+	lobby._size_option.select(2)
+	lobby._size_option.item_selected.emit(2)
+	lobby._resource_option.select(2)
+	lobby._resource_option.item_selected.emit(2)
+	lobby._age_option.select(1)
+	lobby._age_option.item_selected.emit(1)
+	lobby._seed_edit.text = "20261203"
+	lobby._push_rules()
 	for frame in 40:
 		await get_tree().process_frame
 	guest.SendChat(0, "大家好，我准备好了。")
