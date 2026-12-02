@@ -48,6 +48,8 @@ internal sealed class SnapshotProjector
     private int[] _最大射程 = System.Array.Empty<int>();
     private int[] _冷却 = System.Array.Empty<int>();
     private float[] _移速 = System.Array.Empty<float>();
+    private int[] _移动中 = System.Array.Empty<int>();
+    private int[] _施工中 = System.Array.Empty<int>();
 
     // 整批列都要重新转换（首次、Reset 或容量重建后）。
     private bool _全部转换 = true;
@@ -120,6 +122,8 @@ internal sealed class SnapshotProjector
                 { "range_max", entity.RangeMax },
                 { "cooldown", entity.Cooldown },
                 { "speed", AoeSim.Fixed.ToFloat(entity.Speed) },
+                { "moving", entity.Moving },
+                { "constructing", entity.Constructing },
             });
         }
         return result;
@@ -185,6 +189,8 @@ internal sealed class SnapshotProjector
             _最大射程 = new int[容量];
             _冷却 = new int[容量];
             _移速 = new float[容量];
+            _移动中 = new int[容量];
+            _施工中 = new int[容量];
             分配次数++;
             _全部转换 = true;
         }
@@ -227,6 +233,8 @@ internal sealed class SnapshotProjector
         bool 最大射程脏 = _全部转换;
         bool 冷却脏 = _全部转换;
         bool 移速脏 = _全部转换;
+        bool 移动中脏 = _全部转换;
+        bool 施工中脏 = _全部转换;
         // 原地写入列值，同时按「与上一 tick 的值是否相同」标记脏列。
         for (int 下标 = 0; 下标 < 数量; 下标++)
         {
@@ -387,6 +395,14 @@ internal sealed class SnapshotProjector
             float 移速 = (float)AoeSim.Fixed.ToFloat(项.Speed);
             移速脏 |= _移速[下标] != 移速;
             _移速[下标] = 移速;
+
+            int 移动中 = (int)项.Moving;
+            移动中脏 |= _移动中[下标] != 移动中;
+            _移动中[下标] = 移动中;
+
+            int 施工中 = (int)项.Constructing;
+            施工中脏 |= _施工中[下标] != 施工中;
+            _施工中[下标] = 施工中;
         }
         _batch["tick"] = frame.Tick;
         _batch["count"] = 数量;
@@ -430,6 +446,8 @@ internal sealed class SnapshotProjector
         if (最大射程脏) { _batch["range_max"] = _最大射程; 列转换次数++; }
         if (冷却脏) { _batch["cooldown"] = _冷却; 列转换次数++; }
         if (移速脏) { _batch["speed"] = _移速; 列转换次数++; }
+        if (移动中脏) { _batch["moving"] = _移动中; 列转换次数++; }
+        if (施工中脏) { _batch["constructing"] = _施工中; 列转换次数++; }
         _全部转换 = false;
         _batchTick = frame.Tick;
         快照次数++;

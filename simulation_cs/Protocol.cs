@@ -285,6 +285,8 @@ public readonly struct EntitySnapshot
     public readonly long ResearchProgress;
     public readonly long ResearchMaxProgress;
     public readonly long TowerLevel;
+    public readonly long Moving;
+    public readonly long Constructing;
 
     public EntitySnapshot(
         long id,
@@ -332,7 +334,9 @@ public readonly struct EntitySnapshot
         long researchTarget,
         long researchProgress,
         long researchMaxProgress,
-        long towerLevel)
+        long towerLevel,
+        long moving,
+        long constructing)
     {
         Id = id;
         X = x;
@@ -380,6 +384,8 @@ public readonly struct EntitySnapshot
         ResearchProgress = researchProgress;
         ResearchMaxProgress = researchMaxProgress;
         TowerLevel = towerLevel;
+        Moving = moving;
+        Constructing = constructing;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -429,7 +435,9 @@ public readonly struct EntitySnapshot
         && ResearchTarget == other.ResearchTarget
         && ResearchProgress == other.ResearchProgress
         && ResearchMaxProgress == other.ResearchMaxProgress
-        && TowerLevel == other.TowerLevel;
+        && TowerLevel == other.TowerLevel
+        && Moving == other.Moving
+        && Constructing == other.Constructing;
 }
 
 public readonly struct PlayerSnapshot
@@ -586,6 +594,7 @@ public sealed class SnapshotFrame
         public readonly 猎物列 猎物;
         public readonly 采集列 采集;
         public readonly 修理列 修理;
+        public readonly 施工列 施工;
         public readonly 建筑列 建筑;
         public readonly 驻军列 驻军;
         public readonly 玩家进度列 玩家进度;
@@ -614,6 +623,7 @@ public sealed class SnapshotFrame
             猎物 = new 猎物列(world);
             采集 = new 采集列(world);
             修理 = new 修理列(world);
+            施工 = new 施工列(world);
             建筑 = new 建筑列(world);
             驻军 = new 驻军列(world);
             玩家进度 = new 玩家进度列(world);
@@ -743,6 +753,10 @@ public sealed class SnapshotFrame
             long researchProgress = 0;
             long researchMaxProgress = 0;
             long towerLevel = 0;
+            long moving = layout.移动.组件.Has(id)
+                ? layout.移动.组件.Get(id, layout.移动.Active)
+                : 0;
+            long constructing = layout.施工.组件.Has(id) ? 1 : 0;
             if (layout.投石机.组件.Has(id))
             {
                 trebuchetState = layout.投石机.组件.Get(id, layout.投石机.State);
@@ -841,7 +855,9 @@ public sealed class SnapshotFrame
                 researchTarget,
                 researchProgress,
                 researchMaxProgress,
-                towerLevel));
+                towerLevel,
+                moving,
+                constructing));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -1211,6 +1227,8 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 42)) != 0) writer.Write(entity.ResearchProgress);
         if ((mask & (1ul << 43)) != 0) writer.Write(entity.ResearchMaxProgress);
         if ((mask & (1ul << 44)) != 0) writer.Write(entity.TowerLevel);
+        if ((mask & (1ul << 45)) != 0) writer.Write(entity.Moving);
+        if ((mask & (1ul << 46)) != 0) writer.Write(entity.Constructing);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
@@ -1261,6 +1279,8 @@ public sealed class SnapshotFrame
         long researchProgress = baseline.ResearchProgress;
         long researchMaxProgress = baseline.ResearchMaxProgress;
         long towerLevel = baseline.TowerLevel;
+        long moving = baseline.Moving;
+        long constructing = baseline.Constructing;
         if ((mask & 1ul) != 0) x = reader.ReadInt64();
         if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
         if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
@@ -1306,6 +1326,8 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 42)) != 0) researchProgress = reader.ReadInt64();
         if ((mask & (1ul << 43)) != 0) researchMaxProgress = reader.ReadInt64();
         if ((mask & (1ul << 44)) != 0) towerLevel = reader.ReadInt64();
+        if ((mask & (1ul << 45)) != 0) moving = reader.ReadInt64();
+        if ((mask & (1ul << 46)) != 0) constructing = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
@@ -1314,7 +1336,8 @@ public sealed class SnapshotFrame
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
             transportCount, transportCapacity, trebuchetState, damage, armorMelee,
             armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed,
-            researchKind, researchTarget, researchProgress, researchMaxProgress, towerLevel);
+            researchKind, researchTarget, researchProgress, researchMaxProgress, towerLevel,
+            moving, constructing);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1566,7 +1589,7 @@ public sealed class SnapshotFrame
 public sealed class SnapshotDelta
 {
     /// <summary>实体全部 45 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 45) - 1ul;
+    public const ulong AllFields = (1ul << 47) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -1724,6 +1747,8 @@ public sealed class SnapshotDelta
         if (current.ResearchProgress != previous.ResearchProgress) mask |= 1ul << 42;
         if (current.ResearchMaxProgress != previous.ResearchMaxProgress) mask |= 1ul << 43;
         if (current.TowerLevel != previous.TowerLevel) mask |= 1ul << 44;
+        if (current.Moving != previous.Moving) mask |= 1ul << 45;
+        if (current.Constructing != previous.Constructing) mask |= 1ul << 46;
         return mask;
     }
 
