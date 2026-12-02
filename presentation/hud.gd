@@ -78,6 +78,10 @@ var _production_building_id := -1
 var _train_signature := ""
 var _objectives_dialog: AcceptDialog
 var _objectives_text: RichTextLabel
+var _玩家列表对话框: AcceptDialog
+var _玩家列表表格: GridContainer
+var _玩家列表单元格: Array[Label] = []
+var _玩家列表行数 := -1
 var _settings: SettingsStore
 var _hotkey_buttons: Dictionary = {}
 
@@ -351,6 +355,8 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	show_selection(selection)
 	if _objectives_dialog != null and _objectives_dialog.visible:
 		_refresh_objectives()
+	if _玩家列表对话框 != null and _玩家列表对话框.visible:
+		_刷新玩家列表()
 
 
 ## 顶栏：资源图标 + 数值、人口已用/上限、游戏时钟、分数与时代，随对局每 tick 刷新。
@@ -1070,6 +1076,134 @@ func _ensure_objectives_dialog() -> void:
 func _refresh_objectives() -> void:
 	if _objectives_text != null:
 		_objectives_text.text = _objectives_body()
+
+
+const 玩家列表列名 := ["玩家", "总分", "军事", "经济", "科技", "时代", "击杀", "损失", "采集", "状态"]
+
+
+func _on_player_list_pressed() -> void:
+	_确保玩家列表对话框()
+	_刷新玩家列表()
+	_玩家列表对话框.popup_centered(Vector2i(820, 420))
+
+
+func open_player_list() -> void:
+	_on_player_list_pressed()
+
+
+## 玩家列表：懒创建一次，仅在可见时按 tick 刷新，复用 GameBridge.PlayerStates() 的实时数据。
+func _确保玩家列表对话框() -> void:
+	if _玩家列表对话框 != null:
+		return
+	_玩家列表对话框 = AcceptDialog.new()
+	_玩家列表对话框.title = "玩家列表"
+	_玩家列表对话框.min_size = Vector2i(820, 420)
+	var 外边距 := MarginContainer.new()
+	外边距.add_theme_constant_override("margin_left", 16)
+	外边距.add_theme_constant_override("margin_top", 12)
+	外边距.add_theme_constant_override("margin_right", 16)
+	外边距.add_theme_constant_override("margin_bottom", 12)
+	_玩家列表表格 = GridContainer.new()
+	_玩家列表表格.columns = 玩家列表列名.size()
+	_玩家列表表格.add_theme_constant_override("h_separation", 22)
+	_玩家列表表格.add_theme_constant_override("v_separation", 8)
+	外边距.add_child(_玩家列表表格)
+	_玩家列表对话框.add_child(外边距)
+	add_child(_玩家列表对话框)
+
+
+func _刷新玩家列表() -> void:
+	if _玩家列表表格 == null:
+		return
+	var 玩家列表 := _排序后的玩家列表()
+	if 玩家列表.size() != _玩家列表行数:
+		_重建玩家列表表格()
+	_填充玩家列表表格(玩家列表)
+
+
+## 表头 + 每玩家一行，单元格按列号决定对齐；行数变化时重建，其余每 tick 仅改文字与颜色。
+func _重建玩家列表表格() -> void:
+	_玩家列表行数 = _排序后的玩家列表().size()
+	for 单元格: Label in _玩家列表单元格:
+		单元格.free()
+	_玩家列表单元格.clear()
+	for 列号 in 玩家列表列名.size():
+		var 单元格 := _新建玩家列表单元格(列号, true)
+		单元格.text = 玩家列表列名[列号]
+		_玩家列表表格.add_child(单元格)
+		_玩家列表单元格.append(单元格)
+	for _行号 in _玩家列表行数:
+		for 列号 in 玩家列表列名.size():
+			var 单元格 := _新建玩家列表单元格(列号, false)
+			_玩家列表表格.add_child(单元格)
+			_玩家列表单元格.append(单元格)
+
+
+func _新建玩家列表单元格(列号: int, 是表头: bool) -> Label:
+	var 单元格 := Label.new()
+	单元格.custom_minimum_size = Vector2(0, 24)
+	单元格.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if 列号 == 0 else HORIZONTAL_ALIGNMENT_RIGHT
+	if 是表头:
+		单元格.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		单元格.add_theme_font_size_override("font_size", 15)
+		单元格.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
+		return 单元格
+	if 列号 == 0 or 列号 == 5 or 列号 == 玩家列表列名.size() - 1:
+		单元格.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return 单元格
+
+
+func _填充玩家列表表格(玩家列表: Array) -> void:
+	var 我的队伍 := int(_bridge.MyTeam)
+	for 行号 in 玩家列表.size():
+		var 玩家: Dictionary = 玩家列表[行号]
+		var 队伍 := int(玩家.get("team", -1))
+		var 是己方 := 队伍 == 我的队伍
+		var 名称 := PlayerColors.name_of(队伍) + ("（你）" if 是己方 else "")
+		var 时代编号 := int(玩家.get("age", 0))
+		var 时代文本: String = AGE_NAMES[时代编号] if 时代编号 >= 0 and 时代编号 < AGE_NAMES.size() else "未知时代"
+		var 单元格文本 := [
+			名称,
+			str(int(玩家.get("score", 0))),
+			str(int(玩家.get("score_military", 0))),
+			str(int(玩家.get("score_economy", 0))),
+			str(int(玩家.get("score_tech", 0))),
+			时代文本,
+			str(int(玩家.get("kills", 0))),
+			str(int(玩家.get("losses", 0))),
+			str(int(玩家.get("gathered", 0))),
+			_玩家状态文本(玩家),
+		]
+		for 列号 in 单元格文本.size():
+			var 标签 := _玩家列表单元格[(行号 + 1) * 玩家列表列名.size() + 列号]
+			标签.text = 单元格文本[列号]
+			标签.remove_theme_color_override("font_color")
+			if 列号 == 0:
+				标签.add_theme_color_override("font_color", PlayerColors.color_of(队伍))
+			elif 是己方:
+				标签.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+
+
+## 按总分降序、同分按队伍号升序，保证表格顺序稳定；己方行的名称标注「你」。
+func _排序后的玩家列表() -> Array:
+	if _bridge == null:
+		return []
+	var 玩家列表: Array = _bridge.PlayerStates().duplicate()
+	玩家列表.sort_custom(func(左: Dictionary, 右: Dictionary) -> bool:
+		var 左分 := int(左.get("score", 0))
+		var 右分 := int(右.get("score", 0))
+		if 左分 == 右分:
+			return int(左.get("team", 0)) < int(右.get("team", 0))
+		return 左分 > 右分)
+	return 玩家列表
+
+
+func _玩家状态文本(玩家: Dictionary) -> String:
+	if int(玩家.get("winner", 0)) != 0:
+		return "获胜"
+	if int(玩家.get("defeated", 0)) != 0:
+		return "已淘汰"
+	return "存活"
 
 
 func _objectives_body() -> String:
