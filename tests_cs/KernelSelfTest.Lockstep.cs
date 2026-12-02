@@ -102,5 +102,67 @@ public static partial class KernelSelfTest
             decodedPatrol.Cell2X == 8 && decodedPatrol.Cell2Y == 9
             && decodedPatrol.Aux == 0 && decodedPatrol.Queue == 1,
             "command frame encodes patrol endpoints and queue flag");
+
+        CheckFormationCommands(failures);
+    }
+
+    /// <summary>
+    /// 编队指令（KindFormationMove）的锁步往返与边界：Aux=阵型、DropEntity=人数、Queue=序号保真；
+    /// 实体归属校验；异常 count/index 与越界槽位不崩溃、不越界。
+    /// </summary>
+    private static void CheckFormationCommands(List<string> failures)
+    {
+        var formation = new LockstepCommand(
+            1, LockstepCommand.KindFormationMove, 20, 10, 11,
+            targetEntity: -1, dropEntity: 4, stance: -1, cell2X: 0, cell2Y: 0,
+            aux: FormationLayout.Box, queue: 3);
+        LockstepCommand restored = LockstepCommand.FromArray(formation.ToArray());
+        Expect(failures,
+            restored.Kind == LockstepCommand.KindFormationMove && restored.Entity == 20
+            && restored.CellX == 10 && restored.CellY == 11
+            && restored.DropEntity == 4 && restored.Aux == FormationLayout.Box
+            && restored.Queue == 3,
+            "formation move command roundtrip keeps formation, count and index");
+
+        var sim = new GameSim(new NavGrid(16, 16), 900, 2, 6);
+        long own = sim.SpawnUnit(4, 4, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+        long enemy = sim.SpawnUnit(10, 10, 1, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+
+        Expect(failures,
+            sim.IsCommandAllowed(new LockstepCommand(
+                0, LockstepCommand.KindFormationMove, own, 6, 6, -1, 1, -1, 0, 0,
+                FormationLayout.Line, 0)),
+            "formation command is allowed for the owning player");
+        Expect(failures,
+            !sim.IsCommandAllowed(new LockstepCommand(
+                0, LockstepCommand.KindFormationMove, enemy, 6, 6, -1, 1, -1, 0, 0,
+                FormationLayout.Line, 0)),
+            "formation command rejects another player's unit");
+        Expect(failures,
+            !sim.IsCommandAllowed(new LockstepCommand(
+                0, LockstepCommand.KindFormationMove, 99999, 6, 6, -1, 1, -1, 0, 0,
+                FormationLayout.Line, 0)),
+            "formation command rejects a missing entity");
+
+        foreach (var (count, index) in new[] { (-5, 0), (0, 0), (3, -1), (3, 5), (1, 0) })
+        {
+            FormationLayout.Offset(FormationLayout.Box, count, index, out int offsetX, out int offsetY);
+            Expect(failures,
+                count <= 0 || index < 0 || index >= count
+                    ? offsetX == 0 && offsetY == 0
+                    : true,
+                $"formation offset ignores abnormal count/index ({count},{index})");
+        }
+
+        long clampUnit = sim.SpawnUnit(1, 1, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+        bool accepted = sim.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindFormationMove, clampUnit, 0, 0, -1, 4, -1, 0, 0,
+            FormationLayout.Flank, 0));
+        long slotX = sim.World.GetValue(clampUnit, SimComponents.Move, SimComponents.FormationSlotX);
+        long slotY = sim.World.GetValue(clampUnit, SimComponents.Move, SimComponents.FormationSlotY);
+        Expect(failures, accepted, "formation command with an out-of-bounds slot is still accepted");
+        Expect(failures,
+            slotX >= 0 && slotY >= 0 && slotX < sim.Grid.Width && slotY < sim.Grid.Height,
+            "out-of-bounds formation slot clamps back inside the map");
     }
 }
