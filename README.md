@@ -33,7 +33,7 @@
 - **客户端提前提交**：`RemoteClient` 用 Ping/Echo 帧持续采样 RTT（EWMA 平滑、超时丢弃），`SubmitCommands` 据此经 `InputTiming.LookaheadForLatency` 动态换算提前量并以最近快照回合为基准填 `CommandFrame.Turn`；无有效样本或样本过期时回退 `InputTiming.DefaultLookaheadTurns`，显式传入则覆盖实测。握手帧随 `Welcome` 下发每回合 tick 数与模拟频率，客户端不再硬编码对局节奏。服务器与客户端共用的窗口上限只有 `InputTiming.MaxLookaheadTurns` 一处定义，避免两处魔数漂移。否则高 RTT 下帧到达时回合已过会被整帧丢弃。`ServerSelfTest` 用 300ms 单向延迟回归守住「不丢指令 + 本地/联机校验和一致」，并验证 Ping/Echo 采样链路。
 - **瘦客户端**：`SimulationClient` 只保存解码后的快照用于渲染，从不直接读服务器模拟对象；本地局用 `LocalSession` 内嵌本机服务器，快照同样走编码/解码。
 - **表现层**：`presentation/` 通过 `GameBridge` 读快照渲染，不再引用任何模拟类；`WorldView` 在相邻两次快照之间按帧时间插值单位位置，快照降到 10~15Hz 也不会跳格，且只改渲染状态、不影响模拟与校验和。
-- **确定性**：整数/定点、`String` 内容排序、FNV 校验和、实体升序迭代全部保留；`tests/determinism.gd` 用固化黄金校验和守住回归，`tests/kernel.gd` 覆盖各模块语义。
+- **确定性**：整数/定点、`String` 内容排序、FNV 校验和、实体升序迭代全部保留；`tests/模拟流程.gd` 用固化黄金校验和守住回归，`tests/模拟内核.gd` 覆盖各模块语义。
 
 ## 战争迷雾
 
@@ -82,7 +82,7 @@
 - 渔船与战船：`GameSim.SpawnFishingShip` 复用采集系统对「鱼群」节点采集食物并返码头投放；`GameSim.SpawnWarship` 复用现有战斗/护甲/弹道体系，水战即单位对射。
 - 运输船：`GameSim.SpawnTransportShip` 生成水面运输船（默认容量 5、无攻击），`TransportSystem` 复用驻军的「移出世界占位」思路实现装载/卸载：`KindTransportLoad` 只能装本队陆地单位、船须靠岸或临本方码头、单位须在船边且未满载；`KindTransportUnload` 在船体周边按距离与坐标确定性找合法陆地格落位，装不下的留在船上。乘员不参战，运输船被击沉时乘员一并清除。
 - 地图：`MapType.Islands` 群岛生成器整图水面打底、每位玩家草地小岛，岛上产木/食/金/石，近岸水面成簇生成鱼群，同种子确定性一致。
-- 自测：`WaterSelfTest`（`tests/water.gd`）覆盖群岛确定性、鱼群落水、陆/水互不通行、码头临水放置、渔船往返交付、战船水面对射，以及运输船装船→航行→卸船、超载/非法装载、沉船乘员清除与确定性对拍。`MarketSelfTest` 追加贸易船往返产金、非法航线拒绝、码头生产与确定性对拍。
+- 自测：`WaterSelfTest`（`tests/模拟规则.gd`）覆盖群岛确定性、鱼群落水、陆/水互不通行、码头临水放置、渔船往返交付、战船水面对射，以及运输船装船→航行→卸船、超载/非法装载、沉船乘员清除与确定性对拍。`MarketSelfTest` 追加贸易船往返产金、非法航线拒绝、码头生产与确定性对拍。
 
 ## 陆地自然资源与狩猎
 
@@ -91,7 +91,7 @@
 - 死亡转尸体：`ResolveDeaths` 把死掉的动物原地转成食物 `ResourceNode`（subtype = 尸体），肉量取自物种；`HuntingSystem` 每 tick 推进腐烂倒计时，采空或腐烂归零后消失，采集复用普通 `GatherSystem`。
 - 采集差异：尸体食物采集速度 ×2、浆果 ×1.5，树木/矿脉维持原速，同样受 `GatherSystem` 携带上限约束。
 - 地图：阿拉伯与群岛生成器按子类型成簇（树、浆果丛、金矿、石矿），阿拉伯另在起始点附近成簇投放羊群与少量鹿/野猪并沿中轴镜像；`MapSetup` 落图时生成动物，初始村民优先采浆果。
-- 自测：`HuntingSelfTest`（`tests/hunting.gd`）覆盖子类型成簇、击杀→尸体→采集→腐烂、gaia 不被自动索敌与全流程确定性；黄金校验和已更新。
+- 自测：`HuntingSelfTest`（`tests/模拟内核.gd`）覆盖子类型成簇、击杀→尸体→采集→腐烂、gaia 不被自动索敌与全流程确定性；黄金校验和已更新。
 
 ## 市场交易、商队与进贡
 
@@ -99,7 +99,7 @@
 - 指令：`KindMarketBuy` / `KindMarketSell`（资源类型放 `Aux`、数量放 `CellX`）、`KindTribute`（目标玩家 `Aux`、资源 `CellX`、数量 `CellY`）。买卖要求该玩家至少有一座完工市场；进贡校验目标与库存后原子转移，可向队友或对手输送。
 - 陆路商队：`SpawnTradeCart` 直接生成贸易车，`KindTradeRoute` 指定本玩家完工市场为起点、任意完工市场为终点；`TradeSystem` 复用邻接接近逻辑让车往返，抵达时按两市场曼哈顿距离与价差结算黄金。
 - 海上商队：`SpawnTradeShip` 生成贸易船（码头生产队列产出、挂水面通行域），同一 `TradeSystem` 按通行域把停靠建筑由市场换成码头，并用水面域邻格接近来靠泊；`KindTradeRoute` 只给终点（`DropEntity` 传 -1）时，起点自动取最近的本队完工同域停靠建筑。表现层选中商队后右键目标市场/码头即可设路线。
-- 失败指令（无市场、越权、库存不足、非法目标）直接丢弃且不改变状态；市场基准价随快照下发，并全部纳入校验和。`tests/market.gd` 覆盖买卖、进贡、路线产金、异常拒绝、快照与确定性。
+- 失败指令（无市场、越权、库存不足、非法目标）直接丢弃且不改变状态；市场基准价随快照下发，并全部纳入校验和。`tests/模拟规则.gd` 覆盖买卖、进贡、路线产金、异常拒绝、快照与确定性。
 
 ## 对局与胜负
 

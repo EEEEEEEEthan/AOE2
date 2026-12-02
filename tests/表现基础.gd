@@ -1,0 +1,366 @@
+extends TestBase
+
+## 表现层基础自测合并入口：加载页、相机、体素网格与地图编辑器在同一个 Godot 进程内顺序运行，
+## 复用已加载的引擎与场景资源，减少重复启动。合并自 loading / camera / voxel / map_editor。
+
+const LOADING_SCENE := "res://presentation/loading.tscn"
+const WORLD_VIEW := preload("res://presentation/world_view.gd")
+const MESHER := preload("res://presentation/voxel_mesher.gd")
+const 体素模型 := preload("res://presentation/vox_model.gd")
+const 地图编辑器模型 := preload("res://tools/map_editor_model.gd")
+const 地图编辑器存档路径 := "user://map_editor_test.json"
+
+const MODEL_PATHS := [
+	"res://assets/vox/villager.vox",
+	"res://assets/vox/soldier.vox",
+	"res://assets/vox/tree.vox",
+	"res://assets/vox/town_center.vox",
+	"res://assets/vox/town_center_hall.vox",
+	"res://assets/vox/house.vox",
+	"res://assets/vox/barracks.vox",
+	"res://assets/vox/wall.vox",
+	"res://assets/vox/tower.vox",
+	"res://assets/vox/market.vox",
+]
+
+# BuildingTypes TownCenter..Market 各自一个模型文件。
+const BUILDING_MODEL_PATHS := [
+	"res://assets/vox/town_center_hall.vox",
+	"res://assets/vox/house.vox",
+	"res://assets/vox/barracks.vox",
+	"res://assets/vox/wall.vox",
+	"res://assets/vox/tower.vox",
+	"res://assets/vox/market.vox",
+]
+
+
+func run() -> void:
+	_加载页()
+	_相机()
+	_体素()
+	_地图编辑器()
+
+
+func _加载页() -> void:
+	check(get_node_or_null("/root/MatchSetup") != null, "match setup autoload is registered")
+
+	var loading_scene := load(LOADING_SCENE) as PackedScene
+	check(loading_scene != null, "loading scene loads")
+	if loading_scene == null:
+		return
+	var loading := loading_scene.instantiate()
+	check(loading is Control, "loading root is a control")
+	check(loading.get_node("%MapNameLabel") is Label, "loading shows the map name")
+	check(loading.get_node("%PlayersList") is VBoxContainer, "loading lists players")
+	check(loading.get_node("%ProgressBar") is ProgressBar, "loading has a progress bar")
+	check(loading.get_node("%ProgressLabel") is Label, "loading shows progress text")
+	check(loading.get_node("%TipLabel") is Label, "loading shows a random tip")
+	check(loading.get_node("%ErrorLabel") is Label, "loading has an error slot")
+	loading.free()
+
+	var world := WORLD_VIEW.new()
+	check(world.has_method("build_terrain_staged"), "world view can build terrain across frames")
+	check(world.has_method("adopt"), "world view can adopt prebuilt terrain")
+	world.free()
+
+
+func _相机() -> void:
+	_check_edge_amount()
+	_check_edge_speed()
+	_check_drag_clamp()
+	_check_edge_scroll_setting()
+
+
+func _check_edge_amount() -> void:
+	var camera := IsoCamera.new()
+	camera.edge_scroll_margin = 24.0
+	add_child(camera)
+	check_eq(int(round(camera._edge_amount(0.0, 100.0) * 100.0)), -100,
+			"left edge scrolls fully")
+	check_eq(int(round(camera._edge_amount(12.0, 100.0) * 100.0)), -50,
+			"half margin scrolls at half rate")
+	check_eq(int(round(camera._edge_amount(50.0, 100.0) * 100.0)), 0,
+			"center does not edge scroll")
+	check_eq(int(round(camera._edge_amount(100.0, 100.0) * 100.0)), 100,
+			"right edge scrolls fully")
+	camera.queue_free()
+
+
+func _check_edge_speed() -> void:
+	var camera := IsoCamera.new()
+	add_child(camera)
+	check(is_equal_approx(camera._edge_velocity(1.0, 0.0).length(), IsoCamera.EDGE_SCROLL_SPEED),
+			"full edge scroll reaches the configured speed")
+	check(is_equal_approx(camera._edge_velocity(0.0, -1.0).length(), IsoCamera.EDGE_SCROLL_SPEED),
+			"vertical edge scroll reaches the configured speed")
+	check(camera._edge_velocity(0.0, 0.0) == Vector3.ZERO,
+			"center produces no edge velocity")
+	camera.queue_free()
+
+
+func _check_drag_clamp() -> void:
+	var camera := IsoCamera.new()
+	add_child(camera)
+	camera.focus = Vector3(16.0, 0.0, 16.0)
+	var before := camera.focus
+	camera._drag_by(Vector2.ZERO)
+	check(camera.focus.is_equal_approx(before), "zero drag leaves focus unchanged")
+	camera._drag_by(Vector2(100000.0, 100000.0))
+	check(camera.focus.x >= 0.0 and camera.focus.x <= camera.grid_width,
+			"drag keeps focus inside the grid on x")
+	check(camera.focus.z >= 0.0 and camera.focus.z <= camera.grid_height,
+			"drag keeps focus inside the grid on z")
+	camera.queue_free()
+
+
+func _check_edge_scroll_setting() -> void:
+	var store := get_node("/root/Settings") as SettingsStore
+	if store == null:
+		return
+	var camera := IsoCamera.new()
+	add_child(camera)
+	var original := bool(store.value(SettingsStore.SECTION_GAME, "edge_scroll"))
+	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", false)
+	check(not camera._edge_scroll_allowed(), "edge scroll follows the settings toggle")
+	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", true)
+	check(camera._edge_scroll_allowed(), "edge scroll is enabled by default setting")
+	camera.edge_scroll_enabled = false
+	check(not camera._edge_scroll_allowed(), "local flag can force edge scroll off")
+	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", original)
+	camera.queue_free()
+
+
+func _体素() -> void:
+	var block := {}
+	for x in 2:
+		for z in 2:
+			block[Vector3i(x, 0, z)] = Color.RED
+	var full: ArrayMesh = MESHER.greedy_mesh(block, Vector3.ONE, false)
+	check_eq(full.get_surface_count(), 1, "voxel block surface count")
+	var full_vertices: PackedVector3Array = full.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check_eq(full_vertices.size(), 36, "2x2 block greedy merges into 6 quads")
+	var trimmed: ArrayMesh = MESHER.greedy_mesh(block, Vector3.ONE, true)
+	var trimmed_vertices: PackedVector3Array = trimmed.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	check_eq(trimmed_vertices.size(), 30, "terrain drop bottom face leaves 5 quads")
+
+	var flat_heights := PackedInt32Array([0, 0, 0, 0])
+	var flat_colors := PackedColorArray([Color.GREEN])
+	var side_colors := PackedColorArray([Color.DARK_GREEN])
+	var no_drop := PackedInt32Array([0])
+	var flat_mesh: ArrayMesh = MESHER.heightfield_mesh(
+		flat_heights, 1, 1, 0.125, flat_colors, side_colors, no_drop)
+	check(_min_y(flat_mesh) < 0.0, "heightfield extends boundary wall below top")
+
+	var steep_heights := PackedInt32Array([8, 0, 0, 0])
+	var steep_mesh: ArrayMesh = MESHER.heightfield_mesh(
+		steep_heights, 1, 1, 0.125, flat_colors, side_colors, no_drop)
+	check(_max_y(steep_mesh) - _min_y(steep_mesh) > _max_y(flat_mesh) - _min_y(flat_mesh),
+		"steep cell raises taller side walls than flat ground")
+
+	var sunk_mesh: ArrayMesh = MESHER.heightfield_mesh(
+		flat_heights, 1, 1, 0.125, flat_colors, side_colors, PackedInt32Array([1]))
+	check(is_equal_approx(_max_y(flat_mesh) - _max_y(sunk_mesh), 0.125),
+		"sunken cell sits one layer below its neighbours")
+
+	# 缓坡：两格共享顶点从 0 抬到 2 层（<= MaxWalkableSlope），顶面应连续过渡、无台阶侧壁。
+	var ramp_heights := PackedInt32Array([0, 0, 0, 2, 2, 2])
+	var ramp_colors := PackedColorArray([Color.GREEN, Color.GREEN])
+	var ramp_sides := PackedColorArray([Color.DARK_GREEN, Color.DARK_GREEN])
+	var ramp_drops := PackedInt32Array([0, 0])
+	var ramp_mesh: ArrayMesh = MESHER.heightfield_mesh(
+		ramp_heights, 2, 1, 0.125, ramp_colors, ramp_sides, ramp_drops)
+	var ramp_up := _up_vertices(ramp_mesh)
+	var low_edge := _vertices_near(ramp_up, 2, 0.0)
+	var high_edge := _vertices_near(ramp_up, 2, 1.0)
+	check(low_edge.size() > 0 and _all_near(low_edge, 0.0),
+		"gentle ramp keeps shared low edge at 0 instead of flattening to max")
+	check(high_edge.size() > 0 and _all_near(high_edge, 0.25),
+		"gentle ramp keeps shared high edge at two layers")
+	check(_no_side_faces_at(ramp_mesh, 0, 1.0),
+		"gentle ramp has no vertical wall on the shared interior edge")
+
+	for path: String in MODEL_PATHS:
+		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["mesh"]
+		check(mesh != null, "%s loaded" % path)
+		if mesh != null:
+			check_eq((mesh as ArrayMesh).get_surface_count(), 1, "%s one surface" % path)
+			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "%s has volume" % path)
+
+	check_eq(BUILDING_MODEL_PATHS.size(), 6, "six building types have a model")
+	for path: String in BUILDING_MODEL_PATHS:
+		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["mesh"]
+		check(mesh != null, "building model %s loads" % path)
+		if mesh != null:
+			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "building model %s has volume" % path)
+
+
+func _地图编辑器() -> void:
+	var model: 地图编辑器模型 = 地图编辑器模型.new()
+	model.new_map(8, 8)
+	check_eq(model.width, 8, "new map width")
+	check_eq(model.type_at(0, 0), 地图编辑器模型.TYPE_GRASS, "new map default grass")
+
+	model.begin_stroke()
+	model.raise_height(4, 4, 1, 2)
+	var raised := model.height_at(4, 4)
+	model.end_stroke()
+	check(raised > 0, "raise height changes cell")
+	model.undo()
+	check_eq(model.height_at(4, 4), 0, "undo restores height")
+	model.redo()
+	check_eq(model.height_at(4, 4), raised, "redo reapplies height")
+
+	model.begin_stroke()
+	model.paint_type(2, 2, 0, 地图编辑器模型.TYPE_WATER)
+	model.end_stroke()
+	check_eq(model.type_at(2, 2), 地图编辑器模型.TYPE_WATER, "paint type water")
+	model.undo()
+	check_eq(model.type_at(2, 2), 地图编辑器模型.TYPE_GRASS, "undo restores type")
+	model.redo()
+	check_eq(model.type_at(2, 2), 地图编辑器模型.TYPE_WATER, "redo restores type")
+
+	model.begin_stroke()
+	model.add_placement(地图编辑器模型.KIND_SPAWN, 1, 1, 0, 0, 0)
+	model.add_placement(地图编辑器模型.KIND_RESOURCE, 6, 6, 0, 0, 300)
+	model.add_placement(地图编辑器模型.KIND_BUILDING, 4, 1, 0, 0, 0, 0, 2)
+	model.add_placement(地图编辑器模型.KIND_UNIT, 2, 6, 0, 0, 0, 0, 0, 0)
+	model.end_stroke()
+	check_eq(model.placements.size(), 4, "placements added")
+	model.undo()
+	check_eq(model.placements.size(), 0, "undo removes placements")
+	model.redo()
+	check_eq(model.placements.size(), 4, "redo restores placements")
+
+	model.set_player_civ(0, 1)
+	model.set_player_resource(0, "wood", 640)
+	model.set_player_resource(0, "food", 280)
+
+	var bridge := MapEditorBridge.new()
+	add_child(bridge)
+	var save_result := model.save_map(bridge, 地图编辑器存档路径)
+	check(save_result.get("ok", false), "save map to json")
+	var loaded: 地图编辑器模型 = 地图编辑器模型.new()
+	var load_result := loaded.load_map(bridge, 地图编辑器存档路径)
+	check(load_result["ok"], "load map from json")
+	check_eq(loaded.width, 8, "loaded width")
+	check_eq(loaded.height_at(4, 4), raised, "roundtrip keeps height")
+	check_eq(loaded.type_at(2, 2), 地图编辑器模型.TYPE_WATER, "roundtrip keeps type")
+	check_eq(loaded.placements.size(), 4, "roundtrip keeps placements")
+	check_eq(int(loaded.player_at(0)["civ"]), 1, "roundtrip keeps player civ")
+	check_eq(int(loaded.player_at(0)["wood"]), 640, "roundtrip keeps player starting wood")
+
+	var map_data := bridge.LoadMap(地图编辑器存档路径)
+	check_eq(map_data["starts"].size(), 1, "saved map derives player starts")
+	check_eq(int(map_data["resources"]), 1, "saved map derives resource points")
+
+	var game := GameBridge.new()
+	add_child(game)
+	check(game.StartFromMap(地图编辑器存档路径, -1, PackedInt32Array()), "start a match from the saved map")
+	check_true(game.HasSession, "saved map starts a playable session")
+	check_eq(game.TerrainWidth, 8, "saved map keeps its width in a match")
+	var states := game.PlayerStates()
+	check_eq(int(states[0]["wood"]), 640, "starting wood from map applies in match")
+	check_eq(int(states[0]["food"]), 280, "starting food from map applies in match")
+	check_eq(game.PlayerCivilization(0), 1, "starting civ from map applies in match")
+	game.queue_free()
+
+	var walled: 地图编辑器模型 = 地图编辑器模型.new()
+	walled.new_map(8, 8)
+	walled.begin_stroke()
+	walled.add_placement(地图编辑器模型.KIND_SPAWN, 1, 3, 0, 0, 0)
+	walled.add_placement(地图编辑器模型.KIND_SPAWN, 6, 3, 1, 0, 0)
+	walled.add_placement(地图编辑器模型.KIND_RESOURCE, 6, 1, 0, 0, 300)
+	for cell_y in 8:
+		walled.paint_type(3, cell_y, 0, 地图编辑器模型.TYPE_CLIFF)
+	walled.end_stroke()
+	var split_result := walled.validate(bridge)
+	check(not split_result["spawn_connected"], "cliff wall disconnects spawns")
+	check(not split_result["resources_reachable"], "cliff wall hides resources")
+	walled.begin_stroke()
+	walled.paint_type(3, 3, 0, 地图编辑器模型.TYPE_GRASS)
+	walled.end_stroke()
+	var open_result := walled.validate(bridge)
+	check(open_result["spawn_connected"], "opening wall reconnects spawns")
+	check(open_result["resources_reachable"], "opening wall makes resources reachable")
+
+	var scene := load("res://tools/map_editor.tscn") as PackedScene
+	check(scene != null, "editor scene loads")
+	var editor: Node3D = scene.instantiate()
+	add_child(editor)
+	editor._process(0.0)
+	check(editor.get_child_count() > 0, "editor scene builds preview")
+	editor.queue_free()
+
+	bridge.queue_free()
+
+
+func _min_y(mesh: ArrayMesh) -> float:
+	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var lowest := INF
+	for vertex in vertices:
+		lowest = minf(lowest, vertex.y)
+	return lowest
+
+
+func _max_y(mesh: ArrayMesh) -> float:
+	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var highest := -INF
+	for vertex in vertices:
+		highest = maxf(highest, vertex.y)
+	return highest
+
+
+func _up_vertices(mesh: ArrayMesh) -> PackedVector3Array:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var result := PackedVector3Array()
+	for index in vertices.size():
+		if normals[index].y > 0.9:
+			result.append(vertices[index])
+	return result
+
+
+func _vertices_near(vertices: PackedVector3Array, axis: int, value: float) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	for vertex in vertices:
+		if is_equal_approx(_axis_value(vertex, axis), value):
+			result.append(vertex)
+	return result
+
+
+func _all_near(vertices: PackedVector3Array, y: float) -> bool:
+	for vertex in vertices:
+		if not is_equal_approx(vertex.y, y):
+			return false
+	return true
+
+
+func _no_side_faces_at(mesh: ArrayMesh, axis: int, value: float) -> bool:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	for index in range(0, vertices.size(), 3):
+		var on_plane := true
+		var face_normal := Vector3.ZERO
+		for offset in 3:
+			var vertex := vertices[index + offset]
+			if not is_equal_approx(_axis_value(vertex, axis), value):
+				on_plane = false
+				break
+			face_normal = normals[index + offset]
+		if on_plane and absf(face_normal.y) <= 0.9:
+			return false
+	return true
+
+
+func _axis_value(vector: Vector3, axis: int) -> float:
+	match axis:
+		0:
+			return vector.x
+		1:
+			return vector.y
+		_:
+			return vector.z
