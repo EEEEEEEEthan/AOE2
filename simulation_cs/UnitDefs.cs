@@ -108,8 +108,15 @@ public static class UnitDefs
     public const long DemolitionShipUpgraded = 33;
     public const long HeavyDemolitionShip = 34;
 
+    /// <summary>文明独特单位：法兰克掷斧兵、哥特近卫军、蒙古骑射手、条顿武士、拜占庭甲胄骑兵，编号接在海军升级线之后。</summary>
+    public const long ThrowingAxeman = 35;
+    public const long Huskarl = 36;
+    public const long Mangudai = 37;
+    public const long TeutonicKnight = 38;
+    public const long Cataphract = 39;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 35;
+    public const long Count = 40;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -331,6 +338,37 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
         },
+        // 文明独特单位
+        new UnitDef
+        {
+            MaxHp = 55, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 4.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 70, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.10, Cooldown = 6,
+            ArmorMelee = 1, ArmorPierce = 4, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 100, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 6,
+            ArmorMelee = 4, ArmorPierce = 2, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 110, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
+            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
+        },
     };
 
     /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
@@ -391,7 +429,13 @@ public static class UnitDefs
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
     /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
-    public static bool IsUnique(long unitType) => unitType == Longbowman;
+    public static bool IsUnique(long unitType) =>
+        unitType == Longbowman
+        || unitType == ThrowingAxeman
+        || unitType == Huskarl
+        || unitType == Mangudai
+        || unitType == TeutonicKnight
+        || unitType == Cataphract;
 
     public static string DisplayName(long unitType) => unitType switch
     {
@@ -439,6 +483,11 @@ public static class UnitDefs
         FastFireShip => "快速火船",
         DemolitionShipUpgraded => "爆破船",
         HeavyDemolitionShip => "重型爆破船",
+        ThrowingAxeman => "掷斧兵",
+        Huskarl => "近卫军",
+        Mangudai => "蒙古骑射手",
+        TeutonicKnight => "条顿武士",
+        Cataphract => "甲胄骑兵",
         _ => "单位",
     };
 
@@ -477,6 +526,11 @@ public static class UnitDefs
         Scorpion or HeavyScorpion => new ResourceCost(wood: 75, food: 0, gold: 75, stone: 0),
         CavalryArcher or HeavyCavalryArcher =>
             new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
+        ThrowingAxeman => new ResourceCost(wood: 0, food: 55, gold: 30, stone: 0),
+        Huskarl => new ResourceCost(wood: 0, food: 80, gold: 40, stone: 0),
+        Mangudai => new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
+        TeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
+        Cataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
         _ => default,
     };
 
@@ -529,6 +583,14 @@ public static class UnitDefs
             return 200;
         }
         if (attackerType == HandCannoneer && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 8;
+        }
+        if (attackerType == ThrowingAxeman && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 2;
+        }
+        if (attackerType == Cataphract && targetArmorClass == UnitArmorClass.Infantry)
         {
             return 8;
         }

@@ -70,6 +70,11 @@ public static class PresentationCatalog
         UnitDefs.FastFireShip => "res://assets/vox/喷火船.vox",
         UnitDefs.DemolitionShipUpgraded => "res://assets/vox/爆破船.vox",
         UnitDefs.HeavyDemolitionShip => "res://assets/vox/爆破船.vox",
+        UnitDefs.ThrowingAxeman => "res://assets/vox/弓兵.vox",
+        UnitDefs.Huskarl => "res://assets/vox/剑士.vox",
+        UnitDefs.Mangudai => "res://assets/vox/骑射手.vox",
+        UnitDefs.TeutonicKnight => "res://assets/vox/冠军剑士.vox",
+        UnitDefs.Cataphract => "res://assets/vox/骑士.vox",
         _ => "res://assets/vox/长枪兵.vox",
     };
 
