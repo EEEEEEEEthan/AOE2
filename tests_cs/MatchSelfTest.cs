@@ -36,12 +36,12 @@ public static class MatchSelfTest
     {
         MatchConfig standard = MatchConfig.Standard;
         Expect(failures,
-            !standard.Rules.HasFlag(VictoryCondition.Regicide),
-            "standard rules exclude unreachable regicide");
+            !standard.Rules.HasFlag(VictoryCondition.Regicide)
+                && !standard.Rules.HasFlag(VictoryCondition.Relic),
+            "standard rules exclude unreachable regicide and relic");
         Expect(failures,
             standard.Rules.HasFlag(VictoryCondition.Conquest)
                 && standard.Rules.HasFlag(VictoryCondition.Wonder)
-                && standard.Rules.HasFlag(VictoryCondition.Relic)
                 && standard.Rules.HasFlag(VictoryCondition.Score),
             "standard rules keep reachable victory conditions");
     }

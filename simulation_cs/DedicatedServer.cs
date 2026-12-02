@@ -790,9 +790,7 @@ public sealed class DedicatedServer
             error = "不支持的地图类型";
             return false;
         }
-        var supported = VictoryCondition.Conquest | VictoryCondition.Wonder
-            | VictoryCondition.Relic | VictoryCondition.Score;
-        var rules = (VictoryCondition)message.RuleMask & supported;
+        var rules = (VictoryCondition)message.RuleMask & MatchConfig.可达胜利条件;
         if (rules == VictoryCondition.None)
         {
             error = "至少选择一个胜利条件";
