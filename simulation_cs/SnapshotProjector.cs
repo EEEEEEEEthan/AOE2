@@ -24,6 +24,7 @@ internal sealed class SnapshotProjector
     private int[] _占地宽 = System.Array.Empty<int>();
     private int[] _占地高 = System.Array.Empty<int>();
     private int[] _建筑状态 = System.Array.Empty<int>();
+    private int[] _塔等级 = System.Array.Empty<int>();
     private float[] _建造进度 = System.Array.Empty<float>();
     private float[] _建造总进度 = System.Array.Empty<float>();
     private int[] _驻军数量 = System.Array.Empty<int>();
@@ -160,6 +161,7 @@ internal sealed class SnapshotProjector
             _占地宽 = new int[容量];
             _占地高 = new int[容量];
             _建筑状态 = new int[容量];
+            _塔等级 = new int[容量];
             _建造进度 = new float[容量];
             _建造总进度 = new float[容量];
             _驻军数量 = new int[容量];
@@ -201,6 +203,7 @@ internal sealed class SnapshotProjector
         bool 占地宽脏 = _全部转换;
         bool 占地高脏 = _全部转换;
         bool 建筑状态脏 = _全部转换;
+        bool 塔等级脏 = _全部转换;
         bool 建造进度脏 = _全部转换;
         bool 建造总进度脏 = _全部转换;
         bool 驻军数量脏 = _全部转换;
@@ -288,6 +291,10 @@ internal sealed class SnapshotProjector
             int 建筑状态 = (int)项.BuildingState;
             建筑状态脏 |= _建筑状态[下标] != 建筑状态;
             _建筑状态[下标] = 建筑状态;
+
+            int 塔等级 = (int)项.TowerLevel;
+            塔等级脏 |= _塔等级[下标] != 塔等级;
+            _塔等级[下标] = 塔等级;
 
             float 建造进度 = (float)AoeSim.Fixed.ToFloat(项.BuildingProgress);
             建造进度脏 |= _建造进度[下标] != 建造进度;
@@ -399,6 +406,7 @@ internal sealed class SnapshotProjector
         if (占地宽脏) { _batch["width"] = _占地宽; 列转换次数++; }
         if (占地高脏) { _batch["height"] = _占地高; 列转换次数++; }
         if (建筑状态脏) { _batch["building_state"] = _建筑状态; 列转换次数++; }
+        if (塔等级脏) { _batch["tower_level"] = _塔等级; 列转换次数++; }
         if (建造进度脏) { _batch["building_progress"] = _建造进度; 列转换次数++; }
         if (建造总进度脏) { _batch["building_max_progress"] = _建造总进度; 列转换次数++; }
         if (驻军数量脏) { _batch["garrison_count"] = _驻军数量; 列转换次数++; }

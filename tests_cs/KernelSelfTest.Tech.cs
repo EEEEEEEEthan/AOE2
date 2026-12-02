@@ -433,6 +433,112 @@ public static partial class KernelSelfTest
     private static long ToRangeCellsForTest(double tiles) =>
         (long)System.Math.Round(tiles, System.MidpointRounding.AwayFromZero);
 
+    /// <summary>塔升级链：逐级前置、扣费耗时、现存塔同比提升、新塔按等级出生、快照与校验和一致。</summary>
+    private static void CheckTowerUpgrades(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 601, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        long university = SpawnCompleteBuilding(sim, BuildingTypes.University, 4, 4, 0);
+        long tower = sim.SpawnCompletedBuilding(12, 12, 0, BuildingTypes.Tower);
+        Expect(failures, university >= 0 && tower >= 0, "tower upgrade: carriers placed");
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.TowerLevel) == 0
+            && sim.World.GetValue(tower, SimComponents.Health, SimComponents.MaxHp)
+                == BuildingTypes.TowerMaxHp(0)
+            && sim.World.GetValue(tower, SimComponents.Combat, SimComponents.Damage)
+                == BuildingTypes.TowerAttackDamage(0),
+            "tower upgrade: base tower starts at level 0");
+
+        // 血量按上限同比缩放：先打到一半，升级后应保持一半比例。
+        long halfHp = BuildingTypes.TowerMaxHp(0) / 2;
+        sim.World.SetValue(tower, SimComponents.Health, SimComponents.Hp, halfHp);
+        long foodBefore = sim.Resource(0, GameSim.ResourceFood);
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
+        Expect(failures, sim.Research(0, TechCatalog.TechWatchTower), "tower upgrade: watch tower research starts");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceFood) == foodBefore - TechCatalog.TechFoodCostOf(TechCatalog.TechWatchTower)
+            && sim.Resource(0, GameSim.ResourceGold) == goldBefore - TechCatalog.TechGoldCostOf(TechCatalog.TechWatchTower),
+            "tower upgrade: research deducts food and gold");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechWatchTower) + 5);
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.TowerLevel) == 1,
+            "tower upgrade: watch tower sets level 1");
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Health, SimComponents.MaxHp)
+                == BuildingTypes.TowerMaxHp(1)
+            && sim.World.GetValue(tower, SimComponents.Health, SimComponents.Hp)
+                == BuildingTypes.TowerMaxHp(1) / 2,
+            "tower upgrade: existing tower hp scales with new maximum");
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Combat, SimComponents.Damage)
+                == BuildingTypes.TowerAttackDamage(1),
+            "tower upgrade: existing tower damage improves");
+
+        // 越级研究拒绝：帝王时代但未研大型箭塔时不能直接研究要塞。
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechKeep),
+            "tower upgrade: keep requires large tower prerequisite");
+        Expect(failures, sim.Research(0, TechCatalog.TechLargeTower), "tower upgrade: large tower research starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechLargeTower) + 5);
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.TowerLevel) == 2
+            && sim.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMax)
+                == BuildingTypes.TowerAttackRange(2)
+            && sim.World.GetValue(tower, SimComponents.Health, SimComponents.MaxHp)
+                == BuildingTypes.TowerMaxHp(2),
+            "tower upgrade: large tower raises level, range and hp");
+        Expect(failures, sim.Research(0, TechCatalog.TechKeep), "tower upgrade: keep research starts after prerequisite");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechKeep) + 5);
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.TowerLevel) == 3
+            && sim.World.GetValue(tower, SimComponents.Garrison, SimComponents.Capacity)
+                == BuildingTypes.TowerGarrisonCapacity(3),
+            "tower upgrade: keep reaches max level and garrison capacity");
+
+        // 升级后新建的塔直接按当前最高等级出生。
+        long freshTower = sim.SpawnCompletedBuilding(18, 12, 0, BuildingTypes.Tower);
+        Expect(failures,
+            sim.World.GetValue(freshTower, SimComponents.Building, SimComponents.TowerLevel) == 3
+            && sim.World.GetValue(freshTower, SimComponents.Health, SimComponents.MaxHp)
+                == BuildingTypes.TowerMaxHp(3)
+            && sim.World.GetValue(freshTower, SimComponents.Combat, SimComponents.RangeMax)
+                == BuildingTypes.TowerAttackRange(3),
+            "tower upgrade: new tower spawns at current level");
+
+        // 快照携带塔等级，且校验和随等级变化。
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        long snapshotLevel = -1;
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id == tower)
+            {
+                snapshotLevel = entity.TowerLevel;
+            }
+        }
+        Expect(failures, snapshotLevel == 3, "tower upgrade: snapshot carries tower level");
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        long decodedLevel = -1;
+        foreach (EntitySnapshot entity in decoded.Entities)
+        {
+            if (entity.Id == tower)
+            {
+                decodedLevel = entity.TowerLevel;
+            }
+        }
+        Expect(failures, decodedLevel == 3, "tower upgrade: snapshot roundtrip keeps tower level");
+
+        var noTech = new GameSim(new NavGrid(24, 24), 602, 2, 6);
+        noTech.Progress(0).Age = TechCatalog.AgeCastle;
+        noTech.AddResource(0, GameSim.ResourceFood, 5000);
+        noTech.AddResource(0, GameSim.ResourceGold, 5000);
+        Expect(failures,
+            !noTech.Research(0, TechCatalog.TechWatchTower),
+            "tower upgrade: university is required");
+    }
+
     private static long TechProgressionChecksum(bool advanced)
     {
         var sim = new GameSim(new NavGrid(16, 16), 408, 2, 6);

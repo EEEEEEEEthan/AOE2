@@ -67,15 +67,31 @@ public static class GarrisonSystem
         long team = l.阵营.组件.Has(building)
             ? l.阵营.组件.Get(building, l.阵营.TeamId)
             : -1;
+        // 箭塔攻击与驻军容量随塔等级提升，其余可驻军建筑沿用固定值。
+        long towerLevel = type == BuildingTypes.Tower
+            ? l.建筑.组件.Get(building, l.建筑.TowerLevel)
+            : 0;
+        long baseDamage = type == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackDamage(towerLevel)
+            : BuildingTypes.AttackDamage(type);
+        long baseRange = type == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackRange(towerLevel)
+            : BuildingTypes.AttackRange(type);
+        long baseCooldown = type == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackCooldown(towerLevel)
+            : BuildingTypes.AttackCooldown(type);
+        long baseCapacity = type == BuildingTypes.Tower
+            ? BuildingTypes.TowerGarrisonCapacity(towerLevel)
+            : BuildingTypes.GarrisonCapacity(type);
         long damage = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatDamage,
-            BuildingTypes.AttackDamage(type), TechCatalog.TargetBuilding);
+            baseDamage, TechCatalog.TargetBuilding);
         long rangeMax = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatRangeMax,
-            BuildingTypes.AttackRange(type), TechCatalog.TargetBuilding);
+            baseRange, TechCatalog.TargetBuilding);
         long cooldown = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatCooldown,
-            BuildingTypes.AttackCooldown(type), TechCatalog.TargetBuilding);
+            baseCooldown, TechCatalog.TargetBuilding);
         if (!l.战斗.组件.Has(building))
         {
             l.战斗.组件.Attach(building);
@@ -94,7 +110,7 @@ public static class GarrisonSystem
         {
             l.驻军.组件.Attach(building);
             l.驻军.组件.Set(building, l.驻军.Count, 0);
-            l.驻军.组件.Set(building, l.驻军.Capacity, BuildingTypes.GarrisonCapacity(type));
+            l.驻军.组件.Set(building, l.驻军.Capacity, baseCapacity);
             l.驻军.组件.Set(building, l.驻军.BaseDamage, damage);
             l.驻军.组件.Set(building, l.驻军.BaseCooldown, cooldown);
             l.驻军.组件.Set(building, l.驻军.BonusDamage, 0);

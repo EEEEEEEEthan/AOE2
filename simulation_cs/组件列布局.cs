@@ -266,6 +266,7 @@ internal readonly struct 建筑列
     public readonly ColumnSlot SizeHeight;
     public readonly ColumnSlot SizeWidth;
     public readonly ColumnSlot State;
+    public readonly ColumnSlot TowerLevel;
 
     public 建筑列(SimWorld world)
     {
@@ -277,6 +278,7 @@ internal readonly struct 建筑列
         SizeHeight = 组件.Slot(SimComponents.SizeHeight);
         SizeWidth = 组件.Slot(SimComponents.SizeWidth);
         State = 组件.Slot(SimComponents.State);
+        TowerLevel = 组件.Slot(SimComponents.TowerLevel);
     }
 }
 

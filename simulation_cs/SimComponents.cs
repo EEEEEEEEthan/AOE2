@@ -148,6 +148,8 @@ public static class SimComponents
     public const string ResearchBuilding = "research_building";
 
     public const string State = "state";
+    /// <summary>塔等级：0 基础箭塔，随警戒塔/大型箭塔/要塞升级科技提升，决定血量、攻击与射程。</summary>
+    public const string TowerLevel = "tower_level";
     public const string ConvertProgress = "convert_progress";
     public const string ConvertRate = "convert_rate";
     public const string ConvertRequired = "convert_required";

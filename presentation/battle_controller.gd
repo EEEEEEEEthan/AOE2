@@ -150,6 +150,7 @@ func refresh() -> void:
 	var widths: PackedInt32Array = batch["width"]
 	var heights: PackedInt32Array = batch["height"]
 	var building_states: PackedInt32Array = batch["building_state"]
+	var tower_levels: PackedInt32Array = batch.get("tower_level", PackedInt32Array())
 	var building_progresses: PackedFloat32Array = batch["building_progress"]
 	var building_max_progresses: PackedFloat32Array = batch["building_max_progress"]
 	var transport_counts: PackedInt32Array = batch["transport_count"]
@@ -185,6 +186,7 @@ func refresh() -> void:
 			"width": widths[index],
 			"height": heights[index],
 			"building_state": building_states[index],
+			"tower_level": tower_levels[index] if index < tower_levels.size() else 0,
 			"building_progress": building_progresses[index],
 			"building_max_progress": building_max_progresses[index],
 			"transport_count": transport_counts[index],
@@ -295,6 +297,8 @@ func _entity_name(entry: Dictionary) -> String:
 	var key := ""
 	if kind == _kind_building:
 		key = "b%d" % int(entry["building_type"])
+		if int(entry["building_type"]) == bridge.BuildingTowerType:
+			key += "_t%d" % int(entry.get("tower_level", 0))
 	elif kind == _kind_villager:
 		key = "villager"
 	elif kind == _kind_monk:
@@ -311,7 +315,10 @@ func _entity_name(entry: Dictionary) -> String:
 		return _name_cache[key]
 	var name := "单位"
 	if kind == _kind_building:
-		name = bridge.BuildingName(int(entry["building_type"]))
+		if int(entry["building_type"]) == bridge.BuildingTowerType:
+			name = bridge.TowerName(int(entry.get("tower_level", 0)))
+		else:
+			name = bridge.BuildingName(int(entry["building_type"]))
 	elif kind == _kind_villager:
 		name = "村民"
 	elif kind == _kind_monk:

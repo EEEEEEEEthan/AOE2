@@ -308,6 +308,51 @@ public static class BuildingTypes
         Castle => 8,
         _ => 0,
     };
+
+    /// <summary>塔等级上限：0 箭塔 → 1 警戒塔 → 2 大型箭塔 → 3 要塞。</summary>
+    public const long TowerLevelMax = 3;
+
+    /// <summary>塔等级对应的显示名；超界按最高等级返回。</summary>
+    public static string TowerDisplayName(long level) => level switch
+    {
+        <= 0 => "箭塔",
+        1 => "警戒塔",
+        2 => "大型箭塔",
+        _ => "要塞",
+    };
+
+    /// <summary>塔在某等级下的基础血量；等级越高越耐打。</summary>
+    public static long TowerMaxHp(long level) => level switch
+    {
+        <= 0 => 1000,
+        1 => 1500,
+        2 => 2000,
+        _ => 2500,
+    };
+
+    /// <summary>塔在某等级下的基础攻击力。</summary>
+    public static long TowerAttackDamage(long level) => level switch
+    {
+        <= 0 => 5,
+        1 => 6,
+        2 => 7,
+        _ => 8,
+    };
+
+    /// <summary>塔在某等级下的基础射程（格）。</summary>
+    public static long TowerAttackRange(long level) => level switch
+    {
+        <= 0 => 8,
+        1 => 8,
+        2 => 9,
+        _ => 10,
+    };
+
+    /// <summary>塔在某等级下的基础攻击冷却。</summary>
+    public static long TowerAttackCooldown(long level) => 8;
+
+    /// <summary>塔在某等级下的驻军容量；要塞可多驻 1 人。</summary>
+    public static long TowerGarrisonCapacity(long level) => level >= TowerLevelMax ? 6 : 5;
 }
 
 /// <summary>一项建筑造价，按资源种类分列；数量为 0 表示不消耗该资源。</summary>

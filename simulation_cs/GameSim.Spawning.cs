@@ -245,6 +245,86 @@ public sealed partial class GameSim
         }
     }
 
+    /// <summary>
+    /// 塔升级完成后把本队全部已完工箭塔重写到新等级：等级列、血量（按上限同比缩放）、
+    /// 攻击/射程/冷却与驻军容量一并更新，等级与属性列随快照与校验和同步。
+    /// </summary>
+    internal void ApplyTowerUpgrades(long team, long researchMask)
+    {
+        ComponentStore buildingStore = World.Store(SimComponents.Building);
+        if (buildingStore.Count == 0)
+        {
+            return;
+        }
+        long level = TechCatalog.TowerLevelFor(researchMask);
+        foreach (long id in World.Entities())
+        {
+            if (!World.IsAlive(id) || !buildingStore.Has(id))
+            {
+                continue;
+            }
+            if (World.GetValue(id, SimComponents.Building, SimComponents.BuildingType)
+                != BuildingTypes.Tower)
+            {
+                continue;
+            }
+            if (World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            if (World.GetValue(id, SimComponents.Building, SimComponents.State)
+                != BuildingSystem.StateComplete)
+            {
+                continue;
+            }
+            ReapplyTowerStats(id, team, level);
+        }
+    }
+
+    /// <summary>按塔等级与当前科技/文明加成重写单座箭塔；血量按新旧上限比例迁移并封顶。</summary>
+    private void ReapplyTowerStats(long id, long team, long level)
+    {
+        long research = PlayerResearch(team);
+        long civ = Civ(team);
+        long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
+        long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
+        long newMax = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatMaxHp,
+            BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
+        long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
+        newHp = System.Math.Clamp(newHp, 0, newMax);
+        if (oldHp > 0 && newHp <= 0)
+        {
+            newHp = 1;
+        }
+        long damage = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatDamage,
+            BuildingTypes.TowerAttackDamage(level), TechCatalog.TargetBuilding);
+        long rangeMax = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatRangeMax,
+            BuildingTypes.TowerAttackRange(level), TechCatalog.TargetBuilding);
+        long cooldown = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatCooldown,
+            BuildingTypes.TowerAttackCooldown(level), TechCatalog.TargetBuilding);
+        World.SetValue(id, SimComponents.Building, SimComponents.TowerLevel, level);
+        World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, newMax);
+        World.SetValue(id, SimComponents.Health, SimComponents.Hp, newHp);
+        if (World.HasComponent(id, SimComponents.Combat))
+        {
+            World.SetValue(id, SimComponents.Combat, SimComponents.Damage, damage);
+            World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, rangeMax);
+            World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, cooldown);
+        }
+        if (World.HasComponent(id, SimComponents.Garrison))
+        {
+            World.SetValue(
+                id, SimComponents.Garrison, SimComponents.Capacity,
+                BuildingTypes.TowerGarrisonCapacity(level));
+            World.SetValue(id, SimComponents.Garrison, SimComponents.BaseDamage, damage);
+            World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, cooldown);
+        }
+    }
+
     /// <summary>按兵种定义与当前时代/科技/文明加成重写单位战斗列；血量按上限比例迁移。</summary>
     private void ReapplyUnitDef(long id, long unitType, long team)
     {
