@@ -1053,6 +1053,125 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
+    /// <summary>铁匠铺护甲线补齐三阶（AOE-251）：弓兵/骑兵各三阶、逐级前置、护甲逐阶提升且确定性。</summary>
+    private static void CheckArmorLineTechs(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechPaddedArcherArmor) == BuildingTypes.Blacksmith
+            && TechCatalog.RequiredBuilding(TechCatalog.TechLeatherArcherArmor) == BuildingTypes.Blacksmith
+            && TechCatalog.RequiredBuilding(TechCatalog.TechRingArcherArmor) == BuildingTypes.Blacksmith
+            && TechCatalog.RequiredBuilding(TechCatalog.TechScaleBardingArmor) == BuildingTypes.Blacksmith
+            && TechCatalog.RequiredBuilding(TechCatalog.TechChainBardingArmor) == BuildingTypes.Blacksmith
+            && TechCatalog.RequiredBuilding(TechCatalog.TechPlateBardingArmor) == BuildingTypes.Blacksmith,
+            "armor: all six armor techs are researched at the blacksmith");
+        Expect(failures,
+            TechCatalog.RequiredAge(TechCatalog.TechPaddedArcherArmor) == TechCatalog.AgeFeudal
+            && TechCatalog.RequiredAge(TechCatalog.TechLeatherArcherArmor) == TechCatalog.AgeCastle
+            && TechCatalog.RequiredAge(TechCatalog.TechRingArcherArmor) == TechCatalog.AgeImperial
+            && TechCatalog.RequiredAge(TechCatalog.TechScaleBardingArmor) == TechCatalog.AgeFeudal
+            && TechCatalog.RequiredAge(TechCatalog.TechChainBardingArmor) == TechCatalog.AgeCastle
+            && TechCatalog.RequiredAge(TechCatalog.TechPlateBardingArmor) == TechCatalog.AgeImperial,
+            "armor: each line advances feudal, castle, imperial");
+        Expect(failures,
+            TechCatalog.PrerequisiteTech(TechCatalog.TechLeatherArcherArmor) == TechCatalog.TechPaddedArcherArmor
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechRingArcherArmor)
+                == TechCatalog.TechLeatherArcherArmor
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechChainBardingArmor)
+                == TechCatalog.TechScaleBardingArmor
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechPlateBardingArmor)
+                == TechCatalog.TechChainBardingArmor,
+            "armor: each line gates on its previous tier");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechRingArcherArmor) == TechCatalog.StatArmorPierce
+            && TechCatalog.EffectTargetOf(TechCatalog.TechRingArcherArmor) == TechCatalog.TargetArcher
+            && TechCatalog.EffectStatOf(TechCatalog.TechChainBardingArmor) == TechCatalog.StatArmorMelee
+            && TechCatalog.EffectTargetOf(TechCatalog.TechChainBardingArmor) == TechCatalog.TargetCavalry,
+            "armor: new tiers feed the existing archer/cavalry armor columns");
+
+        var sim = new GameSim(new NavGrid(16, 16), 641, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.AddResource(0, GameSim.ResourceFood, 20000);
+        sim.AddResource(0, GameSim.ResourceGold, 20000);
+        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
+        long archer = sim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        long knight = sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long archerPierce = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce);
+        long knightMelee = sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee);
+
+        Expect(failures, !sim.Research(0, TechCatalog.TechRingArcherArmor),
+            "armor: ring archer armor needs leather first");
+        Expect(failures, !sim.Research(0, TechCatalog.TechPlateBardingArmor),
+            "armor: plate barding needs chain first");
+
+        foreach (long tech in new[]
+        {
+            TechCatalog.TechPaddedArcherArmor,
+            TechCatalog.TechLeatherArcherArmor,
+            TechCatalog.TechRingArcherArmor,
+        })
+        {
+            Expect(failures, sim.Research(0, tech), $"armor: archer tier {tech} starts");
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+            archerPierce += 1;
+            Expect(failures,
+                sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce) == archerPierce,
+                $"armor: archer pierce armor reaches {archerPierce}");
+        }
+        foreach (long tech in new[]
+        {
+            TechCatalog.TechScaleBardingArmor,
+            TechCatalog.TechChainBardingArmor,
+            TechCatalog.TechPlateBardingArmor,
+        })
+        {
+            Expect(failures, sim.Research(0, tech), $"armor: cavalry tier {tech} starts");
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+            knightMelee += 1;
+            Expect(failures,
+                sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee) == knightMelee,
+                $"armor: cavalry melee armor reaches {knightMelee}");
+        }
+        Expect(failures,
+            TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetArcher) == 3,
+            "armor: three archer tiers total +3 pierce");
+        Expect(failures,
+            TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetCavalry) == 3,
+            "armor: three cavalry tiers total +3 melee");
+        Expect(failures, ArmorLineChecksum() == ArmorLineChecksum(),
+            "armor: three-tier research deterministic and checksum-stable");
+    }
+
+    private static long ArmorLineChecksum()
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 642, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.AddResource(0, GameSim.ResourceFood, 20000);
+        sim.AddResource(0, GameSim.ResourceGold, 20000);
+        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        foreach (long tech in new[]
+        {
+            TechCatalog.TechPaddedArcherArmor,
+            TechCatalog.TechLeatherArcherArmor,
+            TechCatalog.TechRingArcherArmor,
+            TechCatalog.TechScaleBardingArmor,
+            TechCatalog.TechChainBardingArmor,
+            TechCatalog.TechPlateBardingArmor,
+        })
+        {
+            sim.Research(0, tech);
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+        }
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static long SpawnCompleteBuilding(GameSim sim, long type, int cellX, int cellY, long team)
     {
         ResourceCost cost = BuildingTypes.Cost(type);
