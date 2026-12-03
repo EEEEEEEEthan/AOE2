@@ -1023,12 +1023,31 @@ func _cancel_placement() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
-func _train_unit(unit_type: int) -> void:
+func _train_unit(unit_type: int, 数量: int = 1) -> void:
 	var building := _single_selected_building()
 	if building.is_empty():
 		return
-	bridge.Train(int(building["id"]), unit_type)
-	hud.set_notice("已下达训练指令")
+	var building_id := int(building["id"])
+	var 已在队 := bridge.ProductionQueue(building_id).size()
+	var 排入 := 训练批量(数量, 已在队, int(bridge.ProductionQueueCapacity))
+	if 排入 <= 0:
+		hud.set_notice("训练队列已满")
+		return
+	if not bridge.CanTrainBuilding(building_id, unit_type):
+		hud.set_notice("资源不足或该单位不可训练")
+		return
+	for _序号 in 排入:
+		bridge.Train(building_id, unit_type)
+	if 数量 > 1:
+		hud.set_notice("已批量排入 %d 个单位" % 排入)
+	else:
+		hud.set_notice("已下达训练指令")
+
+
+## 批量训练裁剪：请求数量不超过生产队列剩余空位，避免一次点击超排；满队列返回 0。
+static func 训练批量(请求数量: int, 已在队: int, 队列上限: int) -> int:
+	var 剩余 := maxi(队列上限 - 已在队, 0)
+	return clampi(请求数量, 0, 剩余)
 
 
 func _cancel_training(building_id: int, slot: int) -> void:

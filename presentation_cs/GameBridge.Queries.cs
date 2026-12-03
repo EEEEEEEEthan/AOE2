@@ -83,6 +83,9 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> UnitOptions() =>
         GameQueries.UnitOptions();
 
+    /// <summary>建筑生产队列上限，与内核 <see cref="AoeSim.UnitCatalog.QueueDepth"/> 保持同源，供批量训练裁剪。</summary>
+    public long ProductionQueueCapacity => AoeSim.UnitCatalog.QueueDepth;
+
     /// <summary>
     /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
     /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。

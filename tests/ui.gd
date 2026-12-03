@@ -21,6 +21,7 @@ func run() -> void:
 	_hud_player_list_shows_all_players()
 	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
+	_hud_train_shift_batches()
 	_hud_tech_menu_follows_building()
 	_hud_multi_selection_shows_icon_array()
 
@@ -273,6 +274,26 @@ func _hud_train_menu_follows_building() -> void:
 	check_true(_train_ids(hud, player, 6) == [-4], "市场训练贸易车")
 	check_true(_train_ids(hud, player, 8) == [-5, -6, -8, -9, -2, -7, 25], "码头训练渔船、战舰、喷火船、爆破船、运输船、贸易船、炮船")
 	check_true(_train_ids(hud, player, -1).is_empty(), "未选建筑时训练栏清空")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+## Shift 批量训练：按住 Shift 请求 5 个、普通点击 1 个；训练按钮 tooltip 必须提示该快捷操作。
+func _hud_train_shift_batches() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	check_eq(hud.训练数量(true), 5, "Shift 训练数量为 5")
+	check_eq(hud.训练数量(false), 1, "普通点击训练数量为 1")
+	var player := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}
+	var selection := [{"kind": KIND_BUILDING, "team": 0, "building_type": 1, "building_state": 1}]
+	hud._update_train_buttons(player, selection, 0)
+	check_true(not hud._训练按钮.is_empty(), "城镇中心生成训练按钮")
+	for button in hud._训练按钮:
+		check_true("Shift" in button.tooltip_text, "训练按钮 tooltip 提示 Shift 批量排队")
 	bridge.queue_free()
 	scene.queue_free()
 
