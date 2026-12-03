@@ -117,7 +117,15 @@ public static class TechCatalog
     public const long TechMurderHoles = 69;
     public const long TechTreadmillCrane = 70;
 
-    public const long TechCount = 71;
+    // 五文明城堡独特科技（AOE-220）：法兰克/哥特/蒙古/条顿/拜占庭各一门，
+    // 承载建筑为城堡，RequiredCiv 指向所属文明。追加在末尾，不改旧 id。
+    public const long TechCivFranksBeardedAxe = 71;
+    public const long TechCivGothsAnarchy = 72;
+    public const long TechCivMongolsDrill = 73;
+    public const long TechCivTeutonsIronclad = 74;
+    public const long TechCivByzantinesLogistica = 75;
+
+    public const long TechCount = 76;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -197,6 +205,8 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeImperial, AgeImperial,
         // 大学补充科技
         AgeCastle, AgeCastle, AgeCastle,
+        // 五文明城堡独特科技
+        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
     };
 
     /// <summary>
@@ -240,6 +250,9 @@ public static class TechCatalog
         -1, -1, -1, -1,
         // 大学补充科技
         -1, -1, -1,
+        // 五文明城堡独特科技
+        CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
+        CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -280,6 +293,8 @@ public static class TechCatalog
         StatGatherRate, StatArmorMelee, StatSpeed, StatNone,
         // 大学补充科技
         StatSightRange, StatMinRange, StatBuildSpeed,
+        // 五文明城堡独特科技
+        StatRangeMax, StatDamage, StatDamage, StatArmorMelee, StatDamage,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -320,6 +335,8 @@ public static class TechCatalog
         TargetFishingShip, TargetShip, TargetShip, TargetShip,
         // 大学补充科技
         TargetBuilding, TargetBuilding, TargetBuilding,
+        // 五文明城堡独特科技
+        TargetInfantry, TargetInfantry, TargetCavalryArcher, TargetInfantry, TargetCavalry,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -359,6 +376,8 @@ public static class TechCatalog
         Fixed.FromFloat(0.1125), 1, Fixed.FromFloat(0.015), 0,
         // 大学补充科技
         Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
+        // 五文明城堡独特科技
+        1, 1, 1, 2, 2,
     };
 
     /// <summary>
@@ -427,6 +446,8 @@ public static class TechCatalog
         250, 350, 300, 400,
         // 大学补充科技
         300, 200, 300,
+        // 五文明城堡独特科技
+        250, 250, 250, 300, 300,
     };
 
     private static readonly long[] TechGoldCost =
@@ -464,6 +485,8 @@ public static class TechCatalog
         150, 200, 250, 300,
         // 大学补充科技
         100, 100, 200,
+        // 五文明城堡独特科技
+        150, 150, 200, 200, 250,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -501,6 +524,8 @@ public static class TechCatalog
         120, 150, 160, 180,
         // 大学补充科技
         100, 60, 100,
+        // 五文明城堡独特科技
+        130, 130, 140, 150, 150,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -539,6 +564,8 @@ public static class TechCatalog
         "刺网", "倾覆维修", "干船坞", "造船匠",
         // 大学补充科技
         "城镇巡逻", "射击孔", "踏轮起重机",
+        // 五文明城堡独特科技
+        "胡须斧", "无政府状态", "操练", "铁壁", "后勤学",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -625,6 +652,12 @@ public static class TechCatalog
         "建筑视野 +4。",
         "箭塔与城堡可攻击贴身单位。",
         "村民建造速度 +20%。",
+        // 五文明城堡独特科技
+        "步兵射程 +1（法兰克独特科技）。",
+        "步兵近战攻击 +1（哥特独特科技）。",
+        "骑射手攻击 +1（蒙古独特科技）。",
+        "步兵近战护甲 +2（条顿独特科技）。",
+        "骑兵攻击 +2（拜占庭独特科技）。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -679,6 +712,9 @@ public static class TechCatalog
         BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
         // 大学补充科技：大学承载。
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
+        // 五文明城堡独特科技：城堡承载。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        BuildingTypes.Castle, BuildingTypes.Castle,
     };
 
     private static readonly string[] AgeDisplayNames =
