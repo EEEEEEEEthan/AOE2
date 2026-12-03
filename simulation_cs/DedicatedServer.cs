@@ -537,16 +537,14 @@ public sealed class DedicatedServer
             if (due)
             {
                 ticksSinceSnapshot = 0;
-                // 同一 tick 的全量快照只构建一次，各连接仅按自己的队伍裁剪。
-                SnapshotFrame? full = null;
+                // 每个连接按自己的队伍直接构建快照：只物化其可见实体，避免先建全量快照再逐观察者过滤的重复投影。
                 foreach (ClientChannel channel in channels)
                 {
                     if (!channel.Alive)
                     {
                         continue;
                     }
-                    full ??= server.SnapshotFull();
-                    SnapshotFrame snapshot = server.SnapshotFor(full, channel.Team);
+                    SnapshotFrame snapshot = server.Snapshot(channel.Team);
                     SnapshotFrame outgoing = channel.Delta.Build(snapshot);
                     if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
                     {
