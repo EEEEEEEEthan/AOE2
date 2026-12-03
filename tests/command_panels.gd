@@ -39,6 +39,7 @@ func run() -> void:
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
 	_command_grid_is_fixed_3x5_with_paging()
+	_命令页无变化时跳过重建()
 	_训练批量裁剪()
 	_只读选择不接收己方指令()
 	_鼠标指针跟随悬停目标()
@@ -519,6 +520,37 @@ func _command_grid_is_fixed_3x5_with_paging() -> void:
 			"town center keeps the first stable slot")
 	check_eq(int((槽位[4] as Button).get_meta("building_type", -1)), 5,
 			"tower keeps its stable slot")
+	scene.queue_free()
+
+
+## 无变化刷新不重建命令网格：连续两次相同 refresh 后槽位实例不变，翻页仍能重建。
+func _命令页无变化时跳过重建() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 1000, "food": 1000, "gold": 1000, "stone": 1000,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var 村民 := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
+	hud.refresh(player, [村民], 0)
+	var 网格: GridContainer = hud._命令网格
+	check_eq(网格.get_child_count(), 15, "首次刷新填满十五个槽位")
+	var 首次标识: Array = []
+	for 子节点 in 网格.get_children():
+		首次标识.append(子节点.get_instance_id())
+	hud.refresh(player, [村民], 0)
+	check_eq(网格.get_child_count(), 15, "重复刷新仍是十五个槽位")
+	var 子节点列表 := 网格.get_children()
+	var 稳定 := 子节点列表.size() == 首次标识.size()
+	if 稳定:
+		for 序号 in 首次标识.size():
+			if 子节点列表[序号].get_instance_id() != 首次标识[序号]:
+				稳定 = false
+	check_true(稳定, "无变化刷新复用同一批网格实例")
+	hud._翻到下一页()
+	check_true(hud._当前页名称 != "建造", "翻页仍然切换并重建命令网格")
+	check_eq(网格.get_child_count(), 15, "翻页后仍是十五个槽位")
 	scene.queue_free()
 
 
