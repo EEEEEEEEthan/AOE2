@@ -110,8 +110,10 @@ public static class MatchSaveSelfTest
 
         for (int tick = 0; tick < 180; tick++)
         {
-            long expected = server.Step();
-            long actual = restoredServer.Step();
+            server.Step();
+            restoredServer.Step();
+            long expected = server.Checksum();
+            long actual = restoredServer.Checksum();
             if (expected != actual)
             {
                 failures.Add($"AI match diverged at continued tick {tick}: {expected} vs {actual}; "

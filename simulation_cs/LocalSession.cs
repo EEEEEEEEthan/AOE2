@@ -6,7 +6,8 @@ public interface ILocalSession
     SimulationServer Server { get; }
     SimulationClient Client { get; }
     void Submit(CommandFrame frame);
-    long Step();
+    void Step();
+    long Checksum();
 }
 
 /// <summary>本机服务器：客户端只经快照字节解码后拿到状态，绝不直接读服务器模拟对象。</summary>
@@ -25,10 +26,12 @@ public sealed class LocalSession : ILocalSession
     public void Submit(CommandFrame frame) => Server.Enqueue(frame);
 
     /// <summary>本机局直接传递不可变快照对象，跳过每帧编解码；编码路径只留给网络。</summary>
-    public long Step()
+    public void Step()
     {
-        long checksum = Server.Step();
+        Server.Step();
         Client.ApplySnapshot(Server.Snapshot());
-        return checksum;
     }
+
+    /// <summary>按需计算世界校验和，仅供录像、回放对拍、desync 抽检等处显式调用。</summary>
+    public long Checksum() => Server.Checksum();
 }

@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | C# 模拟内核 | `simulation_cs/` | `AoeSim.Core.csproj`（`net10.0`，无 Godot） | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
 | 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | `AoeSim.Core.csproj` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
-| 协议与网络 | `simulation_cs/Protocol.cs`、`DedicatedServer.cs` | `AoeSim.Core.csproj` | 快照/指令帧编解码、TCP dedicated server |
+| 协议与网络 | `simulation_cs/协议基础帧.cs`、`实体快照.cs`、`玩家快照.cs`、`快照帧*.cs`、`视野压缩.cs`、`增量编码.cs`、`指令帧.cs`、`DedicatedServer.cs` | `AoeSim.Core.csproj` | 快照/指令帧编解码、TCP dedicated server |
 | 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | `AoeSim.Core.csproj` | 权威模拟出快照，瘦客户端只消费快照 |
 | 内核自测 | `tests_cs/` | `AoeSim.SelfTests.csproj`（无 Godot） | 各 `*SelfTest` 用例；`kernel_tests/` 控制台入口可脱离 Godot 直跑 |
 | 表现/胶水 | `presentation_cs/` | `AOE2Framework.csproj`（Godot） | `GameBridge*`、快照投影、会话与存读档/录像服务等引擎侧胶水 |
@@ -29,7 +29,7 @@
 
 游戏引擎已切到 Godot 的 .NET 版（`project.godot` 的 `[engine_host] dotnet="true"`），模拟内核在 `simulation_cs/` 用 C# 且**不依赖 Godot**，前后端彻底拆分：
 
-- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`Protocol.cs` 的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
+- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`协议基础帧.cs` 等协议文件的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
 - **连接身份与权限**：连接层把「连接 → 玩家」绑定好，指令入队时以该玩家覆写 `CommandFrame.Player` 与指令自报的 `Player`；`GameSim.IsCommandAllowed` 再校验：作用于实体的指令要求该实体属于该玩家，作用于玩家的指令（投降/时代/科技/放置建筑）要求玩家合法。越权、过期、非法指令直接丢弃并计入 `RejectedCommands`，不进入模拟。
 - **锁步回合**：服务器固定每 `Lockstep.TicksPerTurn` 个 tick 为一次回合边界，回合开始时按玩家升序统一应用该回合收到的输入，再递增回合号；缺输入的玩家按空输入推进，服务器不会为等待输入而停顿。本地局与联机对局共用这套「不等输入」语义，`Lockstep` 只是一枚回合时钟（`AdvanceTurn`），不再有 `SubmitTurn`/`CanAdvance` 等会让人误以为要等待全员的接口。早于当前回合的帧被拒绝，当前回合已开始后收到的帧顺延到下一回合，允许提前提交至多 `InputTiming.MaxLookaheadTurns` 个回合。
 - **客户端提前提交**：`RemoteClient` 用 Ping/Echo 帧持续采样 RTT（EWMA 平滑、超时丢弃），`SubmitCommands` 据此经 `InputTiming.LookaheadForLatency` 动态换算提前量并以最近快照回合为基准填 `CommandFrame.Turn`；无有效样本或样本过期时回退 `InputTiming.DefaultLookaheadTurns`，显式传入则覆盖实测。握手帧随 `Welcome` 下发每回合 tick 数与模拟频率，客户端不再硬编码对局节奏。服务器与客户端共用的窗口上限只有 `InputTiming.MaxLookaheadTurns` 一处定义，避免两处魔数漂移。否则高 RTT 下帧到达时回合已过会被整帧丢弃。`ServerSelfTest` 用 300ms 单向延迟回归守住「不丢指令 + 本地/联机校验和一致」，并验证 Ping/Echo 采样链路。
@@ -39,7 +39,7 @@
 
 ## 战争迷雾
 
-- 每个玩家一份 `VisionGrid`（`_visible` 每 tick 重置、`_explored` 持久），`VisionSystem` 每 tick 以定点欧氏圆揭示单位/建筑视距内的格子并写回已探索。
+- 每个玩家一份 `VisionGrid`，按格维护「被多少实体视野覆盖」的计数；`VisionSystem` 只为**本 tick 位置/视距/队伍变化**的实体撤销旧覆盖、写入新覆盖，静止实体整 tick 零开销，`_explored` 持续累积。同格被多实体重叠覆盖时靠计数而非直接清零，撤销其一时不会误熄仍被他人覆盖的格子。
 - 视距按兵种区分：作战单位读取 `UnitDef.SightTiles`（侦察/轻骑兵 7 格最远，弓箭与骑射 6 格，骑兵 5 格，步兵 4 格）；村民、贸易与运输等非战斗单位沿用 4 格，僧侣 6 格；建筑仍以基础视野叠加 `Town Watch` 等科技加成。`KernelSelfTest` 校验侦察骑兵探图范围明显大于村民且校验和稳定。
 - 视野随 `SnapshotFrame` 下发：快照按观察者玩家裁剪实体（己方恒见、中立与静态建筑按已探索、敌方单位仅当前可见）；可视性位图仅在内容变化时附带，编码用游程压缩，不再每帧整图。
 - 表现层 `WorldView` 依据位图渲染迷雾（未探索黑 / 已探索灰 / 可见透明）并隐藏未探索地形；`GameBridge` 只暴露解码后的客户端快照。`KernelSelfTest` 覆盖揭示、离开转已探索、双玩家独立、快照裁剪与确定性。
@@ -53,8 +53,8 @@
 - 寻路与建造按坡度判定：`FlowField` 与 `MovementSystem` 通过 `TerrainGrid.CanTraverse` 判定，水/崖类型、任一端陡坡（单格四角高差超阈值）或相邻格高差超阈值都不可通行；`BuildingSystem.CanPlace` 要求占地各格非陡坡且整体高差在阈值内，可在缓坡上建造。
 - 地图格式由 `MapData`（`simulation_cs/MapData.cs`）组合 TerrainGrid 与 NavGrid；行优先扁平数组 `types` / `blocked`，`vertexHeights` 为顶点高度场，`heights` 为逐格最高角（兼容旧地图，缺 `vertexHeights` 时按逐格高度展开四角）。
 - 表现层（`presentation/world_view.gd`）按共享顶点高度场生成连续地形顶面，`presentation/voxel_mesher.gd` 提供体素贪心合并与高度场网格两种生成；只用顶点色，单位保留全部六面（倒地时可看到底面）。
-- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py`（`tools/make_vox_models.py` 兼容转发）生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
-- 原作素材放在项目点开头的 `.reference/` 目录，**正常提交入库**（不加入 `.gitignore`），用于对照制作体素模型。
+- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py` 生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
+- 原作参考只登记公开 wiki 链接与外观文字，放在项目点开头的 `.references/` 目录（单份 `README.md` + 机器可读 `映射清单.json`）；参考图仅本地下载、已 gitignore，用于对照制作体素模型。
 
 ## 地图编辑器
 
@@ -176,6 +176,16 @@ dotnet build AOE2Framework.sln                                # 编译含 Godot 
 ```
 
 引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `beta5` / `dotnet="true"`（自动取 mono 构建）。
+
+## 持续集成
+
+`.github/workflows/ci.yml` 把上面三档测试接入 GitHub Actions：
+
+- **PR / 推送 main**：`dotnet build AOE2Framework.sln` 编译 C# 内核，再跑 `python .engine_test.py --ci`（b 档），任一步失败即红。建议在仓库分支保护里把该工作流设为 PR 必需检查。
+- **定时任务**：每天 18:00 UTC 跑一次 `python .engine_test.py --full`（c 档全量）。
+- **运行环境**：Ubuntu runner + Xvfb + Mesa lavapipe 软件 Vulkan，无需显卡；引擎版本从 `[engine_host]` 读取，不写死在工作流里。
+- **缓存**：`~/godots` 引擎、`~/.nuget/packages`、`.godot/imported` 导入产物，缓存键绑定引擎版本，冷启动后不再重复下载与导入。
+- 工作流带 `concurrency` 串行约束，避免冷缓存时两路 b 档同时写同一份 `.godot`。
 
 ## 里程碑
 

@@ -188,11 +188,11 @@ public partial class SimulationBridge : Node
     public bool ServerClientSelfCheck()
     {
         var session = new AoeSim.LocalSession(AoeSim.DemoScenario.Build());
-        long firstChecksum = 0;
         for (int tick = 0; tick < 30; tick++)
         {
-            firstChecksum = session.Step();
+            session.Step();
         }
+        long firstChecksum = session.Checksum();
         long clientTick = session.Client.Tick;
         int clientEntities = session.Client.EntityCount;
         AoeSim.VisionGrid? vision = session.Server.Sim.VisionFor(session.Server.ViewTeam);

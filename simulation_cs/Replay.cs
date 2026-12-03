@@ -370,19 +370,22 @@ public sealed class ReplaySession : ILocalSession
     {
     }
 
-    public long Step()
+    public void Step()
     {
         if (Finished)
         {
-            return Server.Checksum();
+            return;
         }
-        long checksum = Server.Step();
+        Server.Step();
         Client.ApplySnapshot(Server.Snapshot());
+        // 只有抵达录像终点时才需要一次校验和，用于对拍录制时的 FinalChecksum。
         if (Data.FinalTick >= 0 && Server.Sim.World.Tick >= Data.FinalTick
-            && checksum != Data.FinalChecksum)
+            && Server.Checksum() != Data.FinalChecksum)
         {
             ChecksumMismatch = true;
         }
-        return checksum;
     }
+
+    /// <summary>按需计算当前世界校验和。</summary>
+    public long Checksum() => Server.Checksum();
 }

@@ -132,7 +132,7 @@ BOOT_TIMING_PATTERN = re.compile(r"TEST_TIMING boot_ms=(\d+)")
 # 技能模板是可移植安装载荷，也是这些共享工具文件的唯一可信源。模板随仓库存在时，
 # 根目录同名文件必须与模板逐字节一致，否则视为漂移（升级两边只改一边会悄悄分叉）。
 # project.godot / export_presets.cfg 是「示例骨架 vs 实际工程」的预期差异，不入此列。
-TEMPLATE_DIRECTORY = PROJECT / ".agents" / "skills" / "godot-best-practice" / "project-template"
+TEMPLATE_DIRECTORY = PROJECT / ".project_template"
 SHARED_TEMPLATE_FILES = (
     ".engine.py",
     ".engine_test.py",
@@ -461,7 +461,7 @@ def invalid_godot_sidecars() -> list[str]:
 def template_drift_files() -> list[str]:
     """列出技能模板与本仓库根目录已漂移的共享工具文件。
 
-    模板目录不存在时（模板被拷进新工程、仓库没带 .agents）整项跳过，保证可移植。
+    模板目录不存在时（模板被拷进新工程、仓库没带 .project_template）整项跳过，保证可移植。
     模板文件缺失或根目录对应文件缺失，都算漂移，提示补齐而不是静默放过。
     """
     if not TEMPLATE_DIRECTORY.is_dir():

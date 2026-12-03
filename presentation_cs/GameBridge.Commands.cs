@@ -456,10 +456,10 @@ public partial class GameBridge
         }
         for (int tick = 0; tick < maxTicks && !MatchEnded(); tick++)
         {
-            long checksum = _session.Step();
+            _session.Step();
             if (_录像服务.有录制器)
             {
-                _录像服务.记录Tick(_session.Server.Sim, checksum);
+                _录像服务.记录Tick(_session.Server.Sim, _session.Checksum());
             }
         }
     }

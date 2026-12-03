@@ -94,6 +94,55 @@ public static partial class KernelSelfTest
             "explored map still hides unseen enemy units");
     }
 
+    /// <summary>
+    /// 增量视野回归：预热后静止军团连续推进不应产生任何重新揭示；同等规模但每 tick 移动的军团
+    /// 每 tick 都应重新揭示，两者开销应拉开数量级差距。
+    /// </summary>
+    private static void CheckVisionIncremental(List<string> failures)
+    {
+        var still = new GameSim(new NavGrid(48, 48), 611);
+        for (int index = 0; index < 100; index++)
+        {
+            int cellX = 2 + (index % 10) * 3;
+            int cellY = 2 + (index / 10) * 3;
+            still.SpawnUnit(cellX, cellY, 0, 40, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        }
+        AdvanceTicks(still, 10);
+        long stillReveals = 0;
+        for (int tick = 0; tick < 20; tick++)
+        {
+            still.SimulateTick();
+            stillReveals += still.VisionRevealsThisTick;
+        }
+        Expect(failures, stillReveals == 0,
+            $"static army should reveal nothing after warmup (got {stillReveals})");
+
+        var moving = new GameSim(new NavGrid(64, 64), 612);
+        var movingIds = new long[100];
+        for (int index = 0; index < movingIds.Length; index++)
+        {
+            int cellX = 2 + (index % 10) * 3;
+            int cellY = 2 + (index / 10) * 3;
+            movingIds[index] = moving.SpawnUnit(
+                cellX, cellY, 0, 40, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        }
+        AdvanceTicks(moving, 5);
+        long movingReveals = 0;
+        for (int tick = 0; tick < 20; tick++)
+        {
+            for (int index = 0; index < movingIds.Length; index++)
+            {
+                int cellX = 2 + (index % 10) * 3 + tick;
+                int cellY = 2 + (index / 10) * 3;
+                SetTile(moving, movingIds[index], cellX, cellY);
+            }
+            moving.SimulateTick();
+            movingReveals += moving.VisionRevealsThisTick;
+        }
+        Expect(failures, movingReveals > stillReveals * 10,
+            $"moving army should re-reveal far more than static ({movingReveals} vs {stillReveals})");
+    }
+
     private static void SetTile(GameSim sim, long id, int cellX, int cellY)
     {
         sim.World.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));

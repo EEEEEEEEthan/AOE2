@@ -275,8 +275,11 @@ public sealed class SimulationServer
         }
     }
 
-    /// <summary>推进一个模拟 tick；到回合边界时应用该回合已收到的输入并递增回合号。</summary>
-    public long Step()
+    /// <summary>
+    /// 推进一个模拟 tick；到回合边界时应用该回合已收到的输入并递增回合号。
+    /// 不再顺带计算世界校验和——那是与玩法无关的全量哈希，按需调用 <see cref="Checksum"/>。
+    /// </summary>
+    public void Step()
     {
         lock (_gate)
         {
@@ -293,7 +296,6 @@ public sealed class SimulationServer
                 Sim.Lockstep.AdvanceTurn();
                 PrunePastTurns(Sim.Lockstep.Turn);
             }
-            return Sim.World.Checksum();
         }
     }
 
