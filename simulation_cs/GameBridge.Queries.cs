@@ -137,6 +137,9 @@ public partial class GameBridge
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
     public long UnitTypeFishingShip => AoeSim.UnitDefs.FishingShip;
 
+    /// <summary>表现层修理目标判定：攻城器械与船只可修，普通步弓骑交由僧侣治疗。</summary>
+    public bool UnitRepairable(long unitType) => AoeSim.UnitDefs.IsRepairableUnitType(unitType);
+
     /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
     public string KindModelPath(long kind) => AoeSim.PresentationCatalog.KindModelPath(kind);
 

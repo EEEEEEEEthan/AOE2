@@ -1,27 +1,29 @@
 namespace AoeSim;
 
 /// <summary>
-/// 村民修理：贴近受损友方建筑后按 tick 扣木材回血，满血或木材不足即停手。
-/// 与施工共用邻接寻路与贴近判定，遍历按实体 id 升序，保证确定性。
+/// 村民修理：贴近受损友方建筑或可修理单位后按 tick 扣木材回血，满血或木材不足即停手。
+/// 建筑按占地环贴近，单位按当前位置单格贴近；遍历按实体 id 升序，保证确定性。
 /// </summary>
 public static class RepairSystem
 {
     /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
-    private readonly struct RepairLayout
+    private readonly struct 修理布局
     {
         public readonly 建筑列 建筑;
         public readonly 生命列 生命;
         public readonly 位置列 位置;
         public readonly 修理列 修理;
         public readonly 阵营列 阵营;
+        public readonly 战斗列 战斗;
 
-        public RepairLayout(SimWorld world)
+        public 修理布局(SimWorld world)
         {
             建筑 = new 建筑列(world);
             生命 = new 生命列(world);
             位置 = new 位置列(world);
             修理 = new 修理列(world);
             阵营 = new 阵营列(world);
+            战斗 = new 战斗列(world);
         }
     }
 
@@ -31,8 +33,8 @@ public static class RepairSystem
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim)
     {
-        var l = new RepairLayout(world);
-        ComponentStore repairStore = l.修理.组件.Store;
+        var 布局 = new 修理布局(world);
+        ComponentStore repairStore = 布局.修理.组件.Store;
         if (repairStore.Count == 0)
         {
             return;
@@ -43,83 +45,106 @@ public static class RepairSystem
             {
                 continue;
             }
-            StepWorker(world, l, grid, terrain, sim, id);
+            StepWorker(world, 布局, grid, terrain, sim, id);
         }
     }
 
-    /// <summary>目标是活着的、已完工的、受损的友方建筑；废墟、地基与满血建筑都不可修。</summary>
-    public static bool CanRepair(SimWorld world, long villager, long building)
+    /// <summary>
+    /// 目标是活着的、己方、受损的可修理对象：已完工建筑，或攻城器械/船只。
+    /// 废墟、地基、满血目标与普通步弓骑都不可修。
+    /// </summary>
+    public static bool CanRepair(SimWorld world, long villager, long target)
     {
-        var l = new RepairLayout(world);
-        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
+        var 布局 = new 修理布局(world);
+        return CanRepair(world, 布局, villager, target);
+    }
+
+    private static bool CanRepair(SimWorld world, in 修理布局 布局, long villager, long target)
+    {
+        if (!world.IsAlive(target)
+            || !布局.生命.组件.Has(target)
+            || !布局.位置.组件.Has(target))
         {
             return false;
         }
-        if (!l.生命.组件.Has(building)
-            || !l.位置.组件.Has(building))
+        if (布局.阵营.组件.Get(target, 布局.阵营.TeamId)
+            != 布局.阵营.组件.Get(villager, 布局.阵营.TeamId))
         {
             return false;
         }
-        if (l.建筑.组件.Get(building, l.建筑.State)
-            != BuildingSystem.StateComplete)
+        long hp = 布局.生命.组件.Get(target, 布局.生命.Hp);
+        long maxHp = 布局.生命.组件.Get(target, 布局.生命.MaxHp);
+        if (hp >= maxHp)
         {
             return false;
         }
-        if (l.阵营.组件.Get(building, l.阵营.TeamId)
-            != l.阵营.组件.Get(villager, l.阵营.TeamId))
+        if (布局.建筑.组件.Has(target))
         {
-            return false;
+            return 布局.建筑.组件.Get(target, 布局.建筑.State) == BuildingSystem.StateComplete;
         }
-        long hp = l.生命.组件.Get(building, l.生命.Hp);
-        long maxHp = l.生命.组件.Get(building, l.生命.MaxHp);
-        return hp < maxHp;
+        return IsRepairableUnit(world, 布局, target);
+    }
+
+    /// <summary>船只看通行域，攻城器械看兵种；运输船等无战斗组件的船只也能被识别。</summary>
+    private static bool IsRepairableUnit(SimWorld world, in 修理布局 布局, long target)
+    {
+        if (Traversal.DomainOf(world, target) == MovementDomain.Water)
+        {
+            return true;
+        }
+        return 布局.战斗.组件.Has(target)
+            && UnitDefs.IsRepairableUnitType(布局.战斗.组件.Get(target, 布局.战斗.UnitType));
     }
 
     private static void StepWorker(
-        SimWorld world, in RepairLayout l, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
+        SimWorld world, in 修理布局 布局, NavGrid grid, TerrainGrid terrain, GameSim sim, long id)
     {
-        long buildingId = l.修理.组件.Get(id, l.修理.TargetBase);
-        if (!CanRepair(world, id, buildingId))
+        long targetId = 布局.修理.组件.Get(id, 布局.修理.TargetBase);
+        if (!CanRepair(world, 布局, id, targetId))
         {
-            l.修理.组件.Detach(id);
+            布局.修理.组件.Detach(id);
             return;
         }
-        if (!l.位置.组件.Has(id))
+        if (!布局.位置.组件.Has(id))
         {
             return;
         }
-        int originX = (int)Fixed.ToInt(
-            l.位置.组件.Get(buildingId, l.位置.X));
-        int originY = (int)Fixed.ToInt(
-            l.位置.组件.Get(buildingId, l.位置.Y));
-        int sizeWidth = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeWidth);
-        int sizeHeight = (int)l.建筑.组件.Get(buildingId, l.建筑.SizeHeight);
-        int workerX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
-        int workerY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
-        if (BuildingSystem.IsAdjacent(workerX, workerY, originX, originY, sizeWidth, sizeHeight))
+        int workerX = (int)Fixed.ToInt(布局.位置.组件.Get(id, 布局.位置.X));
+        int workerY = (int)Fixed.ToInt(布局.位置.组件.Get(id, 布局.位置.Y));
+        int targetX = (int)Fixed.ToInt(布局.位置.组件.Get(targetId, 布局.位置.X));
+        int targetY = (int)Fixed.ToInt(布局.位置.组件.Get(targetId, 布局.位置.Y));
+        int sizeWidth = 1;
+        int sizeHeight = 1;
+        if (布局.建筑.组件.Has(targetId))
+        {
+            sizeWidth = (int)布局.建筑.组件.Get(targetId, 布局.建筑.SizeWidth);
+            sizeHeight = (int)布局.建筑.组件.Get(targetId, 布局.建筑.SizeHeight);
+        }
+        if (BuildingSystem.IsAdjacent(workerX, workerY, targetX, targetY, sizeWidth, sizeHeight))
         {
             BuildingSystem.StopWorker(world, id);
-            Advance(world, l, sim, id, buildingId);
+            Advance(world, 布局, sim, id, targetId);
             return;
         }
-        BuildingSystem.Approach(world, grid, terrain, id, workerX, workerY, originX, originY, sizeWidth, sizeHeight);
+        BuildingSystem.Approach(
+            world, grid, terrain, id, workerX, workerY, targetX, targetY, sizeWidth, sizeHeight);
     }
 
-    private static void Advance(SimWorld world, in RepairLayout l, GameSim sim, long id, long buildingId)
+    private static void Advance(SimWorld world, in 修理布局 布局, GameSim sim, long id, long targetId)
     {
-        long hp = l.生命.组件.Get(buildingId, l.生命.Hp);
-        long maxHp = l.生命.组件.Get(buildingId, l.生命.MaxHp);
-        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+        long hp = 布局.生命.组件.Get(targetId, 布局.生命.Hp);
+        long maxHp = 布局.生命.组件.Get(targetId, 布局.生命.MaxHp);
+        long team = 布局.阵营.组件.Get(id, 布局.阵营.TeamId);
         if (sim.Resource(team, GameSim.ResourceWood) < WoodPerTick)
         {
             return;
         }
         sim.AddResource(team, GameSim.ResourceWood, -WoodPerTick);
         long healed = System.Math.Min(HpPerTick, maxHp - hp);
-        l.生命.组件.Set(buildingId, l.生命.Hp, hp + healed);
+        布局.生命.组件.Set(targetId, 布局.生命.Hp, hp + healed);
         if (hp + healed >= maxHp)
         {
-            l.修理.组件.Detach(id);
+            布局.修理.组件.Detach(id);
         }
     }
 }
