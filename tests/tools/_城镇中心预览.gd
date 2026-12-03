@@ -87,6 +87,12 @@ func _capture() -> void:
 	for frame in 12:
 		await get_tree().process_frame
 	await _save("城镇中心-院落.png")
+
+	# 左棚（格 0,2-3）棚柱特写：应能数清 6 根
+	_摆相机(camera, 3.2, Vector3(1.0, 0.85, 1.2), 14.0, Vector3(-1.35, 0.55, 0.85))
+	for frame in 12:
+		await get_tree().process_frame
+	await _save("城镇中心-棚柱特写.png")
 	get_tree().quit(0)
 
 
