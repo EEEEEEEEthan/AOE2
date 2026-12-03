@@ -170,6 +170,14 @@ public sealed partial class GameSim
                         id, SimComponents.Combat, SimComponents.RangeMax, System.Math.Max(rangeMin, rangeMax));
                 }
                 break;
+            case TechCatalog.StatMinRange:
+                if (World.HasComponent(id, SimComponents.Combat))
+                {
+                    long rangeMin = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMin) + delta;
+                    World.SetValue(
+                        id, SimComponents.Combat, SimComponents.RangeMin, System.Math.Max(0, rangeMin));
+                }
+                break;
             case TechCatalog.StatCooldown:
                 if (World.HasComponent(id, SimComponents.Combat))
                 {

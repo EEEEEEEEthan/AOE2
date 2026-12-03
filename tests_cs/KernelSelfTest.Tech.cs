@@ -518,6 +518,142 @@ public static partial class KernelSelfTest
         Expect(failures, landBase == landHeated, "heated shot leaves land targets unchanged");
     }
 
+    /// <summary>大学补充科技（AOE-237）：城镇巡逻续阶视野、射击孔解除贴身盲区、踏轮起重机加快施工。</summary>
+    private static void CheckNewUniversityTechs(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechTownPatrol) == BuildingTypes.University
+            && TechCatalog.RequiredBuilding(TechCatalog.TechMurderHoles) == BuildingTypes.University
+            && TechCatalog.RequiredBuilding(TechCatalog.TechTreadmillCrane) == BuildingTypes.University,
+            "new university techs are researched at the university");
+        Expect(failures,
+            TechCatalog.PrerequisiteTech(TechCatalog.TechTownPatrol) == TechCatalog.TechTownWatch,
+            "town patrol requires town watch");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTownPatrol) == TechCatalog.StatSightRange
+            && TechCatalog.EffectTargetOf(TechCatalog.TechTownPatrol) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTownPatrol) == Fixed.FromFloat(4),
+            "town patrol adds building sight");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechMurderHoles) == TechCatalog.StatMinRange
+            && TechCatalog.EffectTargetOf(TechCatalog.TechMurderHoles) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechMurderHoles) == -1,
+            "murder holes lowers building minimum range");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTreadmillCrane) == TechCatalog.StatBuildSpeed
+            && TechCatalog.EffectTargetOf(TechCatalog.TechTreadmillCrane) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTreadmillCrane) == Fixed.FromFloat(0.2),
+            "treadmill crane adds construction speed");
+
+        // 城镇巡逻是城镇瞭望的续阶：研究后建筑视野在瞭望基础上继续扩大。
+        var sight = new GameSim(new NavGrid(32, 32), 730, 2, 6);
+        sight.Progress(0).Age = TechCatalog.AgeCastle;
+        sight.AddResource(0, GameSim.ResourceFood, 3000);
+        sight.AddResource(0, GameSim.ResourceGold, 3000);
+        sight.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        SpawnCompleteBuilding(sight, BuildingTypes.University, 24, 24, 0);
+        sight.SpawnBuilding(8, 8, 0, 100);
+        sight.SimulateTick();
+        Expect(failures,
+            !sight.VisionFor(0)!.VisibleAt(8, 19),
+            "town watch alone stops before the far tile");
+        Expect(failures, sight.Research(0, TechCatalog.TechTownPatrol), "town patrol research starts");
+        AdvanceTicks(sight, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechTownPatrol) + 5);
+        Expect(failures, sight.IsResearched(0, TechCatalog.TechTownPatrol), "town patrol completes");
+        sight.SimulateTick();
+        Expect(failures,
+            sight.VisionFor(0)!.VisibleAt(8, 19),
+            "town patrol extends building sight beyond town watch");
+
+        // 射击孔：可驻军建筑默认存在贴边盲区（最小射程 2），研究后降为 1，新塔同样生效。
+        var holes = new GameSim(new NavGrid(24, 24), 731, 2, 6);
+        holes.Progress(0).Age = TechCatalog.AgeCastle;
+        holes.AddResource(0, GameSim.ResourceFood, 3000);
+        holes.AddResource(0, GameSim.ResourceGold, 3000);
+        long tower = holes.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Tower);
+        long castle = holes.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Castle);
+        long townCenter = holes.SpawnCompletedBuilding(4, 14, 0, BuildingTypes.TownCenter);
+        Expect(failures,
+            holes.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMin) == 2
+            && holes.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMin) == 2
+            && holes.World.GetValue(townCenter, SimComponents.Combat, SimComponents.RangeMin) == 2,
+            "garrisonable buildings default to a minimum range of two");
+        SpawnCompleteBuilding(holes, BuildingTypes.University, 18, 4, 0);
+        Expect(failures, holes.Research(0, TechCatalog.TechMurderHoles), "murder holes research starts");
+        AdvanceTicks(holes, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechMurderHoles) + 5);
+        Expect(failures, holes.IsResearched(0, TechCatalog.TechMurderHoles), "murder holes completes");
+        Expect(failures,
+            holes.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMin) == 1
+            && holes.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMin) == 1
+            && holes.World.GetValue(townCenter, SimComponents.Combat, SimComponents.RangeMin) == 1,
+            "murder holes removes the adjacent blind spot on existing buildings");
+        long freshTower = holes.SpawnCompletedBuilding(20, 10, 0, BuildingTypes.Tower);
+        Expect(failures,
+            holes.World.GetValue(freshTower, SimComponents.Combat, SimComponents.RangeMin) == 1,
+            "murder holes applies to newly built towers");
+
+        // 踏轮起重机：相同 tick 数下施工进度更快；同时验证可从大学正常研究。
+        var speed = new GameSim(new NavGrid(24, 24), 732, 2, 6);
+        speed.Progress(0).Age = TechCatalog.AgeCastle;
+        speed.AddResource(0, GameSim.ResourceFood, 3000);
+        speed.AddResource(0, GameSim.ResourceGold, 3000);
+        SpawnCompleteBuilding(speed, BuildingTypes.University, 18, 18, 0);
+        Expect(failures, speed.Research(0, TechCatalog.TechTreadmillCrane), "treadmill crane research starts");
+        AdvanceTicks(speed, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechTreadmillCrane) + 5);
+        Expect(failures, speed.IsResearched(0, TechCatalog.TechTreadmillCrane), "treadmill crane completes");
+        long fast = ConstructionProgressAfter(40, true);
+        long plain = ConstructionProgressAfter(40, false);
+        Expect(failures, fast > plain && plain > 0, "treadmill crane accelerates construction progress");
+
+        // 三项新科技随研究位图进入快照与校验和。
+        研究位图 newBits = TechCatalog.ResearchBit(TechCatalog.TechTownPatrol)
+            | TechCatalog.ResearchBit(TechCatalog.TechMurderHoles)
+            | TechCatalog.ResearchBit(TechCatalog.TechTreadmillCrane);
+        var snap = new GameSim(new NavGrid(12, 12), 733, 2, 6, MatchConfig.Standard);
+        snap.Progress(0).Research = newBits;
+        SnapshotFrame frame = SnapshotFrame.Build(snap.World, snap.Lockstep.Turn, snap.Match);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            decoded.Players[0].Research == newBits.低段
+            && decoded.Players[0].ResearchHigh == newBits.高段,
+            "new university techs survive snapshot roundtrip");
+        Expect(failures,
+            NewTechChecksum(newBits) == NewTechChecksum(newBits)
+            && NewTechChecksum(newBits) != NewTechChecksum(研究位图.空),
+            "new university techs participate in checksum deterministically");
+    }
+
+    private static long ConstructionProgressAfter(int ticks, bool withTreadmillCrane)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 734, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        if (withTreadmillCrane)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTreadmillCrane);
+        }
+        long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long builder = sim.SpawnVillager(6, 7, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, building);
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.GetValue(building, SimComponents.Building, SimComponents.Progress);
+    }
+
+    private static long NewTechChecksum(研究位图 research)
+    {
+        var sim = new GameSim(new NavGrid(12, 12), 735, 2, 6);
+        sim.Progress(0).Research = research;
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static long TowerDamageAgainst(bool shipTarget, bool heatedShot)
     {
         var sim = new GameSim(new NavGrid(16, 16), 523, 2, 6);

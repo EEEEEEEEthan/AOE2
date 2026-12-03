@@ -863,7 +863,7 @@ func _begin_guard() -> void:
 
 
 func _begin_repair() -> void:
-	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
+	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑或可修理单位，右键或 Esc 取消")
 
 
 func _begin_heal() -> void:
@@ -988,7 +988,7 @@ func _confirm_pending_action(position: Vector2) -> void:
 			hud.set_notice("已下达守卫指令")
 		ACTION_REPAIR:
 			if not _can_repair_target(target):
-				hud.set_notice("请选择受损的友方建筑")
+				hud.set_notice("请选择受损的友方建筑或可修理单位")
 				return
 			var villagers: Array = []
 			for id in ids:
@@ -1055,11 +1055,13 @@ func _confirm_pending_action(position: Vector2) -> void:
 func _can_repair_target(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
+	if int(entry["team"]) != _my_team:
 		return false
-	if int(entry["building_state"]) != _state_complete:
+	if int(entry["hp"]) >= int(entry["max_hp"]):
 		return false
-	return int(entry["hp"]) < int(entry["max_hp"])
+	if int(entry["kind"]) == _kind_building:
+		return int(entry["building_state"]) == _state_complete
+	return bridge.UnitRepairable(int(entry["unit_type"]))
 
 
 func _cancel_pending_action() -> void:

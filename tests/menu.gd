@@ -122,7 +122,8 @@ func run() -> void:
 		if content != null:
 			for option_name in ["MapTypeRow/MapTypeOption", "MapSizeRow/MapSizeOption",
 					"DifficultyRow/DifficultyOption", "VictoryRow/VictoryOption",
-					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption"]:
+					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption",
+					"VisibilityRow/VisibilityOption"]:
 				check(content.get_node_or_null(option_name) is OptionButton,
 						"match setup dialog exposes %s" % option_name)
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,

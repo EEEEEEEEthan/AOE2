@@ -39,9 +39,20 @@ public static class VictoryReason
     public const long Tutorial = 7;
 }
 
+/// <summary>开局「显示地图」档位：普通战争迷雾、已探索全图地形、全部可见。</summary>
+public enum VisionMode
+{
+    Normal = 0,
+    Explored = 1,
+    Full = 2,
+}
+
 public sealed class MatchConfig
 {
     public VictoryCondition Rules { get; init; } = VictoryCondition.Conquest;
+
+    /// <summary>本局显示地图档位，开局时决定各玩家视野网格的揭示程度。</summary>
+    public VisionMode Visibility { get; init; } = VisionMode.Normal;
     public long WonderHoldTicks { get; init; } = 900;
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;

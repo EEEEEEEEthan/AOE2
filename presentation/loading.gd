@@ -9,7 +9,7 @@ const WORLD_VIEW := preload("res://presentation/world_view.gd")
 const TIPS := [
 	"提示：村民伐木、采果、打猎、采金、采石各有对应的资源点。",
 	"提示：在资源点旁建造伐木场、磨坊或采矿营可以缩短采集往返。",
-	"提示：升入封建时代后即可建造兵营、马厩与弓场。",
+	"提示：黑暗时代即可建造兵营，升入封建时代后解锁石墙、箭塔、捕鱼陷阱、马厩与弓场。",
 	"提示：市场可以买卖资源，也能向盟友进贡。",
 	"提示：把城门上锁可阻挡敌军，解锁后己方部队可通过。",
 	"提示：科技能长期提升部队与经济的效率，别忘记研发。",
@@ -81,10 +81,11 @@ func _run_loading() -> void:
 	var starting_gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
 	var starting_stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
 	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
+	var visibility := int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL))
 	if not tutorial_id.is_empty():
 		_bridge.StartTutorial(tutorial_id)
 	elif map_path.is_empty():
-		_bridge.StartGeneratedMatch(
+		_bridge.StartGeneratedMatchWithVision(
 			int(config.get("seed", MatchSetup.DEFAULT_SEED)),
 			int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
 			int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
@@ -98,9 +99,10 @@ func _run_loading() -> void:
 			starting_food,
 			starting_gold,
 			starting_stone,
-			starting_age)
+			starting_age,
+			visibility)
 	else:
-		_bridge.StartFromMap(
+		_bridge.StartFromMapWithVision(
 			map_path,
 			int(config.get("ai_difficulty", 1)),
 			civ_ids,
@@ -110,7 +112,8 @@ func _run_loading() -> void:
 			starting_food,
 			starting_gold,
 			starting_stone,
-			starting_age)
+			starting_age,
+			visibility)
 
 	if not _bridge.HasSession or _bridge.TerrainWidth <= 0 or _bridge.TerrainHeight <= 0:
 		_fail(tr("生成地图失败：%s") % _map_error_text())

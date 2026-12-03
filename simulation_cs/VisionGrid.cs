@@ -97,6 +97,29 @@ public sealed class VisionGrid
         }
     }
 
+    /// <summary>「全部可见」档位：整张地图标记为可见与已探索，并纳入本 tick 的差分清除列表。</summary>
+    public void RevealAll()
+    {
+        for (int cell = 0; cell < _visible.Length; cell++)
+        {
+            _explored[cell] = 1;
+            if (_visible[cell] == 0)
+            {
+                _visible[cell] = 1;
+                _revealedCells.Add(cell);
+            }
+        }
+    }
+
+    /// <summary>「已探索」档位：整张地图标记为已探索，但当前可见仍由实体视野决定。</summary>
+    public void ExploreAll()
+    {
+        for (int cell = 0; cell < _explored.Length; cell++)
+        {
+            _explored[cell] = 1;
+        }
+    }
+
     /// <summary>读档专用：按存档里的可视状态位图恢复可见层与已探索层。</summary>
     public void LoadStates(byte[] states)
     {

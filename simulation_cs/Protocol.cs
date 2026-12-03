@@ -1929,6 +1929,9 @@ public sealed class LobbyRules
     /// <summary>本局启用的胜利条件位掩码，房主可在大厅调整；至少保留一项。</summary>
     public VictoryCondition Rules = MatchConfig.Standard.Rules;
 
+    /// <summary>本局「显示地图」档位，房主可在大厅调整，开局时同步给全房间。</summary>
+    public VisionMode Visibility = VisionMode.Normal;
+
     /// <summary>地图类型的中文显示名。</summary>
     public static string MapNameOf(MapType type) => type switch
     {
@@ -2018,6 +2021,9 @@ public sealed class LobbyMessage
     public long StartingStone;
     public long StartingAge;
 
+    /// <summary>KindRules 的显示地图档位（AoeSim.VisionMode 整数值），KindRoom 一并回显。</summary>
+    public long Visibility;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -2044,6 +2050,7 @@ public sealed class LobbyMessage
             writer.Write(StartingGold);
             writer.Write(StartingStone);
             writer.Write(StartingAge);
+            writer.Write(Visibility);
             writer.Write(Slots.Length);
             foreach (LobbySlot slot in Slots)
             {
@@ -2085,6 +2092,7 @@ public sealed class LobbyMessage
             StartingGold = reader.ReadInt64(),
             StartingStone = reader.ReadInt64(),
             StartingAge = reader.ReadInt64(),
+            Visibility = reader.ReadInt64(),
         };
         int count = reader.ReadInt32();
         var slots = new LobbySlot[count];
