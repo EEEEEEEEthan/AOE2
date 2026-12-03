@@ -112,9 +112,10 @@ public sealed partial class GameSim
         }
     }
 
-    /// <summary>实体归类到科技效果作用对象；建筑优先于其战斗组件，村民与僧侣按功能组件判定。</summary>
+    /// <summary>实体归类到科技效果作用对象；建筑优先于其战斗组件，村民与渔船按采集组件与通行域区分。</summary>
     private long EffectTargetOfEntity(long id)
     {
+        bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
             return TechCatalog.TargetBuilding;
@@ -125,7 +126,7 @@ public sealed partial class GameSim
         }
         if (World.HasComponent(id, SimComponents.Gather))
         {
-            return TechCatalog.TargetVillager;
+            return onWater ? TechCatalog.TargetFishingShip : TechCatalog.TargetVillager;
         }
         if (World.HasComponent(id, SimComponents.Combat))
         {
@@ -133,7 +134,8 @@ public sealed partial class GameSim
                 World.GetValue(id, SimComponents.Combat, SimComponents.UnitType),
                 World.GetValue(id, SimComponents.Combat, SimComponents.ArmorClass));
         }
-        return -1;
+        // 运输船、贸易船等无战斗组件的水面单位，按船只归类以吃移速类科技。
+        return onWater ? TechCatalog.TargetShip : -1;
     }
 
     private void ApplyEntityStat(long id, long stat, long delta)

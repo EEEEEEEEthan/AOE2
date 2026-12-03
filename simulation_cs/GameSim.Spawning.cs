@@ -391,7 +391,9 @@ public sealed partial class GameSim
                 id,
                 SimComponents.Move,
                 SimComponents.Speed,
-                Fixed.FromFloat(def.SpeedTilesPerTick));
+                Fixed.Add(
+                    Fixed.FromFloat(def.SpeedTilesPerTick),
+                    TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
         }
     }
 
@@ -523,6 +525,21 @@ public sealed partial class GameSim
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
+            // 渔船采集只吃刺网等渔船专属科技，不继承村民经济科技；移速仍吃船只通用科技。
+            研究位图 research = PlayerResearch(team);
+            long civ = Civ(team);
+            World.SetValue(
+                id, SimComponents.Gather, SimComponents.Rate,
+                Fixed.Add(
+                    Fixed.FromFloat(gatherRatePerTick),
+                    TechCatalog.EffectiveStat(
+                        civ, research, TechCatalog.StatGatherRate, 0, TechCatalog.TargetFishingShip)));
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(speedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        civ, research, TechCatalog.StatSpeed, 0, TechCatalog.TargetFishingShip)));
         }
         return id;
     }
@@ -563,6 +580,11 @@ public sealed partial class GameSim
         World.SetValue(
             id, SimComponents.Combat, SimComponents.ArmorSiege,
             TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
+        World.SetValue(
+            id, SimComponents.Move, SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(def.SpeedTilesPerTick),
+                TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
         return id;
     }
 
@@ -597,6 +619,12 @@ public sealed partial class GameSim
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(UnitDefs.Get(UnitDefs.CannonGalleon).SpeedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         }
         return id;
     }
@@ -642,6 +670,12 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Transport, SimComponents.Count, 0);
         World.SetValue(id, SimComponents.Transport, SimComponents.Capacity, capacity);
         AttachDomain(id, MovementDomain.Water);
+        World.SetValue(
+            id, SimComponents.Move, SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(speedTilesPerTick),
+                TechCatalog.EffectiveStat(
+                    Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         AccountPopulation(id, team, popCost);
         return id;
     }
@@ -697,6 +731,12 @@ public sealed partial class GameSim
         if (domain == MovementDomain.Water)
         {
             AttachDomain(id, MovementDomain.Water);
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(speedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         }
         AccountPopulation(id, team, popCost);
         return id;

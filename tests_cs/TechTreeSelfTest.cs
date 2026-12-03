@@ -69,9 +69,10 @@ public static class TechTreeSelfTest
             科技65.低段 == 0 && 科技65.高段 != 0,
             "tech 65 stays in the high segment");
         Expect(failures,
-            TechCatalog.GloballyDisabledTechMask.含(64)
-            && TechCatalog.GloballyDisabledTechMask.含(67),
-            "reserved dock techs stay disabled until effects land");
+            !TechCatalog.GloballyDisabledTechMask.含(64)
+            && !TechCatalog.GloballyDisabledTechMask.含(67)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechDockGillnets),
+            "dock techs are researchable after effects landed");
     }
 
     private static void CheckAvailability(List<string> failures)

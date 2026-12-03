@@ -407,6 +407,144 @@ public static partial class KernelSelfTest
             "new tech effects deterministic and checksum-stable");
     }
 
+    /// <summary>码头经济科技：刺网只加速渔船、倾覆维修加舰船护甲、干船坞加全部船只移速、造船匠给船只打折。</summary>
+    private static void CheckDockTechs(List<string> failures)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(24, 12);
+        var nav = new NavGrid(24, 12);
+        for (int y = 0; y < 12; y++)
+        {
+            for (int x = 12; x < 24; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new GameSim(nav, 631, 2, 6, null, terrain);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 20000);
+        }
+        sim.AddPopulationCap(0, 40);
+        long dock = sim.SpawnDock(9, 4, 0);
+        Expect(failures, dock >= 0, "dock tech: carrier placed on shore");
+        long villager = sim.SpawnVillager(2, 2, 0, 0.10, 10, 0.45);
+        long fishing = sim.SpawnFishingShip(14, 4, 0);
+        long warship = sim.SpawnWarship(15, 4, 0);
+        long transport = sim.SpawnTransportShip(16, 4, 0);
+        Expect(failures,
+            fishing >= 0 && warship >= 0 && transport >= 0,
+            "dock tech: fishing ship, warship and transport spawned");
+
+        long villagerRate = sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate);
+        long fishingRate = sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate);
+        long warshipArmorMelee = sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorMelee);
+        long warshipArmorPierce = sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorPierce);
+        long transportSpeed = sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed);
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockGillnets), "dock tech: gillnets starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockGillnets) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDockGillnets), "dock tech: gillnets completes");
+        long gillnets = TechCatalog.EffectAmountOf(TechCatalog.TechDockGillnets);
+        Expect(failures,
+            sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            "dock tech: gillnets speeds up existing fishing ships");
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate) == villagerRate,
+            "dock tech: gillnets leaves land villagers unchanged");
+        long freshFishing = sim.SpawnFishingShip(14, 5, 0);
+        Expect(failures,
+            sim.World.GetValue(freshFishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            "dock tech: new fishing ships inherit gillnets");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockCareening), "dock tech: careening starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockCareening) + 5);
+        Expect(failures,
+            sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorMelee) == warshipArmorMelee + 1
+            && sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorPierce) == warshipArmorPierce + 1,
+            "dock tech: careening adds ship armor to existing warships");
+        long freshWarship = sim.SpawnWarship(15, 5, 0);
+        Expect(failures,
+            sim.World.GetValue(freshWarship, SimComponents.Combat, SimComponents.ArmorMelee) == warshipArmorMelee + 1
+            && sim.World.GetValue(freshWarship, SimComponents.Combat, SimComponents.ArmorPierce) == warshipArmorPierce + 1,
+            "dock tech: new warships inherit careening armor");
+
+        long fishingSpeedBeforeDryDock = sim.World.GetValue(fishing, SimComponents.Move, SimComponents.Speed);
+        long warshipSpeedBeforeDryDock = sim.World.GetValue(warship, SimComponents.Move, SimComponents.Speed);
+        long transportSpeedBeforeDryDock = sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed);
+        Expect(failures, sim.Research(0, TechCatalog.TechDockDryDock), "dock tech: dry dock starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockDryDock) + 5);
+        long dryDock = TechCatalog.EffectAmountOf(TechCatalog.TechDockDryDock);
+        Expect(failures,
+            sim.World.GetValue(fishing, SimComponents.Move, SimComponents.Speed) == fishingSpeedBeforeDryDock + dryDock
+            && sim.World.GetValue(warship, SimComponents.Move, SimComponents.Speed) == warshipSpeedBeforeDryDock + dryDock
+            && sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed) == transportSpeedBeforeDryDock + dryDock,
+            "dock tech: dry dock speeds up all existing ships");
+        long freshTransport = sim.SpawnTransportShip(17, 4, 0);
+        Expect(failures,
+            sim.World.GetValue(freshTransport, SimComponents.Move, SimComponents.Speed) == transportSpeed + dryDock,
+            "dock tech: new ships inherit dry dock speed");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockShipwright), "dock tech: shipwright starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockShipwright) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDockShipwright), "dock tech: shipwright completes");
+        研究位图 research = sim.PlayerResearch(0);
+        long shipWood = TechCatalog.UnitCostAmount(UnitDefs.Warship, GameSim.ResourceWood, research);
+        long shipGold = TechCatalog.UnitCostAmount(UnitDefs.Warship, GameSim.ResourceGold, research);
+        Expect(failures,
+            shipWood == UnitDefs.Cost(UnitDefs.Warship).Wood * TechCatalog.ShipwrightCostPercent / 100
+            && shipWood < UnitDefs.Cost(UnitDefs.Warship).Wood,
+            "dock tech: shipwright discounts ship cost");
+        Expect(failures,
+            TechCatalog.UnitCostAmount(UnitDefs.Swordsman, GameSim.ResourceWood, research)
+                == UnitDefs.Cost(UnitDefs.Swordsman).Wood,
+            "dock tech: shipwright leaves land units at full price");
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        long goldBeforeTrain = sim.Resource(0, GameSim.ResourceGold);
+        Expect(failures, sim.Train(dock, UnitDefs.Warship), "dock tech: discounted warship trains");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBefore - shipWood
+            && sim.Resource(0, GameSim.ResourceGold) == goldBeforeTrain - shipGold,
+            "dock tech: training charges the discounted ship cost");
+
+        Expect(failures, DockTechChecksum() == DockTechChecksum(),
+            "dock tech: effects deterministic and checksum-stable");
+    }
+
+    private static long DockTechChecksum()
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(24, 12);
+        var nav = new NavGrid(24, 12);
+        for (int y = 0; y < 12; y++)
+        {
+            for (int x = 12; x < 24; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new GameSim(nav, 632, 2, 6, null, terrain);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 20);
+        sim.SpawnDock(9, 4, 0);
+        sim.SpawnFishingShip(14, 4, 0);
+        sim.SpawnWarship(15, 4, 0);
+        sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechDockGillnets)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockCareening)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockDryDock)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockShipwright);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     /// <summary>黑暗/封建铁匠铺基础科技对齐原作：锻造只加步兵与近战骑兵、鳞甲只加步兵护甲、锥形箭加弓兵攻击与射程。</summary>
     private static void CheckBasicBlacksmithTechs(List<string> failures)
     {
