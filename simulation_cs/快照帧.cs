@@ -461,48 +461,6 @@ public sealed partial class SnapshotFrame
     }
 
     /// <summary>
-    /// 从同 tick 的全量快照按观察方视野裁剪。全量快照的实体、玩家与市场价格只构建一次，
-    /// 各连接只复用它并按队伍裁剪实体，避免每个观察者都重新遍历世界、重算玩家派生数据。
-    /// </summary>
-    public static SnapshotFrame Filter(SimWorld world, SnapshotFrame full, VisionGrid vision, long viewerTeam)
-    {
-        var layout = new SnapshotLayout(world);
-        List<EntitySnapshot> kept = _entityBuffer ??= new List<EntitySnapshot>();
-        kept.Clear();
-        foreach (EntitySnapshot entity in full.Entities)
-        {
-            if (ShouldInclude(entity.Id, vision, viewerTeam, layout))
-            {
-                kept.Add(entity);
-            }
-        }
-        return new SnapshotFrame
-        {
-            Tick = full.Tick,
-            Turn = full.Turn,
-            Phase = full.Phase,
-            WinnerTeam = full.WinnerTeam,
-            Reason = full.Reason,
-            EndTick = full.EndTick,
-            RuleMask = full.RuleMask,
-            WonderHoldTicks = full.WonderHoldTicks,
-            RelicHoldTicks = full.RelicHoldTicks,
-            ScoreTickLimit = full.ScoreTickLimit,
-            Players = full.Players,
-            PlayerTeams = full.PlayerTeams,
-            PlayerRelations = full.PlayerRelations,
-            HasHistory = full.HasHistory,
-            HistoryTicks = full.HistoryTicks,
-            HistoryScores = full.HistoryScores,
-            Entities = kept.ToArray(),
-            VisionWidth = vision.Width,
-            VisionHeight = vision.Height,
-            HasVision = true,
-            VisionStates = vision.States(),
-        };
-    }
-
-    /// <summary>
     /// 快照里的兵种编号：战斗单位取战斗列；不带战斗的采集单位按通行域区分，
     /// 水面采集者标记为渔船，其余（村民）沿用村民编号。
     /// </summary>

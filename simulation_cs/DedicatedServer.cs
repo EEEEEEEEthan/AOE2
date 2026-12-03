@@ -199,7 +199,8 @@ public sealed class DedicatedServer
     private SimulationServer? _server = null;
     private byte[]? _staticMapPayload;
     private readonly LobbyRules? _lobbyRules = null;
-    private readonly int _ticksPerSecond;
+    private readonly int _baseTicksPerSecond;
+    private int _ticksPerSecond;
     private readonly int _snapshotIntervalTicks;
     private readonly object _clientsGate = new();
     private readonly List<ClientChannel> _clients = new();
@@ -214,7 +215,8 @@ public sealed class DedicatedServer
         _listener = new TcpListener(IPAddress.Any, port);
         _server = new SimulationServer(sim);
         _staticMapPayload = StaticMapFrame.FromTerrain(sim.Terrain).Encode();
-        _ticksPerSecond = Math.Max(1, ticksPerSecond);
+        _baseTicksPerSecond = Math.Max(1, ticksPerSecond);
+        _ticksPerSecond = _baseTicksPerSecond;
         _snapshotIntervalTicks = Math.Max(1, snapshotIntervalTicks);
         _matchRunning = true;
     }
@@ -224,7 +226,8 @@ public sealed class DedicatedServer
     {
         _listener = new TcpListener(IPAddress.Any, port);
         _lobbyRules = lobbyRules;
-        _ticksPerSecond = Math.Max(1, ticksPerSecond);
+        _baseTicksPerSecond = Math.Max(1, ticksPerSecond);
+        _ticksPerSecond = _baseTicksPerSecond;
         _snapshotIntervalTicks = Math.Max(1, snapshotIntervalTicks);
     }
 
@@ -381,6 +384,8 @@ public sealed class DedicatedServer
                     StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
                     StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
                     Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
+                    游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
+                    锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -537,16 +542,14 @@ public sealed class DedicatedServer
             if (due)
             {
                 ticksSinceSnapshot = 0;
-                // 同一 tick 的全量快照只构建一次，各连接仅按自己的队伍裁剪。
-                SnapshotFrame? full = null;
+                // 每个连接按自己的队伍直接构建快照：只物化其可见实体，避免先建全量快照再逐观察者过滤的重复投影。
                 foreach (ClientChannel channel in channels)
                 {
                     if (!channel.Alive)
                     {
                         continue;
                     }
-                    full ??= server.SnapshotFull();
-                    SnapshotFrame snapshot = server.SnapshotFor(full, channel.Team);
+                    SnapshotFrame snapshot = server.Snapshot(channel.Team);
                     SnapshotFrame outgoing = channel.Delta.Build(snapshot);
                     if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
                     {
@@ -792,7 +795,12 @@ public sealed class DedicatedServer
             error = "目标座位不存在";
             return false;
         }
-        long maxTeam = System.Math.Max(1, _lobbyRules!.MaxPlayers) - 1;
+        if (_lobbyRules!.锁定队伍 && sender.Team != 0 && message.Team != target.AllianceTeam)
+        {
+            error = "房主已锁定队伍，只能修改自己的文明";
+            return false;
+        }
+        long maxTeam = System.Math.Max(1, _lobbyRules.MaxPlayers) - 1;
         target.AllianceTeam = System.Math.Clamp(message.Team, 0, maxTeam);
         target.Civ = CivilizationCatalog.IsValid(message.Civ)
             ? message.Civ
@@ -838,6 +846,15 @@ public sealed class DedicatedServer
         if (System.Enum.IsDefined(typeof(VisionMode), (int)message.Visibility))
         {
             _lobbyRules.Visibility = (VisionMode)message.Visibility;
+        }
+        if (message.游戏速度档位 >= 0
+            && message.游戏速度档位 < LobbyRules.游戏速度倍率档位.Length)
+        {
+            _lobbyRules.游戏速度档位 = (int)message.游戏速度档位;
+        }
+        if (message.锁定队伍 >= 0)
+        {
+            _lobbyRules.锁定队伍 = message.锁定队伍 != 0;
         }
         error = "";
         return true;
@@ -897,6 +914,10 @@ public sealed class DedicatedServer
         }
         _server = new SimulationServer(sim);
         _staticMapPayload = StaticMapFrame.FromTerrain(sim.Terrain).Encode();
+        _ticksPerSecond = System.Math.Max(
+            1,
+            (int)System.Math.Round(
+                _baseTicksPerSecond * LobbyRules.游戏速度倍率(_lobbyRules.游戏速度档位)));
         _matchRunning = true;
         var started = new LobbyMessage
         {
@@ -913,6 +934,8 @@ public sealed class DedicatedServer
             StartingStone = _lobbyRules.StartingStone,
             StartingAge = _lobbyRules.StartingAge,
             Visibility = (long)_lobbyRules.Visibility,
+            游戏速度档位 = _lobbyRules.游戏速度档位,
+            锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             Started = true,
             HostSeat = 0,
         };
@@ -973,6 +996,8 @@ public sealed class DedicatedServer
                 StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
                 StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
                 Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
+                游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
+                锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,

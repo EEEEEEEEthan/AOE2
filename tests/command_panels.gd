@@ -39,6 +39,8 @@ func run() -> void:
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
 	_command_grid_is_fixed_3x5_with_paging()
+	_命令页无变化时跳过重建()
+	_训练批量裁剪()
 	_只读选择不接收己方指令()
 	_鼠标指针跟随悬停目标()
 
@@ -521,6 +523,37 @@ func _command_grid_is_fixed_3x5_with_paging() -> void:
 	scene.queue_free()
 
 
+## 无变化刷新不重建命令网格：连续两次相同 refresh 后槽位实例不变，翻页仍能重建。
+func _命令页无变化时跳过重建() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 1000, "food": 1000, "gold": 1000, "stone": 1000,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var 村民 := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
+	hud.refresh(player, [村民], 0)
+	var 网格: GridContainer = hud._命令网格
+	check_eq(网格.get_child_count(), 15, "首次刷新填满十五个槽位")
+	var 首次标识: Array = []
+	for 子节点 in 网格.get_children():
+		首次标识.append(子节点.get_instance_id())
+	hud.refresh(player, [村民], 0)
+	check_eq(网格.get_child_count(), 15, "重复刷新仍是十五个槽位")
+	var 子节点列表 := 网格.get_children()
+	var 稳定 := 子节点列表.size() == 首次标识.size()
+	if 稳定:
+		for 序号 in 首次标识.size():
+			if 子节点列表[序号].get_instance_id() != 首次标识[序号]:
+				稳定 = false
+	check_true(稳定, "无变化刷新复用同一批网格实例")
+	hud._翻到下一页()
+	check_true(hud._当前页名称 != "建造", "翻页仍然切换并重建命令网格")
+	check_eq(网格.get_child_count(), 15, "翻页后仍是十五个槽位")
+	scene.queue_free()
+
+
 ## 敌方单位/建筑虽可点选查看，但右键、停止、返回工作等指挥路径只作用于本方非建筑实体。
 func _只读选择不接收己方指令() -> void:
 	var 选择条目 := [
@@ -535,6 +568,15 @@ func _只读选择不接收己方指令() -> void:
 	check(结果.has(1) and 结果.has(2), "本方单位与村民可接收指令")
 	check(not 结果.has(3), "本方建筑不进入单位指挥列表")
 	check(not 结果.has(4) and not 结果.has(5), "敌方单位与建筑不接收己方指令")
+
+
+## 批量训练按生产队列剩余空位裁剪：空队列满 5、临近上限只剩空位、满队列为 0。
+func _训练批量裁剪() -> void:
+	check_eq(战斗控制器.训练批量(5, 0, 5), 5, "空队列一次排满 5 个")
+	check_eq(战斗控制器.训练批量(5, 3, 5), 2, "队列只剩 2 个空位时只排 2 个")
+	check_eq(战斗控制器.训练批量(5, 5, 5), 0, "队列已满不排入")
+	check_eq(战斗控制器.训练批量(1, 5, 5), 0, "满队列普通点击也不排入")
+	check_eq(战斗控制器.训练批量(1, 0, 5), 1, "普通点击只排 1 个")
 
 
 ## 光标纯判定：攻击/采集/建造/修理/治疗/守卫与右键、待命动作的判定保持一致。
@@ -575,6 +617,14 @@ func _鼠标指针跟随悬停目标() -> void:
 	var 贸易车 := {"id": 10, "kind": KIND_TRADE_CART, "team": 0}
 	check_eq(战斗控制器.计算光标([贸易车], 市场, _光标上下文()), 战斗控制器.光标_贸易,
 			"商队悬停市场显示贸易指针")
+
+	var 驻军建筑 := {"id": 11, "kind": KIND_BUILDING, "team": 0,
+		"building_state": BUILDING_STATE_COMPLETE, "garrison_capacity": 10}
+	check_eq(战斗控制器.计算光标([士兵], 驻军建筑, _光标上下文()), 战斗控制器.光标_手型,
+			"军事单位悬停可驻军友方建筑显示驻军指针")
+	var 运输船 := {"id": 12, "kind": KIND_TRANSPORT, "team": 0}
+	check_eq(战斗控制器.计算光标([士兵], 运输船, _光标上下文()), 战斗控制器.光标_手型,
+			"军事单位悬停友方运输船显示驻军指针")
 
 	check_eq(战斗控制器.计算光标([士兵], 敌方士兵, _光标上下文(0, 战斗控制器.ACTION_GUARD)),
 			战斗控制器.光标_守卫, "守卫待命时悬停目标显示守卫指针")

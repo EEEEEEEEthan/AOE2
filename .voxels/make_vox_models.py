@@ -1083,7 +1083,6 @@ def main() -> None:
         "投石机.vox": build_trebuchet(),
         "火炮.vox": build_bombard_cannon(),
         "弩炮.vox": build_scorpion(),
-        "重型弩炮.vox": build_scorpion(),
         # 水域与特殊
         "运输船.vox": build_ship("transport"),
         "贸易船.vox": build_ship("trade"),

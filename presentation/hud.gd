@@ -2,7 +2,7 @@ class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
-signal train_requested(unit_type: int)
+signal train_requested(unit_type: int, count: int)
 signal production_cancel_requested(building_id: int, slot: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
@@ -81,6 +81,8 @@ const RESEARCH_KIND_TECH := 2
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
+## 按住 Shift 点击训练按钮时一次排入的单位数；最终仍受生产队列上限与资源约束。
+const 批量训练数量 := 5
 const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 ## 多选面板最多平铺的小图标数，超出的折叠为「+N」，避免超大队列逐 tick 铺满节点。
@@ -88,6 +90,13 @@ const SELECTION_ICON_LIMIT := 48
 const SELECTION_ICON_SIZE := 28.0
 const SELECTION_PANEL_HEIGHT_SINGLE := -140.0
 const SELECTION_PANEL_HEIGHT_MULTI := -180.0
+## 人口距上限小于等于该值时进入黄色预警。
+const 人口接近上限差值 := 5
+const 人口颜色接近 := Color("f2c14e")
+const 人口颜色已满 := Color("e74c3c")
+const 人口状态正常 := 0
+const 人口状态接近 := 1
+const 人口状态已满 := 2
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
@@ -117,6 +126,7 @@ var _玩家列表行数 := -1
 var _settings: SettingsStore
 var _hotkey_buttons: Dictionary = {}
 var _selection_icons_signature := ""
+var _人口警示状态 := 人口状态正常
 ## 命令卡固定 5 列 × 3 行，共 15 个槽位；翻页时只替换网格内容，槽位与按钮位置保持稳定。
 const 命令页每页 := 15
 const 命令按钮最小尺寸 := Vector2(0.0, 38.0)
@@ -136,6 +146,8 @@ var _训练按钮: Array[Button] = []
 var _科技按钮: Array[Button] = []
 var _可见命令页: Array = []
 var _当前页名称 := ""
+## 当前已渲染命令网格的签名（页名 + 页码 + 槽位按钮序列）；签名不变时跳过重建，避免每 tick 节点 churn。
+var _命令页签名 := ""
 
 
 func _ready() -> void:
@@ -273,6 +285,8 @@ func _全部命令按钮() -> Array[Button]:
 
 
 ## 每帧末尾重算页集合：只保留存在可见按钮的页，上下文切换时自动回到第一页。
+## 生成页集合后先比对本帧签名，页名、页码与槽位按钮序列都不变时直接返回，
+## 不触碰网格，避免每 tick 反复 reparent 与新建占位控件。
 func _更新命令页() -> void:
 	if _命令网格 == null:
 		return
@@ -283,7 +297,9 @@ func _更新命令页() -> void:
 			_可见命令页.append(页)
 	_隐藏模型命令区()
 	if _可见命令页.is_empty():
-		_清空命令网格()
+		if not _命令页签名.is_empty():
+			_清空命令网格()
+			_命令页签名 = ""
 		_页码栏.visible = false
 		_当前页名称 = ""
 		return
@@ -291,11 +307,30 @@ func _更新命令页() -> void:
 	if 序号 < 0:
 		序号 = 0
 		_当前页名称 = str(_可见命令页[0]["名称"])
+	var 签名 := _命令页签名值(_可见命令页[序号], 序号)
+	if 签名 == _命令页签名:
+		return
+	_命令页签名 = 签名
 	_刷新命令网格(_可见命令页[序号])
 	_页码栏.visible = true
 	_页码标签.text = "%s（%d/%d）" % [_当前页名称, 序号 + 1, _可见命令页.size()]
 	_上一页按钮.disabled = _可见命令页.size() <= 1
 	_下一页按钮.disabled = _可见命令页.size() <= 1
+
+
+## 签名同时覆盖页名、页码与每个槽位的实际内容：可见按钮用实例 id，占位槽记 0，
+## 因此切页、上下文变化、按钮显隐变化都会改变签名触发重建。
+func _命令页签名值(页: Dictionary, 序号: int) -> String:
+	var 槽位标识 := PackedStringArray()
+	var 按钮列表: Array = 页["按钮"]
+	for 槽位 in 命令页每页:
+		var 标识 := "0"
+		if 槽位 < 按钮列表.size():
+			var 按钮 = 按钮列表[槽位]
+			if 按钮 is Button and is_instance_valid(按钮) and 按钮.visible:
+				标识 = str(按钮.get_instance_id())
+		槽位标识.append(标识)
+	return "%s#%d/%d#%s" % [_当前页名称, 序号, _可见命令页.size(), ",".join(槽位标识)]
 
 
 func _生成命令页() -> Array:
@@ -646,8 +681,7 @@ func _更新顶栏(player: Dictionary, tick: int) -> void:
 	%食物数值.text = str(int(player.get("food", 0)))
 	%金币数值.text = str(int(player.get("gold", 0)))
 	%石料数值.text = str(int(player.get("stone", 0)))
-	%人口数值.text = "%d / %d" % [int(player.get("population_used", 0)), int(player.get("population_cap", 0))]
-	%人口数值.tooltip_text = tr("已用人口 / 人口上限")
+	_更新人口显示(int(player.get("population_used", 0)), int(player.get("population_cap", 0)))
 	%时钟数值.text = _格式化时间(tick)
 	%时钟数值.tooltip_text = tr("游戏时间")
 	%分数数值.text = str(int(player.get("score", 0)))
@@ -656,6 +690,30 @@ func _更新顶栏(player: Dictionary, tick: int) -> void:
 	]
 	var age := int(player.get("age", 0))
 	%时代标签.text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
+
+
+## 人口显示：按已用/上限三档配色，并在初次达到上限时弹一次「需要住房」提示，回落自动复位以免刷屏。
+func _更新人口显示(已用: int, 上限: int) -> void:
+	%人口数值.text = "%d / %d" % [已用, 上限]
+	var 状态 := 人口状态正常
+	if 上限 > 0:
+		if 已用 >= 上限:
+			状态 = 人口状态已满
+		elif 上限 - 已用 <= 人口接近上限差值:
+			状态 = 人口状态接近
+	match 状态:
+		人口状态已满:
+			%人口数值.add_theme_color_override("font_color", 人口颜色已满)
+			%人口数值.tooltip_text = tr("人口已达上限，需要建造住房")
+		人口状态接近:
+			%人口数值.add_theme_color_override("font_color", 人口颜色接近)
+			%人口数值.tooltip_text = tr("人口接近上限，尽快建造住房")
+		_:
+			%人口数值.remove_theme_color_override("font_color")
+			%人口数值.tooltip_text = tr("已用人口 / 人口上限")
+	if 状态 == 人口状态已满 and _人口警示状态 != 人口状态已满:
+		push_notification(tr("人口已达上限，需要建造住房"))
+	_人口警示状态 = 状态
 
 
 func _当前tick() -> int:
@@ -926,9 +984,8 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 		var option: Dictionary = _unit_costs.get(unit_type, {})
 		var unlocked: bool = _bridge == null or _bridge.UnitUnlocked(unit_type)
 		button.visible = building_ready
-		button.tooltip_text = _带名称提示(
-			str(option.get("name", "")),
-			_cost_text(option) if unlocked else tr("需研发化学"))
+		var 详情 := _cost_text(option) if unlocked else tr("需研发化学")
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [详情, _批量训练提示()])
 		button.disabled = not building_ready or not unlocked or not _can_afford(option, player)
 
 
@@ -953,7 +1010,7 @@ func _rebuild_train_buttons(building_type: int) -> void:
 		button.custom_minimum_size = 命令按钮最小尺寸
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_meta("unit_type", unit_type)
-		button.tooltip_text = _带名称提示(str(option["name"]), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option["name"]), "%s　%s" % [_cost_text(option), _批量训练提示()])
 		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
 		_装饰训练按钮(button, unit_type)
 		_命令模型.add_child(button)
@@ -1630,7 +1687,12 @@ func _apply_unit_tooltips() -> void:
 	for button in _训练按钮:
 		var unit_type: int = button.get_meta("unit_type", -999)
 		var option: Dictionary = _unit_costs.get(unit_type, {})
-		button.tooltip_text = _带名称提示(str(option.get("name", "")), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [_cost_text(option), _批量训练提示()])
+
+
+## 训练按钮提示的统一批量快捷说明，避免三处 tooltip 刷新时口径不一。
+func _批量训练提示() -> String:
+	return tr("按住 Shift 一次排入 %d 个") % 批量训练数量
 
 
 func _带名称提示(名称: String, 详情: String) -> String:
@@ -1781,17 +1843,10 @@ func _on_chat_button_pressed() -> void:
 		%ChatInput.grab_focus()
 
 
-## 选项里的“默认游戏速度”决定新对局起始速度：同步下拉项与 time_scale。
-## HUD 内手动切换仍即时生效，不回写设置，避免每局耦合。
+## 选项里的“默认游戏速度”决定新对局起始速度，速度只在开局前确定，对局顶栏不再提供实时调速。
 func apply_default_speed(index: int) -> void:
 	var clamped := clampi(index, 0, GAME_SPEEDS.size() - 1)
-	%SpeedOption.select(clamped)
 	Engine.time_scale = GAME_SPEEDS[clamped]
-
-
-func _on_speed_selected(index: int) -> void:
-	Engine.time_scale = GAME_SPEEDS[index]
-	push_notification(tr("游戏速度：%s") % %SpeedOption.get_item_text(index))
 
 
 func _on_menu_pressed() -> void:
@@ -2118,7 +2173,12 @@ func _on_build_button_pressed(building_type: int) -> void:
 
 
 func _on_train_button_pressed(unit_type: int) -> void:
-	train_requested.emit(unit_type)
+	train_requested.emit(unit_type, 训练数量(Input.is_key_pressed(KEY_SHIFT)))
+
+
+## 训练数量由 Shift 修饰键决定：按住 Shift 排入一批，否则排 1 个。热键路径与鼠标点击共用此入口。
+func 训练数量(shift按下: bool) -> int:
+	return 批量训练数量 if shift按下 else 1
 
 
 func _on_tech_button_pressed(tech_id: int) -> void:

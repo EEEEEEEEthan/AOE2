@@ -34,6 +34,8 @@ var _civ_names := PackedStringArray()
 var _map_option: OptionButton
 var _size_option: OptionButton
 var _visibility_option: OptionButton
+var _speed_option: OptionButton
+var _lock_teams_check: CheckButton
 var _resource_option: OptionButton
 var _age_option: OptionButton
 var _seed_edit: LineEdit
@@ -132,6 +134,23 @@ func _build_host_settings() -> void:
 	seed_button.pressed.connect(_on_random_seed_pressed)
 	economy_row.add_child(seed_button)
 
+	var pace_row := HBoxContainer.new()
+	pace_row.add_theme_constant_override("separation", 12)
+	room_content.add_child(pace_row)
+	room_content.move_child(pace_row, economy_row.get_index() + 1)
+	var speed_caption := Label.new()
+	speed_caption.text = "游戏速度"
+	pace_row.add_child(speed_caption)
+	_speed_option = OptionButton.new()
+	for index in SettingsStore.GAME_SPEED_LABELS.size():
+		_speed_option.add_item(str(SettingsStore.GAME_SPEED_LABELS[index]), index)
+	_speed_option.select(1)
+	pace_row.add_child(_speed_option)
+	_lock_teams_check = CheckButton.new()
+	_lock_teams_check.text = "锁定队伍"
+	_lock_teams_check.set_pressed_no_signal(false)
+	pace_row.add_child(_lock_teams_check)
+
 	var rule_row := HBoxContainer.new()
 	rule_row.add_theme_constant_override("separation", 12)
 	room_content.add_child(rule_row)
@@ -151,6 +170,8 @@ func _build_host_settings() -> void:
 	_map_option.item_selected.connect(_on_settings_changed)
 	_size_option.item_selected.connect(_on_settings_changed)
 	_visibility_option.item_selected.connect(_on_settings_changed)
+	_speed_option.item_selected.connect(_on_settings_changed)
+	_lock_teams_check.toggled.connect(_on_settings_changed)
 	_resource_option.item_selected.connect(_on_settings_changed)
 	_age_option.item_selected.connect(_on_settings_changed)
 	_seed_edit.text_submitted.connect(_on_seed_submitted)
@@ -207,11 +228,12 @@ func _refresh_room(room: Dictionary) -> void:
 		_slot_teams[int(slot["seat"])] = int(slot["team"])
 		_slot_civs[int(slot["seat"])] = int(slot["civ"])
 	_refresh_host_settings(room)
+	var locked_teams := int(room.get("lock_teams", 0)) != 0
 	for child in %SlotsList.get_children():
 		child.queue_free()
 	var all_ready := true
 	for slot: Dictionary in slots:
-		%SlotsList.add_child(_slot_row(slot, slots.size()))
+		%SlotsList.add_child(_slot_row(slot, slots.size(), locked_teams))
 		if int(slot["seat"]) != host_seat and not bool(slot["ready"]):
 			all_ready = false
 	%StartButton.visible = _network.IsHost
@@ -235,6 +257,11 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	var visibility_index := MatchSetup.VISIBILITIES.find(visibility)
 	_visibility_option.select(visibility_index if visibility_index >= 0 else 0)
 	_visibility_option.disabled = not host
+	var speed := int(room.get("game_speed", 1))
+	_speed_option.select(clampi(speed, 0, SettingsStore.GAME_SPEED_LABELS.size() - 1))
+	_speed_option.disabled = not host
+	_lock_teams_check.set_pressed_no_signal(int(room.get("lock_teams", 0)) != 0)
+	_lock_teams_check.disabled = not host
 	_resource_option.select(_resource_index(int(room.get("starting_wood", -1)),
 		int(room.get("starting_food", -1)), int(room.get("starting_gold", -1)),
 		int(room.get("starting_stone", -1))))
@@ -271,7 +298,7 @@ func _resource_index(wood: int, food: int, gold: int, stone: int) -> int:
 	return 0
 
 
-func _slot_row(slot: Dictionary, player_count: int) -> HBoxContainer:
+func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxContainer:
 	var seat_id := int(slot["seat"])
 	var editable: bool = _network.IsHost or bool(slot["mine"])
 	var row := HBoxContainer.new()
@@ -288,7 +315,7 @@ func _slot_row(slot: Dictionary, player_count: int) -> HBoxContainer:
 	for team in team_count:
 		team_option.add_item("队伍 %d" % (team + 1), team)
 	team_option.select(int(slot["team"]))
-	team_option.disabled = not editable
+	team_option.disabled = not editable or (locked_teams and not _network.IsHost)
 	team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
 	var civ_option := OptionButton.new()
 	civ_option.custom_minimum_size = Vector2(110, 0)
@@ -397,9 +424,12 @@ func _push_rules() -> void:
 	var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[_resource_option.selected]
 	var age: int = MatchSetup.STARTING_AGES[_age_option.selected]
 	var visibility: int = MatchSetup.VISIBILITIES[_visibility_option.selected]
+	var game_speed := _speed_option.selected
+	var lock_teams := 1 if _lock_teams_check.button_pressed else 0
 	_network.SetRules(
 		map_type, mask, size.x, size.y, _seed_value(),
-		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility)
+		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
+		game_speed, lock_teams)
 
 
 func _on_ready_toggled(pressed: bool) -> void:

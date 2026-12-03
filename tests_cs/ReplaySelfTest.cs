@@ -39,14 +39,14 @@ public static class ReplaySelfTest
         for (int tick = 0; tick < 12; tick++)
         {
             session.Step();
-            recorder.NoteTick(sim.World.Tick, session.Checksum());
+            recorder.NoteTick(sim.World.Tick);
         }
 
         string path = Path.Combine(
             Path.GetTempPath(), $"aoe2_replay_settings_{System.Guid.NewGuid():N}.aoe2rep");
         try
         {
-            recorder.Build().Save(path);
+            recorder.Build(session.Checksum()).Save(path);
             ReplayData loaded = ReplayData.Load(path);
             Expect(failures, loaded.StartingAge == TechCatalog.AgeCastle,
                 "loaded replay keeps the starting age");
@@ -93,10 +93,10 @@ public static class ReplaySelfTest
         for (int tick = 0; tick < 20; tick++)
         {
             session.Step();
-            recorder.NoteTick(sim.World.Tick, session.Checksum());
+            recorder.NoteTick(sim.World.Tick);
         }
 
-        ReplayData data = recorder.Build();
+        ReplayData data = recorder.Build(session.Checksum());
         Expect(failures, data.CivIds.Length == PlayerCount, "recording stores per-player civs");
 
         string path = Path.Combine(Path.GetTempPath(), $"aoe2_replay_civ_{System.Guid.NewGuid():N}.aoe2rep");
@@ -178,10 +178,10 @@ public static class ReplaySelfTest
         for (int tick = 0; tick < 30; tick++)
         {
             session.Step();
-            recorder.NoteTick(sim.World.Tick, session.Checksum());
+            recorder.NoteTick(sim.World.Tick);
         }
 
-        ReplayData data = recorder.Build();
+        ReplayData data = recorder.Build(session.Checksum());
         Expect(failures, data.TotalCommands() == 1, "only accepted commands are recorded");
         Expect(failures, data.FinalTick == sim.World.Tick, "recording captures the final tick");
 

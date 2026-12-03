@@ -8,14 +8,14 @@ const LOAD_GAME_SCENE := "res://presentation/load_game.tscn"
 const LOBBY_SCENE := "res://presentation/lobby.tscn"
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
-const TECH_TREE_SCENE := "res://presentation/tech_tree.tscn"
+const TECH_TREE_SCENE := "res://presentation/科技树.tscn"
 const CIVILOPEDIA_SCENE := "res://presentation/文明百科.tscn"
 const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
 const TUTORIAL_ID := "tutorial_valley"
 const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 
-var _tech_tree: TechTree
+var _tech_tree: 科技树
 var _tech_tree_bridge: GameBridge
 var _文明百科: 文明百科
 var _文明百科桥: GameBridge
@@ -94,7 +94,7 @@ func _on_multiplayer_pressed() -> void:
 
 func _on_tech_tree_pressed() -> void:
 	if _tech_tree == null:
-		_tech_tree = load(TECH_TREE_SCENE).instantiate() as TechTree
+		_tech_tree = load(TECH_TREE_SCENE).instantiate() as 科技树
 		add_child(_tech_tree)
 		_tech_tree.closed.connect(_on_tech_tree_closed)
 	if _tech_tree_bridge == null:

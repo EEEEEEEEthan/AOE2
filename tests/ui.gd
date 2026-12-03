@@ -21,6 +21,7 @@ func run() -> void:
 	_hud_player_list_shows_all_players()
 	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
+	_hud_train_shift_batches()
 	_hud_tech_menu_follows_building()
 	_hud_multi_selection_shows_icon_array()
 
@@ -179,7 +180,30 @@ func _hud_top_bar_shows_resources_clock_score() -> void:
 	check_true((scene.get_node("%人口数值") as Label).text == "12 / 25", "人口显示已用/上限")
 	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
 	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")
+	_验证人口三档警示(scene, hud)
 	scene.queue_free()
+
+
+## 人口三档配色：正常无覆盖、接近上限黄色、达到上限红色；进入满档只弹一次通知，回落可复位。
+func _验证人口三档警示(scene: Node, hud: GameHud) -> void:
+	var 人口: Label = scene.get_node("%人口数值")
+	var 通知栏: Node = scene.get_node("%NoticeFeed")
+	var 初始通知数 := 通知栏.get_child_count()
+	check_true(not 人口.has_theme_color_override("font_color"), "人口正常档不覆盖颜色")
+	check_eq(通知栏.get_child_count(), 初始通知数, "人口正常档无提示")
+	hud._更新顶栏({"population_used": 21, "population_cap": 25, "age": 1}, 0)
+	check_true(人口.has_theme_color_override("font_color"), "接近上限覆盖黄色")
+	check_true(人口.get_theme_color("font_color") == Color("f2c14e"), "接近上限为黄色")
+	check_eq(通知栏.get_child_count(), 初始通知数, "接近上限不弹通知")
+	hud._更新顶栏({"population_used": 25, "population_cap": 25, "age": 1}, 0)
+	check_true(人口.get_theme_color("font_color") == Color("e74c3c"), "达到上限为红色")
+	check_eq(通知栏.get_child_count(), 初始通知数 + 1, "达到上限弹出一次通知")
+	hud._更新顶栏({"population_used": 25, "population_cap": 25, "age": 1}, 0)
+	check_eq(通知栏.get_child_count(), 初始通知数 + 1, "持续满人口不重复刷屏")
+	hud._更新顶栏({"population_used": 19, "population_cap": 25, "age": 1}, 0)
+	check_true(not 人口.has_theme_color_override("font_color"), "人口回落恢复正常色")
+	hud._更新顶栏({"population_used": 26, "population_cap": 25, "age": 1}, 0)
+	check_eq(通知栏.get_child_count(), 初始通知数 + 2, "再次达到上限重新提醒")
 
 
 ## 玩家列表：菜单可呼出，覆盖全部玩家、展示分数对比并按总分降序。
@@ -273,6 +297,26 @@ func _hud_train_menu_follows_building() -> void:
 	check_true(_train_ids(hud, player, 6) == [-4], "市场训练贸易车")
 	check_true(_train_ids(hud, player, 8) == [-5, -6, -8, -9, -2, -7, 25], "码头训练渔船、战舰、喷火船、爆破船、运输船、贸易船、炮船")
 	check_true(_train_ids(hud, player, -1).is_empty(), "未选建筑时训练栏清空")
+	bridge.queue_free()
+	scene.queue_free()
+
+
+## Shift 批量训练：按住 Shift 请求 5 个、普通点击 1 个；训练按钮 tooltip 必须提示该快捷操作。
+func _hud_train_shift_batches() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	hud.setup(bridge)
+	check_eq(hud.训练数量(true), 5, "Shift 训练数量为 5")
+	check_eq(hud.训练数量(false), 1, "普通点击训练数量为 1")
+	var player := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}
+	var selection := [{"kind": KIND_BUILDING, "team": 0, "building_type": 1, "building_state": 1}]
+	hud._update_train_buttons(player, selection, 0)
+	check_true(not hud._训练按钮.is_empty(), "城镇中心生成训练按钮")
+	for button in hud._训练按钮:
+		check_true("Shift" in button.tooltip_text, "训练按钮 tooltip 提示 Shift 批量排队")
 	bridge.queue_free()
 	scene.queue_free()
 
