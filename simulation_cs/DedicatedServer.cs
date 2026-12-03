@@ -701,10 +701,10 @@ public sealed class DedicatedServer
         }
     }
 
-    /// <summary>两名连接当前是否同队：对局中以模拟的玩家→队伍映射为准，大厅阶段用座位选定的同盟组。</summary>
+    /// <summary>两名连接当前是否友好：对局中以玩家外交关系为准，大厅阶段用座位选定的同盟组。</summary>
     private bool 双方同队(ClientChannel 左, ClientChannel 右) =>
         _server != null
-            ? _server.Sim.Teams.SameTeam(左.Team, 右.Team)
+            ? _server.Sim.Teams.IsFriendly(左.Team, 右.Team)
             : 左.AllianceTeam == 右.AllianceTeam;
 
     private void HandleLobbyMessage(ClientChannel channel, LobbyMessage message)

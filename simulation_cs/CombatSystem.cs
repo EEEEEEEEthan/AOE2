@@ -492,8 +492,8 @@ public static class CombatSystem
                 continue;
             }
             long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
-            // Gaia 野生动物只吃玩家显式攻击指令，不参与自动索敌，避免单位乱追猎物。
-            if (teams.IsFriendly(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+            // 只对敌对关系自动索敌：盟友与中立都不主动攻击；Gaia 野生动物只吃显式指令。
+            if (!teams.AreHostile(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
             {
                 continue;
             }
@@ -606,7 +606,7 @@ public static class CombatSystem
             }
             if (Traversal.DomainOf(world, victim) != MovementDomain.Water
                 || !layout.阵营.组件.Has(victim)
-                || world.Teams.IsFriendly(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+                || !world.Teams.AreHostile(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
             {
                 continue;
             }
@@ -658,7 +658,7 @@ public static class CombatSystem
                 || !layout.生命.组件.Has(victim)
                 || !layout.建筑.组件.Has(victim)
                 || !layout.阵营.组件.Has(victim)
-                || world.Teams.IsFriendly(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+                || !world.Teams.AreHostile(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
             {
                 continue;
             }

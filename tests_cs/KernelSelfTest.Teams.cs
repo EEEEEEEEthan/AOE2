@@ -57,7 +57,53 @@ public static partial class KernelSelfTest
         Expect(failures, vision.World.Teams.AreHostile(0, 1)
             && !vision.World.Teams.AreHostile(0, 0),
             "enemy relation marks players hostile but not self");
+
+        var neutral = new GameSim(
+            new NavGrid(16, 16), 722, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 1 });
+        long belligerent = neutral.SpawnUnit(5, 5, 0, 100, 10, 1.0, 1.0, 0.0);
+        long passive = neutral.SpawnUnit(6, 5, 1, 100, 10, 1.0, 1.0, 0.0);
+        neutral.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Neutral);
+        neutral.IssueAttack(belligerent, passive);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            neutral.SimulateTick();
+        }
+        Expect(failures, HpOf(neutral, passive) < 100 && HpOf(neutral, belligerent) == 100,
+            "explicitly attacked neutral player does not retaliate");
+
+        var civilWar = new GameSim(
+            new NavGrid(16, 16), 723, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        long royalist = civilWar.SpawnUnit(5, 5, 0, 100, 10, 1.0, 1.0, 0.0);
+        long rebel = civilWar.SpawnUnit(6, 5, 1, 100, 10, 1.0, 1.0, 0.0);
+        civilWar.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Enemy);
+        civilWar.IssueAttack(royalist, rebel);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            civilWar.SimulateTick();
+        }
+        Expect(failures, HpOf(civilWar, rebel) < 100,
+            "same-team players set to enemy can fight each other");
+
+        var heal = new GameSim(
+            new NavGrid(16, 16), 724, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 1 });
+        long monk = heal.SpawnMonk(5, 5, 0, 30, 1.0, 2, 1, 10, 4.0, 0);
+        long patient = heal.SpawnUnit(6, 5, 1, 40, 0, 0.0, 0.0, 0.0);
+        heal.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 20L);
+        heal.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Ally);
+        heal.IssueHeal(monk, patient);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            heal.SimulateTick();
+        }
+        Expect(failures, HpOf(heal, patient) > 20,
+            "allied cross-team monk can heal the ally");
     }
+
+    private static long HpOf(GameSim sim, long entity) =>
+        sim.World.GetValue(entity, SimComponents.Health, SimComponents.Hp);
 
     private static void CheckTeamFriendlyFire(List<string> failures)
     {

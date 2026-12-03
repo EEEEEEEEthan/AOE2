@@ -368,7 +368,7 @@ public static class BeastSystem
                 continue;
             }
             long candidateTeam = l.阵营.组件.Get(candidate, l.阵营.TeamId);
-            if (candidateTeam == GameSim.GaiaTeam || world.Teams.SameTeam(team, candidateTeam))
+            if (candidateTeam == GameSim.GaiaTeam || world.Teams.IsFriendly(team, candidateTeam))
             {
                 continue;
             }

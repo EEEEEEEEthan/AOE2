@@ -210,7 +210,7 @@ public static class MonkSystem
         {
             return;
         }
-        if (!world.Teams.SameTeam(
+        if (!world.Teams.IsFriendly(
             l.阵营.组件.Get(monk, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId)))
         {
@@ -230,7 +230,7 @@ public static class MonkSystem
         {
             return;
         }
-        if (world.Teams.SameTeam(
+        if (world.Teams.IsFriendly(
             l.阵营.组件.Get(monk, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId)))
         {
@@ -339,7 +339,7 @@ public static class MonkSystem
         {
             return false;
         }
-        if (!world.Teams.SameTeam(
+        if (!world.Teams.IsFriendly(
             l.阵营.组件.Get(monk, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId)))
         {
@@ -376,7 +376,7 @@ public static class MonkSystem
         {
             return false;
         }
-        return !world.Teams.SameTeam(
+        return !world.Teams.IsFriendly(
             l.阵营.组件.Get(monk, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId));
     }
