@@ -88,73 +88,63 @@ def _噪声(n: int) -> int:
 
 
 def _兽皮色(x: int, y: int, z: int) -> int:
-    """兽皮噪声色：浅褐/驼/帆布/深皮交错。"""
+    """兽皮色：以 19 为主，偶发浅驼，避免花斑。"""
     h = _噪声(x * 73856093 ^ y * 19349663 ^ z * 83492791)
-    return (19, 19, 12, 16, 11, 19, 12, 16)[h % 8]
+    return 12 if (h % 11) == 0 else 19
 
 
 def 搭棚(ox=0, oy=0, oz=0, 横放=False):
-    """兽皮棚：默认 1×2（16×32）；横放=True 时 2×1。6 柱 + 低脊略圆兽皮顶，两端三角皮包并向里倾。"""
+    """兽皮棚：1×2（16×32）/横放 2×1。6 木柱外露；仅顶部兽皮（含两端三角并向里倾）。"""
     v = {}
     柱列x = (2, 12)
     柱列y = (4, 15, 27)
     柱顶 = 10
+    中线 = 7.5
+    半宽 = 7.5
+    檐高 = 10
+    脊基 = 14
+
+    # 先铺顶部兽皮（不含柱身）
+    for y in range(0, 32):
+        脊高 = 脊基 + ((_噪声(y * 97 + 11) % 2) - 0)  # 0..1，起伏很弱
+        for x in range(0, 16):
+            t = abs(x - 中线) / 半宽
+            圆 = 1.0 - (t ** 1.35)
+            z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
+            if (_噪声(x * 131 + y * 17) % 7) == 0 and t < 0.45:
+                z顶 += 1
+            for dz in (0, -1):
+                zz = z顶 + dz
+                if zz < 檐高:
+                    continue
+                put(v, x, y, zz, _兽皮色(x, y, zz))
+            if x in (0, 15) or t > 0.9:
+                put(v, x, y, 檐高, 1)
+
+    # 仅顶部两端三角兽皮（z≥檐高），向里倾；不包柱身
+    for 端y, 朝向 in ((0, 1), (31, -1)):
+        for z in range(檐高, 脊基 + 2):
+            内收 = max(0, (z - 檐高) // 2)
+            yy = 端y + 朝向 * 内收
+            if yy < 0 or yy > 31:
+                continue
+            th = (z - 檐高) / float(max(脊基 - 檐高, 1))
+            半 = 半宽 * max(0.2, 1.0 - th * 0.9)
+            x0 = max(0, int(round(中线 - 半)))
+            x1 = min(15, int(round(中线 + 半)))
+            for x in range(x0, x1 + 1):
+                put(v, x, yy, z, _兽皮色(x, yy, z))
+            put(v, x0, yy, 檐高, 1)
+            put(v, x1, yy, 檐高, 1)
+
+    # 木柱后写，保证不被兽皮盖住
     for x in 柱列x:
         for y in 柱列y:
             原木柱(v, x, y, 0, 柱顶, 1)
             box(v, x, x + 1, y, y + 1, 0, 0, 13)
             put(v, x, y, 柱顶, 21)
-            put(v, x + 1, y + 1, 柱顶, 1)
     for y in 柱列y:
         box(v, 2, 13, y, y + 1, 柱顶, 柱顶, 20)
-
-    中线 = 7.5
-    半宽 = 7.5
-    檐高 = 10
-    脊基 = 14  # 突起压低；再加噪声略圆滑
-
-    for y in range(0, 32):
-        脊高 = 脊基 + (_噪声(y * 97 + 11) % 3) - 1
-        for x in range(0, 16):
-            t = abs(x - 中线) / 半宽
-            圆 = 1.0 - (t ** 1.35)
-            起伏 = (_噪声(x * 131 + y * 17 + 3) % 3) - 1
-            z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
-            if 起伏 > 0 and t < 0.55:
-                z顶 += 1
-            elif 起伏 < 0 and t > 0.2:
-                z顶 = max(檐高, z顶 - 1)
-            for dz in (0, -1):
-                zz = z顶 + dz
-                if zz < 檐高 - 1:
-                    continue
-                put(v, x, y, zz, _兽皮色(x, y, zz))
-            if x in (0, 1, 14, 15) or t > 0.86:
-                put(v, x, y, 檐高, 1)
-                if (_噪声(x * 5 + y * 9) % 2) == 0:
-                    put(v, x, y, 檐高 - 1, 1)
-
-    # 两端三角兽皮包严，并随高度向棚内倾斜
-    for 端y, 朝向 in ((0, 1), (31, -1)):
-        for z in range(2, 脊基 + 3):
-            内收 = max(0, (z - 2) // 3)
-            yy = 端y + 朝向 * 内收
-            if yy < 0 or yy > 31:
-                continue
-            if z <= 檐高:
-                半 = 半宽
-            else:
-                th = (z - 檐高) / float(max(脊基 - 檐高, 1))
-                半 = 半宽 * max(0.15, 1.0 - th * 0.92)
-            x0 = max(0, int(round(中线 - 半)))
-            x1 = min(15, int(round(中线 + 半)))
-            for x in range(x0, x1 + 1):
-                put(v, x, yy, z, _兽皮色(x, yy, z))
-                yy2 = yy + 朝向
-                if 0 <= yy2 <= 31 and (_噪声(x * 9 + z * 13) % 3) != 0:
-                    put(v, x, yy2, z, _兽皮色(x, yy2, z))
-            put(v, x0, yy, min(z, 檐高), 1)
-            put(v, x1, yy, min(z, 檐高), 1)
 
     for bx, by in ((4, 8), (9, 20)):
         box(v, bx, bx + 2, by, by + 2, 0, 2, 21)
