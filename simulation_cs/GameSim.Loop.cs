@@ -38,7 +38,7 @@ public sealed partial class GameSim
         _deathSet.Clear();
         _spentProjectiles.Clear();
         ProjectileSystem.Step(World, Spatial, _deaths, _deathSet, _spentProjectiles, _killEvents);
-        CombatSystem.Step(World, Spatial, _deaths, _deathSet, _killEvents);
+        CombatSystem.Step(World, Terrain, Spatial, _deaths, _deathSet, _killEvents);
         ResolveDeaths(_deaths);
         RecordKills(_killEvents);
         ProductionSystem.Step(World, this);
