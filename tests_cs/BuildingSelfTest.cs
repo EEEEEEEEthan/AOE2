@@ -26,6 +26,7 @@ public static class BuildingSelfTest
         CheckPlaceDeductsCost(failures);
         CheckPlaceDeductsByResourceKind(failures);
         CheckTowerAndSiegeWorkshopStats(failures);
+        CheckAgeUnlock(failures);
         CheckFarmLifecycle(failures);
         CheckFarmReseed(failures);
         CheckFarmRuin(failures);
@@ -828,6 +829,27 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == BuildingSystem.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    /// <summary>校对原作建筑时代门槛：兵营属黑暗，石墙/箭塔/捕鱼陷阱属封建。</summary>
+    private static void CheckAgeUnlock(List<string> failures)
+    {
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Barracks) == TechCatalog.AgeDark,
+            "barracks is buildable from the dark age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Wall) == TechCatalog.AgeFeudal,
+            "stone wall requires the feudal age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Tower) == TechCatalog.AgeFeudal,
+            "tower requires the feudal age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.FishTrap) == TechCatalog.AgeFeudal,
+            "fish trap requires the feudal age");
+        Expect(failures,
+            TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Wall)
+                && TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Tower),
+            "dark age cannot build stone walls or towers");
     }
 
     private static void CheckWonderBuild(List<string> failures)
