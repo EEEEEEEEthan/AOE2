@@ -167,6 +167,16 @@ dotnet build AOE2Framework.sln           # 单独编译 C# 内核
 
 引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `beta5` / `dotnet="true"`（自动取 mono 构建）。
 
+## 持续集成
+
+`.github/workflows/ci.yml` 把上面三档测试接入 GitHub Actions：
+
+- **PR / 推送 main**：`dotnet build AOE2Framework.sln` 编译 C# 内核，再跑 `python .engine_test.py --ci`（b 档），任一步失败即红。建议在仓库分支保护里把该工作流设为 PR 必需检查。
+- **定时任务**：每天 18:00 UTC 跑一次 `python .engine_test.py --full`（c 档全量）。
+- **运行环境**：Ubuntu runner + Xvfb + Mesa lavapipe 软件 Vulkan，无需显卡；引擎版本从 `[engine_host]` 读取，不写死在工作流里。
+- **缓存**：`~/godots` 引擎、`~/.nuget/packages`、`.godot/imported` 导入产物，缓存键绑定引擎版本，冷启动后不再重复下载与导入。
+- 工作流带 `concurrency` 串行约束，避免冷缓存时两路 b 档同时写同一份 `.godot`。
+
 ## 里程碑
 
 - [x] 阶段一：模拟内核（ECS + Q16.16 + 确定性随机 + 校验和）
