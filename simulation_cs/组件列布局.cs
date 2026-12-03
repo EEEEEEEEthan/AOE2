@@ -190,6 +190,10 @@ internal readonly struct 移动列
     public readonly ColumnSlot FormationAnchorY;
     public readonly ColumnSlot FormationSlotX;
     public readonly ColumnSlot FormationSlotY;
+    // 追击共享锚点列同样惰性建列：只有真正在追击移动目标的单位才写入，普通移动不建列。
+    public readonly ColumnSlot ChaseActive;
+    public readonly ColumnSlot ChaseAnchorX;
+    public readonly ColumnSlot ChaseAnchorY;
 
     public 移动列(SimWorld world, bool 立即建列 = false)
     {
@@ -203,6 +207,9 @@ internal readonly struct 移动列
         FormationAnchorY = 组件.Slot(SimComponents.FormationAnchorY);
         FormationSlotX = 组件.Slot(SimComponents.FormationSlotX);
         FormationSlotY = 组件.Slot(SimComponents.FormationSlotY);
+        ChaseActive = 组件.Slot(SimComponents.ChaseActive);
+        ChaseAnchorX = 组件.Slot(SimComponents.ChaseAnchorX);
+        ChaseAnchorY = 组件.Slot(SimComponents.ChaseAnchorY);
     }
 }
 

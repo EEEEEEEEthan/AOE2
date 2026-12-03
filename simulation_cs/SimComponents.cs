@@ -60,6 +60,9 @@ public static class SimComponents
     public const string FormationAnchorY = "formation_anchor_y";
     public const string FormationSlotX = "formation_slot_x";
     public const string FormationSlotY = "formation_slot_y";
+    public const string ChaseActive = "chase_active";
+    public const string ChaseAnchorX = "chase_anchor_x";
+    public const string ChaseAnchorY = "chase_anchor_y";
     public const string Hp = "hp";
     public const string MaxHp = "max_hp";
     public const string Damage = "damage";
