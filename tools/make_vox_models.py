@@ -186,6 +186,14 @@ def _绕点逆时针90(源, cx, cy):
     return out
 
 
+def _绕点旋转180(源, cx, cy):
+    """水平面绕 (cx,cy) 旋转 180°（z 不变）。"""
+    out = {}
+    for (x, y, z), color in 源.items():
+        out[(int(round(2 * cx - x)), int(round(2 * cy - y)), z)] = color
+    return out
+
+
 def build_town_center_hall():
     v = {}
     # 左棚顺网格往左下：格 (0,2)-(0,3)
@@ -193,7 +201,7 @@ def build_town_center_hall():
     # 右棚顺网格往右上：格 (3,0)-(3,1)
     贴体素(v, 搭棚(), 48, 0, 0)
 
-    # 12 点主楼：占格 (0,0)-(1,1)；整栋（含顶棚）原地逆时针 90°
+    # 12 点主楼：占格 (0,0)-(1,1)；整栋含顶棚先逆时针 90°，再转 180° 纠正方向
     mx0, my0 = 0, 0
     主楼 = {}
     for x, y in (
@@ -256,7 +264,8 @@ def build_town_center_hall():
     贴体素(主楼, 搭棚(横放=True), mx0, my0, 19)
 
     cx, cy = mx0 + 15.5, my0 + 15.5
-    for (x, y, z), color in _绕点逆时针90(主楼, cx, cy).items():
+    旋转后 = _绕点旋转180(_绕点逆时针90(主楼, cx, cy), cx, cy)
+    for (x, y, z), color in 旋转后.items():
         if 0 <= x <= 63 and 0 <= y <= 63:
             v[(x, y, z)] = color
 
