@@ -443,6 +443,26 @@ public partial class GameBridge
     public void Tribute(long target, long resource, long amount) =>
         SubmitCommands(CommandFactory.Tribute(MyTeam, target, resource, amount));
 
+    /// <summary>当前队伍进贡手续费百分比：联机读取自身快照位图，本地读取模拟进度。</summary>
+    public long TributeFeePercent()
+    {
+        if (_联机会话.已连接)
+        {
+            AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
+            if (player == null)
+            {
+                return AoeSim.MarketSystem.TributeFeeDefault;
+            }
+            return AoeSim.MarketSystem.TributeFeePercent(
+                new AoeSim.研究位图(player.Value.Research, player.Value.ResearchHigh));
+        }
+        if (_session == null)
+        {
+            return AoeSim.MarketSystem.TributeFeeDefault;
+        }
+        return AoeSim.MarketSystem.TributeFeePercent(_session.Server.Sim.World, MyTeam);
+    }
+
     public bool CanPlaceBuilding(long type, long cellX, long cellY) =>
         _grid != null
         && _terrain != null

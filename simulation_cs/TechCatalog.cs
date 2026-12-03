@@ -141,7 +141,11 @@ public static class TechCatalog
     // 侦察骑兵线最终阶（AOE-247）：轻骑兵升级为翼骑兵，帝王时代由马厩研究。追加在末尾、不改旧 id。
     public const long TechHussar = 85;
 
-    public const long TechCount = 86;
+    // 市场进贡科技（AOE-249）：铸币/银行逐步降低进贡手续费，银行以铸币为前置。追加在末尾、不改旧 id。
+    public const long TechCoinage = 86;
+    public const long TechBanking = 87;
+
+    public const long TechCount = 88;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -239,6 +243,8 @@ public static class TechCatalog
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 翼骑兵最终阶
         AgeImperial,
+        // 市场进贡科技：铸币城堡、银行帝王。
+        AgeCastle, AgeImperial,
     };
 
     /// <summary>
@@ -291,6 +297,8 @@ public static class TechCatalog
         -1, -1, -1, -1,
         // 翼骑兵最终阶
         -1,
+        // 市场进贡科技：通用科技。
+        -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -339,6 +347,8 @@ public static class TechCatalog
         StatNone, StatNone, StatNone, StatNone,
         // 翼骑兵最终阶
         StatNone,
+        // 市场进贡科技：无单位属性效果。
+        StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -387,6 +397,8 @@ public static class TechCatalog
         TargetAll, TargetAll, TargetAll, TargetAll,
         // 翼骑兵最终阶
         TargetAll,
+        // 市场进贡科技：无单位属性效果。
+        TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -436,6 +448,8 @@ public static class TechCatalog
         0, 0, 0, 0,
         // 翼骑兵最终阶
         0,
+        // 市场进贡科技：无单位属性效果。
+        0, 0,
     };
 
     /// <summary>
@@ -514,6 +528,8 @@ public static class TechCatalog
         300, 500, 400, 800,
         // 翼骑兵最终阶
         400,
+        // 市场进贡科技
+        200, 300,
     };
 
     private static readonly long[] TechGoldCost =
@@ -559,6 +575,8 @@ public static class TechCatalog
         0, 300, 300, 500,
         // 翼骑兵最终阶
         400,
+        // 市场进贡科技
+        100, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -604,6 +622,8 @@ public static class TechCatalog
         150, 160, 160, 200,
         // 翼骑兵最终阶
         170,
+        // 市场进贡科技
+        100, 130,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -650,6 +670,8 @@ public static class TechCatalog
         "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
         // 翼骑兵最终阶
         "翼骑兵",
+        // 市场进贡科技
+        "铸币", "银行",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -755,6 +777,9 @@ public static class TechCatalog
         "中型投石车升级为重型投石车。",
         // 翼骑兵最终阶
         "轻骑兵升级为翼骑兵。",
+        // 市场进贡科技
+        "进贡手续费由 30% 降至 20%。",
+        "进贡手续费降至 0%。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -820,6 +845,8 @@ public static class TechCatalog
         BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
         // 翼骑兵最终阶：马厩承载。
         BuildingTypes.Stable,
+        // 市场进贡科技：市场承载。
+        BuildingTypes.Market, BuildingTypes.Market,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -879,6 +906,7 @@ public static class TechCatalog
         TechSiegeRam => TechCappedRam,
         TechSiegeOnager => TechOnager,
         TechHussar => TechLightCavalry,
+        TechBanking => TechCoinage,
         _ => -1,
     };
 

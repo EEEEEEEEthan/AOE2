@@ -1149,6 +1149,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "进贡"
 
+[node name="MarketTributeHint" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "手续费 30%，实收 70"
+
 [node name="DiplomacyPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true
 visible = false
@@ -1227,6 +1232,11 @@ value = 100.0
 unique_name_in_owner = true
 layout_mode = 2
 text = "进贡"
+
+[node name="DiplomacyTributeHint" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "手续费 30%，实收 70"
 
 [node name="SelectionBox" type="ColorRect" parent="Hud"]
 unique_name_in_owner = true

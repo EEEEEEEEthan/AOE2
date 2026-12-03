@@ -16,6 +16,7 @@ public static class MarketSelfTest
         CheckBuySellRejections(failures);
         CheckTradeAmountLimits(failures);
         CheckTribute(failures);
+        CheckTributeFee(failures);
         CheckTradeRoute(failures);
         CheckTradeRouteRejections(failures);
         CheckTradeShip(failures);
@@ -122,12 +123,48 @@ public static class MarketSelfTest
         sim.AddResource(0, GameSim.ResourceFood, 500);
         Expect(failures, MarketSystem.Tribute(sim, 0, 1, GameSim.ResourceFood, 200), "tribute transfers to target");
         Expect(failures, sim.Resource(0, GameSim.ResourceFood) == 300, "tribute deducts source stock");
-        Expect(failures, sim.Resource(1, GameSim.ResourceFood) == 200, "tribute credits target stock");
+        Expect(failures,
+            sim.Resource(1, GameSim.ResourceFood) == 140,
+            "tribute credits target after default 30% fee");
         long checksum = sim.World.Checksum();
         Expect(failures, !MarketSystem.Tribute(sim, 0, 1, GameSim.ResourceFood, 1000), "over-stock tribute rejected");
         Expect(failures, !MarketSystem.Tribute(sim, 0, 5, GameSim.ResourceFood, 10), "out-of-range target rejected");
         Expect(failures, !MarketSystem.Tribute(sim, 0, 0, GameSim.ResourceFood, 10), "self tribute rejected");
         Expect(failures, sim.World.Checksum() == checksum, "rejected tributes leave state unchanged");
+    }
+
+    /// <summary>进贡手续费三档：无科技 30%、铸币 20%、银行 0%，并随研究位图进入校验和。</summary>
+    private static void CheckTributeFee(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 1213, 3, 6);
+        sim.AddResource(0, GameSim.ResourceGold, 500);
+        Expect(failures,
+            MarketSystem.TributeFeePercent(sim.World, 0) == MarketSystem.TributeFeeDefault,
+            "tribute fee defaults to 30% without research");
+        Expect(failures,
+            MarketSystem.TributeReceived(sim.World, 0, 100) == 70,
+            "default tribute of 100 gold yields 70");
+        Expect(failures, MarketSystem.Tribute(sim, 0, 1, GameSim.ResourceGold, 100), "default tribute succeeds");
+        Expect(failures, sim.Resource(0, GameSim.ResourceGold) == 400, "sender pays nominal 100 gold");
+        Expect(failures, sim.Resource(1, GameSim.ResourceGold) == 70, "target receives 70 gold");
+
+        AoeSim.PlayerProgress progress = sim.Progress(0);
+        long checksumBefore = sim.World.Checksum();
+        progress.Research |= TechCatalog.ResearchBit(TechCatalog.TechCoinage);
+        Expect(failures, sim.World.Checksum() != checksumBefore, "coinage research enters the checksum");
+        Expect(failures, MarketSystem.TributeFeePercent(sim.World, 0) == MarketSystem.TributeFeeCoinage,
+            "coinage lowers tribute fee to 20%");
+        Expect(failures, MarketSystem.Tribute(sim, 0, 1, GameSim.ResourceGold, 100), "coinage tribute succeeds");
+        Expect(failures, sim.Resource(1, GameSim.ResourceGold) == 150, "coinage tribute delivers 80 gold");
+
+        progress.Research |= TechCatalog.ResearchBit(TechCatalog.TechBanking);
+        Expect(failures, MarketSystem.TributeFeePercent(sim.World, 0) == MarketSystem.TributeFeeBanking,
+            "banking removes the tribute fee");
+        Expect(failures,
+            MarketSystem.TributeReceived(sim.World, 0, 100) == 100,
+            "banking tribute delivers the full amount");
+        Expect(failures, MarketSystem.Tribute(sim, 0, 1, GameSim.ResourceGold, 100), "banking tribute succeeds");
+        Expect(failures, sim.Resource(1, GameSim.ResourceGold) == 250, "banking tribute delivers 100 gold");
     }
 
     private static void CheckTradeRoute(List<string> failures)
