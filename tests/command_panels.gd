@@ -28,6 +28,7 @@ func run() -> void:
 	_gate_state_command_reaches_simulation()
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
+	_command_grid_is_fixed_3x5_with_paging()
 	_只读选择不接收己方指令()
 
 
@@ -94,8 +95,7 @@ func _flank_formation_reports_itself() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
 	var label: Label = scene.get_node("%NoticeLabel")
-	var flank: Button = scene.get_node(
-		"Hud/CommandPanel/Margin/Scroll/Content/FormationRow/FlankFormationButton")
+	var flank: Button = scene.find_child("FlankFormationButton", true, false) as Button
 	flank.pressed.emit()
 	check_true(label.text.contains("侧翼"), "flank formation reports its name")
 	scene.queue_free()
@@ -151,13 +151,13 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%GuardButton") as Button).visible, "combat selection shows guard")
 	check_true(not (scene.get_node("%RepairButton") as Button).visible, "combat selection hides repair")
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "combat selection shows delete")
-	check_true((scene.get_node("%FormationRow") as Control).visible, "combat selection shows formations")
+	check_true(hud.命令页可用("阵型"), "combat selection shows formations")
 	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
 	check_true((scene.get_node("%RepairButton") as Button).visible, "villager selection shows repair")
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "villager selection shows delete")
 	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
 	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
-	check_true(not (scene.get_node("%FormationRow") as Control).visible, "villager selection hides formations")
+	check_true(not hud.命令页可用("阵型"), "villager selection hides formations")
 	hud.refresh(player, [{"id": -1, "name": "房屋", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
 		"building_type": -1, "building_state": 1, "building_progress": 1, "building_max_progress": 1}], 0)
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
@@ -242,7 +242,7 @@ func _hotkey_labels_match_settings_and_activate() -> void:
 	}
 	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
 	var house: Button = null
-	for child in hud.get_node("%BuildGrid").get_children():
+	for child in hud._建造按钮:
 		if int(child.get_meta("building_type", -1)) == 2:
 			house = child as Button
 	check_true(house != null, "build grid exposes the house button")
@@ -402,8 +402,8 @@ func _gate_buttons_follow_gate_state() -> void:
 	scene.queue_free()
 
 
-## 命令卡分组随选择上下文切换：村民只见建造与快捷，军事单位只见军事命令，
-## 己方建筑只见训练/研究，敌方对象与空选择不显示建造/训练/研究区块。
+## 命令卡分组随选择上下文切换：村民只见建造与命令，军事单位只见命令与阵型，
+## 己方建筑只见生产/科技/升时代，敌方对象与空选择不显示任何命令页。
 func _command_panel_follows_selection_context() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -412,38 +412,31 @@ func _command_panel_follows_selection_context() -> void:
 		"wood": 0, "food": 0, "gold": 0, "stone": 0,
 		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
 	}
-	var build_title: Label = scene.get_node("%BuildTitle")
-	var build_grid: GridContainer = scene.get_node("%BuildGrid")
-	var utility_title: Label = scene.get_node("%UtilityTitle")
-	var utility_row: HBoxContainer = scene.get_node("%UtilityRow")
 	var idle_button: Button = scene.get_node("%IdleVillagerButton")
 	var town_bell_button: Button = scene.get_node("%TownBellButton")
 	var auto_reseed_button: Button = scene.get_node("%AutoReseedButton")
-	var train_title: Label = scene.get_node("%TrainTitle")
-	var train_row: HBoxContainer = scene.get_node("%TrainRow")
-	var tech_title: Label = scene.get_node("%TechTitle")
-	var tech_row: HFlowContainer = scene.get_node("%TechRow")
-	var age_row: HBoxContainer = scene.get_node("%AgeRow")
 	var stop_button: Button = scene.get_node("%StopButton")
 	var cancel_button: Button = scene.get_node("%CancelPlacementButton")
 
 	var villager := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
 	hud.refresh(player, [villager], 0)
-	check_true(build_title.visible and build_grid.visible, "villager selection shows build menu")
-	check_true(utility_row.visible and idle_button.visible, "villager selection shows idle villager")
+	check_true(hud.命令页可用("建造"), "villager selection shows build page")
+	check_true(idle_button.visible, "villager selection shows idle villager")
 	check_true(not town_bell_button.visible, "villager selection hides town bell")
 	check_true(not auto_reseed_button.visible, "villager selection hides auto reseed")
 	check_true(stop_button.visible, "villager selection shows stop")
 	check_true(not cancel_button.visible, "no placement hides cancel placement")
-	check_true(not train_title.visible and not train_row.visible, "villager selection hides training")
-	check_true(not tech_title.visible and not tech_row.visible, "villager selection hides research")
+	check_true(not hud.命令页可用("生产"), "villager selection hides training")
+	check_true(not hud.命令页可用("科技"), "villager selection hides research")
 
 	var soldier := {"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}
 	hud.refresh(player, [soldier], 0)
-	check_true(not build_title.visible and not build_grid.visible, "military selection hides build menu")
-	check_true(not utility_row.visible and not utility_title.visible, "military selection hides utility row")
-	check_true(not train_title.visible and not train_row.visible, "military selection hides training")
-	check_true(not tech_title.visible and not tech_row.visible, "military selection hides research")
+	check_true(not hud.命令页可用("建造"), "military selection hides build page")
+	check_true(not hud.命令页可用("快捷"), "military selection hides utility page")
+	check_true(hud.命令页可用("命令"), "military selection shows command page")
+	check_true(hud.命令页可用("阵型"), "military selection shows formation page")
+	check_true(not hud.命令页可用("生产"), "military selection hides training")
+	check_true(not hud.命令页可用("科技"), "military selection hides research")
 
 	var town_center := {
 		"id": 7, "name": "城镇中心", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
@@ -451,35 +444,69 @@ func _command_panel_follows_selection_context() -> void:
 		"building_progress": 1, "building_max_progress": 1,
 	}
 	hud.refresh(player, [town_center], 0)
-	check_true(not build_title.visible and not build_grid.visible, "building selection hides build menu")
-	check_true(utility_row.visible and town_bell_button.visible, "town center selection shows town bell")
+	check_true(not hud.命令页可用("建造"), "building selection hides build page")
+	check_true(town_bell_button.visible, "town center selection shows town bell")
 	check_true(auto_reseed_button.visible, "town center selection shows auto reseed")
 	check_true(not idle_button.visible, "town center selection hides idle villager")
-	check_true(train_title.visible and train_row.visible, "own building selection shows training")
-	check_true(tech_title.visible and tech_row.visible, "own building selection shows research")
-	check_true(age_row.visible, "town center selection shows age up")
+	check_true(hud.命令页可用("生产"), "own building selection shows training")
+	check_true(hud.命令页可用("科技"), "own building selection shows research")
+	check_true(hud.命令页可用("升时代"), "town center selection shows age up")
 
 	var foundation := town_center.duplicate()
 	foundation["building_state"] = 0
 	hud.refresh(player, [foundation], 0)
-	check_true(not train_title.visible and not train_row.visible, "foundation selection hides training")
-	check_true(not tech_title.visible and not tech_row.visible, "foundation selection hides research")
+	check_true(not hud.命令页可用("生产"), "foundation selection hides training")
+	check_true(not hud.命令页可用("科技"), "foundation selection hides research")
+	check_true(not hud.命令页可用("升时代"), "foundation selection hides age up")
 
 	var enemy := {"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 1}
 	hud.refresh(player, [enemy], 0)
-	check_true(not build_title.visible and not build_grid.visible, "enemy selection hides build menu")
-	check_true(not utility_row.visible, "enemy selection hides utility row")
+	check_true(not hud.命令页可用("建造"), "enemy selection hides build page")
+	check_true(not hud.命令页可用("快捷"), "enemy selection hides utility page")
 	check_true(not stop_button.visible, "enemy selection hides stop")
-	check_true(not train_title.visible and not train_row.visible, "enemy selection hides training")
-	check_true(not tech_title.visible and not tech_row.visible, "enemy selection hides research")
+	check_true(not hud.命令页可用("生产"), "enemy selection hides training")
+	check_true(not hud.命令页可用("科技"), "enemy selection hides research")
 
 	hud.refresh(player, [], 0)
-	check_true(not build_title.visible and not build_grid.visible, "empty selection hides build menu")
-	check_true(not utility_row.visible and not utility_title.visible, "empty selection hides utility row")
+	check_true(not hud.命令页可用("建造"), "empty selection hides build page")
+	check_true(not hud.命令页可用("快捷"), "empty selection hides utility page")
 	check_true(not stop_button.visible and not cancel_button.visible, "empty selection hides stop and cancel")
-	check_true(not train_title.visible and not train_row.visible, "empty selection hides training")
-	check_true(not tech_title.visible and not tech_row.visible, "empty selection hides research")
-	check_true(not age_row.visible, "empty selection hides age up")
+	check_true(not hud.命令页可用("生产"), "empty selection hides training")
+	check_true(not hud.命令页可用("科技"), "empty selection hides research")
+	check_true(not hud.命令页可用("升时代"), "empty selection hides age up")
+	scene.queue_free()
+
+
+## 命令卡是固定 5 列 × 3 行的 15 槽网格，已移除纵向滚动条；增补与翻页都不改变槽位数量。
+func _command_grid_is_fixed_3x5_with_paging() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 1000, "food": 1000, "gold": 1000, "stone": 1000,
+		"population_used": 0, "population_cap": 0, "age": 3, "research": 0,
+	}
+	var 面板: PanelContainer = scene.get_node("Hud/CommandPanel")
+	check_true(面板.find_children("*", "ScrollContainer", true, false).is_empty(),
+			"command panel no longer contains a scroll container")
+	var 村民 := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
+	hud.refresh(player, [村民], 0)
+	var 网格: GridContainer = hud._命令网格
+	check_eq(网格.columns, 5, "command grid has five columns")
+	check_eq(网格.get_child_count(), 15, "command grid always shows fifteen slots")
+	var 首页名称: String = hud._当前页名称
+	check_true(hud.命令页可用("建造"), "villager opens on the build page set")
+	hud._翻到下一页()
+	check_eq(网格.get_child_count(), 15, "paging keeps fifteen slots")
+	check_true(hud._当前页名称 != 首页名称, "next page changes the active page")
+	hud._翻到上一页()
+	check_true(hud._当前页名称 == 首页名称, "previous page returns to the first page")
+	var 槽位: Array = 网格.get_children()
+	check_eq(槽位.size(), 15, "first build page fills all fifteen cells")
+	check_eq(int((槽位[0] as Button).get_meta("building_type", -1)), 1,
+			"town center keeps the first stable slot")
+	check_eq(int((槽位[4] as Button).get_meta("building_type", -1)), 5,
+			"tower keeps its stable slot")
 	scene.queue_free()
 
 
