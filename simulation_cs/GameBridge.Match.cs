@@ -302,6 +302,33 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>预览/截图专用：本方僧侣已研究救赎，同时招降敌方修道院与兵营，展示建筑易主。</summary>
+    public void StartRedemptionShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(24, 18);
+        var terrain = AoeSim.TerrainGrid.Flat(24, 18);
+        var sim = new AoeSim.GameSim(grid, 217, 2, 6, null, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.Progress(0).Research |= AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechRedemption);
+        long barracks = sim.SpawnCompletedBuilding(9, 6, 1, AoeSim.BuildingTypes.Barracks);
+        long archeryRange = sim.SpawnCompletedBuilding(15, 6, 1, AoeSim.BuildingTypes.ArcheryRange);
+        long firstMonk = sim.SpawnMonk(8, 5, 0, 60, 0.09, 0, 10, 20, 2.0, 0);
+        long secondMonk = sim.SpawnMonk(14, 5, 0, 60, 0.09, 0, 10, 20, 2.0, 0);
+        sim.IssueConvert(firstMonk, barracks);
+        sim.IssueConvert(secondMonk, archeryRange);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session = new AoeSim.LocalSession(sim);
+        _session.Step();
+    }
+
     /// <summary>预览/截图专用：陈列全部兵种（含特殊单位与舰船）各一件，验收单位外观。</summary>
     public void StartUnitShowcase()
     {
