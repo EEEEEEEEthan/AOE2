@@ -37,6 +37,9 @@ public sealed class UnitDef
     public double MinRangeTiles { get; init; }
     public double MaxRangeTiles { get; init; }
     public double SpeedTilesPerTick { get; init; }
+
+    /// <summary>该兵种自身的视野半径（格）。默认 4 格，侦察骑兵等远视兵种在静态构造里按兵种覆盖。</summary>
+    public double SightTiles { get; set; } = 4.0;
     public long Cooldown { get; init; }
     public long ArmorMelee { get; init; }
     public long ArmorPierce { get; init; }
@@ -391,6 +394,40 @@ public static class UnitDefs
         MaxHp = 60, AttackDamage = 160, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
         IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
         ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+    };
+
+    /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
+    public const double VillagerSightTiles = 4.0;
+    public const double MonkSightTiles = 6.0;
+
+    static UnitDefs()
+    {
+        for (long unitType = 0; unitType < Count; unitType++)
+        {
+            Table[(int)unitType].SightTiles = SightTilesFor(unitType);
+        }
+        WarshipDef.SightTiles = 5.0;
+        FireShipDef.SightTiles = 4.0;
+        DemolitionShipDef.SightTiles = 3.0;
+    }
+
+    /// <summary>
+    /// 按兵种设定视野半径（格）：侦察/轻骑兵最远，弓箭与骑射居中，步兵、攻城与爆破船较近。
+    /// 与原作一致，侦察骑兵明显大于村民，用于探图；数值只在这里维护，避免逐项漏填。
+    /// </summary>
+    private static double SightTilesFor(long unitType) => unitType switch
+    {
+        Archer or Crossbowman or Arbalest
+            or Skirmisher or EliteSkirmisher or Longbowman => 6.0,
+        Scout or LightCavalry => 7.0,
+        Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
+        ThrowingAxeman => 5.0,
+        Mangonel or Scorpion or HeavyScorpion or BombardCannon => 5.0,
+        Trebuchet or HandCannoneer or CannonGalleon
+            or CavalryArcher or HeavyCavalryArcher or Mangudai => 6.0,
+        WarGalley or Galleon => 5.0,
+        DemolitionShipUpgraded or HeavyDemolitionShip => 3.0,
+        _ => 4.0,
     };
 
     public const long Villager = -1;
