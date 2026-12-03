@@ -511,7 +511,7 @@ public partial class GameBridge
             _session.Step();
             if (_录像服务.有录制器)
             {
-                _录像服务.记录Tick(_session.Server.Sim, _session.Checksum());
+                _录像服务.记录Tick(_session.Server.Sim);
             }
         }
     }

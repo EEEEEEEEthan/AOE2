@@ -243,7 +243,7 @@ public sealed class ReplayData
     }
 }
 
-/// <summary>录制器：挂在服务器上只接收通过校验的指令，并记录每步落定后的 tick 与校验和。</summary>
+/// <summary>录制器：挂在服务器上只接收通过校验的指令，并记录每步落定后的 tick。最终校验和在保存时一次计算。</summary>
 public sealed class ReplayRecorder : ICommandRecorder
 {
     private readonly MapData _map;
@@ -258,7 +258,6 @@ public sealed class ReplayRecorder : ICommandRecorder
     private readonly Dictionary<long, List<LockstepCommand>> _commands = new();
 
     public long LastTick { get; private set; } = -1;
-    public long LastChecksum { get; private set; }
 
     public ReplayRecorder(
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
@@ -288,18 +287,19 @@ public sealed class ReplayRecorder : ICommandRecorder
         bucket.Add(command);
     }
 
-    public void NoteTick(long tick, long checksum)
+    /// <summary>只记录 tick：录制期间不再每 tick 计算全量世界校验和。</summary>
+    public void NoteTick(long tick)
     {
         if (tick >= LastTick)
         {
             LastTick = tick;
-            LastChecksum = checksum;
         }
     }
 
     public bool HasData => LastTick >= 0;
 
-    public ReplayData Build() => new()
+    /// <summary>最终世界校验和由持有当前模拟的一侧在保存时计算一次后传入。</summary>
+    public ReplayData Build(long finalChecksum) => new()
     {
         Name = _map.Name,
         CreatedUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
@@ -314,7 +314,7 @@ public sealed class ReplayRecorder : ICommandRecorder
         MapJson = _map.ToJson(),
         Commands = new Dictionary<long, List<LockstepCommand>>(_commands),
         FinalTick = LastTick,
-        FinalChecksum = LastChecksum,
+        FinalChecksum = finalChecksum,
     };
 }
 
