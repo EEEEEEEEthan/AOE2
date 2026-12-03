@@ -4,6 +4,7 @@ extends Node
 const CAPTURE_FRAMES := 24
 const VOX_PATH := "res://assets/vox/城镇中心.vox"
 const VOX_MODEL := preload("res://presentation/vox_model.gd")
+const 格缝着色器 := preload("res://tests/tools/格缝网格.gdshader")
 const SCALE := 1.0 / 16.0
 
 
@@ -49,6 +50,7 @@ func _capture() -> void:
 	root.add_child(ground)
 
 	_add_footprint_hint(root)
+	_add_grid_seams(root)
 
 	var abs_path := ProjectSettings.globalize_path(VOX_PATH)
 	var vox_md5 := FileAccess.get_md5(abs_path)
@@ -77,7 +79,7 @@ func _capture() -> void:
 	var hud := CanvasLayer.new()
 	root.add_child(hud)
 	var label := Label.new()
-	label.text = "v12 parts-mesh md5=%s" % vox_md5.substr(0, 12)
+	label.text = "v13 grid-xyz md5=%s" % vox_md5.substr(0, 12)
 	label.position = Vector2(16, 12)
 	label.add_theme_color_override("font_color", Color(1, 1, 0.75, 1))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -137,6 +139,34 @@ func _add_footprint_hint(root: Node3D) -> void:
 	mi.mesh = box_mesh
 	mi.position = Vector3(0.0, -0.02, 0.0)
 	root.add_child(mi)
+
+
+func _add_grid_seams(root: Node3D) -> void:
+	# 仅预览参考；正式游戏路径不引用。盒面略离整数平面，避免整面落在接缝上被涂黑。
+	var mat := ShaderMaterial.new()
+	mat.shader = 格缝着色器
+	mat.set_shader_parameter("line_color", Color(0.0, 0.0, 0.0, 0.92))
+	mat.set_shader_parameter("cell_size", 1.0)
+	mat.set_shader_parameter("line_width", 0.03)
+
+	var 笼 := MeshInstance3D.new()
+	笼.name = "格缝网格"
+	var box_mesh := BoxMesh.new()
+	box_mesh.size = Vector3(4.04, 3.04, 4.04)
+	笼.mesh = box_mesh
+	笼.position = Vector3(0.0, 1.53, 0.0)
+	笼.material_override = mat
+	root.add_child(笼)
+
+	# 贴地一层，方便审 XZ 足迹格
+	var 地面格 := MeshInstance3D.new()
+	地面格.name = "格缝地面"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(4.04, 4.04)
+	地面格.mesh = plane
+	地面格.position = Vector3(0.0, 0.02, 0.0)
+	地面格.material_override = mat
+	root.add_child(地面格)
 
 
 func _save(file_name: String) -> void:
