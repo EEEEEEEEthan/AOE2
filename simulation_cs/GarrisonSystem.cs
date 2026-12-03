@@ -97,11 +97,17 @@ public static class GarrisonSystem
         long cooldown = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatCooldown,
             baseCooldown, TechCatalog.TargetBuilding);
+        // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
+        // 射击孔把最小射程降 1 格，从而能攻击贴边单位。距离口径见 CombatSystem.FootprintDistance。
+        long rangeMin = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatMinRange,
+            2, TechCatalog.TargetBuilding);
+        rangeMin = System.Math.Max(0, rangeMin);
         if (!l.战斗.组件.Has(building))
         {
             l.战斗.组件.Attach(building);
             l.战斗.组件.Set(building, l.战斗.Damage, damage);
-            l.战斗.组件.Set(building, l.战斗.RangeMin, 0);
+            l.战斗.组件.Set(building, l.战斗.RangeMin, rangeMin);
             l.战斗.组件.Set(building, l.战斗.RangeMax, rangeMax);
             l.战斗.组件.Set(building, l.战斗.Cooldown, cooldown);
             l.战斗.组件.Set(building, l.战斗.CooldownLeft, 0);
