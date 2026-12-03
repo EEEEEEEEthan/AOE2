@@ -118,7 +118,7 @@ func _hud_periphery_frameworks() -> void:
 	scene.queue_free()
 
 
-## 建造菜单必须覆盖 1..22 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
+## 建造菜单必须覆盖 1..24 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
 func _hud_build_menu_covers_all_types() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -127,9 +127,9 @@ func _hud_build_menu_covers_all_types() -> void:
 	var seen: Dictionary = {}
 	for child in grid.get_children():
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(grid.get_child_count(), 23, "建造菜单共 23 个按钮")
-	check_eq(seen.size(), 23, "建造按钮 building_type 唯一")
-	for expected in range(1, 24):
+	check_eq(grid.get_child_count(), 24, "建造菜单共 24 个按钮")
+	check_eq(seen.size(), 24, "建造按钮 building_type 唯一")
+	for expected in range(1, 25):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
 	var bridge := GameBridge.new()
 	add_child(bridge)

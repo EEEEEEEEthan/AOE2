@@ -471,6 +471,7 @@ public static class CombatSystem
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long queryRadius = Fixed.Add(Fixed.FromInt(queryMax * 2), Fixed.Half);
         TeamAlliance teams = world.Teams;
+        bool petard = UnitDefs.IsPetard(layout.战斗.组件.Get(attacker, layout.战斗.UnitType));
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, queryRadius, candidates);
         long best = -1;
@@ -493,6 +494,11 @@ public static class CombatSystem
             long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
             // Gaia 野生动物只吃玩家显式攻击指令，不参与自动索敌，避免单位乱追猎物。
             if (teams.SameTeam(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+            {
+                continue;
+            }
+            // 破坏者只针对建筑自动索敌，避免把一次性自爆浪费在普通单位上。
+            if (petard && !layout.建筑.组件.Has(candidate))
             {
                 continue;
             }
@@ -547,6 +553,12 @@ public static class CombatSystem
         if (UnitDefs.IsDemolitionShip(layout.战斗.组件.Get(attacker, layout.战斗.UnitType)))
         {
             DetonateShip(world, layout, spatial, attacker, deaths, deathSet, killEvents);
+            return;
+        }
+        // 破坏者同样不做常规对射：贴到目标后自爆，只对周围敌方建筑结算一次性攻城伤害。
+        if (UnitDefs.IsPetard(layout.战斗.组件.Get(attacker, layout.战斗.UnitType)))
+        {
+            DetonatePetard(world, layout, terrain, spatial, attacker, deaths, deathSet, killEvents);
             return;
         }
         long damage = ResolveDamage(world, layout, terrain, attacker, target);
@@ -608,6 +620,60 @@ public static class CombatSystem
                 continue;
             }
             ApplyDamage(layout, victim, damage, deaths, deathSet, killEvents, attackerTeam);
+        }
+        if (deathSet.Add(attacker))
+        {
+            deaths.Add(attacker);
+        }
+    }
+
+    /// <summary>
+    /// 破坏者自爆：以自身坐标走空间哈希取溅射半径内的候选，只结算非同队敌方建筑，
+    /// 伤害走统一 <see cref="ResolveDamage"/>，因此能吃到对建筑的高额攻城加成。
+    /// 按实体 id 升序结算、最后标记自身死亡，保证锁步确定性。
+    /// </summary>
+    private static void DetonatePetard(
+        SimWorld world,
+        in CombatLayout layout,
+        TerrainGrid terrain,
+        SpatialHash spatial,
+        long attacker,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
+    {
+        long attackerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        long x = layout.位置.组件.Get(attacker, layout.位置.X);
+        long y = layout.位置.组件.Get(attacker, layout.位置.Y);
+        long radius = UnitDefs.PetardSplashRadiusCells;
+        List<long> candidates = _candidates ??= new List<long>();
+        spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
+        // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
+        candidates.Sort();
+        LastDetonationCandidates = candidates.Count;
+        foreach (long victim in candidates)
+        {
+            if (victim == attacker
+                || !world.IsAlive(victim)
+                || !layout.生命.组件.Has(victim)
+                || !layout.建筑.组件.Has(victim)
+                || !layout.阵营.组件.Has(victim)
+                || world.Teams.SameTeam(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+            {
+                continue;
+            }
+            long distance = CellDistanceBetween(
+                x,
+                y,
+                layout.位置.组件.Get(victim, layout.位置.X),
+                layout.位置.组件.Get(victim, layout.位置.Y));
+            if (distance > radius)
+            {
+                continue;
+            }
+            ApplyDamage(
+                layout, victim, ResolveDamage(world, layout, terrain, attacker, victim),
+                deaths, deathSet, killEvents, attackerTeam);
         }
         if (deathSet.Add(attacker))
         {

@@ -677,6 +677,11 @@ layout_mode = 2
 text = "捕鱼陷阱"
 metadata/building_type = 23
 
+[node name="哨站" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "哨站"
+metadata/building_type = 24
+
 [node name="LumberCamp" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
 text = "伐木场"

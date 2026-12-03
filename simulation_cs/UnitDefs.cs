@@ -118,8 +118,11 @@ public static class UnitDefs
     public const long TeutonicKnight = 38;
     public const long Cataphract = 39;
 
+    /// <summary>破坏者：城堡时代自杀式攻城步兵，近身引爆后只对敌方建筑造成一次性高额攻城伤害。</summary>
+    public const long Petard = 40;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 40;
+    public const long Count = 41;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -372,6 +375,13 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
             ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
         },
+        // 破坏者：基础攻击偏低、对建筑由 BonusDamage 追加高额攻城加成，近身后自爆。
+        new UnitDef
+        {
+            MaxHp = 50, AttackDamage = 25, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
     };
 
     /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
@@ -452,6 +462,12 @@ public static class UnitDefs
 
     /// <summary>爆破船自爆的溅射半径（格）。</summary>
     public const long DemolitionSplashRadiusCells = 2;
+
+    /// <summary>破坏者自爆的溅射半径（格）：只结算该范围内的敌方建筑。</summary>
+    public const long PetardSplashRadiusCells = 1;
+
+    /// <summary>破坏者：近身引爆后自毁，只对敌方建筑造成一次性高额攻城伤害。</summary>
+    public static bool IsPetard(long unitType) => unitType == Petard;
 
     public static UnitDef Get(long unitType) => unitType switch
     {
@@ -559,6 +575,7 @@ public static class UnitDefs
         Mangudai => "蒙古骑射手",
         TeutonicKnight => "条顿武士",
         Cataphract => "甲胄骑兵",
+        Petard => "破坏者",
         _ => "单位",
     };
 
@@ -602,6 +619,7 @@ public static class UnitDefs
         Mangudai => new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
         TeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
         Cataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
+        Petard => new ResourceCost(wood: 0, food: 60, gold: 20, stone: 0),
         _ => default,
     };
 
@@ -644,6 +662,11 @@ public static class UnitDefs
         if (attackerType == BatteringRam && targetArmorClass == UnitArmorClass.Building)
         {
             return 90;
+        }
+        if (attackerType == Petard && targetArmorClass == UnitArmorClass.Building)
+        {
+            // 破坏者一次性自爆，对建筑追加远高于冲车的攻城伤害。
+            return 500;
         }
         if (attackerType == Mangonel && targetArmorClass == UnitArmorClass.Building)
         {
