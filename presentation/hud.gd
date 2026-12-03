@@ -2,7 +2,7 @@ class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
-signal train_requested(unit_type: int)
+signal train_requested(unit_type: int, count: int)
 signal production_cancel_requested(building_id: int, slot: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
@@ -75,6 +75,8 @@ const RESEARCH_KIND_TECH := 2
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
+## 按住 Shift 点击训练按钮时一次排入的单位数；最终仍受生产队列上限与资源约束。
+const 批量训练数量 := 5
 const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 ## 多选面板最多平铺的小图标数，超出的折叠为「+N」，避免超大队列逐 tick 铺满节点。
@@ -119,6 +121,25 @@ var _settings: SettingsStore
 var _hotkey_buttons: Dictionary = {}
 var _selection_icons_signature := ""
 var _人口警示状态 := 人口状态正常
+## 命令卡固定 5 列 × 3 行，共 15 个槽位；翻页时只替换网格内容，槽位与按钮位置保持稳定。
+const 命令页每页 := 15
+const 命令按钮最小尺寸 := Vector2(0.0, 38.0)
+var _命令模型: Control
+var _信息区: VBoxContainer
+var _命令网格: GridContainer
+var _页码栏: HBoxContainer
+var _页码标签: Label
+var _上一页按钮: Button
+var _下一页按钮: Button
+var _建造按钮: Array[Button] = []
+var _阵型按钮: Array[Button] = []
+var _升时代按钮: Array[Button] = []
+var _行动按钮: Array[Button] = []
+var _快捷按钮: Array[Button] = []
+var _训练按钮: Array[Button] = []
+var _科技按钮: Array[Button] = []
+var _可见命令页: Array = []
+var _当前页名称 := ""
 
 
 func _ready() -> void:
@@ -152,13 +173,230 @@ func _ready() -> void:
 	if _settings != null:
 		_settings.locale_changed.connect(_on_locale_changed)
 		_settings.bindings_changed.connect(_refresh_hotkey_labels)
+	_准备命令卡()
 	_装饰命令卡()
 	_map_hotkey_buttons()
+	_收集命令按钮()
 	_refresh_hotkey_labels()
+	_更新命令页()
 
 
 func _on_locale_changed(_locale_code: String) -> void:
 	%ChatInput.placeholder_text = tr("输入消息…")
+
+
+## 建立固定命令卡骨架：信息区在上、5×3 命令网格居中、底部翻页条；
+## 旧的分组容器只作为按钮的数据来源保留在场景里，不再参与显示。
+func _准备命令卡() -> void:
+	_命令模型 = Control.new()
+	_命令模型.name = "命令模型"
+	_命令模型.visible = false
+	_命令模型.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_命令模型)
+	var 内容 := get_node("CommandPanel/Margin/Scroll/Content") as VBoxContainer
+	_信息区 = VBoxContainer.new()
+	_信息区.name = "信息区"
+	_信息区.add_theme_constant_override("separation", 2)
+	内容.add_child(_信息区)
+	内容.move_child(_信息区, 0)
+	for 名称 in ["ProductionTitle", "ProductionCurrentRow", "ProductionQueueRow", "ResearchProgressRow"]:
+		var 节点 := 内容.get_node_or_null(NodePath(名称))
+		if 节点 != null:
+			节点.reparent(_信息区)
+	_命令网格 = GridContainer.new()
+	_命令网格.name = "命令网格"
+	_命令网格.columns = 5
+	_命令网格.custom_minimum_size = Vector2(0.0, 命令按钮最小尺寸.y * 3.0 + 12.0)
+	_命令网格.add_theme_constant_override("h_separation", 6)
+	_命令网格.add_theme_constant_override("v_separation", 6)
+	_命令网格.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	内容.add_child(_命令网格)
+	_页码栏 = HBoxContainer.new()
+	_页码栏.name = "页码栏"
+	_页码栏.alignment = BoxContainer.ALIGNMENT_CENTER
+	_页码栏.add_theme_constant_override("separation", 12)
+	_页码栏.visible = false
+	_上一页按钮 = Button.new()
+	_上一页按钮.name = "上一页"
+	_上一页按钮.text = tr("上一页")
+	_上一页按钮.pressed.connect(_翻到上一页)
+	_页码标签 = Label.new()
+	_页码标签.name = "页码"
+	_页码标签.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_页码标签.custom_minimum_size = Vector2(180.0, 0.0)
+	_下一页按钮 = Button.new()
+	_下一页按钮.name = "下一页"
+	_下一页按钮.text = tr("下一页")
+	_下一页按钮.pressed.connect(_翻到下一页)
+	_页码栏.add_child(_上一页按钮)
+	_页码栏.add_child(_页码标签)
+	_页码栏.add_child(_下一页按钮)
+	内容.add_child(_页码栏)
+
+
+## 场景里的命令按钮一次性登记为固定数组：之后显示/翻页只移动节点，不再依赖容器顺序。
+func _收集命令按钮() -> void:
+	_建造按钮.clear()
+	for 子节点 in %BuildGrid.get_children():
+		var 按钮 := 子节点 as Button
+		if 按钮 != null:
+			_建造按钮.append(按钮)
+	_阵型按钮.clear()
+	for 子节点 in %FormationRow.get_children():
+		var 按钮 := 子节点 as Button
+		if 按钮 != null:
+			_阵型按钮.append(按钮)
+	_升时代按钮.clear()
+	for 子节点 in %AgeRow.get_children():
+		var 按钮 := 子节点 as Button
+		if 按钮 != null:
+			_升时代按钮.append(按钮)
+	_行动按钮 = [
+		%AttackMoveButton, %PatrolButton, %GuardButton, %RepairButton,
+		%AttackGroundButton, %HealButton, %ConvertButton, %PickupRelicButton,
+		%DepositRelicButton, %StopButton, %ReturnWorkButton, %DeleteButton,
+		%GateOpenButton, %GateCloseButton, %GateLockButton,
+		%UnloadButton, %GarrisonReleaseButton, %CancelPlacementButton,
+	]
+	_快捷按钮 = [%IdleVillagerButton, %TownBellButton, %AutoReseedButton]
+	for 按钮 in _全部命令按钮():
+		按钮.custom_minimum_size = 命令按钮最小尺寸
+		按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+func _全部命令按钮() -> Array[Button]:
+	var 列表: Array[Button] = []
+	列表.append_array(_建造按钮)
+	列表.append_array(_阵型按钮)
+	列表.append_array(_升时代按钮)
+	列表.append_array(_行动按钮)
+	列表.append_array(_快捷按钮)
+	列表.append_array(_训练按钮)
+	列表.append_array(_科技按钮)
+	return 列表
+
+
+## 每帧末尾重算页集合：只保留存在可见按钮的页，上下文切换时自动回到第一页。
+func _更新命令页() -> void:
+	if _命令网格 == null:
+		return
+	var 页面 := _生成命令页()
+	_可见命令页 = []
+	for 页 in 页面:
+		if _页有可见按钮(页):
+			_可见命令页.append(页)
+	_隐藏模型命令区()
+	if _可见命令页.is_empty():
+		_清空命令网格()
+		_页码栏.visible = false
+		_当前页名称 = ""
+		return
+	var 序号 := _页序号(_可见命令页, _当前页名称)
+	if 序号 < 0:
+		序号 = 0
+		_当前页名称 = str(_可见命令页[0]["名称"])
+	_刷新命令网格(_可见命令页[序号])
+	_页码栏.visible = true
+	_页码标签.text = "%s（%d/%d）" % [_当前页名称, 序号 + 1, _可见命令页.size()]
+	_上一页按钮.disabled = _可见命令页.size() <= 1
+	_下一页按钮.disabled = _可见命令页.size() <= 1
+
+
+func _生成命令页() -> Array:
+	var 页面: Array = []
+	页面.append(_建命令页("建造", _建造按钮.slice(0, 命令页每页)))
+	页面.append(_建命令页("建造 II", _建造按钮.slice(命令页每页)))
+	if not _训练按钮.is_empty():
+		页面.append(_建命令页("生产", _训练按钮.duplicate()))
+	var 科技序号 := 0
+	while 科技序号 < _科技按钮.size():
+		var 页码 := 科技序号 / 命令页每页 + 1
+		var 名称 := "科技" if 页码 == 1 else "科技 %d" % 页码
+		页面.append(_建命令页(名称, _科技按钮.slice(科技序号, 科技序号 + 命令页每页)))
+		科技序号 += 命令页每页
+	页面.append(_建命令页("升时代", _升时代按钮))
+	页面.append(_建命令页("命令", _行动按钮.slice(0, 命令页每页)))
+	页面.append(_建命令页("命令 II", _行动按钮.slice(命令页每页)))
+	页面.append(_建命令页("阵型", _阵型按钮))
+	页面.append(_建命令页("快捷", _快捷按钮))
+	return 页面
+
+
+func _建命令页(名称: String, 按钮: Array) -> Dictionary:
+	return {"名称": 名称, "按钮": 按钮}
+
+
+func _页有可见按钮(页: Dictionary) -> bool:
+	for 按钮: Button in 页["按钮"]:
+		if is_instance_valid(按钮) and 按钮.visible:
+			return true
+	return false
+
+
+func _页序号(页面: Array, 名称: String) -> int:
+	for 序号 in 页面.size():
+		if str(页面[序号]["名称"]) == 名称:
+			return 序号
+	return -1
+
+
+## 供界面自测使用：当前选择上下文是否让某一页出现在翻页序列里。
+func 命令页可用(名称: String) -> bool:
+	return _页序号(_可见命令页, 名称) >= 0
+
+
+func _翻到上一页() -> void:
+	_翻页(-1)
+
+
+func _翻到下一页() -> void:
+	_翻页(1)
+
+
+func _翻页(方向: int) -> void:
+	if _可见命令页.size() <= 1:
+		return
+	var 序号 := _页序号(_可见命令页, _当前页名称)
+	if 序号 < 0:
+		序号 = 0
+	序号 = posmod(序号 + 方向, _可见命令页.size())
+	_当前页名称 = str(_可见命令页[序号]["名称"])
+	_更新命令页()
+
+
+## 清空后按固定顺序重排 15 个槽位：可见命令放按钮，空槽与不可用命令放占位控件，
+## 因此翻页或命令增减都不会让其他按钮在网格中回流。
+func _刷新命令网格(页: Dictionary) -> void:
+	_清空命令网格()
+	var 按钮列表: Array = 页["按钮"]
+	for 槽位 in 命令页每页:
+		if 槽位 < 按钮列表.size():
+			var 按钮: Button = 按钮列表[槽位]
+			if is_instance_valid(按钮) and 按钮.visible:
+				按钮.reparent(_命令网格)
+				continue
+		var 占位 := Control.new()
+		占位.custom_minimum_size = 命令按钮最小尺寸
+		占位.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		占位.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_命令网格.add_child(占位)
+
+
+func _清空命令网格() -> void:
+	for 子节点 in _命令网格.get_children():
+		if 子节点 is Button:
+			子节点.reparent(_命令模型)
+		else:
+			_命令网格.remove_child(子节点)
+			子节点.free()
+
+
+## 旧分组容器只保留数据，不允许它们自己重新显示；实显由网格统一接管。
+func _隐藏模型命令区() -> void:
+	for 节点 in [%BuildTitle, %BuildGrid, %FormationRow, %TrainTitle, %TrainRow,
+			%TechTitle, %TechRow, %AgeRow, %ActionRow, %UtilityTitle, %UtilityRow]:
+		if 节点 is CanvasItem:
+			节点.visible = false
 
 
 func _translate_market_resources() -> void:
@@ -378,7 +616,7 @@ func activate_hotkey(action: String) -> bool:
 	var button: Button = _hotkey_buttons.get(action)
 	if button == null or not is_instance_valid(button):
 		return false
-	if not button.is_visible_in_tree() or button.disabled:
+	if not button.visible or button.disabled:
 		return false
 	button.pressed.emit()
 	return true
@@ -399,6 +637,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_update_action_buttons(selection, my_team)
 	_update_production_queue(selection, my_team)
 	show_selection(selection)
+	_更新命令页()
 	if _objectives_dialog != null and _objectives_dialog.visible:
 		_refresh_objectives()
 	if _玩家列表对话框 != null and _玩家列表对话框.visible:
@@ -687,13 +926,10 @@ func _update_build_buttons(player: Dictionary, selection: Array, my_team: int) -
 			has_fishing_ship = true
 			break
 	_update_utility_row(context)
-	%BuildTitle.visible = has_own_villager
-	%BuildGrid.visible = has_own_villager
-	for child in %BuildGrid.get_children():
-		var button := child as Button
+	for button in _建造按钮:
 		var building_type: int = button.get_meta("building_type", -1)
 		# 捕鱼陷阱只能由渔船建造，只在选中渔船时露出按钮。
-		button.visible = building_type != _building_fish_trap or has_fishing_ship
+		button.visible = has_own_villager and (building_type != _building_fish_trap or has_fishing_ship)
 		var age_ready := age >= int(_building_ages.get(building_type, 0))
 		button.disabled = not age_ready or not _can_afford(_building_costs.get(building_type, {}), player)
 		button.tooltip_text = _build_tooltip(building_type)
@@ -712,26 +948,26 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 	if signature != _train_signature:
 		_train_signature = signature
 		_rebuild_train_buttons(building_type)
-	for child in %TrainRow.get_children():
-		var button := child as Button
+	for button in _训练按钮:
 		var unit_type: int = button.get_meta("unit_type", -999)
 		var option: Dictionary = _unit_costs.get(unit_type, {})
 		var unlocked: bool = _bridge == null or _bridge.UnitUnlocked(unit_type)
-		button.tooltip_text = _带名称提示(
-			str(option.get("name", "")),
-			_cost_text(option) if unlocked else tr("需研发化学"))
+		button.visible = building_ready
+		var 详情 := _cost_text(option) if unlocked else tr("需研发化学")
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [详情, _批量训练提示()])
 		button.disabled = not building_ready or not unlocked or not _can_afford(option, player)
-	var has_train := building_ready and %TrainRow.get_child_count() > 0
-	%TrainTitle.visible = has_train
-	%TrainRow.visible = has_train
 
 
 func _rebuild_train_buttons(building_type: int) -> void:
 	for index in TRAIN_SLOT_COUNT:
 		_hotkey_buttons.erase("train_%d" % (index + 1))
-	for child in %TrainRow.get_children():
-		%TrainRow.remove_child(child)
-		child.queue_free()
+	for button in _训练按钮:
+		if not is_instance_valid(button):
+			continue
+		if button.get_parent() == _命令网格:
+			_命令网格.remove_child(button)
+		button.queue_free()
+	_训练按钮.clear()
 	if building_type < 0 or _bridge == null:
 		return
 	var slot := 0
@@ -740,11 +976,14 @@ func _rebuild_train_buttons(building_type: int) -> void:
 		_unit_costs[unit_type] = option
 		var button := Button.new()
 		button.text = str(option["name"])
+		button.custom_minimum_size = 命令按钮最小尺寸
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_meta("unit_type", unit_type)
-		button.tooltip_text = _带名称提示(str(option["name"]), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option["name"]), "%s　%s" % [_cost_text(option), _批量训练提示()])
 		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
 		_装饰训练按钮(button, unit_type)
-		%TrainRow.add_child(button)
+		_命令模型.add_child(button)
+		_训练按钮.append(button)
 		slot += 1
 		if slot <= TRAIN_SLOT_COUNT:
 			_bind_hotkey(button, "train_%d" % slot)
@@ -856,7 +1095,8 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%DeleteButton.visible = has_deletable
 	%ReturnWorkButton.visible = has_unit
 	%StopButton.visible = has_unit
-	%FormationRow.visible = has_combat
+	for button in _阵型按钮:
+		button.visible = has_combat
 
 
 ## 生产队列区：只在选中单座己方建筑时出现，展示队首进度与排队项，并允许取消退款。
@@ -979,10 +1219,9 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		研究进度 = int(player.get("research_progress", 0))
 		研究总进度 = int(player.get("research_max_progress", 0))
 	_更新研究进度(研究类别, 研究目标, 研究进度, 研究总进度)
-	%AgeRow.visible = is_town_center
-	if is_town_center:
-		for child in %AgeRow.get_children():
-			var button := child as Button
+	for button in _升时代按钮:
+		button.visible = is_town_center
+		if is_town_center:
 			button.disabled = int(button.get_meta("target_age", -1)) != age + 1
 	var signature := str(building_type) if building_ready else "-1"
 	if signature != _tech_signature:
@@ -990,23 +1229,28 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		_rebuild_tech_buttons(building_type if building_ready else -1)
 	# 市场有自己的交易面板会盖住命令区，科技按钮改挂到市场面板内，保证两项贸易科技可见可点。
 	var market_tech := building_ready and building_type == _building_market
-	var tech_row: HFlowContainer = %MarketTechRow if market_tech else %TechRow
-	var has_techs := building_ready and tech_row.get_child_count() > 0
-	%TechTitle.visible = has_techs and not market_tech
-	%TechRow.visible = has_techs and not market_tech
-	%MarketTechTitle.visible = has_techs and market_tech
-	%MarketTechRow.visible = has_techs and market_tech
-	for child in tech_row.get_children():
-		var button := child as Button
-		var tech_id: int = int(button.get_meta("tech_id", -1))
-		var option: Dictionary = _tech_costs.get(tech_id, {})
-		var researched := _科技已研发(research, research_high, tech_id)
-		var age_ready := age >= int(option.get("required_age", 0))
-		var affordable := _can_afford(option, player)
-		var prerequisite := int(option.get("prerequisite_tech", -1))
-		var prereq_ready := prerequisite < 0 or _科技已研发(research, research_high, prerequisite)
-		button.disabled = researched or not age_ready or not affordable or not prereq_ready
-		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
+	for button in _科技按钮:
+		button.visible = building_ready and not market_tech
+		_更新科技按钮状态(button, player, age, research, research_high)
+	var has_market_techs := market_tech and %MarketTechRow.get_child_count() > 0
+	%MarketTechTitle.visible = has_market_techs
+	%MarketTechRow.visible = has_market_techs
+	for child in %MarketTechRow.get_children():
+		_更新科技按钮状态(child as Button, player, age, research, research_high)
+
+
+func _更新科技按钮状态(button: Button, player: Dictionary, age: int, research: int, research_high: int) -> void:
+	if button == null:
+		return
+	var tech_id: int = int(button.get_meta("tech_id", -1))
+	var option: Dictionary = _tech_costs.get(tech_id, {})
+	var researched := _科技已研发(research, research_high, tech_id)
+	var age_ready := age >= int(option.get("required_age", 0))
+	var affordable := _can_afford(option, player)
+	var prerequisite := int(option.get("prerequisite_tech", -1))
+	var prereq_ready := prerequisite < 0 or _科技已研发(research, research_high, prerequisite)
+	button.disabled = researched or not age_ready or not affordable or not prereq_ready
+	button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
 
 
 ## 按低段/高段两段研究位图判断科技是否已研发；编号 ≥64 落在高段。
@@ -1038,27 +1282,36 @@ func _更新研究进度(研究类别: int, 研究目标: int, 研究进度: int
 func _rebuild_tech_buttons(building_type: int) -> void:
 	for slot in TECH_HOTKEY_SLOTS:
 		_hotkey_buttons.erase("research_%d" % slot)
-	for child in %TechRow.get_children():
-		%TechRow.remove_child(child)
-		child.queue_free()
 	for child in %MarketTechRow.get_children():
 		%MarketTechRow.remove_child(child)
 		child.queue_free()
+	for button in _科技按钮:
+		if not is_instance_valid(button):
+			continue
+		if button.get_parent() == _命令网格:
+			_命令网格.remove_child(button)
+		button.queue_free()
+	_科技按钮.clear()
 	if building_type < 0 or _bridge == null:
 		_refresh_hotkey_labels()
 		return
-	var tech_row: HFlowContainer = (
-		%MarketTechRow if building_type == _building_market else %TechRow)
+	var 市场 := building_type == _building_market
 	var slot := 0
 	for option: Dictionary in _bridge.ResearchableTechs(building_type):
 		var tech_id := int(option["id"])
 		_tech_costs[tech_id] = option
 		var button := Button.new()
 		button.text = str(option["name"])
+		button.custom_minimum_size = 命令按钮最小尺寸
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_meta("tech_id", tech_id)
 		button.pressed.connect(_on_tech_button_pressed.bind(tech_id))
 		_装饰科技按钮(button, tech_id, building_type)
-		tech_row.add_child(button)
+		if 市场:
+			%MarketTechRow.add_child(button)
+		else:
+			_命令模型.add_child(button)
+			_科技按钮.append(button)
 		if slot < TECH_HOTKEY_SLOTS:
 			_bind_hotkey(button, "research_%d" % slot)
 		slot += 1
@@ -1353,8 +1606,7 @@ func _can_afford(cost: Dictionary, player: Dictionary) -> bool:
 
 
 func _apply_build_tooltips() -> void:
-	for child in %BuildGrid.get_children():
-		var button := child as Button
+	for button in _建造按钮:
 		var building_type: int = button.get_meta("building_type", -1)
 		button.tooltip_text = _build_tooltip(building_type)
 
@@ -1375,11 +1627,15 @@ func _build_tooltip(building_type: int) -> String:
 
 
 func _apply_unit_tooltips() -> void:
-	for child in %TrainRow.get_children():
-		var button := child as Button
+	for button in _训练按钮:
 		var unit_type: int = button.get_meta("unit_type", -999)
 		var option: Dictionary = _unit_costs.get(unit_type, {})
-		button.tooltip_text = _带名称提示(str(option.get("name", "")), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [_cost_text(option), _批量训练提示()])
+
+
+## 训练按钮提示的统一批量快捷说明，避免三处 tooltip 刷新时口径不一。
+func _批量训练提示() -> String:
+	return tr("按住 Shift 一次排入 %d 个") % 批量训练数量
 
 
 func _带名称提示(名称: String, 详情: String) -> String:
@@ -1404,6 +1660,8 @@ func set_placement_hint(building_name: String) -> void:
 	%PlacementHint.text = tr("放置 %s：左键确认，右键或 Esc 取消") % building_name
 	%PlacementHint.show()
 	%CancelPlacementButton.show()
+	_当前页名称 = "命令 II"
+	_更新命令页()
 
 
 func set_command_hint(text: String) -> void:
@@ -1414,6 +1672,7 @@ func set_command_hint(text: String) -> void:
 func clear_placement_hint() -> void:
 	%PlacementHint.hide()
 	%CancelPlacementButton.hide()
+	_更新命令页()
 
 
 func set_notice(text: String) -> void:
@@ -1527,17 +1786,10 @@ func _on_chat_button_pressed() -> void:
 		%ChatInput.grab_focus()
 
 
-## 选项里的“默认游戏速度”决定新对局起始速度：同步下拉项与 time_scale。
-## HUD 内手动切换仍即时生效，不回写设置，避免每局耦合。
+## 选项里的“默认游戏速度”决定新对局起始速度，速度只在开局前确定，对局顶栏不再提供实时调速。
 func apply_default_speed(index: int) -> void:
 	var clamped := clampi(index, 0, GAME_SPEEDS.size() - 1)
-	%SpeedOption.select(clamped)
 	Engine.time_scale = GAME_SPEEDS[clamped]
-
-
-func _on_speed_selected(index: int) -> void:
-	Engine.time_scale = GAME_SPEEDS[index]
-	push_notification(tr("游戏速度：%s") % %SpeedOption.get_item_text(index))
 
 
 func _on_menu_pressed() -> void:
@@ -1864,7 +2116,12 @@ func _on_build_button_pressed(building_type: int) -> void:
 
 
 func _on_train_button_pressed(unit_type: int) -> void:
-	train_requested.emit(unit_type)
+	train_requested.emit(unit_type, 训练数量(Input.is_key_pressed(KEY_SHIFT)))
+
+
+## 训练数量由 Shift 修饰键决定：按住 Shift 排入一批，否则排 1 个。热键路径与鼠标点击共用此入口。
+func 训练数量(shift按下: bool) -> int:
+	return 批量训练数量 if shift按下 else 1
 
 
 func _on_tech_button_pressed(tech_id: int) -> void:

@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
 [ext_resource type="Script" path="res://presentation/world_view.gd" id="3_world"]
-[ext_resource type="PackedScene" path="res://presentation/tech_tree.tscn" id="4_tech"]
+[ext_resource type="PackedScene" path="res://presentation/科技树.tscn" id="4_tech"]
 [ext_resource type="Script" path="res://presentation/hud.gd" id="5_hud"]
 [ext_resource type="Script" path="res://presentation/minimap.gd" id="6_minimap"]
 [ext_resource type="Script" path="res://presentation/battle_controller.gd" id="7_controller"]
@@ -116,24 +116,6 @@ text = "玩家"
 unique_name_in_owner = true
 layout_mode = 2
 text = "科技树"
-
-[node name="SpeedLabel" type="Label" parent="Hud/MenuBar/Margin/Row"]
-layout_mode = 2
-text = "速度"
-
-[node name="SpeedOption" type="OptionButton" parent="Hud/MenuBar/Margin/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-item_count = 4
-selected = 1
-popup/item_0/text = "0.5×"
-popup/item_0/id = 0
-popup/item_1/text = "1×"
-popup/item_1/id = 1
-popup/item_2/text = "1.5×"
-popup/item_2/id = 2
-popup/item_3/text = "2×"
-popup/item_3/id = 3
 
 [node name="TopBar" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
@@ -569,13 +551,13 @@ theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 6
 
-[node name="Scroll" type="ScrollContainer" parent="Hud/CommandPanel/Margin"]
+[node name="Scroll" type="VBoxContainer" parent="Hud/CommandPanel/Margin"]
 layout_mode = 2
-horizontal_scroll_mode = 0
 
 [node name="Content" type="VBoxContainer" parent="Hud/CommandPanel/Margin/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 4
 
 [node name="UtilityTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
@@ -868,6 +850,7 @@ theme_override_constants/h_separation = 8
 theme_override_constants/v_separation = 4
 
 [node name="ActionRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -1509,7 +1492,7 @@ unique_name_in_owner = true
 title = "开发中"
 dialog_text = "该功能正在开发中，敬请期待。"
 
-[node name="TechTree" parent="." instance=ExtResource("4_tech")]
+[node name="科技树" parent="." instance=ExtResource("4_tech")]
 unique_name_in_owner = true
 
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/MenuButton" to="Hud" method="_on_menu_pressed"]
@@ -1518,7 +1501,6 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/ObjectivesButton" to="Hud" method="_on_objectives_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/PlayerListButton" to="Hud" method="_on_player_list_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/TechTreeButton" to="." method="_on_tech_tree_pressed"]
-[connection signal="item_selected" from="Hud/MenuBar/Margin/Row/SpeedOption" to="Hud" method="_on_speed_selected"]
 [connection signal="pressed" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatSend" to="Hud" method="_on_chat_send_pressed"]
 [connection signal="text_submitted" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatInput" to="Hud" method="_on_chat_submitted"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/IdleVillagerButton" to="Hud" method="_on_idle_villager_pressed"]
@@ -1589,4 +1571,4 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/PauseMenu/Center/PausePanel/Margin/Content/PauseExitButton" to="Hud/PauseMenu" method="_on_exit_pressed"]
 [connection signal="surrender_requested" from="Hud/PauseMenu" to="." method="_on_surrender_pressed"]
 [connection signal="return_to_menu_requested" from="Hud/PauseMenu" to="." method="_on_return_to_menu_pressed"]
-[connection signal="closed" from="TechTree" to="." method="_on_tech_tree_closed"]
+[connection signal="closed" from="科技树" to="." method="_on_tech_tree_closed"]

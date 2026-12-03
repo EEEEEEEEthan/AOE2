@@ -93,8 +93,11 @@ func _finish_setup() -> void:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
-## 新对局采用选项里的“默认游戏速度”，并让 HUD 速度选择器显示同一档位。
+## 本地对局采用选项里的“默认游戏速度”；联机对局速度由房主决定并落在权威服务器，
+## 客户端不再套用本地 time_scale，避免与服务端推进叠加成双倍速。
 func _apply_default_speed() -> void:
+	if bridge.IsMultiplayer:
+		return
 	var store := get_node_or_null("/root/Settings") as SettingsStore
 	if store == null:
 		return
@@ -302,7 +305,7 @@ func _player_state_text(player: Dictionary) -> String:
 
 func _on_tech_tree_pressed() -> void:
 	%TechTreeButton.hide()
-	%TechTree.open(bridge)
+	%科技树.open(bridge)
 
 
 func _on_tech_tree_closed() -> void:

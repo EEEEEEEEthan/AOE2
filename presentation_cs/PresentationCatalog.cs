@@ -61,7 +61,7 @@ public static class PresentationCatalog
         UnitDefs.BombardCannon => "res://assets/vox/火炮.vox",
         UnitDefs.CannonGalleon => "res://assets/vox/炮船.vox",
         UnitDefs.Scorpion => "res://assets/vox/弩炮.vox",
-        UnitDefs.HeavyScorpion => "res://assets/vox/重型弩炮.vox",
+        UnitDefs.HeavyScorpion => "res://assets/vox/弩炮.vox",
         UnitDefs.CavalryArcher => "res://assets/vox/骑射手.vox",
         UnitDefs.HeavyCavalryArcher => "res://assets/vox/重装骑射手.vox",
         UnitDefs.Villager => "res://assets/vox/村民.vox",

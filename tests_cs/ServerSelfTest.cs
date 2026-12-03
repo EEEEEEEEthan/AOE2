@@ -25,7 +25,7 @@ public static class ServerSelfTest
         CheckMultiClient(failures);
         CheckDeltaSnapshots(failures);
         CheckSnapshotDownrate(failures);
-        CheckSharedSnapshotBuild(failures);
+        CheckObserverSnapshotBuild(failures);
         CheckSocialRelay(failures);
         return failures;
     }
@@ -244,10 +244,10 @@ public static class ServerSelfTest
     }
 
     /// <summary>
-    /// 多观察者共享构建：同 tick 全量快照只建一次，按队伍裁剪结果必须与逐观察者直接构建一致；
-    /// 同时输出两种做法的单 tick CPU 数据。
+    /// 逐观察者快照构建：各队伍直接构建的实体集合必须与全量快照按视野筛选的参考一致，
+    /// 重复构建逐字节相同（确定性），同时输出 2 观察者单 tick CPU 数据。
     /// </summary>
-    private static void CheckSharedSnapshotBuild(List<string> failures)
+    private static void CheckObserverSnapshotBuild(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(48, 48), 931, 2, 2);
         for (int index = 0; index < 600; index++)
@@ -257,28 +257,40 @@ public static class ServerSelfTest
         var server = new SimulationServer(sim);
         server.Step();
 
-        SnapshotFrame full = server.SnapshotFull();
+        SnapshotFrame full = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
         for (long team = 0; team < 2; team++)
         {
-            SnapshotFrame shared = server.SnapshotFor(full, team);
             SnapshotFrame direct = server.Snapshot(team);
-            Expect(failures, SameEntities(direct, shared),
-                $"shared snapshot matches direct build for team {team}");
-            Expect(failures, SameBytes(direct.VisionStates, shared.VisionStates),
-                $"shared snapshot keeps team {team} vision bitmap");
+            VisionGrid? vision = sim.VisionFor(team);
+            var expected = new HashSet<long>();
+            foreach (EntitySnapshot entity in full.Entities)
+            {
+                if (vision == null || SnapshotFrame.ShouldInclude(sim.World, entity.Id, vision, team))
+                {
+                    expected.Add(entity.Id);
+                }
+            }
+            var actual = new HashSet<long>();
+            foreach (EntitySnapshot entity in direct.Entities)
+            {
+                actual.Add(entity.Id);
+            }
+            Expect(failures, actual.SetEquals(expected),
+                $"direct snapshot includes exactly the explored/visible entities for team {team}");
+            Expect(failures, vision == null || SameBytes(direct.VisionStates, vision.States()),
+                $"direct snapshot keeps team {team} vision bitmap");
+
+            SnapshotFrame again = server.Snapshot(team);
+            Expect(failures, SameEntities(direct, again),
+                $"direct snapshot is deterministic for team {team}");
+            Expect(failures, SameBytes(direct.VisionStates, again.VisionStates),
+                $"direct snapshot vision bitmap is deterministic for team {team}");
         }
 
         const int iterations = 30;
+        server.Snapshot(0);
+        server.Snapshot(1);
         var watch = Stopwatch.StartNew();
-        for (int index = 0; index < iterations; index++)
-        {
-            SnapshotFrame sharedFull = server.SnapshotFull();
-            server.SnapshotFor(sharedFull, 0);
-            server.SnapshotFor(sharedFull, 1);
-        }
-        watch.Stop();
-        double sharedMicros = watch.Elapsed.TotalMilliseconds * 1000.0 / iterations;
-        watch.Restart();
         for (int index = 0; index < iterations; index++)
         {
             server.Snapshot(0);
@@ -287,10 +299,9 @@ public static class ServerSelfTest
         watch.Stop();
         double directMicros = watch.Elapsed.TotalMilliseconds * 1000.0 / iterations;
         System.Console.WriteLine(
-            $"[REPORT] 2 observers snapshot build per tick: shared {sharedMicros:F0} us; "
-            + $"direct {directMicros:F0} us; saving {directMicros - sharedMicros:F0} us");
-        Expect(failures, sharedMicros < directMicros * 2.0,
-            "shared snapshot build stays within a sane CPU bound");
+            $"[REPORT] 2 observers direct snapshot build per tick: {directMicros:F0} us");
+        Expect(failures, directMicros < 50_000.0,
+            "per-observer snapshot build stays within a sane CPU bound");
     }
 
     private static void CheckCommandAuthority(List<string> failures)
