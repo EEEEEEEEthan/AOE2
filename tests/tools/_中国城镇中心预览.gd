@@ -97,11 +97,11 @@ func _capture() -> void:
 		_摆相机(camera, 7.8, Vector3(1.05, 1.0, 0.95), 28.0, Vector3(-0.1, 0.9, 0.05))
 		for frame in CAPTURE_FRAMES:
 			await get_tree().process_frame
-		await _save("中国城镇中心-v7-%s-近景.png" % 名)
+		await _save("中国城镇中心-v8-%s-近景.png" % 名)
 		_摆相机(camera, 5.0, Vector3(0.95, 1.15, 1.05), 21.0, Vector3(-0.3, 1.35, -0.1))
 		for frame in 14:
 			await get_tree().process_frame
-		await _save("中国城镇中心-v7-%s-高台.png" % 名)
+		await _save("中国城镇中心-v8-%s-高台.png" % 名)
 	get_tree().quit(0)
 
 
