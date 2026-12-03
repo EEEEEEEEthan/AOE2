@@ -148,6 +148,11 @@ internal static class CommandFactory
         PerEntity(ids, id => new AoeSim.LockstepCommand(
             team, AoeSim.LockstepCommand.KindToggleGate, id, 0, 0, -1, -1, -1, 0, 0, state));
 
+    /// <summary>玩家级自动重播开关：携带明确目标值，0 关闭 / 1 开启。</summary>
+    public static AoeSim.LockstepCommand[] SetAutoReseed(long team, bool enabled) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindSetAutoReseed, -1, 0, 0, -1, -1, -1, 0, 0, enabled ? 1 : 0));
+
     public static AoeSim.LockstepCommand[] Surrender(long team) =>
         Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindSurrender));
 }

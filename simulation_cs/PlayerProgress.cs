@@ -21,6 +21,13 @@ public sealed class PlayerProgress
         set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.Age, value);
     }
 
+    /// <summary>自动重播开关：开启后己方空田在木材足够时自动续种。</summary>
+    public bool AutoReseed
+    {
+        get => _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.AutoReseed) != 0;
+        set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.AutoReseed, value ? 1 : 0);
+    }
+
     public 研究位图 Research
     {
         get => new(

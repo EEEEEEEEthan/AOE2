@@ -22,6 +22,30 @@ public sealed partial class GameSim
         return new PlayerProgress(World, entity, team);
     }
 
+    /// <summary>该玩家的自动重播开关；尚未建立进度实体的玩家视为关闭，不创建实体。</summary>
+    public bool PlayerAutoReseed(long team)
+    {
+        if (!_progressIndex.TryGet(team, out long entity)
+            && !World.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out entity))
+        {
+            return false;
+        }
+        return World.GetValue(entity, SimComponents.PlayerProgress, SimComponents.AutoReseed) != 0;
+    }
+
+    /// <summary>
+    /// 设置玩家级自动重播开关。指令携带明确的目标值，UI 只负责发起，模拟层落地并进入快照/校验和。
+    /// </summary>
+    public bool IssueSetAutoReseed(long player, bool enabled)
+    {
+        if (player < 0 || player >= Lockstep.PlayerCount)
+        {
+            return false;
+        }
+        Progress(player).AutoReseed = enabled;
+        return true;
+    }
+
     public long PlayerAge(long team) =>
         _progressIndex.TryGet(team, out long entity)
         || World.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out entity)

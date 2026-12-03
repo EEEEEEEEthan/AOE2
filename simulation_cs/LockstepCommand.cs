@@ -44,6 +44,8 @@ public sealed class LockstepCommand
     public const long KindFormationMove = 39;
     /// <summary>驱赶中立动物：Entity = 村民，TargetEntity = 动物，CellX/CellY = 目的地（越界则回最近城镇中心）。</summary>
     public const long KindDrive = 40;
+    /// <summary>设置玩家级自动重播开关：Aux = 1 开启 / 0 关闭。</summary>
+    public const long KindSetAutoReseed = 41;
 
     public const int FieldCount = 12;
 

@@ -590,6 +590,13 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "城镇警钟"
 
+[node name="AutoReseedButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow"]
+unique_name_in_owner = true
+layout_mode = 2
+toggle_mode = true
+text = "自动重播：关"
+tooltip_text = "开启后己方空田在木材足够时自动续种（每块 60 木材）"
+
 [node name="FormationRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -1508,6 +1515,7 @@ unique_name_in_owner = true
 [connection signal="text_submitted" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatInput" to="Hud" method="_on_chat_submitted"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/IdleVillagerButton" to="Hud" method="_on_idle_villager_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/TownBellButton" to="Hud" method="_on_town_bell_pressed"]
+[connection signal="toggled" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/AutoReseedButton" to="Hud" method="_on_auto_reseed_toggled"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/LineFormationButton" to="Hud" method="_on_formation_pressed" binds=[0]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/WedgeFormationButton" to="Hud" method="_on_formation_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/FormationRow/BoxFormationButton" to="Hud" method="_on_formation_pressed" binds=[2]]

@@ -471,6 +471,10 @@ public partial class GameBridge
     public bool CanTrainBuilding(long building, long unitType) =>
         _联机会话.已连接 || (_session != null && _session.Server.Sim.CanTrain(building, MyTeam, unitType));
 
+    /// <summary>玩家级自动重播开关：开启后己方空田在木材足够时自动续种。</summary>
+    public void SetAutoReseed(bool enabled) =>
+        SubmitCommands(CommandFactory.SetAutoReseed(MyTeam, enabled));
+
     public void Surrender() => SubmitCommands(CommandFactory.Surrender(MyTeam));
 
     public void FastForward(int maxTicks)

@@ -29,6 +29,7 @@ public static class BuildingSelfTest
         CheckAgeUnlock(failures);
         CheckFarmLifecycle(failures);
         CheckFarmReseed(failures);
+        CheckAutoReseed(failures);
         CheckFarmRuin(failures);
         CheckDropBuildings(failures);
         CheckRepair(failures);
@@ -513,6 +514,95 @@ public static class BuildingSelfTest
             sim.SimulateTick();
         }
         Expect(failures, sim.Resource(0, GameSim.ResourceFood) == foodBefore + 2, "villagers harvest food from the farm");
+    }
+
+    /// <summary>自动重播：开关进入校验和/快照，空田按实体 id 升序续种，木材不足跳过，关闭后不生效。</summary>
+    private static void CheckAutoReseed(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(28, 28), 5121);
+        sim.AddResource(0, GameSim.ResourceWood, 1000);
+        long first = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
+        long second = sim.IssuePlaceBuilding(BuildingTypes.Farm, 8, 4, 0);
+        BuildingSystem.Complete(sim.World, first);
+        BuildingSystem.Complete(sim.World, second);
+        long full = BuildingTypes.FarmFoodAmount;
+
+        Expect(failures, !sim.PlayerAutoReseed(0), "auto reseed starts disabled");
+        long beforeToggle = sim.Checksum();
+        Expect(failures, sim.IssueSetAutoReseed(0, true), "owner enables auto reseed");
+        Expect(failures, sim.PlayerAutoReseed(0), "auto reseed switch reads back on");
+        Expect(failures, sim.Checksum() != beforeToggle, "auto reseed switch enters checksum");
+        var snapshotSim = new GameSim(new NavGrid(8, 8), 5123, 2, 6, MatchConfig.Standard);
+        snapshotSim.IssueSetAutoReseed(1, true);
+        SnapshotFrame frame = SnapshotFrame.Build(snapshotSim.World, 0, snapshotSim.Match);
+        Expect(failures,
+            frame.Players.Length > 1 && frame.Players[1].AutoReseed == 1,
+            "auto reseed switch enters player snapshot");
+
+        sim.World.SetValue(first, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        sim.World.SetValue(second, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        sim.SimulateTick();
+        Expect(failures,
+            sim.World.GetValue(first, SimComponents.ResourceNode, SimComponents.Remaining) == full
+                && sim.World.GetValue(second, SimComponents.ResourceNode, SimComponents.Remaining) == full,
+            "both empty farms reseed in one tick");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBefore - 2 * BuildingTypes.FarmReseedCost,
+            "auto reseed deducts 60 wood per farm");
+
+        // 木材只够一块时，按实体 id 升序先续种第一块，第二块保持空田且不吞资源。
+        sim.World.SetValue(first, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        sim.World.SetValue(second, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        sim.AddResource(0, GameSim.ResourceWood, -sim.Resource(0, GameSim.ResourceWood) + BuildingTypes.FarmReseedCost);
+        sim.SimulateTick();
+        Expect(failures,
+            sim.World.GetValue(first, SimComponents.ResourceNode, SimComponents.Remaining) == full,
+            "lowest-id farm reseeds first when wood is short");
+        Expect(failures,
+            sim.World.GetValue(second, SimComponents.ResourceNode, SimComponents.Remaining) == 0,
+            "second farm stays empty when wood is short");
+        Expect(failures, sim.Resource(0, GameSim.ResourceWood) == 0, "short wood is fully spent on the first farm");
+
+        sim.IssueSetAutoReseed(0, false);
+        sim.AddResource(0, GameSim.ResourceWood, 500);
+        sim.World.SetValue(first, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        sim.World.SetValue(second, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        long woodOff = sim.Resource(0, GameSim.ResourceWood);
+        sim.SimulateTick();
+        Expect(failures,
+            sim.World.GetValue(first, SimComponents.ResourceNode, SimComponents.Remaining) == 0
+                && sim.World.GetValue(second, SimComponents.ResourceNode, SimComponents.Remaining) == 0,
+            "farms stay empty after auto reseed is disabled");
+        Expect(failures, sim.Resource(0, GameSim.ResourceWood) == woodOff, "disabled auto reseed spends no wood");
+
+        var command = new LockstepCommand(
+            0, LockstepCommand.KindSetAutoReseed, -1, 0, 0, -1, -1, -1, 0, 0, 1, 0);
+        LockstepCommand restored = LockstepCommand.FromArray(command.ToArray());
+        Expect(failures,
+            restored.Kind == LockstepCommand.KindSetAutoReseed && restored.Aux == 1,
+            "auto reseed command survives array roundtrip");
+        Expect(failures, sim.ApplyCommand(command) && sim.PlayerAutoReseed(0), "auto reseed command reaches simulation");
+
+        Expect(failures, AutoReseedRunChecksum() == AutoReseedRunChecksum(), "auto reseed run is deterministic");
+    }
+
+    private static long AutoReseedRunChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 5122);
+        sim.AddResource(0, GameSim.ResourceWood, 600);
+        long first = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
+        long second = sim.IssuePlaceBuilding(BuildingTypes.Farm, 8, 4, 0);
+        BuildingSystem.Complete(sim.World, first);
+        BuildingSystem.Complete(sim.World, second);
+        sim.IssueSetAutoReseed(0, true);
+        sim.World.SetValue(first, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        sim.World.SetValue(second, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckFarmRuin(List<string> failures)

@@ -131,6 +131,7 @@ func setup(value: GameBridge) -> void:
 	hud.transport_unload_requested.connect(_unload_transport)
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
+	hud.auto_reseed_toggled.connect(_set_auto_reseed)
 	hud.garrison_release_requested.connect(_release_garrison)
 	hud.gate_state_requested.connect(_set_gate_state)
 	hud.formation_requested.connect(_应用阵型)
@@ -1271,6 +1272,12 @@ func _定位受袭事件(方向: int) -> void:
 func _toggle_town_bell(enabled: bool) -> void:
 	bridge.TownBell(not enabled)
 	hud.set_notice("城镇警钟：%s" % ("召集村民进城镇中心" if enabled else "解除并恢复工作"))
+
+
+## 自动重播开关：开启后己方空田在木材足够时自动续种，关闭后恢复手动。
+func _set_auto_reseed(enabled: bool) -> void:
+	bridge.SetAutoReseed(enabled)
+	hud.set_notice("自动重播：%s" % ("已开启，空田将自动续种" if enabled else "已关闭，恢复手动重播"))
 
 
 func _应用阵型(formation: int) -> void:

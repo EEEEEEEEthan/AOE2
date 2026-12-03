@@ -256,7 +256,8 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindTownBell
         || kind == LockstepCommand.KindMarketBuy
         || kind == LockstepCommand.KindMarketSell
-        || kind == LockstepCommand.KindTribute;
+        || kind == LockstepCommand.KindTribute
+        || kind == LockstepCommand.KindSetAutoReseed;
 
     private static bool IsEntityCommand(long kind) =>
         kind == LockstepCommand.KindMove
@@ -425,6 +426,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindToggleGate:
                 IssueToggleGate(command.Entity, command.Player, command.Aux);
+                break;
+            case LockstepCommand.KindSetAutoReseed:
+                IssueSetAutoReseed(command.Player, command.Aux != 0);
                 break;
             case LockstepCommand.KindTransportLoad:
                 IssueTransportLoad(command.Entity, command.TargetEntity);

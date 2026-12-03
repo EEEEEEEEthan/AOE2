@@ -450,6 +450,49 @@ public static class BuildingSystem
         return true;
     }
 
+    /// <summary>
+    /// 逐 tick 自动重播：已开启自动重播的玩家，本方已完工且耗尽的农田按实体 id 升序检查，
+    /// 木材足够则扣 60 木材并重填食物节点，不足则跳过并保持空田，绝不吞资源。
+    /// </summary>
+    public static void StepAutoReseed(GameSim sim)
+    {
+        SimWorld world = sim.World;
+        var l = new BuildingLayout(world);
+        ComponentStore buildingStore = l.建筑.组件.Store;
+        if (buildingStore.Count == 0)
+        {
+            return;
+        }
+        // ActiveIds 升序，保证多块空田按实体 id 确定性续种。
+        foreach (long id in buildingStore.ActiveIds())
+        {
+            if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Farm
+                || l.建筑.组件.Get(id, l.建筑.State) != StateComplete)
+            {
+                continue;
+            }
+            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+            if (!sim.PlayerAutoReseed(team))
+            {
+                continue;
+            }
+            if (!l.资源节点.组件.Has(id)
+                || l.资源节点.组件.Get(id, l.资源节点.Remaining) > 0)
+            {
+                continue;
+            }
+            if (sim.Resource(team, GameSim.ResourceWood) < BuildingTypes.FarmReseedCost)
+            {
+                continue;
+            }
+            if (!ReseedFarm(world, id))
+            {
+                continue;
+            }
+            sim.AddResource(team, GameSim.ResourceWood, -BuildingTypes.FarmReseedCost);
+        }
+    }
+
     private static void AttachFoodNode(SimWorld world, in BuildingLayout l, long id)
     {
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
