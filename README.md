@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | C# 模拟内核 | `simulation_cs/` | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
 | 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
-| 协议与网络 | `simulation_cs/Protocol.cs`、`DedicatedServer.cs` | 快照/指令帧编解码、TCP dedicated server |
+| 协议与网络 | `simulation_cs/协议基础帧.cs`、`实体快照.cs`、`玩家快照.cs`、`快照帧*.cs`、`视野压缩.cs`、`增量编码.cs`、`指令帧.cs`、`DedicatedServer.cs` | 快照/指令帧编解码、TCP dedicated server |
 | 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | 权威模拟出快照，瘦客户端只消费快照 |
 | 表现 | `presentation/` | 3D 等距相机、单位与地形渲染、经 `GameBridge` 消费快照 |
 
@@ -27,7 +27,7 @@
 
 游戏引擎已切到 Godot 的 .NET 版（`project.godot` 的 `[engine_host] dotnet="true"`），模拟内核在 `simulation_cs/` 用 C# 且**不依赖 Godot**，前后端彻底拆分：
 
-- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`Protocol.cs` 的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
+- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`协议基础帧.cs` 等协议文件的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
 - **连接身份与权限**：连接层把「连接 → 玩家」绑定好，指令入队时以该玩家覆写 `CommandFrame.Player` 与指令自报的 `Player`；`GameSim.IsCommandAllowed` 再校验：作用于实体的指令要求该实体属于该玩家，作用于玩家的指令（投降/时代/科技/放置建筑）要求玩家合法。越权、过期、非法指令直接丢弃并计入 `RejectedCommands`，不进入模拟。
 - **锁步回合**：服务器固定每 `Lockstep.TicksPerTurn` 个 tick 为一次回合边界，回合开始时按玩家升序统一应用该回合收到的输入，再递增回合号；缺输入的玩家按空输入推进，服务器不会为等待输入而停顿。本地局与联机对局共用这套「不等输入」语义，`Lockstep` 只是一枚回合时钟（`AdvanceTurn`），不再有 `SubmitTurn`/`CanAdvance` 等会让人误以为要等待全员的接口。早于当前回合的帧被拒绝，当前回合已开始后收到的帧顺延到下一回合，允许提前提交至多 `InputTiming.MaxLookaheadTurns` 个回合。
 - **客户端提前提交**：`RemoteClient` 用 Ping/Echo 帧持续采样 RTT（EWMA 平滑、超时丢弃），`SubmitCommands` 据此经 `InputTiming.LookaheadForLatency` 动态换算提前量并以最近快照回合为基准填 `CommandFrame.Turn`；无有效样本或样本过期时回退 `InputTiming.DefaultLookaheadTurns`，显式传入则覆盖实测。握手帧随 `Welcome` 下发每回合 tick 数与模拟频率，客户端不再硬编码对局节奏。服务器与客户端共用的窗口上限只有 `InputTiming.MaxLookaheadTurns` 一处定义，避免两处魔数漂移。否则高 RTT 下帧到达时回合已过会被整帧丢弃。`ServerSelfTest` 用 300ms 单向延迟回归守住「不丢指令 + 本地/联机校验和一致」，并验证 Ping/Echo 采样链路。
