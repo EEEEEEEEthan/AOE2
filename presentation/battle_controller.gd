@@ -871,7 +871,10 @@ func _begin_heal() -> void:
 
 
 func _begin_convert() -> void:
-	_begin_pending_action(ACTION_CONVERT, "招降：左键选择敌方单位，右键或 Esc 取消")
+	var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
+	if bridge.CanConvertBuildings():
+		提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
+	_begin_pending_action(ACTION_CONVERT, 提示)
 
 
 func _begin_pickup_relic() -> void:
@@ -928,11 +931,15 @@ func _can_heal_target(entry: Dictionary) -> bool:
 func _can_convert_target(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry.get("kind", -1)) == _kind_building:
-		return false
 	if int(entry.get("team", -1)) == _my_team:
 		return false
-	return int(entry.get("max_hp", 0)) > 0
+	if int(entry.get("max_hp", 0)) <= 0:
+		return false
+	if int(entry.get("kind", -1)) == _kind_building:
+		if not bridge.CanConvertBuildings():
+			return false
+		return int(entry.get("building_state", -1)) == _state_complete
+	return true
 
 
 ## 修道院完工时自身挂载圣物槽，因此己方已完工修道院或独立圣物槽都可作为存放点。
@@ -1011,7 +1018,7 @@ func _confirm_pending_action(position: Vector2) -> void:
 			hud.set_notice("已下达治疗指令")
 		ACTION_CONVERT:
 			if not _can_convert_target(target):
-				hud.set_notice("请选择可招降的敌方单位")
+				hud.set_notice("请选择可招降的敌方单位或已完工建筑")
 				return
 			var converters := _selected_monk_ids()
 			if converters.is_empty():
