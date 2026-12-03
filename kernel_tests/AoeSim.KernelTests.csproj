@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AoeSim.KernelTests</RootNamespace>
+    <AssemblyName>AoeSim.KernelTests</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\simulation_cs\AoeSim.Core.csproj" />
+    <ProjectReference Include="..\tests_cs\AoeSim.SelfTests.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,6 @@
-namespace AoeSim;
+using AoeSim;
+
+namespace AOE2Framework;
 
 /// <summary>
 /// 表现层只读目录：实体种类、建筑/城门状态的数字与模型的唯一定义处。
