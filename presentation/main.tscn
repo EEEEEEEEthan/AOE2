@@ -395,6 +395,14 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "军事建筑"
 
+[node name="定位闲置军事" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "闲置军事"
+disabled = true
+
 [node name="LocatePrevEventButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/LocateGrid"]
 unique_name_in_owner = true
 layout_mode = 2

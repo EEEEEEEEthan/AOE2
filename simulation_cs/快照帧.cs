@@ -73,6 +73,9 @@ public sealed partial class SnapshotFrame
         public readonly 研究槽列 研究槽;
         public readonly 领域列 领域;
         public readonly 集结点列 集结点;
+        public readonly 指令列 指令;
+        public readonly 攻击目标列 攻击目标;
+        public readonly 交战列 交战;
 
         public SnapshotLayout(SimWorld world)
         {
@@ -103,6 +106,9 @@ public sealed partial class SnapshotFrame
             研究槽 = new 研究槽列(world);
             领域 = new 领域列(world);
             集结点 = new 集结点列(world);
+            指令 = new 指令列(world);
+            攻击目标 = new 攻击目标列(world);
+            交战 = new 交战列(world);
         }
     }
 
@@ -222,6 +228,17 @@ public sealed partial class SnapshotFrame
                 ? layout.移动.组件.Get(id, layout.移动.Active)
                 : 0;
             long constructing = layout.施工.组件.Has(id) ? 1 : 0;
+            long idle = 0;
+            if (kind == EntityKind.Unit
+                && moving == 0
+                && constructing == 0
+                && !layout.攻击目标.组件.Has(id)
+                && !layout.交战.组件.Has(id)
+                && (!layout.指令.组件.Has(id)
+                    || layout.指令.组件.Get(id, layout.指令.OrderType) == OrderSystem.TypeNone))
+            {
+                idle = 1;
+            }
             if (layout.投石机.组件.Has(id))
             {
                 trebuchetState = layout.投石机.组件.Get(id, layout.投石机.State);
@@ -336,7 +353,8 @@ public sealed partial class SnapshotFrame
                 constructing,
                 rallyX,
                 rallyY,
-                rallyTarget));
+                rallyTarget,
+                idle));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();

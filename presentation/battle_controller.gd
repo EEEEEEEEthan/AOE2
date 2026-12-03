@@ -61,6 +61,7 @@ var _group_last_press: Dictionary = {}
 var _loaded_by_ship: Dictionary = {}
 var _restore_selection: Array = []
 var _idle_cursor := 0
+var _idle_military_cursor := 0
 var _定位游标: Dictionary = {}
 var _pending_action := ACTION_NONE
 var _pending_constructions: Array = []
@@ -1183,12 +1184,31 @@ func _select_next_idle_villager() -> void:
 	hud.set_notice("已定位闲置村民（%d / %d）" % [_idle_cursor, ids.size()])
 
 
+func _select_next_idle_military() -> void:
+	var ids: Array = bridge.IdleMilitaryIds()
+	if ids.is_empty():
+		_idle_military_cursor = 0
+		hud.set_notice("暂无闲置军事单位")
+		return
+	if _idle_military_cursor >= ids.size():
+		_idle_military_cursor = 0
+	var id := int(ids[_idle_military_cursor])
+	_idle_military_cursor += 1
+	selection.set_ids([id])
+	world_view.set_selection(selection.ids)
+	_push_hud()
+	if _实体.有编号(id):
+		_jump_to(_坐标(id))
+	hud.set_notice("已定位闲置军事单位（%d / %d）" % [_idle_military_cursor, ids.size()])
+
+
 func _绑定小地图按钮() -> void:
 	_连接按钮("MapModeTerrainButton", _设置小地图模式.bind(Minimap.地图模式.地形))
 	_连接按钮("MapModeDiplomacyButton", _设置小地图模式.bind(Minimap.地图模式.外交))
 	_连接按钮("MapModeEconomyButton", _设置小地图模式.bind(Minimap.地图模式.经济))
 	_连接按钮("LocateTownCenterButton", _定位城镇中心)
 	_连接按钮("LocateIdleVillagerButton", _select_next_idle_villager)
+	_连接按钮("定位闲置军事", _select_next_idle_military)
 	_连接按钮("LocateMilitaryButton", _定位军事建筑)
 	_连接按钮("LocatePrevEventButton", _定位受袭事件.bind(-1))
 	_连接按钮("LocateNextEventButton", _定位受袭事件.bind(1))

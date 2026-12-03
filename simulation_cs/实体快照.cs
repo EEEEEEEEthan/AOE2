@@ -55,6 +55,8 @@ public readonly struct EntitySnapshot
     public readonly long RallyY;
     /// <summary>集结点目标实体编号；-1 表示只集结到地面坐标。</summary>
     public readonly long RallyTarget;
+    /// <summary>军事单位是否闲置：含战斗组件且无指令、无攻击/交战目标、未移动、未施工。非战斗实体恒为 0。</summary>
+    public readonly long Idle;
 
     public EntitySnapshot(
         long id,
@@ -107,7 +109,8 @@ public readonly struct EntitySnapshot
         long constructing,
         long rallyX,
         long rallyY,
-        long rallyTarget)
+        long rallyTarget,
+        long idle)
     {
         Id = id;
         X = x;
@@ -160,6 +163,7 @@ public readonly struct EntitySnapshot
         RallyX = rallyX;
         RallyY = rallyY;
         RallyTarget = rallyTarget;
+        Idle = idle;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -214,5 +218,6 @@ public readonly struct EntitySnapshot
         && Constructing == other.Constructing
         && RallyX == other.RallyX
         && RallyY == other.RallyY
-        && RallyTarget == other.RallyTarget;
+        && RallyTarget == other.RallyTarget
+        && Idle == other.Idle;
 }
