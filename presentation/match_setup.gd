@@ -31,6 +31,12 @@ const STARTING_RESOURCE_PRESETS := [
 const STARTING_RESOURCE_NAMES := ["标准", "低", "高"]
 const STARTING_AGES := [0, 1, 2, 3]
 const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
+## 「显示地图」档位：普通战争迷雾 / 已探索 / 全部可见，取值与后端 VisionMode 一一对应。
+const VISIBILITY_NORMAL := 0
+const VISIBILITY_EXPLORED := 1
+const VISIBILITY_FULL := 2
+const VISIBILITIES := [VISIBILITY_NORMAL, VISIBILITY_EXPLORED, VISIBILITY_FULL]
+const VISIBILITY_NAMES := ["普通（战争迷雾）", "已探索", "全部可见"]
 
 var config: Dictionary = {
 	"seed": DEFAULT_SEED,
@@ -50,6 +56,7 @@ var config: Dictionary = {
 	"starting_gold": DEFAULT_STARTING_GOLD,
 	"starting_stone": DEFAULT_STARTING_STONE,
 	"starting_age": DEFAULT_STARTING_AGE,
+	"visibility": VISIBILITY_NORMAL,
 }
 var _standard_victory_rules := -1
 
@@ -83,6 +90,7 @@ func reset_config() -> void:
 		"starting_gold": DEFAULT_STARTING_GOLD,
 		"starting_stone": DEFAULT_STARTING_STONE,
 		"starting_age": DEFAULT_STARTING_AGE,
+		"visibility": VISIBILITY_NORMAL,
 	}
 
 

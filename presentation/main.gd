@@ -107,7 +107,7 @@ func _exit_tree() -> void:
 
 func _start_session() -> void:
 	var config: Dictionary = MatchSetup.config
-	bridge.StartGeneratedMatch(
+	bridge.StartGeneratedMatchWithVision(
 		int(config.get("seed", MatchSetup.DEFAULT_SEED)),
 		int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
 		int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
@@ -121,7 +121,8 @@ func _start_session() -> void:
 		int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),
 		int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
 		int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
-		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)))
+		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
+		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)))
 
 
 func _process(delta: float) -> void:
@@ -354,6 +355,7 @@ func _store_restart_config() -> void:
 		"starting_gold": int(restart.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
 		"starting_stone": int(restart.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
 		"starting_age": int(restart.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
+		"visibility": int(restart.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
 	}
 
 

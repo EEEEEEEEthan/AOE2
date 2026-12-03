@@ -370,6 +370,7 @@ public sealed class DedicatedServer
                     StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
                     StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
                     StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
+                    Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -824,6 +825,10 @@ public sealed class DedicatedServer
         {
             _lobbyRules.StartingAge = (int)message.StartingAge;
         }
+        if (System.Enum.IsDefined(typeof(VisionMode), (int)message.Visibility))
+        {
+            _lobbyRules.Visibility = (VisionMode)message.Visibility;
+        }
         error = "";
         return true;
     }
@@ -871,7 +876,7 @@ public sealed class DedicatedServer
             };
             sim = MapSetup.BuildGeneratedMatch(
                 _lobbyRules.Map, _lobbyRules.Seed, playerCount, 6,
-                new MatchConfig { Rules = _lobbyRules.Rules },
+                new MatchConfig { Rules = _lobbyRules.Rules, Visibility = _lobbyRules.Visibility },
                 _lobbyRules.MapWidth, _lobbyRules.MapHeight, civs, teams,
                 startingResources, _lobbyRules.StartingAge);
         }
@@ -897,6 +902,7 @@ public sealed class DedicatedServer
             StartingGold = _lobbyRules.StartingGold,
             StartingStone = _lobbyRules.StartingStone,
             StartingAge = _lobbyRules.StartingAge,
+            Visibility = (long)_lobbyRules.Visibility,
             Started = true,
             HostSeat = 0,
         };
@@ -956,6 +962,7 @@ public sealed class DedicatedServer
                 StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
                 StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
                 StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
+                Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,
