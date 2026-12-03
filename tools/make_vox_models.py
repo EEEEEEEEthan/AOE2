@@ -94,22 +94,31 @@ def _兽皮色(x: int, y: int, z: int) -> int:
 
 
 def 搭棚(ox=0, oy=0, oz=0, 横放=False):
-    """兽皮棚：1×2（16×32）/横放 2×1。6 木柱外露；仅顶部兽皮（含两端三角并向里倾）。"""
+    """兽皮棚：1×2（16×32）/横放 2×1。柱贴格边；顶盖住柱且不越出 tile。"""
     v = {}
     # 柱贴 1×2 tile 边界：短边 x=0/15，长向 y=0、格缝 15、末端 30
     柱列x = (0, 14)
     柱列y = (0, 15, 30)
-    柱顶 = 14  # 加高立柱
+    柱顶 = 14
     中线 = 7.5
     半宽 = 7.5
     檐高 = 14
     脊基 = 18
-    端内收 = 4  # 脊处相对端檐往棚内收 4 体素，三角皮明显内倾
+    端内收 = 4
+    x最大, y最大 = 15, 31  # tile 内，不越界
 
-    # 顶部兽皮主体：两端留给斜三角面，避免直立端面
-    for y in range(端内收, 32 - 端内收):
+    # 先立柱与横梁（顶面随后被棚顶盖住）
+    for x in 柱列x:
+        for y in 柱列y:
+            原木柱(v, x, y, 0, 柱顶, 1)
+            box(v, x, min(x + 1, x最大), y, min(y + 1, y最大), 0, 0, 13)
+    for y in 柱列y:
+        box(v, 0, x最大, y, min(y + 1, y最大), 柱顶, 柱顶, 20)
+
+    # 棚顶主体：铺满整格，盖住边界柱；坐标钳在 tile 内
+    for y in range(0, y最大 + 1):
         脊高 = 脊基 + (_噪声(y * 97 + 11) % 2)
-        for x in range(0, 16):
+        for x in range(0, x最大 + 1):
             t = abs(x - 中线) / 半宽
             圆 = 1.0 - (t ** 1.35)
             z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
@@ -120,40 +129,28 @@ def 搭棚(ox=0, oy=0, oz=0, 横放=False):
                 if zz < 檐高:
                     continue
                 put(v, x, y, zz, _兽皮色(x, y, zz))
-            if x in (0, 15) or t > 0.9:
+            if x in (0, x最大) or t > 0.9:
                 put(v, x, y, 檐高, 1)
 
-    # 两端三角兽皮：沿 YZ 斜面往里倾（越高越靠棚心），不包柱
+    # 两端三角：檐口仍贴格边盖柱；其上沿 YZ 内倾，不超出 tile
     高差 = max(脊基 - 檐高, 1)
-    for 端y, 朝向 in ((0, 1), (31, -1)):
-        for z in range(檐高, 脊基 + 1):
+    for 端y, 朝向 in ((0, 1), (y最大, -1)):
+        for x in range(0, x最大 + 1):
+            put(v, x, 端y, 檐高, 1)
+            put(v, x, 端y, 檐高 + 1, _兽皮色(x, 端y, 檐高 + 1))
+        for z in range(檐高 + 1, 脊基 + 1):
             th = (z - 檐高) / float(高差)
             yy = int(round(端y + 朝向 * th * 端内收))
-            yy = max(0, min(31, yy))
+            yy = max(0, min(y最大, yy))
             半 = 半宽 * max(0.18, 1.0 - th * 0.92)
             x0 = max(0, int(round(中线 - 半)))
-            x1 = min(15, int(round(中线 + 半)))
+            x1 = min(x最大, int(round(中线 + 半)))
             yy_prev = int(round(端y + 朝向 * max(0, z - 1 - 檐高) / float(高差) * 端内收))
-            yy_prev = max(0, min(31, yy_prev))
+            yy_prev = max(0, min(y最大, yy_prev))
             for x in range(x0, x1 + 1):
                 put(v, x, yy, z, _兽皮色(x, yy, z))
-                # 斜面补缝，避免看起来像直立台阶墙
                 if yy != yy_prev:
                     put(v, x, yy_prev, z, _兽皮色(x, yy_prev, z))
-            put(v, x0, yy, 檐高, 1)
-            put(v, x1, yy, 檐高, 1)
-        # 檐口端边阵营色（最外、最低）
-        for x in range(0, 16):
-            put(v, x, 端y, 檐高, 1)
-
-    # 木柱后写，保证不被兽皮盖住
-    for x in 柱列x:
-        for y in 柱列y:
-            原木柱(v, x, y, 0, 柱顶, 1)
-            box(v, x, x + 1, y, y + 1, 0, 0, 13)
-            put(v, x, y, 柱顶, 21)
-    for y in 柱列y:
-        box(v, 0, 15, y, y + 1, 柱顶, 柱顶, 20)
 
     for bx, by in ((4, 8), (9, 20)):
         box(v, bx, bx + 2, by, by + 2, 0, 2, 21)
