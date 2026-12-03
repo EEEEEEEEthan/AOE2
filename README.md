@@ -49,7 +49,7 @@
 - 寻路与建造按坡度判定：`FlowField` 与 `MovementSystem` 通过 `TerrainGrid.CanTraverse` 判定，水/崖类型、任一端陡坡（单格四角高差超阈值）或相邻格高差超阈值都不可通行；`BuildingSystem.CanPlace` 要求占地各格非陡坡且整体高差在阈值内，可在缓坡上建造。
 - 地图格式由 `MapData`（`simulation_cs/MapData.cs`）组合 TerrainGrid 与 NavGrid；行优先扁平数组 `types` / `blocked`，`vertexHeights` 为顶点高度场，`heights` 为逐格最高角（兼容旧地图，缺 `vertexHeights` 时按逐格高度展开四角）。
 - 表现层（`presentation/world_view.gd`）按共享顶点高度场生成连续地形顶面，`presentation/voxel_mesher.gd` 提供体素贪心合并与高度场网格两种生成；只用顶点色，单位保留全部六面（倒地时可看到底面）。
-- 自建体素模型在 `assets/vox/`（`.vox`），由 `tools/make_vox_models.py` 生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
+- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py`（`tools/make_vox_models.py` 兼容转发）生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
 - 原作素材放在项目点开头的 `.reference/` 目录，**正常提交入库**（不加入 `.gitignore`），用于对照制作体素模型。
 
 ## 地图编辑器
