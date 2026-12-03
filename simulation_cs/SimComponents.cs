@@ -87,6 +87,7 @@ public static class SimComponents
     public const string SizeWidth = "size_w";
     public const string SizeHeight = "size_h";
     public const string MaxProgress = "max_progress";
+    public const string BuildWorkRemainder = "build_work_remainder";
     public const string TargetBase = "target_base";
     public const string ProjectileTarget = "projectile_target";
     public const string ProjectileDamage = "projectile_damage";
