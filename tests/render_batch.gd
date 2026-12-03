@@ -299,6 +299,7 @@ func _interpolation_scales_to_many_units() -> void:
 		"kind": kinds,
 		"unit_type": 零整数,
 		"node_type": 零整数,
+		"node_subtype": 零整数,
 		"node_remaining": 零整数,
 		"building_type": 零整数,
 		"width": 零整数,

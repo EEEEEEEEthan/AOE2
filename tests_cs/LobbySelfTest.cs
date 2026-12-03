@@ -28,7 +28,8 @@ public static class LobbySelfTest
             guest.ConnectLobby("127.0.0.1", server.Port);
             guest.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "客人" });
 
-            Expect(failures, WaitUntil(pair, () => SlotCount(host.Room) == 2, 3000),
+            Expect(failures, WaitUntil(pair, () => SlotCount(host.Room) == 2
+                    && SlotName(host.Room, 0) == "主机" && SlotName(host.Room, 1) == "客人", 3000),
                 "lobby room lists both players");
             Expect(failures, SlotName(host.Room, 0) == "主机" && SlotName(host.Room, 1) == "客人",
                 "lobby keeps each player's name");
