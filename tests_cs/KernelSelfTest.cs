@@ -43,6 +43,7 @@ public static partial class KernelSelfTest
         CheckMonk(failures);
         CheckRelic(failures);
         CheckMonkCommands(failures);
+        CheckRedemption(failures);
         CheckLockstep(failures);
         CheckVision(failures);
         CheckVisionIncremental(failures);

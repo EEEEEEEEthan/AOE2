@@ -277,7 +277,7 @@ public static class TechCatalog
         // 大学
         StatBallistics, StatMaxHp, StatMaxHp, StatSightRange, StatDamage, StatDamageVsShip, StatNone,
         // 修道院
-        StatConvertRate, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
+        StatNone, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
         StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
         // 攻城武器工厂
         StatNone,
@@ -361,7 +361,7 @@ public static class TechCatalog
         // 大学
         1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
         // 修道院
-        1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
+        0, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
         // 攻城武器工厂
         0,
         // 塔升级
@@ -618,7 +618,7 @@ public static class TechCatalog
         "建筑对船只攻击 +2。",
         "暂不可研究：本项目暂无火炮塔。",
         // 修道院
-        "僧侣转化速度 +1。",
+        "解锁僧侣招降敌方建筑。",
         "僧侣转化速度 +1。",
         "僧侣最大生命 +15。",
         "僧侣移动速度提升。",
@@ -872,6 +872,16 @@ public static class TechCatalog
 
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);
+
+    /// <summary>读取玩家进度实体，判断该队是否已研究某科技；无进度实体视为未研究。</summary>
+    public static bool TeamResearched(SimWorld world, long team, long techId)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return false;
+        }
+        return IsResearched(ReadResearch(world, entity), techId);
+    }
 
     /// <summary>从玩家进度实体读取两段研究位图。</summary>
     public static 研究位图 ReadResearch(SimWorld world, long entity) =>

@@ -221,6 +221,86 @@ public static partial class KernelSelfTest
             "completed monastery carries a relic slot");
     }
 
+    /// <summary>救赎科技：未研究时拒绝招降建筑，研究后可招降，且易主后驻军/人口/生产/研究槽一并结算。</summary>
+    private static void CheckRedemption(List<string> failures)
+    {
+        var denied = new GameSim(new NavGrid(20, 20), 401);
+        long deniedBarracks = denied.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.Barracks);
+        long deniedMonk = denied.SpawnMonk(7, 8, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        denied.IssueConvert(deniedMonk, deniedBarracks);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            denied.SimulateTick();
+        }
+        Expect(failures,
+            denied.World.GetValue(deniedBarracks, SimComponents.Team, SimComponents.TeamId) == 1,
+            "redemption missing blocks building conversion");
+        Expect(failures,
+            denied.World.GetValue(deniedMonk, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
+            "redemption missing leaves monk idle");
+
+        var converted = new GameSim(new NavGrid(20, 20), 402);
+        long barracks = converted.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.Barracks);
+        converted.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechRedemption);
+        long monk = converted.SpawnMonk(7, 8, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        converted.IssueConvert(monk, barracks);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            converted.SimulateTick();
+        }
+        Expect(failures,
+            converted.World.GetValue(barracks, SimComponents.Team, SimComponents.TeamId) == 0,
+            "redemption research enables building conversion");
+        Expect(failures,
+            converted.World.GetValue(monk, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
+            "monk idle after converting building");
+
+        var settlement = new GameSim(new NavGrid(24, 24), 403);
+        long center = settlement.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.TownCenter);
+        long guard = settlement.SpawnUnit(7, 9, 1, 100, 0, 0.0, 0.0, 0.0);
+        settlement.IssueGarrison(guard, center);
+        Expect(failures, GarrisonSystem.GarrisonCount(settlement.World, center) == 1, "unit garrisoned before transfer");
+        Expect(failures,
+            PopulationSystem.Cap(settlement.World, 1) == 5,
+            "old owner holds population cap before transfer");
+        建筑易主结算.Transfer(settlement, center, 0);
+        Expect(failures, GarrisonSystem.GarrisonCount(settlement.World, center) == 0, "garrison released on transfer");
+        Expect(failures,
+            settlement.World.HasComponent(guard, SimComponents.Position),
+            "released garrison regains position");
+        Expect(failures,
+            PopulationSystem.Cap(settlement.World, 0) == 5
+                && PopulationSystem.Cap(settlement.World, 1) == 0,
+            "population cap moves to new owner");
+
+        var production = new GameSim(new NavGrid(24, 24), 404);
+        long queueBarracks = production.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.Barracks);
+        production.AddResource(1, GameSim.ResourceFood, 1000);
+        production.AddResource(1, GameSim.ResourceGold, 1000);
+        Expect(failures, production.Train(queueBarracks, UnitDefs.Swordsman), "enemy barracks queues unit");
+        建筑易主结算.Transfer(production, queueBarracks, 0);
+        Expect(failures,
+            !production.World.HasComponent(queueBarracks, SimComponents.Production),
+            "production queue cleared on transfer");
+
+        var research = new GameSim(new NavGrid(24, 24), 405);
+        long monastery = research.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.Monastery);
+        research.AddResource(1, GameSim.ResourceFood, 1000);
+        research.AddResource(1, GameSim.ResourceGold, 1000);
+        research.Progress(1).Age = TechCatalog.AgeCastle;
+        Expect(failures, research.Research(1, TechCatalog.TechRedemption), "enemy starts redemption research");
+        long foodBefore = research.Resource(1, GameSim.ResourceFood);
+        long goldBefore = research.Resource(1, GameSim.ResourceGold);
+        建筑易主结算.Transfer(research, monastery, 0);
+        Expect(failures,
+            !research.World.HasComponent(monastery, SimComponents.ResearchSlot),
+            "research slot cancelled on transfer");
+        Expect(failures,
+            research.Resource(1, GameSim.ResourceFood) == foodBefore + TechCatalog.TechFoodCostOf(TechCatalog.TechRedemption)
+                && research.Resource(1, GameSim.ResourceGold) == goldBefore + TechCatalog.TechGoldCostOf(TechCatalog.TechRedemption),
+            "in-progress research refunded to old owner");
+    }
+
     private static void ApplyCommands(GameSim sim, LockstepCommand[] commands)
     {
         foreach (LockstepCommand command in commands)

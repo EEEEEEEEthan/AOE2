@@ -802,7 +802,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	%DepositRelicButton.visible = has_monk
 	%DepositRelicButton.disabled = not monk_carrying
 	%HealButton.tooltip_text = tr("治疗：左键选择受损友军或建筑")
-	%ConvertButton.tooltip_text = tr("招降：左键选择敌方单位")
+	%ConvertButton.tooltip_text = tr("招降：左键选择敌方单位；研究救赎后可招降已完工建筑")
 	%PickupRelicButton.tooltip_text = tr("拾取圣物：左键选择地面圣物")
 	%DepositRelicButton.tooltip_text = tr("存放圣物：需携带圣物，左键选择己方修道院")
 	%DeleteButton.visible = has_deletable
