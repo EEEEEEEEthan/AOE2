@@ -225,15 +225,15 @@ public static class ResearchSystem
         long team = TeamOf(world, l, carrier);
         long target = Read(world, l, carrier, l.研究槽.ResearchTarget);
         PlayerProgress progress = sim.Progress(team);
-        long oldResearch = progress.Research;
-        long newResearch = oldResearch;
+        研究位图 oldResearch = progress.Research;
+        研究位图 newResearch = oldResearch;
         if (kind == KindAge)
         {
             progress.Age = target;
         }
         else
         {
-            newResearch = oldResearch | TechCatalog.ResearchBit(target);
+            newResearch = oldResearch | 研究位图.位(target);
             progress.Research = newResearch;
         }
         l.研究槽.组件.Detach(carrier);

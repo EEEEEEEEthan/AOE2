@@ -14,6 +14,7 @@ public sealed partial class GameSim
                 World.SetValue(entity, SimComponents.Team, SimComponents.TeamId, team);
                 World.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Age, TechCatalog.AgeDark);
                 World.SetValue(entity, SimComponents.PlayerProgress, SimComponents.Research, 0);
+                World.SetValue(entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh, 0);
                 World.RegisterPlayerEntity(SimComponents.PlayerProgress, team, entity);
             }
             _progressIndex.Set(team, entity);
@@ -27,11 +28,11 @@ public sealed partial class GameSim
             ? World.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Age)
             : TechCatalog.AgeDark;
 
-    public long PlayerResearch(long team) =>
+    public 研究位图 PlayerResearch(long team) =>
         _progressIndex.TryGet(team, out long entity)
         || World.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out entity)
-            ? World.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research)
-            : 0;
+            ? TechCatalog.ReadResearch(World, entity)
+            : 研究位图.空;
 
     public bool IsResearched(long team, long techId) =>
         TechCatalog.IsResearched(PlayerResearch(team), techId);
@@ -84,7 +85,7 @@ public sealed partial class GameSim
     /// 只把科技前后两次的加成差值写回，避免全量重算覆盖已损失血量或运行中状态。
     /// 升时代只写时代标记，不再给任何单位回补属性。
     /// </summary>
-    internal void ApplyProgressDelta(long team, long oldResearch, long newResearch)
+    internal void ApplyProgressDelta(long team, 研究位图 oldResearch, 研究位图 newResearch)
     {
         foreach (long id in World.Entities())
         {

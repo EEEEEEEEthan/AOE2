@@ -20,9 +20,7 @@ public static class TechTreeSelfTest
     private static void CheckCatalog(List<string> failures)
     {
         Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
-        Expect(failures,
-            TechCatalog.TechCount <= 64,
-            "tech bits fit inside the long research mask");
+        CheckWideBitmap(failures);
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
             Expect(failures, TechCatalog.IsValidTech(techId), "tech id valid");
@@ -41,12 +39,28 @@ public static class TechTreeSelfTest
         }
     }
 
+    /// <summary>研究位图扩容：编号 ≥64 落在高段，与低段互不冲突，32 位以上移位不回绕。</summary>
+    private static void CheckWideBitmap(List<string> failures)
+    {
+        研究位图 低段位 = 研究位图.位(63);
+        研究位图 高段位 = 研究位图.位(64);
+        Expect(failures, 低段位 != 高段位, "bit 63 and bit 64 do not collide");
+        Expect(failures, 低段位.含(63) && !低段位.含(64), "low segment reads bit 63");
+        Expect(failures, 高段位.含(64) && !高段位.含(63), "high segment reads bit 64");
+        Expect(failures, 低段位.低段 != 0 && 低段位.高段 == 0, "bit 63 stays in low segment");
+        Expect(failures, 高段位.低段 == 0 && 高段位.高段 != 0, "bit 64 stays in high segment");
+        Expect(failures, (低段位 | 高段位).计数 == 2, "both segments count independently");
+        Expect(failures, 研究位图.位(127).含(127), "bit 127 is representable");
+        Expect(failures,
+            (低段位 | 高段位) == 研究位图.空.置位(63).置位(64),
+            "setting bits 63 and 64 composes the same bitmap");
+    }
+
     private static void CheckAvailability(List<string> failures)
     {
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
-            bool globallyDisabled =
-                (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) != 0;
+            bool globallyDisabled = TechCatalog.GloballyDisabledTechMask.含(techId);
             long requiredCiv = TechCatalog.RequiredCiv(techId);
             bool expectedForGeneric = !globallyDisabled
                 && (requiredCiv < 0 || requiredCiv == CivilizationCatalog.Generic);

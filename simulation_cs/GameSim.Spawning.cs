@@ -148,7 +148,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp, maxHp, target);
@@ -213,7 +213,7 @@ public sealed partial class GameSim
     /// 当前血量按新旧上限同比缩放并封顶，避免升级直接回满。建筑、国王与不属于任何家族的
     /// 单位（渔船/运输船/贸易船等）不参与替换；作战舰船已纳入家族，随科技升级。
     /// </summary>
-    internal void ApplyUnitUpgrades(long team, long researchMask)
+    internal void ApplyUnitUpgrades(long team, 研究位图 researchMask)
     {
         ComponentStore combatStore = World.Store(SimComponents.Combat);
         if (combatStore.Count == 0)
@@ -252,7 +252,7 @@ public sealed partial class GameSim
     /// 塔升级完成后把本队全部已完工箭塔重写到新等级：等级列、血量（按上限同比缩放）、
     /// 攻击/射程/冷却与驻军容量一并更新，等级与属性列随快照与校验和同步。
     /// </summary>
-    internal void ApplyTowerUpgrades(long team, long researchMask)
+    internal void ApplyTowerUpgrades(long team, 研究位图 researchMask)
     {
         ComponentStore buildingStore = World.Store(SimComponents.Building);
         if (buildingStore.Count == 0)
@@ -287,7 +287,7 @@ public sealed partial class GameSim
     /// <summary>按塔等级与当前科技/文明加成重写单座箭塔；血量按新旧上限比例迁移并封顶。</summary>
     private void ReapplyTowerStats(long id, long team, long level)
     {
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
@@ -332,7 +332,7 @@ public sealed partial class GameSim
     private void ReapplyUnitDef(long id, long unitType, long team)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
@@ -545,7 +545,7 @@ public sealed partial class GameSim
             return -1;
         }
         AttachDomain(id, MovementDomain.Water);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, unitType);
         World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, def.AttackClass);
@@ -804,7 +804,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp, maxHp, TechCatalog.TargetMonk);

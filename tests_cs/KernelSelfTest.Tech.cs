@@ -197,6 +197,26 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechProgressionChecksum(true) != TechProgressionChecksum(false),
             "tech progression participates in checksum");
+
+        // 高位科技段：编号 ≥64 写入高段，快照往返与校验和都随两段同步。
+        研究位图 两段 = 研究位图.位(TechCatalog.TechCount - 1) | 研究位图.位(TechCatalog.TechCount);
+        snapshotSim.Progress(0).Research = 两段;
+        frame = SnapshotFrame.Build(
+            snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
+        Expect(failures,
+            frame.Players[0].Research == 两段.低段
+            && frame.Players[0].ResearchHigh == 两段.高段
+            && frame.Players[0].ResearchHigh != 0,
+            "snapshot carries high research segment");
+        SnapshotFrame 两段解码 = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            两段解码.Players[0].Research == 两段.低段
+            && 两段解码.Players[0].ResearchHigh == 两段.高段,
+            "snapshot roundtrip keeps high research segment");
+        Expect(failures,
+            WideResearchChecksum(true) == WideResearchChecksum(true)
+            && WideResearchChecksum(true) != WideResearchChecksum(false),
+            "high research segment participates in checksum deterministically");
     }
 
     /// <summary>多建筑并行研究：不同建筑各自计时、同建筑单槽、同科技去重、按建筑取消只退该项。</summary>
@@ -662,6 +682,21 @@ public static partial class KernelSelfTest
         Expect(failures,
             !noTech.Research(0, TechCatalog.TechWatchTower),
             "tower upgrade: university is required");
+    }
+
+    private static long WideResearchChecksum(bool withHigh)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 412, 2, 6);
+        sim.SpawnUnit(2, 2, 0, 50, 5, 1.0, 1.0, 0.1);
+        if (withHigh)
+        {
+            sim.Progress(0).Research = 研究位图.位(TechCatalog.TechCount);
+        }
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static long TechProgressionChecksum(bool advanced)
