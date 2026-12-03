@@ -52,6 +52,7 @@ public static class CivilizationSelfTest
         CheckTechClipping(failures);
         CheckUniqueTechs(failures);
         CheckNewCivUniqueTechs(failures);
+        CheckCivilopediaMetadata(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
         return failures;
@@ -309,6 +310,25 @@ public static class CivilizationSelfTest
             generic.AddResource(0, GameSim.ResourceGold, 5000);
             SpawnCompleteBuilding(generic, BuildingTypes.Castle, 8, 8, 0);
             Expect(failures, !generic.Research(0, tech), $"generic cannot research {name} unique tech");
+        }
+    }
+
+    /// <summary>文明百科元数据：每个文明都有可读队伍加成，历史正文与「暂无」状态一致。</summary>
+    private static void CheckCivilopediaMetadata(List<string> failures)
+    {
+        for (long civ = 0; civ < CivilizationCatalog.Count; civ++)
+        {
+            CivilizationDef def = CivilizationCatalog.Get(civ);
+            Expect(failures, !string.IsNullOrWhiteSpace(def.TeamBonus),
+                $"{def.Name} has readable team bonus");
+            if (civ == CivilizationCatalog.Generic)
+            {
+                Expect(failures, def.History.Length == 0,
+                    "generic civ carries no history text");
+                continue;
+            }
+            Expect(failures, def.History.Length > 0,
+                $"{def.Name} carries real history text");
         }
     }
 

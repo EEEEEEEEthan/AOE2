@@ -53,10 +53,22 @@ func _文明百科() -> void:
 
 	var 有独特单位 := false
 	var 有加成 := false
+	var 有队伍加成 := false
 	var 有独特科技 := false
 	var 有禁用科技 := false
+	var 有历史 := false
+	var 无历史已标注 := false
 	for 条目: Dictionary in 条目表:
 		check_true(not str(条目["name"]).is_empty(), "civilization name present")
+		check_true(not str(条目["team_bonus"]).is_empty(), "team bonus present or explicitly none")
+		if str(条目["team_bonus"]) != "无":
+			有队伍加成 = true
+		if 条目["has_history"]:
+			有历史 = true
+			check_true(not str(条目["history"]).is_empty(), "history text present with flag")
+		else:
+			无历史已标注 = true
+			check_true(str(条目["history"]).is_empty(), "missing history keeps empty text")
 		if 条目["has_unique_unit"]:
 			有独特单位 = true
 			check_true(not str(条目["unique_unit_name"]).is_empty(), "unique unit named")
@@ -73,6 +85,9 @@ func _文明百科() -> void:
 
 	check_true(有独特单位, "some civilization has a unique unit")
 	check_true(有加成, "some civilization has a stat bonus")
+	check_true(有队伍加成, "some civilization has a team bonus")
 	check_true(有独特科技, "some civilization has a unique tech")
 	check_true(有禁用科技, "some civilization disables a tech")
+	check_true(有历史, "some civilization has history text")
+	check_true(无历史已标注, "civilizations without history are marked explicitly")
 	桥接.queue_free()

@@ -50,9 +50,10 @@ func _重建() -> void:
 	_加标题(str(文明["name"]))
 	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else "无")
 	_加小节("全局加成", _加成文本(文明["bonuses"]))
+	_加小节("队伍加成", _队伍加成文本(文明["team_bonus"]))
 	_加小节("独特科技", _列表文本(文明["unique_techs"]))
 	_加小节("禁用科技", _列表文本(文明["disabled_techs"]))
-	_加小节("历史背景", _历史文本())
+	_加小节("历史背景", _历史文本(文明))
 
 
 func _加标题(文本: String) -> void:
@@ -89,5 +90,12 @@ func _列表文本(列表: Array) -> String:
 	return "，".join(片段)
 
 
-func _历史文本() -> String:
-	return "本作暂未编入该文明的长篇历史资料，以上条目依据文明目录的组织数据整理；完整历史背景后续补充。"
+func _历史文本(文明: Dictionary) -> String:
+	if 文明["has_history"]:
+		return str(文明["history"])
+	return "暂无历史资料"
+
+func _队伍加成文本(队伍加成: String) -> String:
+	if 队伍加成.is_empty():
+		return "无"
+	return 队伍加成

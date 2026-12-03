@@ -10,6 +10,10 @@ public sealed class CivilizationDef
     public long BonusDamage { get; init; }
     public long BonusRangeMax { get; init; }
     public long BonusCooldown { get; init; }
+    /// <summary>团队加成的人类可读描述；空字符串表示该文明没有队伍加成。</summary>
+    public string TeamBonus { get; init; } = "";
+    /// <summary>文明历史简介正文；空字符串表示暂无资料，展示层须显式标注。</summary>
+    public string History { get; init; } = "";
     /// <summary>被本文明禁用的科技位图；位为 1 表示不可研究。</summary>
     public 研究位图 DisabledTechMask { get; init; }
 }
@@ -37,6 +41,8 @@ public static class CivilizationCatalog
             Id = Generic,
             Name = "通用",
             UniqueUnit = -1,
+            TeamBonus = "无",
+            History = "",
             DisabledTechMask = 0,
         },
         new CivilizationDef
@@ -45,6 +51,8 @@ public static class CivilizationCatalog
             Name = "不列颠",
             UniqueUnit = UnitDefs.Longbowman,
             BonusDamage = 1,
+            TeamBonus = "靶场工作速度 +10%",
+            History = "不列颠人世代居住在英格兰与威尔士，以长弓手闻名。英法百年战争中，长弓曾在克雷西与阿金库尔等地重创敌军。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechScaleMail),
         },
         new CivilizationDef
@@ -53,6 +61,8 @@ public static class CivilizationCatalog
             Name = "法兰克",
             UniqueUnit = UnitDefs.ThrowingAxeman,
             BonusMaxHp = 10,
+            TeamBonus = "骑士视野 +2",
+            History = "法兰克王国由克洛维一世建立，查理曼时期版图横跨西欧，成为中世纪早期欧洲最强大的政权之一。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
         },
         new CivilizationDef
@@ -61,6 +71,8 @@ public static class CivilizationCatalog
             Name = "哥特",
             UniqueUnit = UnitDefs.Huskarl,
             BonusDamage = 1,
+            TeamBonus = "兵营工作速度 +20%",
+            History = "哥特人源自斯堪的纳维亚，分为东哥特与西哥特两支，曾屡次南侵罗马帝国并于其衰亡后建立王国。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechPlateArmor),
         },
         new CivilizationDef
@@ -69,6 +81,8 @@ public static class CivilizationCatalog
             Name = "蒙古",
             UniqueUnit = UnitDefs.Mangudai,
             BonusCooldown = -1,
+            TeamBonus = "侦察骑兵视野 +2",
+            History = "蒙古帝国由成吉思汗于十三世纪崛起，凭借机动骑兵迅速扩张，形成横跨欧亚的庞大帝国。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechMasonry),
         },
         new CivilizationDef
@@ -77,6 +91,8 @@ public static class CivilizationCatalog
             Name = "条顿",
             UniqueUnit = UnitDefs.TeutonicKnight,
             BonusMaxHp = 20,
+            TeamBonus = "单位抗招降能力提升",
+            History = "条顿骑士团于十二世纪末成立，以军事修会身份活跃于东欧，建立了骑士团国。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
         },
         new CivilizationDef
@@ -85,6 +101,8 @@ public static class CivilizationCatalog
             Name = "拜占庭",
             UniqueUnit = UnitDefs.Cataphract,
             BonusMaxHp = 15,
+            TeamBonus = "僧侣治疗速度 +50%",
+            History = "拜占庭帝国承袭东罗马，以君士坦丁堡为都延续逾千年，是地中海世界文化与商贸的重镇。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBlastFurnace),
         },
     };
