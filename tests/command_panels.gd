@@ -2,9 +2,19 @@ extends TestBase
 
 const KIND_UNIT := 0
 const KIND_VILLAGER := 1
+const KIND_RESOURCE := 2
+const KIND_RELIC := 4
 const KIND_MONK := 5
+const KIND_TRADE_CART := 6
+const KIND_TRADE_SHIP := 7
 const KIND_BUILDING := 8
+const KIND_HUNTING := 9
+const KIND_TRANSPORT := 10
 const BUILDING_GATE := 13
+const BUILDING_MARKET := 7
+const BUILDING_DOCK := 11
+const BUILDING_STATE_FOUNDATION := 0
+const BUILDING_STATE_COMPLETE := 1
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 const 战斗控制器 := preload("res://presentation/battle_controller.gd")
@@ -29,6 +39,7 @@ func run() -> void:
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
 	_只读选择不接收己方指令()
+	_鼠标指针跟随悬停目标()
 
 
 func _start_bridge() -> GameBridge:
@@ -497,6 +508,86 @@ func _只读选择不接收己方指令() -> void:
 	check(结果.has(1) and 结果.has(2), "本方单位与村民可接收指令")
 	check(not 结果.has(3), "本方建筑不进入单位指挥列表")
 	check(not 结果.has(4) and not 结果.has(5), "敌方单位与建筑不接收己方指令")
+
+
+## 光标纯判定：攻击/采集/建造/修理/治疗/守卫与右键、待命动作的判定保持一致。
+func _鼠标指针跟随悬停目标() -> void:
+	var 士兵 := {"id": 1, "kind": KIND_UNIT, "team": 0}
+	var 村民 := {"id": 2, "kind": KIND_VILLAGER, "team": 0}
+	var 僧侣 := {"id": 3, "kind": KIND_MONK, "team": 0}
+	var 敌方士兵 := {"id": 4, "kind": KIND_UNIT, "team": 1}
+	var 资源 := {"id": 5, "kind": KIND_RESOURCE, "team": -1}
+	var 地基 := {"id": 6, "kind": KIND_BUILDING, "team": 0, "building_state": BUILDING_STATE_FOUNDATION}
+	var 受损建筑 := {"id": 7, "kind": KIND_BUILDING, "team": 0,
+		"building_state": BUILDING_STATE_COMPLETE, "hp": 5, "max_hp": 10}
+	var 己方士兵 := {"id": 8, "kind": KIND_UNIT, "team": 0}
+	var 市场 := {"id": 9, "kind": KIND_BUILDING, "team": 0,
+		"building_state": BUILDING_STATE_COMPLETE, "building_type": BUILDING_MARKET}
+
+	check_eq(战斗控制器.计算光标([士兵], 敌方士兵, _光标上下文()), 战斗控制器.光标_攻击,
+			"悬停敌方单位显示攻击指针")
+	check_eq(战斗控制器.计算光标([村民], 敌方士兵, _光标上下文()), 战斗控制器.光标_攻击,
+			"村民悬停敌方也预判为攻击")
+	check_eq(战斗控制器.计算光标([村民], 资源, _光标上下文()), 战斗控制器.光标_采集,
+			"村民悬停资源显示采集指针")
+	check_ne(战斗控制器.计算光标([士兵], 资源, _光标上下文()), 战斗控制器.光标_采集,
+			"军事单位悬停资源不会显示采集")
+	check_eq(战斗控制器.计算光标([村民], 地基, _光标上下文()), 战斗控制器.光标_建造,
+			"村民悬停己方地基显示建造指针")
+	check_eq(战斗控制器.计算光标([村民], 受损建筑, _光标上下文(0, 0, true)), 战斗控制器.光标_修理,
+			"村民悬停受损友方建筑显示修理指针")
+	check_eq(战斗控制器.计算光标([僧侣], 受损建筑, _光标上下文(0, 0, false, true)), 战斗控制器.光标_治疗,
+			"僧侣悬停受损友军显示治疗指针")
+	check_eq(战斗控制器.计算光标([士兵], 己方士兵, _光标上下文()), 战斗控制器.光标_守卫,
+			"军事单位悬停友军显示守卫指针")
+	check_eq(战斗控制器.计算光标([士兵], {}, _光标上下文()), 战斗控制器.光标_默认,
+			"无悬停目标回退默认箭头")
+	check_eq(战斗控制器.计算光标([], 己方士兵, _光标上下文()), 战斗控制器.光标_手型,
+			"无选择时悬停友军显示手型")
+
+	var 贸易车 := {"id": 10, "kind": KIND_TRADE_CART, "team": 0}
+	check_eq(战斗控制器.计算光标([贸易车], 市场, _光标上下文()), 战斗控制器.光标_贸易,
+			"商队悬停市场显示贸易指针")
+
+	check_eq(战斗控制器.计算光标([士兵], 敌方士兵, _光标上下文(0, 战斗控制器.ACTION_GUARD)),
+			战斗控制器.光标_守卫, "守卫待命时悬停目标显示守卫指针")
+	check_eq(战斗控制器.计算光标([村民], 受损建筑, _光标上下文(0, 战斗控制器.ACTION_REPAIR, true)),
+			战斗控制器.光标_修理, "修理待命时悬停受损目标显示修理指针")
+	check_eq(战斗控制器.计算光标([村民], 受损建筑, _光标上下文(0, 战斗控制器.ACTION_REPAIR, false)),
+			战斗控制器.光标_十字, "修理待命时无效目标仍为十字")
+	check_eq(战斗控制器.计算光标([士兵], 敌方士兵, _放置上下文()), 战斗控制器.光标_十字,
+			"放置建筑时固定十字指针")
+
+
+func _光标上下文(队伍: int = 0, 待命: int = 0, 可修理: bool = false,
+		可治疗: bool = false, 可招降: bool = false, 可存放: bool = false) -> Dictionary:
+	return {
+		"本方队伍": 队伍,
+		"村民种类": KIND_VILLAGER,
+		"僧侣种类": KIND_MONK,
+		"士兵种类": KIND_UNIT,
+		"建筑种类": KIND_BUILDING,
+		"资源种类": KIND_RESOURCE,
+		"猎动物种类": KIND_HUNTING,
+		"运输船种类": KIND_TRANSPORT,
+		"贸易种类": [KIND_TRADE_CART, KIND_TRADE_SHIP],
+		"圣物种类": KIND_RELIC,
+		"地基状态": BUILDING_STATE_FOUNDATION,
+		"完工状态": BUILDING_STATE_COMPLETE,
+		"贸易建筑": [BUILDING_MARKET, BUILDING_DOCK],
+		"待命动作": 待命,
+		"放置中": false,
+		"可修理": 可修理,
+		"可治疗": 可治疗,
+		"可招降": 可招降,
+		"可存放圣物": 可存放,
+	}
+
+
+func _放置上下文() -> Dictionary:
+	var 上下文 := _光标上下文()
+	上下文["放置中"] = true
+	return 上下文
 
 
 func _find_gate(bridge: GameBridge, team: int) -> Dictionary:
