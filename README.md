@@ -154,7 +154,7 @@
 ## 启动与主菜单
 
 - 启动进入主菜单 `presentation/main_menu.tscn`，菜单只负责导航，不自动开局。
-- 标准游戏 → `presentation/main.tscn`，以固定种子生成阿拉伯标准对局；场景编辑器 → `tools/map_editor.tscn`；多人游戏 → `presentation/lobby.tscn`；科技树 → 复用 `presentation/tech_tree.tscn`，以文明目录数据浏览各文明科技树；战役为占位提示。
+- 标准游戏 → `presentation/main.tscn`，以固定种子生成阿拉伯标准对局；场景编辑器 → `tools/map_editor.tscn`；多人游戏 → `presentation/lobby.tscn`；科技树 → 复用 `presentation/科技树.tscn`，以文明目录数据浏览各文明科技树；战役为占位提示。
 - 对局结算面板与地图编辑器都可返回主菜单；dedicated server（`--server`）绕过菜单直接开局。
 
 ## 多人大厅

@@ -63,11 +63,11 @@ func run() -> void:
 	for child in menu.get_children():
 		check(not child.has_method("StartLocalMatch"), "menu does not auto-create a match bridge")
 	menu.call("_on_tech_tree_pressed")
-	var tech_tree: Variant = menu.get_node_or_null("TechTree")
-	check_true(tech_tree is TechTree, "menu opens the tech tree scene")
-	if tech_tree is TechTree:
+	var tech_tree: Variant = menu.get_node_or_null("科技树")
+	check_true(tech_tree is 科技树, "menu opens the tech tree scene")
+	if tech_tree is 科技树:
 		check_true(tech_tree.visible, "tech tree is shown after opening")
-		var civ_select := tech_tree.get_node("Frame/Margin/Content/TopBar/CivSelect") as OptionButton
+		var civ_select := tech_tree.get_node("外框/边距/内容/顶栏/CivSelect") as OptionButton
 		check_true(civ_select != null and civ_select.item_count >= 2,
 				"tech tree lists civilizations from the catalog")
 		tech_tree.call("_on_close_pressed")

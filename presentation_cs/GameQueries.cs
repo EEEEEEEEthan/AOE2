@@ -17,6 +17,7 @@ internal static class GameQueries
         {
             long requiredAge = AoeSim.TechCatalog.RequiredAge(techId);
             long requiredBuilding = AoeSim.TechCatalog.RequiredBuilding(techId);
+            long prerequisite = AoeSim.TechCatalog.PrerequisiteTech(techId);
             entries.Add(new Godot.Collections.Dictionary
             {
                 { "id", techId },
@@ -26,6 +27,8 @@ internal static class GameQueries
                 { "required_age_name", AoeSim.TechCatalog.AgeName(requiredAge) },
                 { "required_building", requiredBuilding },
                 { "required_building_name", AoeSim.BuildingTypes.DisplayName(requiredBuilding) },
+                { "prerequisite_tech", prerequisite },
+                { "prerequisite_tech_name", prerequisite >= 0 ? AoeSim.TechCatalog.TechName(prerequisite) : "" },
                 { "food", AoeSim.TechCatalog.TechFoodCostOf(techId) },
                 { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },

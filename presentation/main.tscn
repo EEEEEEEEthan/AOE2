@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://presentation/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
 [ext_resource type="Script" path="res://presentation/world_view.gd" id="3_world"]
-[ext_resource type="PackedScene" path="res://presentation/tech_tree.tscn" id="4_tech"]
+[ext_resource type="PackedScene" path="res://presentation/科技树.tscn" id="4_tech"]
 [ext_resource type="Script" path="res://presentation/hud.gd" id="5_hud"]
 [ext_resource type="Script" path="res://presentation/minimap.gd" id="6_minimap"]
 [ext_resource type="Script" path="res://presentation/battle_controller.gd" id="7_controller"]
@@ -1510,7 +1510,7 @@ unique_name_in_owner = true
 title = "开发中"
 dialog_text = "该功能正在开发中，敬请期待。"
 
-[node name="TechTree" parent="." instance=ExtResource("4_tech")]
+[node name="科技树" parent="." instance=ExtResource("4_tech")]
 unique_name_in_owner = true
 
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/MenuButton" to="Hud" method="_on_menu_pressed"]
@@ -1590,4 +1590,4 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/PauseMenu/Center/PausePanel/Margin/Content/PauseExitButton" to="Hud/PauseMenu" method="_on_exit_pressed"]
 [connection signal="surrender_requested" from="Hud/PauseMenu" to="." method="_on_surrender_pressed"]
 [connection signal="return_to_menu_requested" from="Hud/PauseMenu" to="." method="_on_return_to_menu_pressed"]
-[connection signal="closed" from="TechTree" to="." method="_on_tech_tree_closed"]
+[connection signal="closed" from="科技树" to="." method="_on_tech_tree_closed"]
