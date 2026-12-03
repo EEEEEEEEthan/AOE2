@@ -24,7 +24,7 @@ public sealed partial class GameSim
             _spatialReady = true;
         }
         GatherSystem.Step(World, InventoryForTeam, Grid, Terrain, Match);
-        MonkSystem.Step(World);
+        MonkSystem.Step(this);
         OrderSystem.Step(World, Spatial);
         TrebuchetSystem.Step(World);
         BuildingSystem.Step(World, Grid, Terrain);

@@ -32,6 +32,16 @@ public static class CivilizationSelfTest
         (CivilizationCatalog.Byzantines, UnitDefs.Cataphract, "拜占庭"),
     };
 
+    /// <summary>五文明各一门城堡独特科技，用于归属、承载与对局研究断言。</summary>
+    private static readonly (long Civ, long Tech, string Name)[] NewCivUniqueTechs =
+    {
+        (CivilizationCatalog.Franks, TechCatalog.TechCivFranksBeardedAxe, "法兰克"),
+        (CivilizationCatalog.Goths, TechCatalog.TechCivGothsAnarchy, "哥特"),
+        (CivilizationCatalog.Mongols, TechCatalog.TechCivMongolsDrill, "蒙古"),
+        (CivilizationCatalog.Teutons, TechCatalog.TechCivTeutonsIronclad, "条顿"),
+        (CivilizationCatalog.Byzantines, TechCatalog.TechCivByzantinesLogistica, "拜占庭"),
+    };
+
     public static List<string> Run()
     {
         var failures = new List<string>();
@@ -41,6 +51,7 @@ public static class CivilizationSelfTest
         CheckNewCivBonuses(failures);
         CheckTechClipping(failures);
         CheckUniqueTechs(failures);
+        CheckNewCivUniqueTechs(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
         return failures;
@@ -257,6 +268,48 @@ public static class CivilizationSelfTest
             longbow.World.GetValue(archer, SimComponents.Combat, SimComponents.RangeMax)
                 == baseRange + TechCatalog.EffectAmountOf(TechCatalog.TechCivBritonsYeomen),
             "longbow unique tech boosts archer range");
+    }
+
+    /// <summary>新五文明城堡独特科技：各文明只能研究自己的那门，其他文明不可研究，且城堡承载。</summary>
+    private static void CheckNewCivUniqueTechs(List<string> failures)
+    {
+        foreach ((long civ, long tech, string name) in NewCivUniqueTechs)
+        {
+            Expect(failures,
+                TechCatalog.IsCivUnique(tech) && TechCatalog.RequiredCiv(tech) == civ,
+                $"{name} unique tech belongs to its civ");
+            Expect(failures,
+                TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle,
+                $"{name} unique tech is researched at the castle");
+            Expect(failures,
+                TechCatalog.IsAvailable(civ, tech),
+                $"{name} can research its own unique tech");
+
+            foreach ((long otherCiv, long _, string otherName) in NewCivUniqueTechs)
+            {
+                if (otherCiv == civ)
+                {
+                    continue;
+                }
+                Expect(failures,
+                    !TechCatalog.IsAvailable(otherCiv, tech),
+                    $"{otherName} cannot research {name} unique tech");
+            }
+
+            GameSim own = Build(618, new[] { civ, civ });
+            own.Progress(0).Age = TechCatalog.AgeCastle;
+            own.AddResource(0, GameSim.ResourceFood, 5000);
+            own.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(own, BuildingTypes.Castle, 8, 8, 0);
+            Expect(failures, own.Research(0, tech), $"{name} starts its unique tech in-game");
+
+            GameSim generic = Build(618, GenericCivs);
+            generic.Progress(0).Age = TechCatalog.AgeCastle;
+            generic.AddResource(0, GameSim.ResourceFood, 5000);
+            generic.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(generic, BuildingTypes.Castle, 8, 8, 0);
+            Expect(failures, !generic.Research(0, tech), $"generic cannot research {name} unique tech");
+        }
     }
 
     private static void CheckChecksum(List<string> failures)

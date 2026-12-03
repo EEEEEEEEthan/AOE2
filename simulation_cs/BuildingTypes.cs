@@ -32,8 +32,20 @@ public static class BuildingTypes
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
     public const long MaxKnown = Outpost;
 
-    /// <summary>一块农田完工后挂载的食物节点总量，耗尽后需重播。</summary>
-    public const long FarmFoodAmount = 250;
+    /// <summary>
+    /// 一块农田的基础食物节点总量（未研究农田科技时），对齐原作约 175；耗尽后需重播。
+    /// 挽具/重犁/作物轮作在农田建成或重播时按科技叠加，见 <see cref="TechCatalog.StatFarmFoodAmount"/>。
+    /// </summary>
+    public const long FarmFoodAmount = 175;
+
+    /// <summary>挽具对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodHorseCollarBonus = 75;
+
+    /// <summary>重犁对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodHeavyPlowBonus = 125;
+
+    /// <summary>作物轮作对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodCropRotationBonus = 175;
 
     /// <summary>一张捕鱼陷阱完工后挂载的食物节点总量，耗尽后需重新放置。</summary>
     public const long FishTrapFoodAmount = 250;

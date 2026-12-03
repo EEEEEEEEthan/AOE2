@@ -17,6 +17,7 @@ public static class MonkSystem
         public readonly 圣物槽列 圣物槽;
         public readonly 阵营列 阵营;
         public readonly 速度列 速度;
+        public readonly 建筑列 建筑;
 
         public MonkLayout(SimWorld world)
         {
@@ -28,6 +29,7 @@ public static class MonkSystem
             圣物槽 = new 圣物槽列(world);
             阵营 = new 阵营列(world);
             速度 = new 速度列(world);
+            建筑 = new 建筑列(world);
         }
     }
 
@@ -38,8 +40,9 @@ public static class MonkSystem
     public const long StateSeekRelic = 4;
     public const long StateSeekDeposit = 5;
 
-    public static void Step(SimWorld world)
+    public static void Step(GameSim sim)
     {
+        SimWorld world = sim.World;
         var l = new MonkLayout(world);
         ComponentStore monkStore = l.僧侣.组件.Store;
         if (monkStore.Count == 0)
@@ -52,11 +55,11 @@ public static class MonkSystem
             {
                 continue;
             }
-            StepMonk(world, l, id);
+            StepMonk(sim, world, l, id);
         }
     }
 
-    private static void StepMonk(SimWorld world, in MonkLayout l, long id)
+    private static void StepMonk(GameSim sim, SimWorld world, in MonkLayout l, long id)
     {
         long hp = l.生命.组件.Get(id, l.生命.Hp);
         long lastHp = l.僧侣.组件.Get(id, l.僧侣.LastHp);
@@ -73,7 +76,7 @@ public static class MonkSystem
                 StepHealing(world, l, id);
                 break;
             case StateConverting:
-                StepConverting(world, l, id);
+                StepConverting(sim, world, l, id);
                 break;
             case StateSeekRelic:
                 StepSeekRelic(world, l, id);
@@ -110,10 +113,11 @@ public static class MonkSystem
         l.生命.组件.Set(target, l.生命.Hp, Fixed.Min(maxHp, hp + healRate));
     }
 
-    private static void StepConverting(SimWorld world, in MonkLayout l, long id)
+    private static void StepConverting(GameSim sim, SimWorld world, in MonkLayout l, long id)
     {
         long target = l.僧侣.组件.Get(id, l.僧侣.TargetEntity);
-        if (!IsValidEnemy(world, l, id, target))
+        if (!IsValidEnemy(world, l, id, target)
+            || !IsConvertibleTarget(world, l, id, target))
         {
             BecomeIdle(world, l, id);
             return;
@@ -141,10 +145,18 @@ public static class MonkSystem
             l.僧侣.组件.Set(id, l.僧侣.ConvertProgress, progress);
             return;
         }
-        l.阵营.组件.Set(target, l.阵营.TeamId, l.阵营.组件.Get(id, l.阵营.TeamId));
-        if (l.僧侣.组件.Has(target))
+        long converterTeam = l.阵营.组件.Get(id, l.阵营.TeamId);
+        if (l.建筑.组件.Has(target))
         {
-            BecomeIdle(world, l, target);
+            建筑易主结算.Transfer(sim, target, converterTeam);
+        }
+        else
+        {
+            l.阵营.组件.Set(target, l.阵营.TeamId, converterTeam);
+            if (l.僧侣.组件.Has(target))
+            {
+                BecomeIdle(world, l, target);
+            }
         }
         BecomeIdle(world, l, id);
     }
@@ -221,6 +233,10 @@ public static class MonkSystem
         if (world.Teams.SameTeam(
             l.阵营.组件.Get(monk, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId)))
+        {
+            return;
+        }
+        if (!IsConvertibleTarget(world, l, monk, target))
         {
             return;
         }
@@ -332,6 +348,21 @@ public static class MonkSystem
         long hp = l.生命.组件.Get(target, l.生命.Hp);
         long maxHp = l.生命.组件.Get(target, l.生命.MaxHp);
         return hp < maxHp;
+    }
+
+    /// <summary>建筑只有完工且施法方已研究救赎才可招降；单位不受救赎限制。</summary>
+    private static bool IsConvertibleTarget(SimWorld world, in MonkLayout l, long monk, long target)
+    {
+        if (!l.建筑.组件.Has(target))
+        {
+            return true;
+        }
+        if (l.建筑.组件.Get(target, l.建筑.State) != BuildingSystem.StateComplete)
+        {
+            return false;
+        }
+        long team = l.阵营.组件.Get(monk, l.阵营.TeamId);
+        return TechCatalog.TeamResearched(world, team, TechCatalog.TechRedemption);
     }
 
     private static bool IsValidEnemy(SimWorld world, in MonkLayout l, long monk, long target)

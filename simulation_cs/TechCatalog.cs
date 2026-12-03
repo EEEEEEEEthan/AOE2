@@ -117,7 +117,22 @@ public static class TechCatalog
     public const long TechMurderHoles = 69;
     public const long TechTreadmillCrane = 70;
 
-    public const long TechCount = 71;
+    // 五文明城堡独特科技（AOE-220）：法兰克/哥特/蒙古/条顿/拜占庭各一门，
+    // 承载建筑为城堡，RequiredCiv 指向所属文明。追加在末尾，不改旧 id。
+    public const long TechCivFranksBeardedAxe = 71;
+    public const long TechCivGothsAnarchy = 72;
+    public const long TechCivMongolsDrill = 73;
+    public const long TechCivTeutonsIronclad = 74;
+    public const long TechCivByzantinesLogistica = 75;
+
+    // 城堡通用科技（AOE-236）：征兵/纵火/工兵/加固工事/间谍，通用科技，承载建筑为城堡。
+    public const long TechConscription = 76;
+    public const long TechArson = 77;
+    public const long TechSappers = 78;
+    public const long TechHoardings = 79;
+    public const long TechSpies = 80;
+
+    public const long TechCount = 81;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -141,7 +156,15 @@ public static class TechCatalog
     public const long StatBuildSpeed = 15;
     // 建筑最小射程修正（格），射击孔以 -1 把可驻军建筑的贴身盲区清零。
     public const long StatMinRange = 16;
-    public const long StatCount = 17;
+    // 训练速度加成（定点比例），征兵按此缩短军事单位生产耗时。
+    public const long StatTrainingSpeed = 17;
+    // 对建筑附加伤害（整数），纵火作用于步兵、工兵作用于村民。
+    public const long StatBonusVsBuilding = 18;
+    // 农田食物储量加成（整份食物），挽具/重犁/作物轮作在农田落成或重播时结算。
+    public const long StatFarmFoodAmount = 19;
+    // 村民携带量增量（整数），手推车、大粮车按此提高单趟携带上限。
+    public const long StatCarryCapacity = 20;
+    public const long StatCount = 21;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -161,6 +184,8 @@ public static class TechCatalog
     public const long TargetShip = 10;
     // 渔船单独归类：采集类科技只加速渔船，不误伤陆地村民；船只通用科技（如移速）也作用到它。
     public const long TargetFishingShip = 11;
+    // 城堡单独归类：加固工事只作用于城堡，不扩散到其它建筑；建筑类科技仍经 TargetMatches 作用到城堡。
+    public const long TargetCastle = 12;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -197,6 +222,10 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeImperial, AgeImperial,
         // 大学补充科技
         AgeCastle, AgeCastle, AgeCastle,
+        // 五文明城堡独特科技
+        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
+        // 城堡通用科技
+        AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeCastle,
     };
 
     /// <summary>
@@ -240,6 +269,11 @@ public static class TechCatalog
         -1, -1, -1, -1,
         // 大学补充科技
         -1, -1, -1,
+        // 五文明城堡独特科技
+        CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
+        CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
+        // 城堡通用科技：任何文明都可研究。
+        -1, -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -254,8 +288,8 @@ public static class TechCatalog
         StatNone,
         // 经济
         StatGatherRate, StatGatherRate, StatGatherRate,
-        StatGatherRate, StatGatherRate, StatGatherRate,
-        StatGatherRate, StatGatherRate,
+        StatFarmFoodAmount, StatFarmFoodAmount, StatFarmFoodAmount,
+        StatSpeed, StatSpeed,
         StatGatherRate, StatGatherRate, StatGatherRate, StatGatherRate,
         // 铁匠铺
         StatDamage, StatDamage, StatDamage, StatDamage,
@@ -264,7 +298,7 @@ public static class TechCatalog
         // 大学
         StatBallistics, StatMaxHp, StatMaxHp, StatSightRange, StatDamage, StatDamageVsShip, StatNone,
         // 修道院
-        StatConvertRate, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
+        StatNone, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
         StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
         // 攻城武器工厂
         StatNone,
@@ -280,6 +314,10 @@ public static class TechCatalog
         StatGatherRate, StatArmorMelee, StatSpeed, StatNone,
         // 大学补充科技
         StatSightRange, StatMinRange, StatBuildSpeed,
+        // 五文明城堡独特科技
+        StatRangeMax, StatDamage, StatDamage, StatArmorMelee, StatDamage,
+        // 城堡通用科技
+        StatTrainingSpeed, StatBonusVsBuilding, StatBonusVsBuilding, StatMaxHp, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -294,7 +332,7 @@ public static class TechCatalog
         TargetAll,
         // 经济
         TargetVillager, TargetVillager, TargetVillager,
-        TargetVillager, TargetVillager, TargetVillager,
+        TargetBuilding, TargetBuilding, TargetBuilding,
         TargetVillager, TargetVillager,
         TargetVillager, TargetVillager, TargetVillager, TargetVillager,
         // 铁匠铺
@@ -320,6 +358,10 @@ public static class TechCatalog
         TargetFishingShip, TargetShip, TargetShip, TargetShip,
         // 大学补充科技
         TargetBuilding, TargetBuilding, TargetBuilding,
+        // 五文明城堡独特科技
+        TargetInfantry, TargetInfantry, TargetCavalryArcher, TargetInfantry, TargetCavalry,
+        // 城堡通用科技
+        TargetAll, TargetInfantry, TargetVillager, TargetCastle, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -334,8 +376,10 @@ public static class TechCatalog
         0,
         // 经济
         Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
-        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
-        Fixed.FromFloat(0.05), Fixed.FromFloat(0.05),
+        BuildingTypes.FarmFoodHorseCollarBonus,
+        BuildingTypes.FarmFoodHeavyPlowBonus,
+        BuildingTypes.FarmFoodCropRotationBonus,
+        Fixed.FromFloat(0.10), Fixed.FromFloat(0.10),
         Fixed.FromFloat(0.05), Fixed.FromFloat(0.06), Fixed.FromFloat(0.05), Fixed.FromFloat(0.06),
         // 铁匠铺
         1, 2, 1, 1,
@@ -344,7 +388,7 @@ public static class TechCatalog
         // 大学
         1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
         // 修道院
-        1, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
+        0, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
         // 攻城武器工厂
         0,
         // 塔升级
@@ -359,6 +403,10 @@ public static class TechCatalog
         Fixed.FromFloat(0.1125), 1, Fixed.FromFloat(0.015), 0,
         // 大学补充科技
         Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
+        // 五文明城堡独特科技
+        1, 1, 1, 2, 2,
+        // 城堡通用科技
+        Fixed.FromFloat(0.33), 2, 15, 1000, 0,
     };
 
     /// <summary>
@@ -385,6 +433,8 @@ public static class TechCatalog
         var extra = new ExtraEffect[TechCount][];
         extra[TechFletching] = new[] { new ExtraEffect(StatRangeMax, TargetArcher, 1) };
         extra[TechDockCareening] = new[] { new ExtraEffect(StatArmorPierce, TargetShip, 1) };
+        extra[TechWheelbarrow] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 3) };
+        extra[TechHandCart] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 4) };
         return extra;
     }
 
@@ -427,6 +477,10 @@ public static class TechCatalog
         250, 350, 300, 400,
         // 大学补充科技
         300, 200, 300,
+        // 五文明城堡独特科技
+        250, 250, 250, 300, 300,
+        // 城堡通用科技
+        300, 150, 250, 200, 100,
     };
 
     private static readonly long[] TechGoldCost =
@@ -464,6 +518,10 @@ public static class TechCatalog
         150, 200, 250, 300,
         // 大学补充科技
         100, 100, 200,
+        // 五文明城堡独特科技
+        150, 150, 200, 200, 250,
+        // 城堡通用科技
+        200, 50, 100, 250, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -501,6 +559,10 @@ public static class TechCatalog
         120, 150, 160, 180,
         // 大学补充科技
         100, 60, 100,
+        // 五文明城堡独特科技
+        130, 130, 140, 150, 150,
+        // 城堡通用科技
+        150, 100, 140, 160, 120,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -539,6 +601,10 @@ public static class TechCatalog
         "刺网", "倾覆维修", "干船坞", "造船匠",
         // 大学补充科技
         "城镇巡逻", "射击孔", "踏轮起重机",
+        // 五文明城堡独特科技
+        "胡须斧", "无政府状态", "操练", "铁壁", "后勤学",
+        // 城堡通用科技
+        "征兵", "纵火", "工兵", "加固工事", "间谍",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -562,11 +628,11 @@ public static class TechCatalog
         "村民木材采集速度提升。",
         "村民木材采集速度进一步提升。",
         "村民木材采集速度大幅提升。",
-        "村民食物采集速度提升。",
-        "村民食物采集速度进一步提升。",
-        "村民食物采集速度大幅提升。",
-        "手推车：村民全资源采集速度提升。",
-        "大粮车：村民全资源采集速度进一步提升。",
+        "农田食物储量 +75。",
+        "农田食物储量 +125。",
+        "农田食物储量 +175。",
+        "手推车：村民移动速度提升、携带量 +3。",
+        "大粮车：村民移动速度进一步提升、携带量 +4。",
         "村民金矿采集速度提升。",
         "村民金矿采集速度进一步提升。",
         "村民石矿采集速度提升。",
@@ -591,7 +657,7 @@ public static class TechCatalog
         "建筑对船只攻击 +2。",
         "暂不可研究：本项目暂无火炮塔。",
         // 修道院
-        "僧侣转化速度 +1。",
+        "解锁僧侣招降敌方建筑。",
         "僧侣转化速度 +1。",
         "僧侣最大生命 +15。",
         "僧侣移动速度提升。",
@@ -625,6 +691,18 @@ public static class TechCatalog
         "建筑视野 +4。",
         "箭塔与城堡可攻击贴身单位。",
         "村民建造速度 +20%。",
+        // 五文明城堡独特科技
+        "步兵射程 +1（法兰克独特科技）。",
+        "步兵近战攻击 +1（哥特独特科技）。",
+        "骑射手攻击 +1（蒙古独特科技）。",
+        "步兵近战护甲 +2（条顿独特科技）。",
+        "骑兵攻击 +2（拜占庭独特科技）。",
+        // 城堡通用科技
+        "军事单位训练速度大幅提升。",
+        "步兵攻击建筑时造成额外伤害。",
+        "村民攻击建筑时造成额外伤害。",
+        "城堡最大生命 +1000。",
+        "持续揭示敌方单位与建筑的位置。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -679,6 +757,12 @@ public static class TechCatalog
         BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
         // 大学补充科技：大学承载。
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
+        // 五文明城堡独特科技：城堡承载。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        BuildingTypes.Castle, BuildingTypes.Castle,
+        // 城堡通用科技：城堡承载。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        BuildingTypes.Castle, BuildingTypes.Castle,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -723,6 +807,10 @@ public static class TechCatalog
     public static long RequiredAge(long techId) => TechRequiredAge[techId];
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
+
+    /// <summary>建筑在科技结算中的效果对象：城堡用专属对象，其余建筑用 TargetBuilding。</summary>
+    public static long BuildingEffectTarget(long buildingType) =>
+        buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
     /// <summary>科技前置科技：塔升级与海军升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
@@ -837,6 +925,16 @@ public static class TechCatalog
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);
 
+    /// <summary>读取玩家进度实体，判断该队是否已研究某科技；无进度实体视为未研究。</summary>
+    public static bool TeamResearched(SimWorld world, long team, long techId)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return false;
+        }
+        return IsResearched(ReadResearch(world, entity), techId);
+    }
+
     /// <summary>从玩家进度实体读取两段研究位图。</summary>
     public static 研究位图 ReadResearch(SimWorld world, long entity) =>
         new(
@@ -896,6 +994,11 @@ public static class TechCatalog
             return true;
         }
         if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        {
+            return true;
+        }
+        // 建筑类科技同样作用于城堡；城堡专属科技不反向扩散到其它建筑。
+        if (techTarget == TargetBuilding && unitTarget == TargetCastle)
         {
             return true;
         }

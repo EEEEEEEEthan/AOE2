@@ -23,7 +23,15 @@ public sealed class VisionSystem
         public int[] Cells = System.Array.Empty<int>();
         public int CellCount;
         public int Generation;
+
+        /// <summary>因「间谍」科技而额外看到该实体的队伍位掩码（不含其本队）。</summary>
+        public long SpyMask;
+
+        /// <summary>披露给间谍队伍的单格下标；-1 表示无需披露。</summary>
+        public int SpyCell = -1;
     }
+
+    private readonly int[] _spyCellBuffer = new int[1];
 
     private readonly Dictionary<long, EntityVision> _cache = new();
     private readonly List<long> _stale = new();
@@ -92,6 +100,7 @@ public sealed class VisionSystem
 
         _generation += 1;
         LastRevealedEntities = 0;
+        long spyTeamMask = SpyTeamMask(world);
         foreach (long id in teamAccess.Store.ActiveIds())
         {
             if (!world.IsAlive(id) || !positionAccess.Has(id))
@@ -130,13 +139,30 @@ public sealed class VisionSystem
                 entityRadius = villagerRadius;
             }
 
+            long spyMask = EntitySpyMask(world, spyTeamMask, entityTeam);
+            int spyCell = -1;
+            if (spyMask != 0)
+            {
+                int tileX = (int)Fixed.ToInt(positionX);
+                int tileY = (int)Fixed.ToInt(positionY);
+                if (grids[0].InBounds(tileX, tileY))
+                {
+                    spyCell = grids[0].Index(tileX, tileY);
+                }
+                else
+                {
+                    spyMask = 0;
+                }
+            }
+
             if (!_cache.TryGetValue(id, out EntityVision? entry))
             {
                 entry = new EntityVision();
                 _cache.Add(id, entry);
             }
             else if (entry.X == positionX && entry.Y == positionY
-                && entry.Radius == entityRadius && entry.Team == entityTeam)
+                && entry.Radius == entityRadius && entry.Team == entityTeam
+                && entry.SpyMask == spyMask && entry.SpyCell == spyCell)
             {
                 // 静止且参数未变：整 tick 零开销，直接沿用上一帧贡献。
                 entry.Generation = _generation;
@@ -148,14 +174,24 @@ public sealed class VisionSystem
             {
                 ClearOnTeamGrids(grids, entry.Team, entry.Cells, entry.CellCount);
             }
+            if (entry.SpyMask != 0 && entry.SpyCell >= 0)
+            {
+                ClearSpyCellOnTeams(grids, entry.SpyMask, entry.SpyCell);
+            }
             entry.CellCount = grids[0].CollectCircleCells(
                 positionX, positionY, entityRadius, ref entry.Cells);
             entry.X = positionX;
             entry.Y = positionY;
             entry.Radius = entityRadius;
             entry.Team = entityTeam;
+            entry.SpyMask = spyMask;
+            entry.SpyCell = spyCell;
             entry.Generation = _generation;
             RevealOnTeamGrids(grids, entityTeam, entry.Cells, entry.CellCount);
+            if (spyMask != 0)
+            {
+                RevealSpyCellOnTeams(grids, spyMask, spyCell);
+            }
             LastRevealedEntities += 1;
         }
 
@@ -176,6 +212,10 @@ public sealed class VisionSystem
             {
                 ClearOnTeamGrids(grids, entry.Team, entry.Cells, entry.CellCount);
             }
+            if (entry.SpyMask != 0 && entry.SpyCell >= 0)
+            {
+                ClearSpyCellOnTeams(grids, entry.SpyMask, entry.SpyCell);
+            }
             _cache.Remove(id);
         }
 
@@ -192,6 +232,81 @@ public sealed class VisionSystem
             for (int player = 0; player < grids.Count; player++)
             {
                 grids[player].ExploreAll();
+            }
+        }
+    }
+
+    /// <summary>本 tick 研究完成间谍的队伍位掩码；队伍编号用于位下标。</summary>
+    private long SpyTeamMask(SimWorld world)
+    {
+        long mask = 0;
+        for (int player = 0; player < _gridTeams.Length; player++)
+        {
+            long team = _gridTeams[player];
+            if (team < 0 || team >= 63)
+            {
+                continue;
+            }
+            long bit = 1L << (int)team;
+            if ((mask & bit) != 0)
+            {
+                continue;
+            }
+            if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+            {
+                continue;
+            }
+            if (TechCatalog.IsResearched(
+                TechCatalog.ReadResearch(world, entity), TechCatalog.TechSpies))
+            {
+                mask |= bit;
+            }
+        }
+        return mask;
+    }
+
+    /// <summary>某实体应额外披露给哪些间谍队伍：排除本队与同队盟友。</summary>
+    private long EntitySpyMask(SimWorld world, long spyTeamMask, long entityTeam)
+    {
+        long result = 0;
+        long remaining = spyTeamMask;
+        while (remaining != 0)
+        {
+            int team = System.Numerics.BitOperations.TrailingZeroCount(remaining);
+            remaining &= remaining - 1;
+            if (team == entityTeam || world.Teams.SameTeam(team, entityTeam))
+            {
+                continue;
+            }
+            result |= 1L << team;
+        }
+        return result;
+    }
+
+    /// <summary>把单格披露加到持有间谍科技的各玩家网格。</summary>
+    private void RevealSpyCellOnTeams(IReadOnlyList<VisionGrid> grids, long spyMask, int cell)
+    {
+        _spyCellBuffer[0] = cell;
+        for (int player = 0; player < grids.Count; player++)
+        {
+            long team = _gridTeams[player];
+            if (team >= 0 && team < 63 && ((spyMask >> (int)team) & 1L) != 0)
+            {
+                grids[player].AddCoverage(_spyCellBuffer, 1);
+            }
+        }
+    }
+
+    /// <summary>撤销单格披露覆盖；已探索记录保留。</summary>
+    private void ClearSpyCellOnTeams(IReadOnlyList<VisionGrid> grids, long spyMask, int cell)
+    {
+        _spyCellBuffer[0] = cell;
+        for (int player = 0; player < grids.Count; player++)
+        {
+            long team = _gridTeams[player];
+            if (team >= 0 && team < 63 && ((spyMask >> (int)team) & 1L) != 0)
+            {
+                grids[player].RemoveCoverage(_spyCellBuffer, 1);
             }
         }
     }
