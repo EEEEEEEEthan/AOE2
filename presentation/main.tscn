@@ -1149,6 +1149,17 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "进贡"
 
+[node name="MarketTechTitle" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "科技"
+
+[node name="MarketTechRow" type="HFlowContainer" parent="Hud/MarketPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
+
 [node name="DiplomacyPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true
 visible = false

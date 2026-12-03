@@ -141,7 +141,11 @@ public static class TechCatalog
     // 侦察骑兵线最终阶（AOE-247）：轻骑兵升级为翼骑兵，帝王时代由马厩研究。追加在末尾、不改旧 id。
     public const long TechHussar = 85;
 
-    public const long TechCount = 86;
+    // 市场贸易科技（AOE-250）：商队加速贸易单位，行会提升贸易到站黄金。追加在末尾、不改旧 id。
+    public const long TechCaravan = 86;
+    public const long TechGuilds = 87;
+
+    public const long TechCount = 88;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -173,7 +177,11 @@ public static class TechCatalog
     public const long StatFarmFoodAmount = 19;
     // 村民携带量增量（整数），手推车、大粮车按此提高单趟携带上限。
     public const long StatCarryCapacity = 20;
-    public const long StatCount = 21;
+    // 贸易单位移速比例加成（定点），商队按此加速贸易车与贸易船。
+    public const long StatTradeSpeed = 21;
+    // 贸易到站黄金比例加成（定点），行会按此放大每次往返收益。
+    public const long StatTradeGold = 22;
+    public const long StatCount = 23;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -239,6 +247,8 @@ public static class TechCatalog
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 翼骑兵最终阶
         AgeImperial,
+        // 市场贸易科技
+        AgeCastle, AgeImperial,
     };
 
     /// <summary>
@@ -291,6 +301,8 @@ public static class TechCatalog
         -1, -1, -1, -1,
         // 翼骑兵最终阶
         -1,
+        // 市场贸易科技
+        -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -339,6 +351,8 @@ public static class TechCatalog
         StatNone, StatNone, StatNone, StatNone,
         // 翼骑兵最终阶
         StatNone,
+        // 市场贸易科技
+        StatTradeSpeed, StatTradeGold,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -387,6 +401,8 @@ public static class TechCatalog
         TargetAll, TargetAll, TargetAll, TargetAll,
         // 翼骑兵最终阶
         TargetAll,
+        // 市场贸易科技
+        TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -436,6 +452,8 @@ public static class TechCatalog
         0, 0, 0, 0,
         // 翼骑兵最终阶
         0,
+        // 市场贸易科技
+        Fixed.FromFloat(0.50), Fixed.FromFloat(1.0 / 3.0),
     };
 
     /// <summary>
@@ -514,6 +532,8 @@ public static class TechCatalog
         300, 500, 400, 800,
         // 翼骑兵最终阶
         400,
+        // 市场贸易科技
+        200, 300,
     };
 
     private static readonly long[] TechGoldCost =
@@ -559,6 +579,8 @@ public static class TechCatalog
         0, 300, 300, 500,
         // 翼骑兵最终阶
         400,
+        // 市场贸易科技
+        200, 300,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -604,6 +626,8 @@ public static class TechCatalog
         150, 160, 160, 200,
         // 翼骑兵最终阶
         170,
+        // 市场贸易科技
+        150, 200,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -650,6 +674,8 @@ public static class TechCatalog
         "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
         // 翼骑兵最终阶
         "翼骑兵",
+        // 市场贸易科技
+        "商队", "行会",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -755,6 +781,9 @@ public static class TechCatalog
         "中型投石车升级为重型投石车。",
         // 翼骑兵最终阶
         "轻骑兵升级为翼骑兵。",
+        // 市场贸易科技
+        "贸易车与贸易船移动速度 +50%。",
+        "贸易到站黄金收益 +33%。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -820,6 +849,8 @@ public static class TechCatalog
         BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
         // 翼骑兵最终阶：马厩承载。
         BuildingTypes.Stable,
+        // 市场贸易科技：市场承载。
+        BuildingTypes.Market, BuildingTypes.Market,
     };
 
     private static readonly string[] AgeDisplayNames =
