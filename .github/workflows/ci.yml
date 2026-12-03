@@ -72,13 +72,26 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ steps.engine.outputs.key }}-imported-
 
+      # ubuntu-latest 镜像已自带 Xvfb 与 Mesa lavapipe，装机最慢的 apt-get update
+      # （实测单步 85~267s）只在确有缺失时才执行；包齐时整步降到秒级。
       - name: 安装运行依赖（Xvfb + 软件 Vulkan）
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            xvfb mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
-            libxi6 libxcursor1 libxrandr2 libxinerama1 libxkbcommon0 \
-            libasound2t64 libpulse0 libfontconfig1 fonts-noto-cjk
+          set -euo pipefail
+          need_apt=0
+          command -v xvfb-run >/dev/null 2>&1 || need_apt=1
+          ls /usr/share/vulkan/icd.d/*lvp* >/dev/null 2>&1 || need_apt=1
+          ldconfig -p | grep -q libfontconfig || need_apt=1
+          ldconfig -p | grep -q libasound || need_apt=1
+          if [ "$need_apt" = 1 ]; then
+            echo "运行依赖有缺失，走 apt 安装。" >> "$GITHUB_STEP_SUMMARY"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends \
+              xvfb mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
+              libxi6 libxcursor1 libxrandr2 libxinerama1 libxkbcommon0 \
+              libasound2t64 libpulse0 libfontconfig1 fonts-noto-cjk
+          else
+            echo "运行依赖已由镜像提供，跳过 apt（省去最慢的 apt-get update）。" >> "$GITHUB_STEP_SUMMARY"
+          fi
           # 优先锁定 Mesa lavapipe（软件 Vulkan）；不同发行版文件名不一，找不到就交给
           # Vulkan loader 自行枚举。
           echo "Vulkan ICD 目录："
@@ -88,14 +101,13 @@ jobs:
             echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
           fi
 
-      - name: 编译纯内核（无 Godot）
-        run: dotnet build simulation_cs/AoeSim.Core.csproj -c Debug
-
-      - name: 运行内核自测（无 Godot）
-        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug
-
+      # 一次 dotnet build 编完内核、自测与 Godot 表现层；内核自测直接复用产物，
+      # 不再单独编纯内核，省掉重复的 restore 与编译。
       - name: 编译完整解决方案
         run: dotnet build AOE2Framework.sln -c Debug
+
+      - name: 运行内核自测（无 Godot）
+        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug --no-build
 
       - name: 运行测试
         run: |
