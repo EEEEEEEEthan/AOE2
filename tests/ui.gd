@@ -124,11 +124,10 @@ func _hud_build_menu_covers_all_types() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
 	var hud: GameHud = scene.get_node("Hud")
-	var grid: GridContainer = scene.get_node("%BuildGrid")
 	var seen: Dictionary = {}
-	for child in grid.get_children():
+	for child in hud._建造按钮:
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(grid.get_child_count(), 24, "建造菜单共 24 个按钮")
+	check_eq(hud._建造按钮.size(), 24, "建造菜单共 24 个按钮")
 	check_eq(seen.size(), 24, "建造按钮 building_type 唯一")
 	for expected in range(1, 25):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
@@ -137,18 +136,18 @@ func _hud_build_menu_covers_all_types() -> void:
 	hud.setup(bridge)
 	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 0}
 	hud._update_build_buttons(rich, [], 0)
-	check_true(_build_button(grid, 15).disabled, "黑暗时代不能建靶场")
-	check_true(_build_button(grid, 20).disabled, "黑暗时代不能建城堡")
-	check_true(_build_button(grid, 22).disabled, "黑暗时代不能建奇观")
+	check_true(_build_button(hud, 15).disabled, "黑暗时代不能建靶场")
+	check_true(_build_button(hud, 20).disabled, "黑暗时代不能建城堡")
+	check_true(_build_button(hud, 22).disabled, "黑暗时代不能建奇观")
 	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [], 0)
-	check_true(not _build_button(grid, 15).disabled, "城堡时代可建靶场")
-	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
-	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")
-	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
-	check_true("需要城堡时代" in _build_button(grid, 22).tooltip_text, "奇观提示所需时代")
+	check_true(not _build_button(hud, 15).disabled, "城堡时代可建靶场")
+	check_true(not _build_button(hud, 20).disabled, "城堡时代可建城堡")
+	check_true(not _build_button(hud, 22).disabled, "城堡时代可建奇观")
+	check_true("需要城堡时代" in _build_button(hud, 20).tooltip_text, "城堡提示所需时代")
+	check_true("需要城堡时代" in _build_button(hud, 22).tooltip_text, "奇观提示所需时代")
 	var build_requests: Array = []
 	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
-	_build_button(grid, 24).pressed.emit()
+	_build_button(hud, 24).pressed.emit()
 	check_true(build_requests.has(24), "按下哨站按钮发出 build_requested")
 	bridge.queue_free()
 	scene.queue_free()
@@ -289,7 +288,7 @@ func _train_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
 		})
 	hud._update_train_buttons(player, selection, 0)
 	var ids: Array = []
-	for child in hud.get_node("%TrainRow").get_children():
+	for child in hud._训练按钮:
 		ids.append(int(child.get_meta("unit_type", -999)))
 	return ids
 
@@ -354,7 +353,7 @@ func _tech_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
 		})
 	hud._update_research_buttons(player, selection, 0)
 	var ids: Array = []
-	for child in hud.get_node("%TechRow").get_children():
+	for child in hud._科技按钮:
 		ids.append(int(child.get_meta("tech_id", -999)))
 	return ids
 
@@ -367,14 +366,14 @@ func _tech_disabled(hud: GameHud, player: Dictionary, building_type: int, tech_i
 		"building_state": 1,
 	}]
 	hud._update_research_buttons(player, selection, 0)
-	for child in hud.get_node("%TechRow").get_children():
+	for child in hud._科技按钮:
 		if int(child.get_meta("tech_id", -999)) == tech_id:
 			return child.disabled
 	return true
 
 
-func _build_button(grid: GridContainer, building_type: int) -> Button:
-	for child in grid.get_children():
+func _build_button(hud: GameHud, building_type: int) -> Button:
+	for child in hud._建造按钮:
 		if int(child.get_meta("building_type", -1)) == building_type:
 			return child
 	return null
