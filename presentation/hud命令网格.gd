@@ -94,6 +94,7 @@ func 更新命令页() -> void:
 	for 页 in 页面:
 		if _页有可见按钮(页):
 			_可见命令页.append(页)
+	_隐藏模型命令区()
 	if _可见命令页.is_empty():
 		if not _命令页签名.is_empty():
 			_清空命令网格()
