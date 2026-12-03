@@ -221,7 +221,7 @@ func _tribute_endpoint_transfers_resource() -> void:
 	bridge.FastForward(6)
 	mine = _my_player(bridge)
 	other = _other_player(bridge)
-	check_true(int(other["wood"]) == other_wood + 100, "tribute adds wood to target")
+	check_true(int(other["wood"]) == other_wood + 70, "tribute adds wood to target after 30% fee")
 	check_true(int(mine["wood"]) == mine_wood - 100, "tribute removes wood from sender")
 	bridge.queue_free()
 

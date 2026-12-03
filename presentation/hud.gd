@@ -1110,8 +1110,12 @@ func _update_tribute_button() -> void:
 	var resource := int(%MarketResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%MarketTributeAmount)
 	button.disabled = not _bridge.CanTribute(target, resource, amount)
+	var fee := int(_bridge.TributeFeePercent())
+	var received := amount * (100 - fee) / 100
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
-		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
+		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
+			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
+		]
 
 
 ## 外交面板每帧仅在打开时刷新；关系行按签名变化重建，避免逐 tick 重排节点。
@@ -1225,8 +1229,12 @@ func _update_diplomacy_tribute_button() -> void:
 	var resource := int(%DiplomacyResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%DiplomacyTributeAmount)
 	button.disabled = not _bridge.CanTribute(target, resource, amount)
+	var fee := int(_bridge.TributeFeePercent())
+	var received := amount * (100 - fee) / 100
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
-		else tr("向玩家 %d 进贡 %d %s") % [target + 1, amount, tr(RESOURCE_NAMES[resource])]
+		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
+			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
+		]
 
 
 func _on_diplomacy_tribute_pressed() -> void:
