@@ -199,7 +199,8 @@ public static partial class KernelSelfTest
             "tech progression participates in checksum");
 
         // 高位科技段：编号 ≥64 写入高段，快照往返与校验和都随两段同步。
-        研究位图 两段 = 研究位图.位(TechCatalog.TechCount - 1) | 研究位图.位(TechCatalog.TechCount);
+        研究位图 两段 = 研究位图.位(TechCatalog.TechDockGillnets)
+            | 研究位图.位(TechCatalog.TechDockCareening);
         snapshotSim.Progress(0).Research = 两段;
         frame = SnapshotFrame.Build(
             snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
@@ -690,7 +691,7 @@ public static partial class KernelSelfTest
         sim.SpawnUnit(2, 2, 0, 50, 5, 1.0, 1.0, 0.1);
         if (withHigh)
         {
-            sim.Progress(0).Research = 研究位图.位(TechCatalog.TechCount);
+            sim.Progress(0).Research = 研究位图.位(TechCatalog.TechDockGillnets);
         }
         for (int tick = 0; tick < 20; tick++)
         {

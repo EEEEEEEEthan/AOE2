@@ -105,7 +105,14 @@ public static class TechCatalog
     public const long TechNavalHullUpgrade1 = 62;
     public const long TechNavalHullUpgrade2 = 63;
 
-    public const long TechCount = 64;
+    // 码头经济科技位（id 64..67，首次落在高段）：由 AOE-238 接入效果，
+    // 本表先占位并把研究位图扩到 68 项，验证多字位图的读写与序列化。
+    public const long TechDockGillnets = 64;
+    public const long TechDockCareening = 65;
+    public const long TechDockDryDock = 66;
+    public const long TechDockShipwright = 67;
+
+    public const long TechCount = 68;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -175,6 +182,8 @@ public static class TechCatalog
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 海军升级
         AgeCastle, AgeImperial,
+        // 码头经济科技（预留）
+        AgeCastle, AgeCastle, AgeImperial, AgeImperial,
     };
 
     /// <summary>
@@ -214,6 +223,8 @@ public static class TechCatalog
         CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
         // 海军升级
         -1, -1,
+        // 码头经济科技（预留）
+        -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -250,6 +261,8 @@ public static class TechCatalog
         StatDamage, StatMaxHp, StatRangeMax, StatDamage,
         // 海军升级
         StatNone, StatNone,
+        // 码头经济科技（预留）
+        StatNone, StatNone, StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -286,6 +299,8 @@ public static class TechCatalog
         TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
         // 海军升级
         TargetAll, TargetAll,
+        // 码头经济科技（预留）
+        TargetShip, TargetShip, TargetShip, TargetShip,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -321,6 +336,8 @@ public static class TechCatalog
         2, 500, 1, 2,
         // 海军升级
         0, 0,
+        // 码头经济科技（预留）
+        0, 0, 0, 0,
     };
 
     /// <summary>
@@ -384,6 +401,8 @@ public static class TechCatalog
         200, 300, 250, 300,
         // 海军升级
         250, 400,
+        // 码头经济科技（预留）
+        250, 350, 300, 400,
     };
 
     private static readonly long[] TechGoldCost =
@@ -417,6 +436,8 @@ public static class TechCatalog
         100, 200, 150, 250,
         // 海军升级
         150, 300,
+        // 码头经济科技（预留）
+        150, 200, 250, 300,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -450,6 +471,8 @@ public static class TechCatalog
         120, 150, 130, 160,
         // 海军升级
         150, 200,
+        // 码头经济科技（预留）
+        120, 150, 160, 180,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -484,6 +507,8 @@ public static class TechCatalog
         "民兵操练", "城防工事", "自耕农", "狼牙棒",
         // 海军升级
         "船体加固", "龙骨强化",
+        // 码头经济科技（预留）
+        "刺网", "倾覆维修", "干船坞", "造船匠",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -561,6 +586,11 @@ public static class TechCatalog
         // 海军升级
         "桨帆船升级为战船，火船升级为快速火船，爆破筏升级为爆破船。",
         "战船升级为盖伦，爆破船升级为重型爆破船。",
+        // 码头经济科技（预留）
+        "暂不可研究：码头经济科技待接入渔船采集效果。",
+        "暂不可研究：码头经济科技待接入舰船护甲效果。",
+        "暂不可研究：码头经济科技待接入舰船移速效果。",
+        "暂不可研究：码头经济科技待接入舰船造价效果。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -611,6 +641,8 @@ public static class TechCatalog
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         // 海军升级：码头承载。
         BuildingTypes.Dock, BuildingTypes.Dock,
+        // 码头经济科技（预留）：码头承载。
+        BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -746,9 +778,14 @@ public static class TechCatalog
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
-    /// 炮塔无对应建筑与升级路径，禁用后不再是可以研究却无玩法的死科技。
+    /// 炮塔无对应建筑与升级路径、码头经济科技待 AOE-238 接入效果，禁用后不留下可研究却无玩法的死科技。
     /// </summary>
-    public static readonly 研究位图 GloballyDisabledTechMask = ResearchBit(TechBombardTower);
+    public static readonly 研究位图 GloballyDisabledTechMask =
+        ResearchBit(TechBombardTower)
+        | ResearchBit(TechDockGillnets)
+        | ResearchBit(TechDockCareening)
+        | ResearchBit(TechDockDryDock)
+        | ResearchBit(TechDockShipwright);
 
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);
