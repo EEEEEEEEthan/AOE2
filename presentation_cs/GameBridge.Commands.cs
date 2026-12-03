@@ -466,7 +466,10 @@ public partial class GameBridge
     public bool CanPlaceBuilding(long type, long cellX, long cellY) =>
         _grid != null
         && _terrain != null
-        && AoeSim.BuildingSystem.CanPlace(_grid, _terrain, type, (int)cellX, (int)cellY);
+        && (_session != null
+            ? AoeSim.BuildingSystem.CanPlace(
+                _session.Server.Sim.World, _grid, _terrain, type, (int)cellX, (int)cellY, MyTeam)
+            : AoeSim.BuildingSystem.CanPlace(_grid, _terrain, type, (int)cellX, (int)cellY));
 
     public bool CanTrainBuilding(long building, long unitType) =>
         _联机会话.已连接 || (_session != null && _session.Server.Sim.CanTrain(building, MyTeam, unitType));

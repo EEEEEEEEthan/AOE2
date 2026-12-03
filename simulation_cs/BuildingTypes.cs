@@ -32,6 +32,13 @@ public static class BuildingTypes
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
     public const long MaxKnown = Outpost;
 
+    /// <summary>敌方核心建筑周边的禁建半径（格），表现层与模拟层共用此口径。</summary>
+    public const int EnemyExclusionRadius = 8;
+
+    /// <summary>会投射敌方禁建区的核心建筑：城镇中心与城堡。</summary>
+    public static bool ProjectsEnemyExclusionZone(long type) =>
+        type == TownCenter || type == Castle;
+
     /// <summary>
     /// 一块农田的基础食物节点总量（未研究农田科技时），对齐原作约 175；耗尽后需重播。
     /// 挽具/重犁/作物轮作在农田建成或重播时按科技叠加，见 <see cref="TechCatalog.StatFarmFoodAmount"/>。
