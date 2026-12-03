@@ -9,5 +9,6 @@ __pycache__/
 # AOE2 原作二进制仅本地参考，禁止进库（说明与链接放在 .references/*.md）
 .references/**/参考图/
 .references/**/*.{png,jpg,jpeg,webp,gif,bmp,dds}
-
-
+# .NET 构建产物
+bin/
+obj/

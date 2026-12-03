@@ -31,6 +31,7 @@ public static class UnitCatalog
     public const long Warship = UnitDefs.Warship;
     public const long FireShip = UnitDefs.FireShip;
     public const long DemolitionShip = UnitDefs.DemolitionShip;
+    public const long Petard = UnitDefs.Petard;
     public const long TradeShip = UnitDefs.TradeShip;
 
     public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
@@ -88,6 +89,7 @@ public static class UnitCatalog
                 || unitType == UnitDefs.BombardCannon,
             BuildingTypes.Castle =>
                 unitType == UnitDefs.Trebuchet
+                || unitType == UnitDefs.Petard
                 || unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
@@ -134,13 +136,13 @@ public static class UnitCatalog
         _ => System.Array.Empty<long>(),
     };
 
-    /// <summary>城堡可训练列表：投石机与独特单位并存；通用文明无独特单位时仅有投石机。</summary>
+    /// <summary>城堡可训练列表：投石机、破坏者与独特单位并存；通用文明无独特单位时省略该项。</summary>
     private static long[] CastleUnitList(long civ)
     {
         long unique = CivilizationCatalog.UniqueUnit(civ);
         return unique >= 0
-            ? new[] { unique, UnitDefs.Trebuchet }
-            : new[] { UnitDefs.Trebuchet };
+            ? new[] { unique, UnitDefs.Trebuchet, UnitDefs.Petard }
+            : new[] { UnitDefs.Trebuchet, UnitDefs.Petard };
     }
 
     public static long Ticks(long unitType) => unitType switch
@@ -176,6 +178,7 @@ public static class UnitCatalog
         UnitDefs.Mangudai => 38,
         UnitDefs.TeutonicKnight => 42,
         UnitDefs.Cataphract => 40,
+        UnitDefs.Petard => 40,
         _ => 35,
     };
 

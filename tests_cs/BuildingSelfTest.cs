@@ -38,6 +38,7 @@ public static class BuildingSelfTest
         CheckRepairDeterminism(failures);
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
+        CheckOutpostAndPetard(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -918,6 +919,68 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == BuildingSystem.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    private static void CheckOutpostAndPetard(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Outpost), "outpost is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.Outpost) == "哨站", "outpost has a name");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Outpost) == TechCatalog.AgeDark,
+            "outpost is buildable from the dark age");
+        Expect(failures,
+            BuildingTypes.SizeWidth(BuildingTypes.Outpost) == 1
+                && BuildingTypes.SizeHeight(BuildingTypes.Outpost) == 1,
+            "outpost uses a 1x1 footprint");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.Outpost).Wood > 0
+                && BuildingTypes.Cost(BuildingTypes.Outpost).Stone > 0,
+            "outpost costs wood and stone");
+        Expect(failures,
+            BuildingTypes.SightTiles(BuildingTypes.Outpost) > BuildingTypes.SightTiles(BuildingTypes.House),
+            "outpost sight exceeds ordinary buildings");
+
+        var visionSim = new GameSim(new NavGrid(24, 24), 704);
+        visionSim.SpawnCompletedBuilding(5, 5, 0, BuildingTypes.Outpost);
+        visionSim.SimulateTick();
+        VisionGrid outpostGrid = visionSim.VisionFor(0)!;
+        Expect(failures, outpostGrid.VisibleAt(5, 13), "outpost reveals far tiles");
+        Expect(failures, !outpostGrid.VisibleAt(5, 17), "outpost sight still has a finite radius");
+
+        var sim = new GameSim(new NavGrid(24, 24), 705);
+        long hall = sim.SpawnBuilding(8, 8, 1, 2000);
+        long petard = sim.SpawnUnit(4, 8, 0, UnitDefs.Petard);
+        Expect(failures, petard >= 0, "petard spawns");
+        sim.IssueAttack(petard, hall);
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(petard), "petard detonates and dies");
+        long hallHp = sim.World.GetValue(hall, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, hallHp <= 2000 - 400, "petard deals high siege damage to the building");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Petard),
+            "petard is trainable at the castle");
+        Expect(failures,
+            System.Array.IndexOf(UnitCatalog.UnitsForBuilding(BuildingTypes.Castle, sim.Civ(0)), UnitDefs.Petard) >= 0,
+            "petard appears in the castle training list");
+        Expect(failures,
+            PetardChecksum() == PetardChecksum(),
+            "petard detonation stays deterministic");
+    }
+
+    private static long PetardChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 706);
+        long hall = sim.SpawnBuilding(8, 8, 1, 2000);
+        long petard = sim.SpawnUnit(4, 8, 0, UnitDefs.Petard);
+        sim.IssueAttack(petard, hall);
+        for (int tick = 0; tick < 80; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     /// <summary>校对原作建筑时代门槛：兵营属黑暗，石墙/箭塔/捕鱼陷阱属封建。</summary>

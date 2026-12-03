@@ -118,7 +118,7 @@ func _hud_periphery_frameworks() -> void:
 	scene.queue_free()
 
 
-## 建造菜单必须覆盖 1..22 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
+## 建造菜单必须覆盖 1..24 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
 func _hud_build_menu_covers_all_types() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -127,9 +127,9 @@ func _hud_build_menu_covers_all_types() -> void:
 	var seen: Dictionary = {}
 	for child in grid.get_children():
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(grid.get_child_count(), 23, "建造菜单共 23 个按钮")
-	check_eq(seen.size(), 23, "建造按钮 building_type 唯一")
-	for expected in range(1, 24):
+	check_eq(grid.get_child_count(), 24, "建造菜单共 24 个按钮")
+	check_eq(seen.size(), 24, "建造按钮 building_type 唯一")
+	for expected in range(1, 25):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
 	var bridge := GameBridge.new()
 	add_child(bridge)
@@ -145,6 +145,10 @@ func _hud_build_menu_covers_all_types() -> void:
 	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")
 	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
 	check_true("需要城堡时代" in _build_button(grid, 22).tooltip_text, "奇观提示所需时代")
+	var build_requests: Array = []
+	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
+	_build_button(grid, 24).pressed.emit()
+	check_true(build_requests.has(24), "按下哨站按钮发出 build_requested")
 	bridge.queue_free()
 	scene.queue_free()
 

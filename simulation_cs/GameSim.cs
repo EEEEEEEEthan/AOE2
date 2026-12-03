@@ -32,8 +32,7 @@ public sealed partial class GameSim
     /// <summary>玩家到队伍的映射；默认每位玩家自成一支队伍。</summary>
     public TeamAlliance Teams => World.Teams;
 
-    /// <summary>建筑基础视野；单位视野改由兵种自身的 SightTiles 决定，不再共用此常量。</summary>
-    private readonly long _buildingSightRadius = Fixed.FromFloat(DefaultSightTiles);
+    /// <summary>建筑与单位视野均由类型/兵种自身的 SightTiles 决定，科技视野加成在建筑上叠加。</summary>
     private readonly FlowFieldCache _fieldCache;
     private readonly PlayerEntityIndex _inventoryIndex = new();
     private readonly PlayerEntityIndex _progressIndex = new();

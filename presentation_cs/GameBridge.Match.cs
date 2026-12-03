@@ -603,6 +603,45 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>哨站与破坏者演示局：黑暗时代哨站联网预警，城堡前摆出待命破坏者与敌方目标建筑。</summary>
+    public void StartOutpostPetardShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(40, 24);
+        var terrain = new AoeSim.TerrainGrid(40, 24);
+        var sim = new AoeSim.GameSim(
+            grid, 20261206, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 40);
+        sim.AddPopulationCap(1, 40);
+        sim.Progress(0).Age = AoeSim.TechCatalog.AgeCastle;
+        sim.SpawnCompletedBuilding(4, 3, 0, AoeSim.BuildingTypes.Outpost);
+        sim.SpawnCompletedBuilding(8, 3, 0, AoeSim.BuildingTypes.Outpost);
+        sim.SpawnCompletedBuilding(12, 3, 0, AoeSim.BuildingTypes.Outpost);
+        sim.SpawnCompletedBuilding(5, 8, 0, AoeSim.BuildingTypes.Castle);
+        sim.SpawnCompletedBuilding(24, 4, 1, AoeSim.BuildingTypes.Barracks);
+        sim.SpawnCompletedBuilding(26, 12, 1, AoeSim.BuildingTypes.House);
+        sim.SpawnUnit(13, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(15, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
+        sim.SpawnUnit(17, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
+        sim.SpawnVillager(20, 4, 0, 0.09, 20, 0.4);
+        sim.SpawnVillager(34, 20, 1, 0.09, 20, 0.4);
+        for (int tick = 0; tick < 6; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
     /// <summary>火药演示局：已研发化学，陆地摆放火枪手与火炮、水面摆放炮船，供截图验收。</summary>
     public void StartGunpowderShowcase()
     {

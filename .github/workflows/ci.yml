@@ -88,7 +88,13 @@ jobs:
             echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
           fi
 
-      - name: 编译 C# 内核
+      - name: 编译纯内核（无 Godot）
+        run: dotnet build simulation_cs/AoeSim.Core.csproj -c Debug
+
+      - name: 运行内核自测（无 Godot）
+        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug
+
+      - name: 编译完整解决方案
         run: dotnet build AOE2Framework.sln -c Debug
 
       - name: 运行测试
