@@ -46,6 +46,7 @@ public static class PresentationCatalog
         UnitDefs.EliteSkirmisher => "res://assets/vox/精锐散兵.vox",
         UnitDefs.Scout => "res://assets/vox/侦察骑兵.vox",
         UnitDefs.LightCavalry => "res://assets/vox/轻骑兵.vox",
+        UnitDefs.Hussar => "res://assets/vox/轻骑兵.vox",
         UnitDefs.Cavalier => "res://assets/vox/骑兵.vox",
         UnitDefs.Paladin => "res://assets/vox/圣骑士.vox",
         UnitDefs.Camel => "res://assets/vox/骆驼兵.vox",

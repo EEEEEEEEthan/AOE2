@@ -129,8 +129,11 @@ public static class UnitDefs
     public const long Onager = 43;
     public const long SiegeOnager = 44;
 
+    /// <summary>侦察骑兵线最终阶：翼骑兵，帝王时代由马厩研究解锁，编号接在投石车线之后。</summary>
+    public const long Hussar = 45;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 45;
+    public const long Count = 46;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -418,6 +421,13 @@ public static class UnitDefs
             IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.055, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 3,
         },
+        // 翼骑兵：轻骑兵的最终形态，机动与骚扰更强，生命与护甲小幅提高。
+        new UnitDef
+        {
+            MaxHp = 100, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.15, Cooldown = 6,
+            ArmorMelee = 1, ArmorPierce = 1, ArmorSiege = 0,
+        },
     };
 
     /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
@@ -465,7 +475,7 @@ public static class UnitDefs
     {
         Archer or Crossbowman or Arbalest
             or Skirmisher or EliteSkirmisher or Longbowman => 6.0,
-        Scout or LightCavalry => 7.0,
+        Scout or LightCavalry or Hussar => 7.0,
         Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
         ThrowingAxeman => 5.0,
         Mangonel or Onager or SiegeOnager or Scorpion or HeavyScorpion or BombardCannon => 5.0,
@@ -604,6 +614,7 @@ public static class UnitDefs
         EliteSkirmisher => "精锐散兵",
         Scout => "侦察骑兵",
         LightCavalry => "轻骑兵",
+        Hussar => "翼骑兵",
         Cavalier => "重装骑士",
         Paladin => "圣骑士",
         Camel => "骆驼兵",
@@ -657,7 +668,7 @@ public static class UnitDefs
             new ResourceCost(wood: 25, food: 35, gold: 0, stone: 0),
         Knight or Cavalier or Paladin =>
             new ResourceCost(wood: 0, food: 60, gold: 75, stone: 0),
-        Scout or LightCavalry =>
+        Scout or LightCavalry or Hussar =>
             new ResourceCost(wood: 0, food: 80, gold: 0, stone: 0),
         Camel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
         Longbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),

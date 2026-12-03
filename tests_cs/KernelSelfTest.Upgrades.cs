@@ -12,6 +12,7 @@ public static partial class KernelSelfTest
         CheckInfantryUpgrade(failures);
         CheckArcherUpgrade(failures);
         CheckCavalryUpgrade(failures);
+        CheckScoutLine(failures);
         CheckTrainingMapping(failures);
         CheckCounterMatrix(failures);
         CheckGunpowderUnits(failures);
@@ -464,6 +465,69 @@ public static partial class KernelSelfTest
             sim.World.GetValue(knight, SimComponents.Combat, SimComponents.UnitType)
                 == UnitDefs.Cavalier,
             "knight upgraded to cavalier");
+    }
+
+    private static void CheckScoutLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(717, TechCatalog.AgeImperial);
+        long stable = SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
+        long scout = sim.SpawnUnit(2, 2, 0, UnitDefs.Scout);
+
+        Expect(failures,
+            TechCatalog.PrerequisiteTech(TechCatalog.TechHussar) == TechCatalog.TechLightCavalry,
+            "hussar upgrade is gated behind light cavalry");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.Hussar),
+            "hussar is not directly trainable");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechLightCavalry), "light cavalry upgrade starts");
+        AdvanceTicks(sim,
+            (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechLightCavalry) + 1);
+        Expect(failures,
+            scout >= 0
+                && sim.World.GetValue(scout, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.LightCavalry,
+            "existing scout upgraded to light cavalry");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechHussar), "hussar upgrade starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHussar) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechHussar), "hussar upgrade completes");
+        Expect(failures,
+            scout >= 0
+                && sim.World.GetValue(scout, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.Hussar,
+            "existing light cavalry upgraded to hussar in place");
+        Expect(failures,
+            UnitDefs.Get(UnitDefs.Hussar).MaxHp > UnitDefs.Get(UnitDefs.LightCavalry).MaxHp,
+            "hussar has higher hp than light cavalry");
+
+        long before = CountUnitType(sim, 0, UnitDefs.Hussar);
+        Expect(failures, sim.Train(stable, UnitDefs.Scout), "stable still queues base scout");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scout) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.Hussar) == before + 1,
+            "trained scout spawns at current hussar level");
+
+        Expect(failures, ScoutLineChecksum(true) == ScoutLineChecksum(true),
+            "hussar upgrade run deterministic");
+    }
+
+    private static long ScoutLineChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(718, TechCatalog.AgeImperial);
+        SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Scout);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechLightCavalry);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechLightCavalry) + 1);
+            sim.Research(0, TechCatalog.TechHussar);
+            AdvanceTicks(sim,
+                (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHussar) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
     }
 
     private static void CheckTrainingMapping(List<string> failures)
