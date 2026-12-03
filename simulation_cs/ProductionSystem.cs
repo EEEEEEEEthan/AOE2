@@ -366,9 +366,10 @@ public static class ProductionSystem
 
     private static bool CanAfford(GameSim sim, long team, long unitType)
     {
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            if (sim.Resource(team, kind) < UnitDefs.Cost(unitType).AmountOf(kind))
+            if (sim.Resource(team, kind) < TechCatalog.UnitCostAmount(unitType, kind, research))
             {
                 return false;
             }
@@ -378,9 +379,10 @@ public static class ProductionSystem
 
     private static void Pay(GameSim sim, long team, long unitType)
     {
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = UnitDefs.Cost(unitType).AmountOf(kind);
+            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, -cost);
@@ -394,9 +396,10 @@ public static class ProductionSystem
         {
             return;
         }
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = UnitDefs.Cost(unitType).AmountOf(kind);
+            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, cost);
@@ -411,7 +414,7 @@ public static class ProductionSystem
     {
         cellX = -1;
         cellY = -1;
-        long domain = IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
+        long domain = UnitDefs.IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
         SimWorld world = sim.World;
         var l = new ProductionLayout(world);
         int originX = (int)Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
@@ -437,15 +440,6 @@ public static class ProductionSystem
         }
         return false;
     }
-
-    private static bool IsWaterUnit(long unitType) =>
-        unitType == UnitDefs.TransportShip
-        || unitType == UnitDefs.FishingShip
-        || unitType == UnitDefs.Warship
-        || unitType == UnitDefs.FireShip
-        || unitType == UnitDefs.DemolitionShip
-        || unitType == UnitDefs.TradeShip
-        || unitType == UnitDefs.CannonGalleon;
 
     private static bool Inside(
         int cellX, int cellY, int originX, int originY, int sizeWidth, int sizeHeight) =>

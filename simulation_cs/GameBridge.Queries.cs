@@ -74,7 +74,9 @@ public partial class GameBridge
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType) =>
         GameQueries.TrainableUnits(
-            buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
+            buildingType,
+            _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic,
+            _session?.Server.Sim.PlayerResearch(MyTeam) ?? AoeSim.研究位图.空);
 
     /// <summary>
     /// 选中某类建筑时可研究的科技列表：与模拟层 RequiredBuilding 同源，附带名称、描述、时代与造价，

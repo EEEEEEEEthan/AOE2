@@ -49,6 +49,7 @@ public static partial class KernelSelfTest
         CheckParallelResearch(failures);
         CheckResearchProjection(failures);
         CheckTechEffects(failures);
+        CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
         CheckUniversityTechs(failures);
         CheckNewUniversityTechs(failures);

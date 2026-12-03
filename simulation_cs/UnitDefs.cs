@@ -465,6 +465,16 @@ public static class UnitDefs
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
+    /// <summary>是否水面单位：包括渔船、运输船、贸易船与全部作战舰。</summary>
+    public static bool IsWaterUnit(long unitType) =>
+        unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == TradeShip
+        || unitType == CannonGalleon;
+
     /// <summary>
     /// 可被村民修理的单位：攻城器械与船只；普通步弓骑只由僧侣治疗。
     /// 表现层与模拟层共用此判定，避免两边名单漂移。

@@ -105,8 +105,7 @@ public static class TechCatalog
     public const long TechNavalHullUpgrade1 = 62;
     public const long TechNavalHullUpgrade2 = 63;
 
-    // 码头经济科技位（id 64..67，首次落在高段）：由 AOE-238 接入效果，
-    // 本表先占位并把研究位图扩到 68 项，验证多字位图的读写与序列化。
+    // 码头经济科技位（id 64..67，首次落在高段）：刺网/倾覆维修/干船坞/造船匠。
     public const long TechDockGillnets = 64;
     public const long TechDockCareening = 65;
     public const long TechDockDryDock = 66;
@@ -160,6 +159,8 @@ public static class TechCatalog
     public const long TargetMeleeInfantryCavalry = 9;
     // 作战舰船单独归类：供海军家族科技与升级判定。
     public const long TargetShip = 10;
+    // 渔船单独归类：采集类科技只加速渔船，不误伤陆地村民；船只通用科技（如移速）也作用到它。
+    public const long TargetFishingShip = 11;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -192,7 +193,7 @@ public static class TechCatalog
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 海军升级
         AgeCastle, AgeImperial,
-        // 码头经济科技（预留）
+        // 码头经济科技
         AgeCastle, AgeCastle, AgeImperial, AgeImperial,
         // 大学补充科技
         AgeCastle, AgeCastle, AgeCastle,
@@ -235,7 +236,7 @@ public static class TechCatalog
         CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
         // 海军升级
         -1, -1,
-        // 码头经济科技（预留）
+        // 码头经济科技
         -1, -1, -1, -1,
         // 大学补充科技
         -1, -1, -1,
@@ -275,8 +276,8 @@ public static class TechCatalog
         StatDamage, StatMaxHp, StatRangeMax, StatDamage,
         // 海军升级
         StatNone, StatNone,
-        // 码头经济科技（预留）
-        StatNone, StatNone, StatNone, StatNone,
+        // 码头经济科技
+        StatGatherRate, StatArmorMelee, StatSpeed, StatNone,
         // 大学补充科技
         StatSightRange, StatMinRange, StatBuildSpeed,
     };
@@ -315,8 +316,8 @@ public static class TechCatalog
         TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
         // 海军升级
         TargetAll, TargetAll,
-        // 码头经济科技（预留）
-        TargetShip, TargetShip, TargetShip, TargetShip,
+        // 码头经济科技
+        TargetFishingShip, TargetShip, TargetShip, TargetShip,
         // 大学补充科技
         TargetBuilding, TargetBuilding, TargetBuilding,
     };
@@ -354,8 +355,8 @@ public static class TechCatalog
         2, 500, 1, 2,
         // 海军升级
         0, 0,
-        // 码头经济科技（预留）
-        0, 0, 0, 0,
+        // 码头经济科技
+        Fixed.FromFloat(0.1125), 1, Fixed.FromFloat(0.015), 0,
         // 大学补充科技
         Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
     };
@@ -383,6 +384,7 @@ public static class TechCatalog
     {
         var extra = new ExtraEffect[TechCount][];
         extra[TechFletching] = new[] { new ExtraEffect(StatRangeMax, TargetArcher, 1) };
+        extra[TechDockCareening] = new[] { new ExtraEffect(StatArmorPierce, TargetShip, 1) };
         return extra;
     }
 
@@ -421,7 +423,7 @@ public static class TechCatalog
         200, 300, 250, 300,
         // 海军升级
         250, 400,
-        // 码头经济科技（预留）
+        // 码头经济科技
         250, 350, 300, 400,
         // 大学补充科技
         300, 200, 300,
@@ -458,7 +460,7 @@ public static class TechCatalog
         100, 200, 150, 250,
         // 海军升级
         150, 300,
-        // 码头经济科技（预留）
+        // 码头经济科技
         150, 200, 250, 300,
         // 大学补充科技
         100, 100, 200,
@@ -495,7 +497,7 @@ public static class TechCatalog
         120, 150, 130, 160,
         // 海军升级
         150, 200,
-        // 码头经济科技（预留）
+        // 码头经济科技
         120, 150, 160, 180,
         // 大学补充科技
         100, 60, 100,
@@ -533,7 +535,7 @@ public static class TechCatalog
         "民兵操练", "城防工事", "自耕农", "狼牙棒",
         // 海军升级
         "船体加固", "龙骨强化",
-        // 码头经济科技（预留）
+        // 码头经济科技
         "刺网", "倾覆维修", "干船坞", "造船匠",
         // 大学补充科技
         "城镇巡逻", "射击孔", "踏轮起重机",
@@ -614,11 +616,11 @@ public static class TechCatalog
         // 海军升级
         "桨帆船升级为战船，火船升级为快速火船，爆破筏升级为爆破船。",
         "战船升级为盖伦，爆破船升级为重型爆破船。",
-        // 码头经济科技（预留）
-        "暂不可研究：码头经济科技待接入渔船采集效果。",
-        "暂不可研究：码头经济科技待接入舰船护甲效果。",
-        "暂不可研究：码头经济科技待接入舰船移速效果。",
-        "暂不可研究：码头经济科技待接入舰船造价效果。",
+        // 码头经济科技
+        "渔船捕鱼速度提升。",
+        "舰船近战与远程护甲各 +1。",
+        "舰船移动速度提升。",
+        "船只造价降低。",
         // 大学补充科技
         "建筑视野 +4。",
         "箭塔与城堡可攻击贴身单位。",
@@ -673,7 +675,7 @@ public static class TechCatalog
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         // 海军升级：码头承载。
         BuildingTypes.Dock, BuildingTypes.Dock,
-        // 码头经济科技（预留）：码头承载。
+        // 码头经济科技：码头承载。
         BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
         // 大学补充科技：大学承载。
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
@@ -809,18 +811,28 @@ public static class TechCatalog
 
     public static long TechResearchTicksFor(long techId) => TechResearchTicks[techId];
 
+    /// <summary>造船匠后船只按原价的此百分比计价；非船只与未研究时保持原价。</summary>
+    public const long ShipwrightCostPercent = 80;
+
+    /// <summary>按已研发科技结算某单位某资源造价：仅研究造船匠后的船只打折，其余原价。</summary>
+    public static long UnitCostAmount(long unitType, long resourceKind, 研究位图 researchMask)
+    {
+        long cost = UnitDefs.Cost(unitType).AmountOf(resourceKind);
+        if (!UnitDefs.IsWaterUnit(unitType) || !IsResearched(researchMask, TechDockShipwright))
+        {
+            return cost;
+        }
+        return cost * ShipwrightCostPercent / 100;
+    }
+
     public static 研究位图 ResearchBit(long techId) => 研究位图.位(techId);
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
-    /// 炮塔无对应建筑与升级路径、码头经济科技待 AOE-238 接入效果，禁用后不留下可研究却无玩法的死科技。
+    /// 炮塔无对应建筑与升级路径，禁用后不留下可研究却无玩法的死科技。
     /// </summary>
     public static readonly 研究位图 GloballyDisabledTechMask =
-        ResearchBit(TechBombardTower)
-        | ResearchBit(TechDockGillnets)
-        | ResearchBit(TechDockCareening)
-        | ResearchBit(TechDockDryDock)
-        | ResearchBit(TechDockShipwright);
+        ResearchBit(TechBombardTower);
 
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);
@@ -884,6 +896,11 @@ public static class TechCatalog
             return true;
         }
         if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        {
+            return true;
+        }
+        // 船只通用科技（护甲/移速）同样作用于渔船；渔船专属科技不反向扩散到作战舰。
+        if (techTarget == TargetShip && unitTarget == TargetFishingShip)
         {
             return true;
         }
