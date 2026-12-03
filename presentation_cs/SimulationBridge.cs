@@ -243,4 +243,10 @@ public partial class SimulationBridge : Node
     public string UnitModelPath(long unitType) => PresentationCatalog.UnitModelPath(unitType);
 
     public bool HasUnitModel(long unitType) => PresentationCatalog.HasUnitModel(unitType);
+
+    public string AnimalModelPath(long species) => PresentationCatalog.AnimalModelPath(species);
+
+    public bool HasAnimalModel(long species) => PresentationCatalog.HasAnimalModel(species);
+
+    public long AnimalSpeciesMaxKnown => PresentationCatalog.AnimalSpeciesMaxKnown;
 }

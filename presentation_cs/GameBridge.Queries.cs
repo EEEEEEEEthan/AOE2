@@ -200,6 +200,15 @@ public partial class GameBridge
     /// <summary>兵种是否有专属模型，供表现层回退判断与测试遍历。</summary>
     public bool HasUnitModel(long unitType) => PresentationCatalog.HasUnitModel(unitType);
 
+    /// <summary>野生动物物种对应的专属模型路径；具体定义见 PresentationCatalog。</summary>
+    public string AnimalModelPath(long species) => PresentationCatalog.AnimalModelPath(species);
+
+    /// <summary>物种是否有专属模型，供表现层回退判断与测试遍历。</summary>
+    public bool HasAnimalModel(long species) => PresentationCatalog.HasAnimalModel(species);
+
+    /// <summary>已知野生物种编号上界，供表现层遍历校验模型覆盖。</summary>
+    public long AnimalSpeciesMaxKnown => PresentationCatalog.AnimalSpeciesMaxKnown;
+
     /// <summary>该兵种在当前本地席位是否已解锁（火药兵种需研发化学）。</summary>
     public bool UnitUnlocked(long unitType) =>
         _session is not null

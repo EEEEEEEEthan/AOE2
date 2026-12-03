@@ -477,9 +477,12 @@ public partial class GameBridge
         sim.SpawnCompletedBuilding(13, 13, 0, AoeSim.BuildingTypes.Tower);
         long sheepVillager = sim.SpawnVillager(17, 10, 0, 0.3, 10, 1.0);
         long sheep = sim.SpawnHuntingAnimal(21, 10, AoeSim.AnimalSpecies.Sheep);
+        long deerVillager = sim.SpawnVillager(20, 13, 0, 0.3, 10, 1.0);
+        long deer = sim.SpawnHuntingAnimal(23, 13, AoeSim.AnimalSpecies.Deer);
         long boarVillager = sim.SpawnVillager(17, 16, 0, 0.3, 10, 1.0);
         long boar = sim.SpawnHuntingAnimal(21, 16, AoeSim.AnimalSpecies.Boar);
         sim.IssueDrive(sheepVillager, sheep, -1, -1);
+        sim.IssueDrive(deerVillager, deer, -1, -1);
         sim.IssueDrive(boarVillager, boar, -1, -1);
         for (int tick = 0; tick < 14; tick++)
         {
@@ -490,6 +493,10 @@ public partial class GameBridge
         sim.World.SetValue(sheep, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(10), AoeSim.Fixed.Half));
         sim.World.SetValue(sheepVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(14), AoeSim.Fixed.Half));
         sim.World.SetValue(sheepVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(10), AoeSim.Fixed.Half));
+        sim.World.SetValue(deer, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(17), AoeSim.Fixed.Half));
+        sim.World.SetValue(deer, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(13), AoeSim.Fixed.Half));
+        sim.World.SetValue(deerVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(16), AoeSim.Fixed.Half));
+        sim.World.SetValue(deerVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(13), AoeSim.Fixed.Half));
         sim.World.SetValue(boar, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(14), AoeSim.Fixed.Half));
         sim.World.SetValue(boar, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(16), AoeSim.Fixed.Half));
         sim.World.SetValue(boarVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(15), AoeSim.Fixed.Half));

@@ -28,6 +28,7 @@ func _建筑() -> void:
 	_check_catalog_covers_known_buildings(bridge)
 	_check_unit_names(bridge)
 	_check_unit_models(bridge)
+	_check_animal_models(bridge)
 	bridge.free()
 
 
@@ -87,6 +88,17 @@ func _check_unit_models(bridge: SimulationBridge) -> void:
 		var model: Dictionary = VOX_MODEL.load_model(
 			path, Color(0.82, 0.22, 0.2), 1.0 / VOXELS_PER_CELL)
 		check(model.get("mesh") != null, "unit %d model loads: %s" % [type, path])
+
+
+## 每个野生物种都必须有专属且可加载的 .vox 模型，羊/鹿/野猪不能再回落到士兵。
+func _check_animal_models(bridge: SimulationBridge) -> void:
+	for species in range(1, int(bridge.AnimalSpeciesMaxKnown) + 1):
+		check_true(bridge.HasAnimalModel(species),
+			"animal species %d has a dedicated model" % species)
+		var path: String = bridge.AnimalModelPath(species)
+		var model: Dictionary = VOX_MODEL.load_model(
+			path, Color(0.7, 0.7, 0.7), 1.0 / VOXELS_PER_CELL)
+		check(model.get("mesh") != null, "animal species %d model loads: %s" % [species, path])
 
 
 func _市场() -> void:
