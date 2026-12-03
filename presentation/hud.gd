@@ -940,10 +940,15 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 	if signature != _tech_signature:
 		_tech_signature = signature
 		_rebuild_tech_buttons(building_type if building_ready else -1)
-	var has_techs := building_ready and %TechRow.get_child_count() > 0
-	%TechTitle.visible = has_techs
-	%TechRow.visible = has_techs
-	for child in %TechRow.get_children():
+	# 市场有自己的交易面板会盖住命令区，科技按钮改挂到市场面板内，保证两项贸易科技可见可点。
+	var market_tech := building_ready and building_type == _building_market
+	var tech_row: HFlowContainer = %MarketTechRow if market_tech else %TechRow
+	var has_techs := building_ready and tech_row.get_child_count() > 0
+	%TechTitle.visible = has_techs and not market_tech
+	%TechRow.visible = has_techs and not market_tech
+	%MarketTechTitle.visible = has_techs and market_tech
+	%MarketTechRow.visible = has_techs and market_tech
+	for child in tech_row.get_children():
 		var button := child as Button
 		var tech_id: int = int(button.get_meta("tech_id", -1))
 		var option: Dictionary = _tech_costs.get(tech_id, {})
@@ -988,9 +993,14 @@ func _rebuild_tech_buttons(building_type: int) -> void:
 	for child in %TechRow.get_children():
 		%TechRow.remove_child(child)
 		child.queue_free()
+	for child in %MarketTechRow.get_children():
+		%MarketTechRow.remove_child(child)
+		child.queue_free()
 	if building_type < 0 or _bridge == null:
 		_refresh_hotkey_labels()
 		return
+	var tech_row: HFlowContainer = (
+		%MarketTechRow if building_type == _building_market else %TechRow)
 	var slot := 0
 	for option: Dictionary in _bridge.ResearchableTechs(building_type):
 		var tech_id := int(option["id"])
@@ -1000,7 +1010,7 @@ func _rebuild_tech_buttons(building_type: int) -> void:
 		button.set_meta("tech_id", tech_id)
 		button.pressed.connect(_on_tech_button_pressed.bind(tech_id))
 		_装饰科技按钮(button, tech_id, building_type)
-		%TechRow.add_child(button)
+		tech_row.add_child(button)
 		if slot < TECH_HOTKEY_SLOTS:
 			_bind_hotkey(button, "research_%d" % slot)
 		slot += 1

@@ -145,12 +145,16 @@ public static class TechCatalog
     public const long TechCoinage = 86;
     public const long TechBanking = 87;
 
+    // 市场贸易科技（AOE-250）：商队加速贸易单位，行会提升贸易到站黄金。追加在末尾、不改旧 id。
+    public const long TechCaravan = 88;
+    public const long TechGuilds = 89;
+
     // 铁匠铺护甲补齐三阶（AOE-251）：弓兵环甲补齐射手护甲第三阶，骑兵锁子甲补齐鳞甲与板甲之间的中间阶。
     // 追加在末尾、不改旧 id，两条线各自逐级前置。
-    public const long TechRingArcherArmor = 88;
-    public const long TechChainBardingArmor = 89;
+    public const long TechRingArcherArmor = 90;
+    public const long TechChainBardingArmor = 91;
 
-    public const long TechCount = 90;
+    public const long TechCount = 92;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -182,7 +186,11 @@ public static class TechCatalog
     public const long StatFarmFoodAmount = 19;
     // 村民携带量增量（整数），手推车、大粮车按此提高单趟携带上限。
     public const long StatCarryCapacity = 20;
-    public const long StatCount = 21;
+    // 贸易单位移速比例加成（定点），商队按此加速贸易车与贸易船。
+    public const long StatTradeSpeed = 21;
+    // 贸易到站黄金比例加成（定点），行会按此放大每次往返收益。
+    public const long StatTradeGold = 22;
+    public const long StatCount = 23;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -248,8 +256,8 @@ public static class TechCatalog
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 翼骑兵最终阶
         AgeImperial,
-        // 市场进贡科技：铸币城堡、银行帝王。
-        AgeCastle, AgeImperial,
+        // 市场进贡科技与市场贸易科技
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 护甲补齐三阶：弓兵环甲帝王，骑兵锁子甲城堡。
         AgeImperial, AgeCastle,
     };
@@ -304,8 +312,8 @@ public static class TechCatalog
         -1, -1, -1, -1,
         // 翼骑兵最终阶
         -1,
-        // 市场进贡科技：通用科技。
-        -1, -1,
+        // 市场进贡科技与市场贸易科技：通用科技。
+        -1, -1, -1, -1,
         // 护甲补齐三阶：通用科技。
         -1, -1,
     };
@@ -356,8 +364,8 @@ public static class TechCatalog
         StatNone, StatNone, StatNone, StatNone,
         // 翼骑兵最终阶
         StatNone,
-        // 市场进贡科技：无单位属性效果。
-        StatNone, StatNone,
+        // 市场进贡科技与市场贸易科技
+        StatNone, StatNone, StatTradeSpeed, StatTradeGold,
         // 护甲补齐三阶：弓兵环甲加远程护甲，骑兵锁子甲加近战护甲。
         StatArmorPierce, StatArmorMelee,
     };
@@ -408,8 +416,8 @@ public static class TechCatalog
         TargetAll, TargetAll, TargetAll, TargetAll,
         // 翼骑兵最终阶
         TargetAll,
-        // 市场进贡科技：无单位属性效果。
-        TargetAll, TargetAll,
+        // 市场进贡科技与市场贸易科技
+        TargetAll, TargetAll, TargetAll, TargetAll,
         // 护甲补齐三阶：弓兵环甲作用弓兵，骑兵锁子甲作用骑兵。
         TargetArcher, TargetCavalry,
     };
@@ -461,8 +469,8 @@ public static class TechCatalog
         0, 0, 0, 0,
         // 翼骑兵最终阶
         0,
-        // 市场进贡科技：无单位属性效果。
-        0, 0,
+        // 市场进贡科技与市场贸易科技
+        0, 0, Fixed.FromFloat(0.50), Fixed.FromFloat(1.0 / 3.0),
         // 护甲补齐三阶：每阶护甲 +1。
         1, 1,
     };
@@ -543,8 +551,8 @@ public static class TechCatalog
         300, 500, 400, 800,
         // 翼骑兵最终阶
         400,
-        // 市场进贡科技
-        200, 300,
+        // 市场进贡科技与市场贸易科技
+        100, 200, 200, 300,
         // 护甲补齐三阶
         300, 200,
     };
@@ -592,8 +600,8 @@ public static class TechCatalog
         0, 300, 300, 500,
         // 翼骑兵最终阶
         400,
-        // 市场进贡科技
-        100, 200,
+        // 市场进贡科技与市场贸易科技
+        100, 200, 200, 300,
         // 护甲补齐三阶
         200, 100,
     };
@@ -641,8 +649,8 @@ public static class TechCatalog
         150, 160, 160, 200,
         // 翼骑兵最终阶
         170,
-        // 市场进贡科技
-        100, 130,
+        // 市场进贡科技与市场贸易科技
+        100, 130, 150, 200,
         // 护甲补齐三阶
         130, 100,
     };
@@ -691,8 +699,8 @@ public static class TechCatalog
         "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
         // 翼骑兵最终阶
         "翼骑兵",
-        // 市场进贡科技
-        "铸币", "银行",
+        // 市场进贡科技与市场贸易科技
+        "铸币", "银行", "商队", "行会",
         // 护甲补齐三阶
         "射手环甲", "骑兵锁子甲",
     };
@@ -800,9 +808,11 @@ public static class TechCatalog
         "中型投石车升级为重型投石车。",
         // 翼骑兵最终阶
         "轻骑兵升级为翼骑兵。",
-        // 市场进贡科技
+        // 市场进贡科技与市场贸易科技
         "进贡手续费由 30% 降至 20%。",
         "进贡手续费降至 0%。",
+        "贸易车与贸易船移动速度 +50%。",
+        "贸易到站黄金收益 +33%。",
         // 护甲补齐三阶
         "弓兵远程护甲 +1。",
         "骑兵近战护甲 +1。",
@@ -871,7 +881,8 @@ public static class TechCatalog
         BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
         // 翼骑兵最终阶：马厩承载。
         BuildingTypes.Stable,
-        // 市场进贡科技：市场承载。
+        // 市场进贡科技与市场贸易科技：市场承载。
+        BuildingTypes.Market, BuildingTypes.Market,
         BuildingTypes.Market, BuildingTypes.Market,
         // 护甲补齐三阶：铁匠铺承载。
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
