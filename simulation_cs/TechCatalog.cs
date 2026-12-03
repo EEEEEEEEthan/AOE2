@@ -149,7 +149,9 @@ public static class TechCatalog
     public const long StatBuildSpeed = 15;
     // 建筑最小射程修正（格），射击孔以 -1 把可驻军建筑的贴身盲区清零。
     public const long StatMinRange = 16;
-    public const long StatCount = 17;
+    // 农田食物储量加成（整份食物），挽具/重犁/作物轮作在农田落成或重播时结算。
+    public const long StatFarmFoodAmount = 17;
+    public const long StatCount = 18;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -267,7 +269,7 @@ public static class TechCatalog
         StatNone,
         // 经济
         StatGatherRate, StatGatherRate, StatGatherRate,
-        StatGatherRate, StatGatherRate, StatGatherRate,
+        StatFarmFoodAmount, StatFarmFoodAmount, StatFarmFoodAmount,
         StatGatherRate, StatGatherRate,
         StatGatherRate, StatGatherRate, StatGatherRate, StatGatherRate,
         // 铁匠铺
@@ -309,7 +311,7 @@ public static class TechCatalog
         TargetAll,
         // 经济
         TargetVillager, TargetVillager, TargetVillager,
-        TargetVillager, TargetVillager, TargetVillager,
+        TargetBuilding, TargetBuilding, TargetBuilding,
         TargetVillager, TargetVillager,
         TargetVillager, TargetVillager, TargetVillager, TargetVillager,
         // 铁匠铺
@@ -351,7 +353,9 @@ public static class TechCatalog
         0,
         // 经济
         Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
-        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
+        BuildingTypes.FarmFoodHorseCollarBonus,
+        BuildingTypes.FarmFoodHeavyPlowBonus,
+        BuildingTypes.FarmFoodCropRotationBonus,
         Fixed.FromFloat(0.05), Fixed.FromFloat(0.05),
         Fixed.FromFloat(0.05), Fixed.FromFloat(0.06), Fixed.FromFloat(0.05), Fixed.FromFloat(0.06),
         // 铁匠铺
@@ -589,9 +593,9 @@ public static class TechCatalog
         "村民木材采集速度提升。",
         "村民木材采集速度进一步提升。",
         "村民木材采集速度大幅提升。",
-        "村民食物采集速度提升。",
-        "村民食物采集速度进一步提升。",
-        "村民食物采集速度大幅提升。",
+        "农田食物储量 +75。",
+        "农田食物储量 +125。",
+        "农田食物储量 +175。",
         "手推车：村民全资源采集速度提升。",
         "大粮车：村民全资源采集速度进一步提升。",
         "村民金矿采集速度提升。",

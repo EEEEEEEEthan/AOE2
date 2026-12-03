@@ -16,6 +16,7 @@ public static class EconomySelfTest
         CheckSnapshotEconomyRoundtrip(failures);
         CheckDepletedNodeEndsCycle(failures);
         CheckFarmSustainsFood(failures);
+        CheckFarmTechCapacity(failures);
         CheckChecksumTracksEconomy(failures);
         CheckDeterministic(failures);
         return failures;
@@ -168,6 +169,47 @@ public static class EconomySelfTest
             sim.World.GetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining)
                 == BuildingTypes.FarmFoodAmount,
             "reseeded farm refills to full");
+    }
+
+    /// <summary>农田储量按落成/重播时的农田科技结算：175/250/375/550，已建成农田不追溯。</summary>
+    private static void CheckFarmTechCapacity(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.FarmFoodAmount == 175, "farm base food aligns with original 175");
+        ExpectFarmFoodAtTech(failures, 研究位图.空, 175, "base farm holds 175 food");
+        ExpectFarmFoodAtTech(
+            failures,
+            TechCatalog.ResearchBit(TechCatalog.TechHorseCollar), 250, "horse collar raises farm to 250");
+        ExpectFarmFoodAtTech(
+            failures,
+            TechCatalog.ResearchBit(TechCatalog.TechHorseCollar)
+                | TechCatalog.ResearchBit(TechCatalog.TechHeavyPlow),
+            375,
+            "heavy plow stacks with horse collar to 375");
+        ExpectFarmFoodAtTech(
+            failures,
+            TechCatalog.ResearchBit(TechCatalog.TechHorseCollar)
+                | TechCatalog.ResearchBit(TechCatalog.TechHeavyPlow)
+                | TechCatalog.ResearchBit(TechCatalog.TechCropRotation),
+            550,
+            "crop rotation stacks to the 550 cap");
+    }
+
+    private static void ExpectFarmFoodAtTech(
+        List<string> failures, 研究位图 research, long expected, string description)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 909, 2, 6);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        sim.Progress(0).Research = research;
+        long farm = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Farm);
+        long amount = sim.World.GetValue(
+            farm, SimComponents.ResourceNode, SimComponents.Remaining);
+        Expect(failures, amount == expected, description);
+        // 重播按当前科技重算；已建成的剩余量不因科技变化而追溯。
+        sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        Expect(failures, sim.IssueReseedFarm(farm, 0), "farm reseeds for capacity check");
+        long reseeded = sim.World.GetValue(
+            farm, SimComponents.ResourceNode, SimComponents.Remaining);
+        Expect(failures, reseeded == expected, "reseed uses the same current-tech capacity");
     }
 
     private static long FarmChecksum(long remaining)
