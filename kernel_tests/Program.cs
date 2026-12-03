@@ -15,7 +15,8 @@ public static class Program
         {
             ("Kernel", AOE2Framework.KernelSelfTest.Run),
             ("Server", AOE2Framework.ServerSelfTest.Run),
-            ("Lobby", AOE2Framework.LobbySelfTest.Run),
+            // Lobby 属回环网络/时序集成自测，由引擎档 tests/lobby.gd 负责；
+            // 不放这里，避免无 Godot 的控制台入口因连接时序抖动而偶发失败。
             ("Match", AOE2Framework.MatchSelfTest.Run),
             ("Order", AOE2Framework.OrderSelfTest.Run),
             ("Economy", AOE2Framework.EconomySelfTest.Run),
