@@ -365,6 +365,16 @@ public sealed class ReplaySession : ILocalSession
         }
     }
 
+    /// <summary>
+    /// 切换回放观察视角：viewerTeam 为 -1 表示观战全图，&gt;=0 表示按该玩家的视野裁剪实体并附带迷雾数据。
+    /// 切换后立即按新视角重建一份客户端快照，避免画面停留在旧视角。
+    /// </summary>
+    public void 设置观察方(long viewerTeam)
+    {
+        Server.ViewTeam = viewerTeam;
+        Client.ApplySnapshot(Server.Snapshot());
+    }
+
     /// <summary>回放是只读的，不接受任何新的玩家输入。</summary>
     public void Submit(CommandFrame frame)
     {

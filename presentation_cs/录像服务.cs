@@ -20,6 +20,8 @@ internal sealed class 录像服务
     private double _速度 = 1.0;
     private double _回放累积器;
     private string _已保存路径 = "";
+    private long _观察玩家 = -1;
+    private bool _显示迷雾;
 
     /// <summary>最近一次录像操作的失败原因；成功时清空。</summary>
     public string 最近错误 { get; private set; } = "";
@@ -36,6 +38,8 @@ internal sealed class 录像服务
 
     public long 总刻度 => _回放数据?.FinalTick ?? 0;
 
+    public int 玩家数量 => _回放数据?.PlayerCount ?? 0;
+
     public long 当前刻度 => _回放会话?.Server.Sim.World.Tick ?? 0;
 
     public bool 回放结束 => _回放会话 == null || _回放会话.Finished;
@@ -51,6 +55,8 @@ internal sealed class 录像服务
         _录制器 = null;
         _录制模拟 = null;
         _已保存路径 = "";
+        _观察玩家 = -1;
+        _显示迷雾 = false;
     }
 
     /// <summary>为新一轮对局建立录制器，并挂到服务器上按已接受指令记录。</summary>
@@ -231,7 +237,7 @@ internal sealed class 录像服务
             var replay = new AoeSim.ReplaySession(_回放数据, tick);
             _回放会话 = replay;
             上下文.会话 = replay;
-            replay.Server.ViewTeam = -1;
+            应用观察视角();
             _回放累积器 = 0.0;
             上下文.推进累积器 = 0.0;
             上下文.重置快照缓存();
@@ -242,6 +248,26 @@ internal sealed class 录像服务
             最近错误 = error.Message;
             return false;
         }
+    }
+
+    /// <summary>按当前「观察玩家 + 显示迷雾」选择把观察方应用到回放会话；-1 为观战全图。</summary>
+    private void 应用观察视角()
+    {
+        if (_回放会话 == null)
+        {
+            return;
+        }
+        long viewerTeam = _显示迷雾 && _观察玩家 >= 0 ? _观察玩家 : -1;
+        _回放会话.设置观察方(viewerTeam);
+    }
+
+    /// <summary>设置回放观察玩家（-1 观战全图）与战争迷雾开关，切换后重建当前视角快照。</summary>
+    public void 设置观察视角(对局服务上下文 上下文, long player, bool showFog)
+    {
+        _观察玩家 = player;
+        _显示迷雾 = showFog;
+        应用观察视角();
+        上下文.重置快照缓存();
     }
 
     public void 设置暂停(bool paused) => _暂停 = paused;

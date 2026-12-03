@@ -32,6 +32,16 @@ public partial class GameBridge
 
     public long ReplayTotalTicks => _录像服务.总刻度;
 
+    /// <summary>录像中的玩家数量，供观察玩家下拉列出「玩家 1..N」。</summary>
+    public int ReplayPlayerCount => _录像服务.玩家数量;
+
+    /// <summary>
+    /// 设置回放观察玩家（-1 表示观战全图）与战争迷雾开关。
+    /// 选择具体玩家且打开迷雾时按该玩家视野裁剪实体并显示迷雾；关闭迷雾或观战全图时展示完整地图。
+    /// </summary>
+    public void SetReplayViewer(long player, bool showFog) =>
+        _录像服务.设置观察视角(this, player, showFog);
+
     public long ReplayTick => _录像服务.当前刻度;
 
     public bool ReplayFinished => _录像服务.回放结束;
