@@ -277,7 +277,7 @@ def build_town_center_hall():
     box(主楼, mx0 + 2, mx0 + 29, my0 + 2, my0 + 29, 18, 18, 3)
 
     for x in range(mx0 + 2, mx0 + 30):
-        if mx0 + 12 <= x <= mx0 + 19:
+        if mx0 + 7 <= x <= mx0 + 12:  # 直梯口，随梯位左下挪
             continue
         h = 20 + ((x * 3) % 4)
         box(主楼, x, x, my0 + 29, my0 + 29, 19, h, 20)
@@ -298,9 +298,9 @@ def build_town_center_hall():
         put(主楼, sx + 1, sy + 1, 22, 12)
     box(主楼, mx0 + 20, mx0 + 25, my0 + 21, my0 + 26, 19, 21, 21)
 
-    # 直梯（对照原作）：贴高台 +Y 面，两根立杆 + 横档，不外斜
-    梯y = my0 + 30
-    梯左, 梯右 = mx0 + 14, mx0 + 17
+    # 直梯（对照原作）：贴高台 +Y 面；整体往左下挪（降 x_pre→近侧，降 y_pre→偏西）
+    梯y = my0 + 28
+    梯左, 梯右 = mx0 + 8, mx0 + 11
     for z in range(0, 19):
         put(主楼, 梯左, 梯y, z, 20)
         put(主楼, 梯右, 梯y, z, 20)
