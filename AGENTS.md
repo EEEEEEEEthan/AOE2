@@ -6,6 +6,14 @@
 - 格外留意：**大量单位寻路、移动、战斗、网络同步**。
 - **前后端分离**：后端只负责数据演算，前端只负责渲染。
 
+## 工程拆分
+
+- 纯内核 `simulation_cs/` 属于 `AoeSim.Core.csproj`（`net10.0`，**禁止** `using Godot`），只放模拟/协议/寻路/快照数据结构。
+- 内核自测 `tests_cs/` 属于 `AoeSim.SelfTests.csproj`（无 Godot）；`kernel_tests/` 提供脱离 Godot 的控制台入口。
+- Godot 表现/胶水 `presentation_cs/` 与 `presentation/` 属于 `AOE2Framework.csproj`；`GameBridge*`、`SnapshotProjector` 等引擎侧胶水不得放回内核。
+- 依赖单向：表现 → 内核；内核不得反向引用表现层。
+- 验证命令：`dotnet build simulation_cs/AoeSim.Core.csproj`、`dotnet run --project kernel_tests/AoeSim.KernelTests.csproj`、`dotnet build AOE2Framework.sln`。
+
 ## 中文命名与编码
 
 - **代码、文件、节点一律用中文命名**：C# 标识符（类/方法/字段/局部变量/枚举）、GDScript 标识符、脚本与资源文件名、Godot 场景节点名、目录名，全部中文；命名同样遵循「完整、无歧义、不缩写」。

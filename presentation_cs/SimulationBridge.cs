@@ -1,4 +1,4 @@
-﻿using Godot;
+using Godot;
 
 namespace AOE2Framework;
 
@@ -7,6 +7,8 @@ public partial class SimulationBridge : Node
 {
 #if DEBUG
     public Godot.Collections.Array<string> KernelSelfTest() => ToGodotArray(AOE2Framework.KernelSelfTest.Run());
+
+    public Godot.Collections.Array<string> ProjectionSelfTest() => ToGodotArray(AOE2Framework.ProjectionSelfTest.Run());
 
     public Godot.Collections.Array<string> ServerTeamsSelfTest() => ToGodotArray(AOE2Framework.ServerSelfTest.Run());
 
@@ -222,9 +224,9 @@ public partial class SimulationBridge : Node
 
     public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);
 
-    public string BuildingModelPath(long buildingType) => AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+    public string BuildingModelPath(long buildingType) => PresentationCatalog.BuildingModelPath(buildingType);
 
-    public bool HasBuildingModel(long buildingType) => AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
+    public bool HasBuildingModel(long buildingType) => PresentationCatalog.HasBuildingModel(buildingType);
 
     public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
 
@@ -238,7 +240,7 @@ public partial class SimulationBridge : Node
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 
-    public string UnitModelPath(long unitType) => AoeSim.PresentationCatalog.UnitModelPath(unitType);
+    public string UnitModelPath(long unitType) => PresentationCatalog.UnitModelPath(unitType);
 
-    public bool HasUnitModel(long unitType) => AoeSim.PresentationCatalog.HasUnitModel(unitType);
+    public bool HasUnitModel(long unitType) => PresentationCatalog.HasUnitModel(unitType);
 }
