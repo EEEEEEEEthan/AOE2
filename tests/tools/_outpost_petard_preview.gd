@@ -50,6 +50,13 @@ func _capture() -> void:
 	if villager_id >= 0:
 		controller.get("selection").set_ids([villager_id])
 		world.call("set_selection", [villager_id])
+		controller.call("refresh")
+		for frame in 3:
+			await get_tree().process_frame
+		# 走真实 HUD 入口：按下哨站按钮触发 build_requested，再摆到便于取景的格子上。
+		var hud: Variant = demo.get_node("Hud")
+		var outpost_button := _find_build_button(hud, int(bridge.BuildingTypeOutpost))
+		outpost_button.pressed.emit()
 		world.call("show_placement", int(bridge.BuildingTypeOutpost), 16, 6, true)
 		controller.call("refresh")
 		for frame in SETTLE_FRAMES:
@@ -69,6 +76,14 @@ func _capture() -> void:
 			await get_tree().process_frame
 		await _save("petard_castle_train.png")
 	get_tree().quit(0)
+
+
+func _find_build_button(hud: Variant, building_type: int) -> Button:
+	var grid: GridContainer = hud.get_node("%BuildGrid")
+	for child in grid.get_children():
+		if int(child.get_meta("building_type", -1)) == building_type:
+			return child as Button
+	return null
 
 
 func _find_unit(bridge: Variant, unit_type: int) -> int:

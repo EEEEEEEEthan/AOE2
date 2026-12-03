@@ -1515,6 +1515,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/SiegeWorkshop" to="Hud" method="_on_build_button_pressed" binds=[21]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/奇观" to="Hud" method="_on_build_button_pressed" binds=[22]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/FishTrap" to="Hud" method="_on_build_button_pressed" binds=[23]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/哨站" to="Hud" method="_on_build_button_pressed" binds=[24]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Feudal" to="Hud" method="_on_age_button_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Castle" to="Hud" method="_on_age_button_pressed" binds=[2]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Imperial" to="Hud" method="_on_age_button_pressed" binds=[3]]

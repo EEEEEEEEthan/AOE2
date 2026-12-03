@@ -145,6 +145,10 @@ func _hud_build_menu_covers_all_types() -> void:
 	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")
 	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
 	check_true("需要城堡时代" in _build_button(grid, 22).tooltip_text, "奇观提示所需时代")
+	var build_requests: Array = []
+	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
+	_build_button(grid, 24).pressed.emit()
+	check_true(build_requests.has(24), "按下哨站按钮发出 build_requested")
 	bridge.queue_free()
 	scene.queue_free()
 
