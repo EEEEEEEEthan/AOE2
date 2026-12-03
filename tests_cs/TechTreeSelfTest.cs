@@ -20,6 +20,10 @@ public static class TechTreeSelfTest
     private static void CheckCatalog(List<string> failures)
     {
         Expect(failures, TechCatalog.TechCount >= 40, "tech catalog expanded beyond unit upgrades");
+        Expect(failures, TechCatalog.TechCount >= 68, "tech catalog exceeds the single long mask");
+        Expect(failures,
+            TechCatalog.IsValidTech(64) && TechCatalog.IsValidTech(65),
+            "tech ids 64 and 65 are valid high-segment entries");
         CheckWideBitmap(failures);
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {
@@ -54,6 +58,20 @@ public static class TechTreeSelfTest
         Expect(failures,
             (低段位 | 高段位) == 研究位图.空.置位(63).置位(64),
             "setting bits 63 and 64 composes the same bitmap");
+
+        // 真实科技编号 64/65 通过 TechCatalog 入口读写，验证 catalog 与位图联合边界。
+        研究位图 科技64 = TechCatalog.ResearchBit(64);
+        研究位图 科技65 = TechCatalog.ResearchBit(65);
+        Expect(failures,
+            TechCatalog.IsResearched(科技64, 64) && !TechCatalog.IsResearched(科技64, 65),
+            "catalog reads tech 64 from the high segment");
+        Expect(failures,
+            科技65.低段 == 0 && 科技65.高段 != 0,
+            "tech 65 stays in the high segment");
+        Expect(failures,
+            TechCatalog.GloballyDisabledTechMask.含(64)
+            && TechCatalog.GloballyDisabledTechMask.含(67),
+            "reserved dock techs stay disabled until effects land");
     }
 
     private static void CheckAvailability(List<string> failures)
