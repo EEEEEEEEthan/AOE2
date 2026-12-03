@@ -465,6 +465,18 @@ public static class UnitDefs
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
+    /// <summary>
+    /// 是否为军事单位：村民、僧侣、贸易车/船、运输船、渔船属于非军事单位，
+    /// 征兵只缩短军事单位的生产耗时。
+    /// </summary>
+    public static bool IsMilitaryUnit(long unitType) =>
+        unitType != Villager
+        && unitType != Monk
+        && unitType != TradeCart
+        && unitType != TradeShip
+        && unitType != TransportShip
+        && unitType != FishingShip;
+
     /// <summary>是否水面单位：包括渔船、运输船、贸易船与全部作战舰。</summary>
     public static bool IsWaterUnit(long unitType) =>
         unitType == TransportShip

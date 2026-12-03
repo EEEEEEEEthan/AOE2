@@ -125,7 +125,14 @@ public static class TechCatalog
     public const long TechCivTeutonsIronclad = 74;
     public const long TechCivByzantinesLogistica = 75;
 
-    public const long TechCount = 76;
+    // 城堡通用科技（AOE-236）：征兵/纵火/工兵/加固工事/间谍，通用科技，承载建筑为城堡。
+    public const long TechConscription = 76;
+    public const long TechArson = 77;
+    public const long TechSappers = 78;
+    public const long TechHoardings = 79;
+    public const long TechSpies = 80;
+
+    public const long TechCount = 81;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -149,7 +156,11 @@ public static class TechCatalog
     public const long StatBuildSpeed = 15;
     // 建筑最小射程修正（格），射击孔以 -1 把可驻军建筑的贴身盲区清零。
     public const long StatMinRange = 16;
-    public const long StatCount = 17;
+    // 训练速度加成（定点比例），征兵按此缩短军事单位生产耗时。
+    public const long StatTrainingSpeed = 17;
+    // 对建筑附加伤害（整数），纵火作用于步兵、工兵作用于村民。
+    public const long StatBonusVsBuilding = 18;
+    public const long StatCount = 19;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -169,6 +180,8 @@ public static class TechCatalog
     public const long TargetShip = 10;
     // 渔船单独归类：采集类科技只加速渔船，不误伤陆地村民；船只通用科技（如移速）也作用到它。
     public const long TargetFishingShip = 11;
+    // 城堡单独归类：加固工事只作用于城堡，不扩散到其它建筑；建筑类科技仍经 TargetMatches 作用到城堡。
+    public const long TargetCastle = 12;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -207,6 +220,8 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeCastle,
         // 五文明城堡独特科技
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
+        // 城堡通用科技
+        AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeCastle,
     };
 
     /// <summary>
@@ -253,6 +268,8 @@ public static class TechCatalog
         // 五文明城堡独特科技
         CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
         CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
+        // 城堡通用科技：任何文明都可研究。
+        -1, -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -295,6 +312,8 @@ public static class TechCatalog
         StatSightRange, StatMinRange, StatBuildSpeed,
         // 五文明城堡独特科技
         StatRangeMax, StatDamage, StatDamage, StatArmorMelee, StatDamage,
+        // 城堡通用科技
+        StatTrainingSpeed, StatBonusVsBuilding, StatBonusVsBuilding, StatMaxHp, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -337,6 +356,8 @@ public static class TechCatalog
         TargetBuilding, TargetBuilding, TargetBuilding,
         // 五文明城堡独特科技
         TargetInfantry, TargetInfantry, TargetCavalryArcher, TargetInfantry, TargetCavalry,
+        // 城堡通用科技
+        TargetAll, TargetInfantry, TargetVillager, TargetCastle, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -378,6 +399,8 @@ public static class TechCatalog
         Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
         // 五文明城堡独特科技
         1, 1, 1, 2, 2,
+        // 城堡通用科技
+        Fixed.FromFloat(0.33), 2, 15, 1000, 0,
     };
 
     /// <summary>
@@ -448,6 +471,8 @@ public static class TechCatalog
         300, 200, 300,
         // 五文明城堡独特科技
         250, 250, 250, 300, 300,
+        // 城堡通用科技
+        300, 150, 250, 200, 100,
     };
 
     private static readonly long[] TechGoldCost =
@@ -487,6 +512,8 @@ public static class TechCatalog
         100, 100, 200,
         // 五文明城堡独特科技
         150, 150, 200, 200, 250,
+        // 城堡通用科技
+        200, 50, 100, 250, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -526,6 +553,8 @@ public static class TechCatalog
         100, 60, 100,
         // 五文明城堡独特科技
         130, 130, 140, 150, 150,
+        // 城堡通用科技
+        150, 100, 140, 160, 120,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -566,6 +595,8 @@ public static class TechCatalog
         "城镇巡逻", "射击孔", "踏轮起重机",
         // 五文明城堡独特科技
         "胡须斧", "无政府状态", "操练", "铁壁", "后勤学",
+        // 城堡通用科技
+        "征兵", "纵火", "工兵", "加固工事", "间谍",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -658,6 +689,12 @@ public static class TechCatalog
         "骑射手攻击 +1（蒙古独特科技）。",
         "步兵近战护甲 +2（条顿独特科技）。",
         "骑兵攻击 +2（拜占庭独特科技）。",
+        // 城堡通用科技
+        "军事单位训练速度大幅提升。",
+        "步兵攻击建筑时造成额外伤害。",
+        "村民攻击建筑时造成额外伤害。",
+        "城堡最大生命 +1000。",
+        "持续揭示敌方单位与建筑的位置。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -715,6 +752,9 @@ public static class TechCatalog
         // 五文明城堡独特科技：城堡承载。
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         BuildingTypes.Castle, BuildingTypes.Castle,
+        // 城堡通用科技：城堡承载。
+        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        BuildingTypes.Castle, BuildingTypes.Castle,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -759,6 +799,10 @@ public static class TechCatalog
     public static long RequiredAge(long techId) => TechRequiredAge[techId];
 
     public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
+
+    /// <summary>建筑在科技结算中的效果对象：城堡用专属对象，其余建筑用 TargetBuilding。</summary>
+    public static long BuildingEffectTarget(long buildingType) =>
+        buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
     /// <summary>科技前置科技：塔升级与海军升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
@@ -942,6 +986,11 @@ public static class TechCatalog
             return true;
         }
         if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        {
+            return true;
+        }
+        // 建筑类科技同样作用于城堡；城堡专属科技不反向扩散到其它建筑。
+        if (techTarget == TargetBuilding && unitTarget == TargetCastle)
         {
             return true;
         }

@@ -118,7 +118,8 @@ public sealed partial class GameSim
         bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return TechCatalog.TargetBuilding;
+            return TechCatalog.BuildingEffectTarget(
+                World.GetValue(id, SimComponents.Building, SimComponents.BuildingType));
         }
         if (World.HasComponent(id, SimComponents.Monk))
         {

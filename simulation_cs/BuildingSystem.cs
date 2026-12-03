@@ -155,7 +155,7 @@ public static class BuildingSystem
             ? BuildingTypes.TowerMaxHp(towerLevel)
             : BuildingTypes.MaxHp(type);
         long maxHp = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.TargetBuilding);
+            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.BuildingEffectTarget(type));
         l.生命.组件.Set(id, l.生命.Hp, maxHp);
         l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
         l.阵营.组件.Set(id, l.阵营.TeamId, team);
