@@ -33,11 +33,15 @@ const BUILDING_MODEL_PATHS := [
 	"res://assets/vox/市场.vox",
 ]
 
+# 生成器零件：体素脚本会重建并组装进城镇中心完整 mesh，非运行时单独引用，故资产自检豁免。
+const 生成器零件模型 := ["兽皮棚.vox", "浆果桶.vox", "野草.vox"]
+
 
 func run() -> void:
 	_加载页()
 	_相机()
 	_体素()
+	_资产引用()
 	_地图编辑器()
 
 
@@ -200,6 +204,56 @@ func _体素() -> void:
 		check(mesh != null, "building model %s loads" % path)
 		if mesh != null:
 			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "building model %s has volume" % path)
+
+
+func _资产引用() -> void:
+	# 资产自检：assets/vox 下的模型要么被 PresentationCatalog 引用，要么是生成器零件；
+	# 且整棵目录不得存在内容逐字节重复的文件。防止死资源与重复文件再次堆积。
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	var referenced := {}
+	for kind in [bridge.KindUnit, bridge.KindVillager, bridge.KindResourceNode,
+			bridge.KindDropSite, bridge.KindMonk, bridge.KindTradeCart,
+			bridge.KindHuntingAnimal, bridge.KindTransportShip, bridge.KindTradeShip]:
+		referenced[bridge.KindModelPath(kind)] = true
+	for type in range(int(bridge.UnitTypeCount)):
+		referenced[bridge.UnitModelPath(type)] = true
+	for type in [-1, -2, -3, -4, -5, -6, -7, -8, -9]:
+		referenced[bridge.UnitModelPath(type)] = true
+	for type in range(1, int(bridge.BuildingTypeMaxKnown) + 1):
+		var building_path: String = bridge.BuildingModelPath(type)
+		if not building_path.is_empty():
+			referenced[building_path] = true
+	for species in range(1, int(bridge.AnimalSpeciesMaxKnown) + 1):
+		referenced[bridge.AnimalModelPath(species)] = true
+	referenced[bridge.GateOpenModelPath] = true
+
+	var directory := DirAccess.open("res://assets/vox")
+	check(directory != null, "assets/vox 目录可打开")
+	if directory != null:
+		var hash_to_name := {}
+		for file_name in directory.get_files():
+			if not file_name.ends_with(".vox"):
+				continue
+			var path := "res://assets/vox/" + file_name
+			var bytes := FileAccess.get_file_as_bytes(path)
+			check(not bytes.is_empty(), "%s 可读且非空" % file_name)
+			var digest := _sha256(bytes)
+			if hash_to_name.has(digest):
+				check(false, "%s 与 %s 内容逐字节重复" % [file_name, hash_to_name[digest]])
+			else:
+				hash_to_name[digest] = file_name
+			if 生成器零件模型.has(file_name):
+				continue
+			check_true(referenced.has(path), "%s 被 PresentationCatalog 引用" % file_name)
+	bridge.queue_free()
+
+
+func _sha256(bytes: PackedByteArray) -> String:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(bytes)
+	return context.finish().hex_encode()
 
 
 func _地图编辑器() -> void:
