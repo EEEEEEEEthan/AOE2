@@ -26,6 +26,10 @@ public partial class GameBridge
     /// <summary>当前本地对局中某玩家实际生效的文明 id；无会话时返回 -1。</summary>
     public long PlayerCivilization(long team) => _session?.Server.Sim.Civ(team) ?? -1;
 
+    /// <summary>当前本地对局中某玩家时代；无会话时返回黑暗时代。</summary>
+    public long PlayerAge(long team) =>
+        _session?.Server.Sim.PlayerAge(team) ?? AoeSim.TechCatalog.AgeDark;
+
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
         GameQueries.TechTree(civ);
 
@@ -149,6 +153,10 @@ public partial class GameBridge
     /// <summary>建筑类型对应的完工模型路径；未建模返回空串，由表现层走带建筑名的统一占位。</summary>
     public string BuildingModelPath(long buildingType) =>
         AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+
+    /// <summary>按玩家时代取建筑外观；城镇中心走东亚各时代 mesh。</summary>
+    public string BuildingModelPathForAge(long buildingType, long age) =>
+        AoeSim.PresentationCatalog.BuildingModelPath(buildingType, age);
 
     /// <summary>建筑是否有专属模型；无模型时表现层用带类型名的占位块，而不是灰方块。</summary>
     public bool HasBuildingModel(long buildingType) =>
