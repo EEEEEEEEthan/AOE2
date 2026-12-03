@@ -382,6 +382,7 @@ public sealed class 黑森林地图生成器 : 镜像陆地地图生成基类
         (AnimalSpecies.Sheep, 4, 4, 7),
         (AnimalSpecies.Deer, 2, 8, 12),
         (AnimalSpecies.Boar, 1, 7, 11),
+        (AnimalSpecies.Wolf, 2, 12, 18),
     };
 
     public 黑森林地图生成器(int 宽 = 默认宽度, int 高 = 默认高度) : base(宽, 高)

@@ -99,7 +99,7 @@ public static class PresentationCatalog
     public static long UnitTypeMaxKnown => UnitDefs.Count - 1;
 
     /// <summary>
-    /// 野生动物按物种取专属模型。羊/鹿/野猪外观差异明显，表现层用 node_subtype 选择；
+    /// 野生动物按物种取专属模型。羊/鹿/野猪/狼外观差异明显，表现层用 node_subtype 选择；
     /// 未登记物种回退羊模型，避免落到士兵/长枪兵。
     /// </summary>
     public static string AnimalModelPath(long species) => species switch
@@ -107,11 +107,12 @@ public static class PresentationCatalog
         AnimalSpecies.Sheep => "res://assets/vox/羊.vox",
         AnimalSpecies.Deer => "res://assets/vox/鹿.vox",
         AnimalSpecies.Boar => "res://assets/vox/野猪.vox",
+        AnimalSpecies.Wolf => "res://assets/vox/狼.vox",
         _ => "res://assets/vox/羊.vox",
     };
 
     /// <summary>已知野生物种编号上界，供表现层遍历校验模型覆盖。</summary>
-    public static long AnimalSpeciesMaxKnown => AnimalSpecies.Boar;
+    public static long AnimalSpeciesMaxKnown => AnimalSpecies.Wolf;
 
     /// <summary>物种是否有专属模型，供表现层回退判断与测试遍历。</summary>
     public static bool HasAnimalModel(long species) => AnimalModelPath(species).Length > 0;

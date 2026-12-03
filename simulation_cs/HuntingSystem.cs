@@ -128,9 +128,6 @@ public static class HuntingSystem
 /// </summary>
 public static class BeastSystem
 {
-    /// <summary>野猪受击后自动索敌的半径（格）。</summary>
-    private const long ProvokeRadiusCells = 8;
-
     /// <summary>归属列存「玩家 id + 1」；0 表示尚未被认领。</summary>
     public const long OwnerNone = 0;
 
@@ -245,11 +242,14 @@ public static class BeastSystem
             long hp = l.生命.组件.Get(id, l.生命.Hp);
             long maxHp = l.生命.组件.Get(id, l.生命.MaxHp);
             long roused = l.野兽.组件.Get(id, l.野兽.BeastRoused);
+            // 狼无需受击就主动索敌；野猪仅在被激怒（掉血）后反击。
+            bool activelyHostile = AnimalSpecies.ActivelyHostile(species);
+            long seekRadius = AnimalSpecies.SeekRadiusCells(species);
             if (roused == 0)
             {
-                if (hp < maxHp)
+                if (hp < maxHp || activelyHostile)
                 {
-                    long target = NearestHostile(world, l, spatial, id);
+                    long target = NearestHostile(world, l, spatial, id, seekRadius, activelyHostile);
                     if (target >= 0)
                     {
                         long team = l.阵营.组件.Get(target, l.阵营.TeamId);
@@ -258,6 +258,11 @@ public static class BeastSystem
                             l.野兽.组件.Set(id, l.野兽.HerdOwner, team + 1);
                         }
                         Provoke(world, l, id, target, -1);
+                    }
+                    else if (activelyHostile)
+                    {
+                        // 主动野兽在半径内无目标时归巢待命，不在地图上游荡。
+                        Calm(world, l, id);
                     }
                 }
                 continue;
@@ -273,7 +278,9 @@ public static class BeastSystem
                 ChaseEntity(world, l, id, lure);
                 continue;
             }
-            long next = hp < maxHp ? NearestHostile(world, l, spatial, id) : -1;
+            long next = (hp < maxHp || activelyHostile)
+                ? NearestHostile(world, l, spatial, id, seekRadius, activelyHostile)
+                : -1;
             if (next >= 0)
             {
                 Provoke(world, l, id, next, -1);
@@ -332,12 +339,13 @@ public static class BeastSystem
     }
 
     private static long NearestHostile(
-        SimWorld world, in BeastLayout l, SpatialHash spatial, long animal)
+        SimWorld world, in BeastLayout l, SpatialHash spatial, long animal, long radius,
+        bool unitsOnly)
     {
         long x = l.位置.组件.Get(animal, l.位置.X);
         long y = l.位置.组件.Get(animal, l.位置.Y);
         var candidates = new List<long>();
-        spatial.QueryRadius(x, y, Fixed.FromInt(ProvokeRadiusCells), candidates);
+        spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
         candidates.Sort();
         long best = -1;
         long bestDistanceSq = 0;
@@ -354,6 +362,11 @@ public static class BeastSystem
             {
                 continue;
             }
+            // 主动野兽只袭击单位（村民/军队），不拆建筑、不冲基地。
+            if (unitsOnly && world.HasComponent(candidate, SimComponents.Building))
+            {
+                continue;
+            }
             long candidateTeam = l.阵营.组件.Get(candidate, l.阵营.TeamId);
             if (candidateTeam == GameSim.GaiaTeam || world.Teams.SameTeam(team, candidateTeam))
             {
@@ -362,7 +375,7 @@ public static class BeastSystem
             int candidateX = (int)Fixed.ToInt(l.位置.组件.Get(candidate, l.位置.X));
             int candidateY = (int)Fixed.ToInt(l.位置.组件.Get(candidate, l.位置.Y));
             if (System.Math.Max(System.Math.Abs(candidateX - animalX), System.Math.Abs(candidateY - animalY))
-                > ProvokeRadiusCells)
+                > radius)
             {
                 continue;
             }

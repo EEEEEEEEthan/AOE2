@@ -958,6 +958,27 @@ def build_boar():
     return v
 
 
+def build_wolf():
+    """狼：灰黑瘦长躯干、竖起尖耳与蓬松长尾，头部前探，朝 +X。"""
+    v = {}
+    for 腿x in (1, 5):
+        for 腿y in (1, 3):
+            box(v, 腿x, 腿x, 腿y, 腿y, 0, 2, 4)
+    box(v, 1, 6, 1, 3, 3, 5, 6)               # 瘦长躯干
+    box(v, 2, 5, 1, 3, 2, 2, 4)               # 深色腹部
+    box(v, 5, 6, 1, 3, 5, 5, 4)               # 背部深色鬃毛
+    box(v, 6, 7, 1, 2, 4, 6, 6)               # 前探颈部
+    box(v, 7, 8, 1, 2, 5, 6, 6)               # 头部
+    box(v, 8, 8, 1, 2, 4, 4, 9)               # 白色吻部
+    box(v, 8, 8, 1, 1, 5, 5, 4)               # 眼
+    box(v, 8, 8, 2, 2, 5, 5, 4)
+    box(v, 7, 7, 0, 0, 7, 7, 6)               # 左尖耳
+    box(v, 7, 7, 3, 3, 7, 7, 6)               # 右尖耳
+    box(v, 0, 1, 2, 3, 4, 6, 6)               # 蓬松长尾
+    box(v, 0, 0, 2, 3, 6, 7, 4)               # 尾尖
+    return v
+
+
 def upscale(voxels: dict, factor: int = 2) -> dict:
     """把模型升到 16 体素/格：每个体素扩成 factor³ 块，世界尺寸不变、分辨率翻倍。"""
     scaled = {}
@@ -1077,6 +1098,7 @@ def main() -> None:
         "羊.vox": build_sheep(),
         "鹿.vox": build_deer(),
         "野猪.vox": build_boar(),
+        "狼.vox": build_wolf(),
     }
     # 清理旧英文文件名，避免双份并存
     for old in OUT.glob("*.vox"):
