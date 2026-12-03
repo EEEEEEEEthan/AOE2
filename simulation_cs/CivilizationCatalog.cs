@@ -51,7 +51,7 @@ public static class CivilizationCatalog
             Name = "不列颠",
             UniqueUnit = UnitDefs.Longbowman,
             BonusDamage = 1,
-            TeamBonus = "靶场工作速度 +10%",
+            TeamBonus = "靶场工作速度 +20%",
             History = "不列颠人世代居住在英格兰与威尔士，以长弓手闻名。英法百年战争中，长弓曾在克雷西与阿金库尔等地重创敌军。",
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechScaleMail),
         },
