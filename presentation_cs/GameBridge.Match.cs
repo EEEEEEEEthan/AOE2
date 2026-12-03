@@ -459,6 +459,48 @@ public partial class GameBridge
     }
 
     /// <summary>
+    /// 动物驱使演示局：村民把羊赶回城镇中心并自动采集，另一侧村民诱捕野猪、野猪追击而来。
+    /// 供截图验收驱赶羊群与诱捕野猪。
+    /// </summary>
+    public void StartAnimalControlShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(30, 20);
+        var terrain = AoeSim.TerrainGrid.Flat(30, 20);
+        var sim = new AoeSim.GameSim(
+            grid, 20261204, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 20);
+        sim.SpawnCompletedBuilding(8, 9, 0, AoeSim.BuildingTypes.TownCenter);
+        sim.SpawnCompletedBuilding(13, 13, 0, AoeSim.BuildingTypes.Tower);
+        long sheepVillager = sim.SpawnVillager(17, 10, 0, 0.3, 10, 1.0);
+        long sheep = sim.SpawnHuntingAnimal(21, 10, AoeSim.AnimalSpecies.Sheep);
+        long boarVillager = sim.SpawnVillager(17, 16, 0, 0.3, 10, 1.0);
+        long boar = sim.SpawnHuntingAnimal(21, 16, AoeSim.AnimalSpecies.Boar);
+        sim.IssueDrive(sheepVillager, sheep, -1, -1);
+        sim.IssueDrive(boarVillager, boar, -1, -1);
+        for (int tick = 0; tick < 14; tick++)
+        {
+            sim.SimulateTick();
+        }
+        // 截图取景：把已驱赶的羊与已诱来的野猪摆到城镇中心与箭塔旁，突出到位后的状态。
+        sim.World.SetValue(sheep, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(13), AoeSim.Fixed.Half));
+        sim.World.SetValue(sheep, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(10), AoeSim.Fixed.Half));
+        sim.World.SetValue(sheepVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(14), AoeSim.Fixed.Half));
+        sim.World.SetValue(sheepVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(10), AoeSim.Fixed.Half));
+        sim.World.SetValue(boar, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(14), AoeSim.Fixed.Half));
+        sim.World.SetValue(boar, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(16), AoeSim.Fixed.Half));
+        sim.World.SetValue(boarVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.X, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(15), AoeSim.Fixed.Half));
+        sim.World.SetValue(boarVillager, AoeSim.SimComponents.Position, AoeSim.SimComponents.Y, AoeSim.Fixed.Add(AoeSim.Fixed.FromInt(16), AoeSim.Fixed.Half));
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>
     /// 海战演示局：一侧完工码头，水面摆开战舰 / 喷火船 / 爆破船三系舰种与敌方舰队，
     /// 供截图验收多舰种与海战克制。
     /// </summary>

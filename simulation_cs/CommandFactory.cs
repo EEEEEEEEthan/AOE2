@@ -48,6 +48,11 @@ internal static class CommandFactory
     public static AoeSim.LockstepCommand[] Gather(long team, long[] ids, long node) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindGather, id, 0, 0, node, -1));
 
+    /// <summary>驱赶/诱捕中立动物：每个村民一条指令，目标动物与目的地一并携带。</summary>
+    public static AoeSim.LockstepCommand[] Drive(long team, long[] ids, long animal, long cellX, long cellY) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindDrive, id, cellX, cellY, animal));
+
     public static AoeSim.LockstepCommand[] Heal(long team, long[] ids, long target) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindHeal, id, 0, 0, target));
 

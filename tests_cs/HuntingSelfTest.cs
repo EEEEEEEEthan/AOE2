@@ -21,6 +21,12 @@ public static class HuntingSelfTest
         CheckCorpseGather(failures);
         CheckCorpseRot(failures);
         CheckGaiaNotAutoTargeted(failures);
+        CheckDriveSheepToTownCenter(failures);
+        CheckDriveOwnership(failures);
+        CheckLureBoar(failures);
+        CheckBoarRetaliates(failures);
+        CheckCorpseStopsMoving(failures);
+        CheckDriveDeterminism(failures);
         CheckDeterminism(failures);
         return failures;
     }
@@ -103,6 +109,135 @@ public static class HuntingSelfTest
         }
         Run(sim, 6);
         Expect(failures, !sim.World.IsAlive(animal), "rotted corpse disappears");
+    }
+
+    private static void CheckDriveSheepToTownCenter(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long townCenter = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
+        long startX = sim.World.GetValue(sheep, SimComponents.Position, SimComponents.X);
+        sim.IssueDrive(villager, sheep, -1, -1);
+        Run(sim, 40);
+        Expect(failures, townCenter >= 0, "town center for drive test");
+        Expect(
+            failures,
+            sim.World.GetValue(sheep, SimComponents.Position, SimComponents.X) < startX,
+            "herded sheep moves toward town center");
+        Expect(
+            failures,
+            sim.World.GetValue(sheep, SimComponents.Beast, SimComponents.HerdOwner) == 1,
+            "first player claims the herd");
+        Run(sim, 360);
+        long gathered = sim.Resource(0, GameSim.ResourceFood);
+        Expect(failures, gathered > 0, "driven sheep is auto-gathered");
+        Expect(
+            failures,
+            gathered <= AnimalSpecies.Meat(AnimalSpecies.Sheep),
+            "live animal never yields more food than its meat");
+    }
+
+    private static void CheckDriveOwnership(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long villagerA = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long villagerB = sim.SpawnVillager(15, 15, 1, 0.3, 10, 1.0);
+        long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
+        sim.IssueDrive(villagerA, sheep, -1, -1);
+        sim.IssueDrive(villagerB, sheep, -1, -1);
+        Expect(
+            failures,
+            sim.World.GetValue(sheep, SimComponents.Beast, SimComponents.HerdOwner) == 1,
+            "second player cannot steal an owned herd");
+    }
+
+    private static void CheckLureBoar(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long boar = sim.SpawnHuntingAnimal(19, 12, AnimalSpecies.Boar);
+        long startX = sim.World.GetValue(boar, SimComponents.Position, SimComponents.X);
+        sim.IssueDrive(villager, boar, -1, -1);
+        Run(sim, 60);
+
+        Expect(
+            failures,
+            sim.World.GetValue(boar, SimComponents.Beast, SimComponents.BeastRoused) == 1,
+            "lured boar is roused");
+        Expect(
+            failures,
+            sim.World.GetValue(boar, SimComponents.Beast, SimComponents.HerdOwner) == 1,
+            "luring player claims the boar");
+        Expect(
+            failures,
+            sim.World.GetValue(boar, SimComponents.Position, SimComponents.X) < startX,
+            "lured boar follows the villager toward town center");
+    }
+
+    private static void CheckBoarRetaliates(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 20), Seed, 2);
+        long boar = sim.SpawnHuntingAnimal(10, 10, AnimalSpecies.Boar);
+        long hunter = sim.SpawnUnit(9, 10, 0, 200, 1, 1.0, 1.0, 0.2);
+        sim.IssueAttack(hunter, boar);
+        Run(sim, 20);
+        long hp = sim.World.GetValue(hunter, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, hp < 200, "provoked boar fights back");
+    }
+
+    private static void CheckCorpseStopsMoving(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long boar = sim.SpawnHuntingAnimal(24, 12, AnimalSpecies.Boar);
+        sim.IssueDrive(villager, boar, -1, -1);
+        Run(sim, 5);
+        int cellX = (int)Fixed.ToInt(WorldX(sim, boar));
+        int cellY = (int)Fixed.ToInt(WorldY(sim, boar));
+        long killer = sim.SpawnUnit(cellX, cellY + 1, 0, 500, 500, 1.0, 1.0, 0.2);
+        sim.IssueAttack(killer, boar);
+        Run(sim, 8);
+        Expect(
+            failures,
+            sim.World.HasComponent(boar, SimComponents.Corpse),
+            "lured boar killed mid-chase leaves a corpse");
+        long corpseX = WorldX(sim, boar);
+        long corpseY = WorldY(sim, boar);
+        Run(sim, 30);
+        Expect(
+            failures,
+            WorldX(sim, boar) == corpseX && WorldY(sim, boar) == corpseY,
+            "corpse does not keep moving after animal dies mid-drive");
+    }
+
+    private static long WorldX(GameSim sim, long id) =>
+        sim.World.GetValue(id, SimComponents.Position, SimComponents.X);
+
+    private static long WorldY(GameSim sim, long id) =>
+        sim.World.GetValue(id, SimComponents.Position, SimComponents.Y);
+
+    private static void CheckDriveDeterminism(List<string> failures)
+    {
+        long first = RunDriveScenario();
+        long second = RunDriveScenario();
+        Expect(failures, first == second, "animal drive scenario is deterministic");
+    }
+
+    private static long RunDriveScenario()
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
+        long boar = sim.SpawnHuntingAnimal(18, 16, AnimalSpecies.Boar);
+        long lurer = sim.SpawnVillager(15, 16, 0, 0.3, 10, 1.0);
+        sim.IssueDrive(villager, sheep, -1, -1);
+        sim.IssueDrive(lurer, boar, -1, -1);
+        Run(sim, 150);
+        return sim.World.Checksum();
     }
 
     private static void CheckGaiaNotAutoTargeted(List<string> failures)

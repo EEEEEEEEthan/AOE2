@@ -24,6 +24,7 @@ public static class SimComponents
     public const string Resource = "resource";
     public const string ResourceNode = "resource_node";
     public const string HuntingAnimal = "hunting_animal";
+    public const string Beast = "beast";
     public const string Corpse = "corpse";
     public const string DropSite = "drop_site";
     public const string Match = "match";
@@ -114,6 +115,15 @@ public static class SimComponents
     public const string Species = "species";
     public const string Meat = "meat";
     public const string RotTicks = "rot_ticks";
+    /// <summary>野兽归属：存「玩家 id + 1」，0 表示尚未被任何玩家认领。</summary>
+    public const string HerdOwner = "herd_owner";
+    /// <summary>野猪是否已被激怒（0 未激怒 / 1 已激怒）。</summary>
+    public const string BeastRoused = "beast_roused";
+    /// <summary>野兽出生巢穴格坐标，被激怒后脱战在此附近归巢。</summary>
+    public const string BeastHomeX = "beast_home_x";
+    public const string BeastHomeY = "beast_home_y";
+    /// <summary>诱捕目标实体：野猪被引诱时持续追击这名村民。</summary>
+    public const string BeastLure = "beast_lure";
     public const string AcceptMask = "accept_mask";
     public const string GatherState = "gather_state";
     public const string NodeEntity = "node_entity";
