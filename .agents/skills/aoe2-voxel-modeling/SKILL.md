@@ -20,13 +20,13 @@ description: 帝国时代 2 复刻的体素建模流程：对照原作外观、.
 
 ## 对照原作
 
-1. 先读 `.references/{建筑|单位}/<中文名>/外观要点.md`；本地参考图由 `tools/download_aoe2_references.py` 拉取（图不进 git，只提交 md）。
+1. 在 `.references/映射清单.json` 里查该实体的 `wiki`、`image_url` 与 `look`（外观要点）字段；本地参考图由 `tools/download_aoe2_references.py` 按该清单拉取（图不进 git）。
 2. 逐点对齐轮廓、比例、部件、材质观感；禁止无参考瞎生成或只改旧粗模。
 3. 目标是**和原作一模一样**，不是「大概像」。
 
 ## 零件 → 摆放 → 完整 mesh
 
-1. **专用代码目录**：全部体素生成 Python 放在 `.voxels/`（入口 `.voxels/make_vox_models.py`）；`tools/make_vox_models.py` 仅兼容转发。不要散落在运行时。
+1. **专用代码目录**：全部体素生成 Python 放在 `.voxels/`（唯一入口 `.voxels/make_vox_models.py`），不要散落在运行时。
 2. **小物件抽象成零件函数/独立 .vox**（如棚、桶、草、柱）。**鼓励用已经有过的零件**；确无现成零件再新建。
 3. **构建脚本**把零件摆到格位上，**产物是一个完整 `.vox` / mesh**（运行时加载整模，不在游戏里拼零件）。
 4. 中文命名：零件与产物文件名、函数标识符用中文；关键字与引擎回调除外。
