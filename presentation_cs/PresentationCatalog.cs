@@ -83,6 +83,12 @@ public static class PresentationCatalog
         UnitDefs.Mangudai => "res://assets/vox/骑射手.vox",
         UnitDefs.TeutonicKnight => "res://assets/vox/冠军剑士.vox",
         UnitDefs.Cataphract => "res://assets/vox/骑士.vox",
+        UnitDefs.EliteLongbowman => "res://assets/vox/长弓兵.vox",
+        UnitDefs.EliteThrowingAxeman => "res://assets/vox/弓兵.vox",
+        UnitDefs.EliteHuskarl => "res://assets/vox/剑士.vox",
+        UnitDefs.EliteMangudai => "res://assets/vox/骑射手.vox",
+        UnitDefs.EliteTeutonicKnight => "res://assets/vox/冠军剑士.vox",
+        UnitDefs.EliteCataphract => "res://assets/vox/骑士.vox",
         _ => "res://assets/vox/长枪兵.vox",
     };
 
