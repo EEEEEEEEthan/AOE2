@@ -363,6 +363,7 @@ func activate_hotkey(action: String) -> bool:
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
+	_更新闲置村民定位按钮()
 	_update_build_buttons(player, selection, my_team)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
@@ -400,6 +401,13 @@ func _更新顶栏(player: Dictionary, tick: int) -> void:
 
 func _当前tick() -> int:
 	return int(_bridge.ClientTick()) if _bridge != null else 0
+
+
+## 小地图闲置村民定位按钮常驻显示本队闲置数量：随刷新实时归零，闲置为 0 时置灰。
+func _更新闲置村民定位按钮() -> void:
+	var 数量 := _bridge.IdleVillagerIds().size() if _bridge != null else 0
+	%LocateIdleVillagerButton.text = "%s (%d)" % [tr("闲置村民"), 数量]
+	%LocateIdleVillagerButton.disabled = 数量 == 0
 
 
 ## 与 load_game 的 _format_time 一致：30 tick = 1 秒，显示 m:ss。

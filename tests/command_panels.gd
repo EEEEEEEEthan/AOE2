@@ -13,6 +13,7 @@ const 战斗控制器 := preload("res://presentation/battle_controller.gd")
 func run() -> void:
 	_选择操作合并()
 	_idle_villagers_are_idle_own_villagers()
+	_locate_idle_villager_shows_live_count()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
 	_formation_move_reaches_simulation()
@@ -52,6 +53,26 @@ func _idle_villagers_are_idle_own_villagers() -> void:
 		check_eq(int(entry["carry_amount"]), 0, "idle entry %d carries nothing" % id)
 		idle_lookup.erase(id)
 	check_eq(idle_lookup.size(), 0, "idle villagers resolve to live entities")
+	bridge.queue_free()
+
+
+## 小地图定位按钮常驻显示闲置数量，跟随 IdleVillagerIds 实时归零并在为 0 时置灰。
+func _locate_idle_villager_shows_live_count() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var button: Button = scene.get_node("%LocateIdleVillagerButton")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	hud.refresh(player, [], 0)
+	var count := bridge.IdleVillagerIds().size()
+	check_true(button.text == "闲置村民 (%d)" % count, "locate idle button shows the live idle count")
+	check_eq(int(button.disabled), int(count == 0), "locate idle button grays out when count is zero")
+	scene.queue_free()
 	bridge.queue_free()
 
 
