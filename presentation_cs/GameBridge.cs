@@ -100,7 +100,7 @@ public partial class GameBridge : Node, 对局服务上下文
             steps += 1;
             if (_录像服务.有录制器)
             {
-                _录像服务.记录Tick(_session.Server.Sim, _session.Checksum());
+                _录像服务.记录Tick(_session.Server.Sim);
             }
         }
         if (steps > 0 && _map != null && !MatchEnded())

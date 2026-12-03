@@ -12,6 +12,7 @@ internal sealed class 录像服务
     private const int 每帧最大步数 = 6;
 
     private AoeSim.ReplayRecorder? _录制器;
+    private AoeSim.GameSim? _录制模拟;
     private AoeSim.ReplaySession? _回放会话;
     private AoeSim.ReplayData? _回放数据;
     private bool _是否回放;
@@ -48,6 +49,7 @@ internal sealed class 录像服务
         _暂停 = true;
         _速度 = 1.0;
         _录制器 = null;
+        _录制模拟 = null;
         _已保存路径 = "";
     }
 
@@ -60,13 +62,13 @@ internal sealed class 录像服务
             map, seed, playerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config, civIds,
             sim.Teams.Snapshot(), startingResources, startingAge);
         _已保存路径 = "";
+        _录制模拟 = sim;
         上下文.会话!.Server.Recorder = _录制器;
     }
 
-    public void 记录Tick(AoeSim.GameSim sim) => 记录Tick(sim, sim.World.Checksum());
-
-    public void 记录Tick(AoeSim.GameSim sim, long checksum) =>
-        _录制器?.NoteTick(sim.World.Tick, checksum);
+    /// <summary>只记录当前 tick；世界校验和推迟到保存时计算一次。</summary>
+    public void 记录Tick(AoeSim.GameSim sim) =>
+        _录制器?.NoteTick(sim.World.Tick);
 
     /// <summary>回放推进循环：按速度累加时间、限帧步进，暂停或结束时原地不动。</summary>
     public void 推进回放(double 增量)
@@ -159,7 +161,7 @@ internal sealed class 录像服务
         }
         try
         {
-            AoeSim.ReplayData data = _录制器.Build();
+            AoeSim.ReplayData data = _录制器.Build(_录制模拟?.World.Checksum() ?? 0);
             if (name.Length > 0)
             {
                 data.Name = name;
