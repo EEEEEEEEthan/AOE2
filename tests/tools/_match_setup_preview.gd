@@ -32,6 +32,9 @@ func _capture() -> void:
 	if player_rows.size() >= 2:
 		(player_rows[0] as HBoxContainer).get_child(1).select(0)
 		(player_rows[1] as HBoxContainer).get_child(1).select(1)
+	var visibility := dialog.get_node("Center/Panel/Margin/Content/VisibilityRow/VisibilityOption") as OptionButton
+	if visibility != null:
+		visibility.select(2)
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	await _save("match_setup_civs.png")

@@ -10,7 +10,9 @@ namespace AoeSim;
 /// </summary>
 public static class VisionSystem
 {
-    public static void Step(SimWorld world, IReadOnlyList<VisionGrid> grids, long radius)
+    public static void Step(
+        SimWorld world, IReadOnlyList<VisionGrid> grids, long radius,
+        VisionMode visibility = VisionMode.Normal)
     {
         foreach (VisionGrid grid in grids)
         {
@@ -56,6 +58,21 @@ public static class VisionSystem
                 {
                     grids[player].RevealCircle(x, y, entityRadius);
                 }
+            }
+        }
+        // 「显示地图」档位只影响可视性网格本身：已探索补全地形信息，全图再补全当前可见。
+        if (visibility == VisionMode.Full)
+        {
+            foreach (VisionGrid grid in grids)
+            {
+                grid.RevealAll();
+            }
+        }
+        else if (visibility == VisionMode.Explored)
+        {
+            foreach (VisionGrid grid in grids)
+            {
+                grid.ExploreAll();
             }
         }
     }

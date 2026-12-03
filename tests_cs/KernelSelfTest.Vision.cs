@@ -53,6 +53,32 @@ public static partial class KernelSelfTest
         Expect(failures, filtered.VisionStates.Length == 24 * 24, "snapshot carries vision bitmap");
 
         Expect(failures, VisionDeterminismChecksum() == VisionDeterminismChecksum(), "vision deterministic");
+
+        // 「显示地图」档位：全图整张可见，已探索只补地形信息、不点亮敌方单位。
+        var fullSim = new GameSim(
+            new NavGrid(16, 16), 304, 2, 6, new MatchConfig { Visibility = VisionMode.Full });
+        fullSim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        fullSim.SpawnUnit(12, 12, 1, 40, 0, 0.0, 0.0, 0.0);
+        fullSim.SimulateTick();
+        VisionGrid fullGrid = fullSim.VisionFor(0)!;
+        Expect(failures, fullGrid.StateAt(15, 15) == VisionGrid.StateVisible,
+            "full map reveals the whole map");
+        Expect(failures, fullGrid.VisibleAt(12, 12), "full map keeps enemy tiles visible");
+
+        var exploredSim = new GameSim(
+            new NavGrid(16, 16), 305, 2, 6, new MatchConfig { Visibility = VisionMode.Explored });
+        exploredSim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        long exploredEnemy = exploredSim.SpawnUnit(12, 12, 1, 40, 0, 0.0, 0.0, 0.0);
+        exploredSim.SimulateTick();
+        VisionGrid exploredGrid = exploredSim.VisionFor(0)!;
+        Expect(failures, exploredGrid.StateAt(15, 15) == VisionGrid.StateExplored,
+            "explored map marks distant tiles explored");
+        Expect(failures, !exploredGrid.VisibleAt(15, 15),
+            "explored map does not keep distant tiles visible");
+        SnapshotFrame exploredView = SnapshotFrame.Build(
+            exploredSim.World, exploredSim.Lockstep.Turn, exploredSim.Match, exploredGrid, 0);
+        Expect(failures, !ContainsEntity(exploredView, exploredEnemy),
+            "explored map still hides unseen enemy units");
     }
 
     private static void SetTile(GameSim sim, long id, int cellX, int cellY)

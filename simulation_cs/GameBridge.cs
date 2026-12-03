@@ -133,11 +133,14 @@ public partial class GameBridge : Node, 对局服务上下文
         return result;
     }
 
-    private static AoeSim.MatchConfig BuildMatchConfig(int victoryRules) => new()
+    private static AoeSim.MatchConfig BuildMatchConfig(int victoryRules, int visibilityMode = 0) => new()
     {
         Rules = victoryRules < 0
             ? AoeSim.MatchConfig.Standard.Rules
             : (AoeSim.VictoryCondition)victoryRules,
+        Visibility = System.Enum.IsDefined(typeof(AoeSim.VisionMode), visibilityMode)
+            ? (AoeSim.VisionMode)visibilityMode
+            : AoeSim.VisionMode.Normal,
     };
 
     private static string ResolveMapPath(string path)

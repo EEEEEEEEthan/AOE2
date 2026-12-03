@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -247,6 +247,7 @@ public sealed class MatchSaveData
         writer.Write(Config.WonderHoldTicks);
         writer.Write(Config.RelicHoldTicks);
         writer.Write(Config.ScoreTickLimit);
+        writer.Write((int)Config.Visibility);
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
         writer.Write(SavedChecksum);
@@ -489,12 +490,14 @@ public sealed class MatchSaveData
         long wonder = reader.ReadInt64();
         long relic = reader.ReadInt64();
         long score = reader.ReadInt64();
+        var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
         data.Config = new MatchConfig
         {
             Rules = rules,
             WonderHoldTicks = wonder,
             RelicHoldTicks = relic,
             ScoreTickLimit = score,
+            Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
         };
         data.AiDifficulty = reader.ReadInt32();
         data.SavedTick = reader.ReadInt64();
