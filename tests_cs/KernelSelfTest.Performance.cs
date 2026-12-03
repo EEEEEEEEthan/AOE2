@@ -70,9 +70,9 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
-    /// 追击一个不断移动的目标：若按目标当前格建流场，目标每 tick 换格就会新建整图流场，
-    /// 并在 128 条 LRU 里反复冲刷可复用流场。共享锚点应按块量化，整段追击新建流场数保持常数级上界；
-    /// 同时单位仍须真正跟上目标，不能因复用锚点而停在原地。
+    /// 追击一个不断移动的目标：若按目标当前格建流场，目标每 tick 换格就会新建整图流场。
+    /// 共享锚点按块量化后，整段追击只应在跨块时新建（本例 240 tick 摆动实测 4 张，旧实现为 13 张），
+    /// 上界取 8 以区分修复前后；同时单位仍须真正追上目标并击杀，不能因复用锚点而停在原地。
     /// </summary>
     private static void CheckChaseFieldChurn(List<string> failures)
     {
@@ -93,11 +93,18 @@ public static partial class KernelSelfTest
         }
         long created = sim.FieldsCreatedTotal - createdBefore;
         Expect(failures,
-            created <= 24,
+            created <= 8,
             $"chasing a moving target rebuilt too many whole-map flow fields, created {created} over {ticks} ticks");
         int chaserX = (int)Fixed.ToInt(
             sim.World.GetValue(chaser, SimComponents.Position, SimComponents.X));
-        Expect(failures, chaserX > 24, $"chaser follows the moving target, stopped at x={chaserX}");
+        Expect(failures, chaserX > 34, $"chaser follows the moving target, stopped at x={chaserX}");
+        // 目标停下并削弱后应被追上击杀，证明共享锚点没有牺牲追击能力。
+        sim.World.SetValue(target, SimComponents.Health, SimComponents.Hp, 10);
+        for (int tick = 0; tick < 240; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(target), "chaser catches and kills the moving target");
     }
 
     private static void CheckColumnBinding(List<string> failures)
