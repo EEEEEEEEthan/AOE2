@@ -42,6 +42,8 @@ public sealed class LockstepCommand
     public const long KindUngarrisonBuilding = 37;
     public const long KindAttackGround = 38;
     public const long KindFormationMove = 39;
+    /// <summary>驱赶中立动物：Entity = 村民，TargetEntity = 动物，CellX/CellY = 目的地（越界则回最近城镇中心）。</summary>
+    public const long KindDrive = 40;
 
     public const int FieldCount = 12;
 

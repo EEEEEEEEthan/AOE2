@@ -412,8 +412,9 @@ public sealed partial class GameSim
     }
 
     /// <summary>
-    /// 生成一只中立（gaia）野生动物：带血量与位置，可被玩家显式攻击；不挂 Combat，因此不会反击，
-    /// 也不会进入自动索敌。死亡后由 <see cref="HuntingSystem"/> 转为食物尸体。
+    /// 生成一只中立（gaia）野生动物：带血量、位置与移动能力，可被玩家显式攻击或被村民驱赶。
+    /// 羊、鹿不挂 Combat 因此不会反击；野猪挂 Combat 但初始为禁止还击，受击激怒后才反击追击。
+    /// 死亡后由 <see cref="HuntingSystem"/> 转为食物尸体。
     /// </summary>
     public long SpawnHuntingAnimal(int cellX, int cellY, long species)
     {
@@ -424,19 +425,54 @@ public sealed partial class GameSim
         long hp = AnimalSpecies.MaxHp(species);
         long id = World.Spawn();
         World.Attach(id, SimComponents.Position);
+        World.Attach(id, SimComponents.Velocity);
+        World.Attach(id, SimComponents.Move);
         World.Attach(id, SimComponents.Health);
         World.Attach(id, SimComponents.Team);
         World.Attach(id, SimComponents.HuntingAnimal);
+        World.Attach(id, SimComponents.Beast);
         World.Attach(id, SimComponents.Footprint);
         World.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));
         World.SetValue(id, SimComponents.Position, SimComponents.Y, Fixed.Add(Fixed.FromInt(cellY), Fixed.Half));
+        World.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
+        World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
+        World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
+        World.SetValue(
+            id,
+            SimComponents.Move,
+            SimComponents.Speed,
+            Fixed.FromFloat(AnimalSpecies.SpeedTilesPerTick(species)));
+        World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, hp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, hp);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, GaiaTeam);
         World.SetValue(id, SimComponents.HuntingAnimal, SimComponents.Species, species);
         World.SetValue(id, SimComponents.HuntingAnimal, SimComponents.Meat, AnimalSpecies.Meat(species));
+        World.SetValue(id, SimComponents.Beast, SimComponents.HerdOwner, 0);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastRoused, 0);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastLure, -1);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeX, cellX);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeY, cellY);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
+        if (AnimalSpecies.IsAggressive(species))
+        {
+            World.Attach(id, SimComponents.Combat);
+            World.SetValue(id, SimComponents.Combat, SimComponents.Damage, AnimalSpecies.AttackDamage(species));
+            World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, AnimalSpecies.AttackCooldown(species));
+            World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, 1);
+            World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, UnitAttackClass.Melee);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.Stance, CombatStance.NoAttack);
+            World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
+        }
         return id;
     }
 

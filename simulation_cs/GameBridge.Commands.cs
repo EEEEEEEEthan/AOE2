@@ -45,6 +45,10 @@ public partial class GameBridge
     public void GatherUnits(long[] ids, long node) =>
         SubmitCommands(CommandFactory.Gather(MyTeam, ids, node));
 
+    /// <summary>村民驱赶动物：羊鹿被赶向目的地并自动采集，野猪被激怒后追击并被引向城镇中心。</summary>
+    public void DriveUnits(long[] ids, long animal, long cellX, long cellY) =>
+        SubmitCommands(CommandFactory.Drive(MyTeam, ids, animal, cellX, cellY));
+
     /// <summary>僧侣对友军/己方建筑下达治疗；每个僧侣一条指令，非法目标由模拟层丢弃。</summary>
     public void HealUnits(long[] ids, long target) =>
         SubmitCommands(CommandFactory.Heal(MyTeam, ids, target));

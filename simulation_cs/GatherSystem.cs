@@ -15,6 +15,7 @@ public static class GatherSystem
         public readonly 修理列 修理;
         public readonly 资源列 资源;
         public readonly 资源节点列 资源节点;
+        public readonly 猎物列 猎物;
         public readonly 阵营列 阵营;
         public readonly 速度列 速度;
 
@@ -28,6 +29,7 @@ public static class GatherSystem
             修理 = new 修理列(world);
             资源 = new 资源列(world);
             资源节点 = new 资源节点列(world);
+            猎物 = new 猎物列(world);
             阵营 = new 阵营列(world);
             速度 = new 速度列(world);
         }
@@ -70,11 +72,12 @@ public static class GatherSystem
     private static void StepGathering(SimWorld world, in GatherLayout l, long id, NavGrid grid, TerrainGrid? terrain, long domain)
     {
         long node = l.采集.组件.Get(id, l.采集.NodeEntity);
-        long remaining = 0;
-        if (IsResourceNode(world, l, node))
+        if (!IsGatherable(world, l, node))
         {
-            remaining = l.资源节点.组件.Get(node, l.资源节点.Remaining);
+            LeaveGathering(world, l, id);
+            return;
         }
+        long remaining = NodeRemaining(l, node);
         if (remaining <= 0)
         {
             LeaveGathering(world, l, id);
@@ -90,9 +93,9 @@ public static class GatherSystem
         long carryCapacity = l.采集.组件.Get(id, l.采集.CarryCapacity);
         if (carryAmount == 0)
         {
-            l.采集.组件.Set(id, l.采集.CarryType, l.资源节点.组件.Get(node, l.资源节点.NodeType));
+            l.采集.组件.Set(id, l.采集.CarryType, NodeResourceKind(l, node));
         }
-        long subtype = l.资源节点.组件.Get(node, l.资源节点.Subtype);
+        long subtype = NodeSubtype(l, node);
         long progress = l.采集.组件.Get(id, l.采集.Progress)
             + ResourceSubtype.GatherRate(l.采集.组件.Get(id, l.采集.Rate), subtype);
         while (progress >= Fixed.Scale && carryAmount < carryCapacity && remaining > 0)
@@ -103,7 +106,12 @@ public static class GatherSystem
         }
         l.采集.组件.Set(id, l.采集.Progress, progress);
         l.采集.组件.Set(id, l.采集.CarryAmount, carryAmount);
-        l.资源节点.组件.Set(node, l.资源节点.Remaining, remaining);
+        SetNodeRemaining(world, l, node, remaining);
+        if (remaining <= 0 && l.猎物.组件.Has(node))
+        {
+            // 活体猎物被采集干净：按 0 肉量转尸体，交由腐烂步骤移除。
+            HuntingSystem.Slaughter(world, node);
+        }
         if (carryAmount >= carryCapacity || remaining <= 0)
         {
             l.采集.组件.Set(id, l.采集.GatherState, GatherStateReturning);
@@ -158,8 +166,7 @@ public static class GatherSystem
         l.采集.组件.Set(id, l.采集.CarryAmount, 0);
         l.采集.组件.Set(id, l.采集.Progress, 0);
         long node = l.采集.组件.Get(id, l.采集.NodeEntity);
-        if (IsResourceNode(world, l, node)
-            && l.资源节点.组件.Get(node, l.资源节点.Remaining) > 0)
+        if (IsGatherable(world, l, node) && NodeRemaining(l, node) > 0)
         {
             l.采集.组件.Set(id, l.采集.GatherState, GatherStateGathering);
         }
@@ -176,8 +183,37 @@ public static class GatherSystem
         l.采集.组件.Set(id, l.采集.GatherState, nextState);
     }
 
-    private static bool IsResourceNode(SimWorld world, in GatherLayout l, long id) =>
-        world.IsAlive(id) && l.资源节点.组件.Has(id);
+    /// <summary>可采集节点：静态资源点，或尚未被击杀的活体猎物（羊/鹿/野猪）。</summary>
+    private static bool IsGatherable(SimWorld world, in GatherLayout l, long id) =>
+        world.IsAlive(id) && (l.资源节点.组件.Has(id) || l.猎物.组件.Has(id));
+
+    private static long NodeRemaining(in GatherLayout l, long node) =>
+        l.资源节点.组件.Has(node)
+            ? l.资源节点.组件.Get(node, l.资源节点.Remaining)
+            : l.猎物.组件.Get(node, l.猎物.Meat);
+
+    private static long NodeResourceKind(in GatherLayout l, long node) =>
+        l.资源节点.组件.Has(node)
+            ? l.资源节点.组件.Get(node, l.资源节点.NodeType)
+            : GameSim.ResourceFood;
+
+    /// <summary>活体猎物按尸体同档采集速度（更快）处理，与原地尸体体验一致。</summary>
+    private static long NodeSubtype(in GatherLayout l, long node) =>
+        l.资源节点.组件.Has(node)
+            ? l.资源节点.组件.Get(node, l.资源节点.Subtype)
+            : ResourceSubtype.Corpse;
+
+    private static void SetNodeRemaining(SimWorld world, in GatherLayout l, long node, long remaining)
+    {
+        if (l.资源节点.组件.Has(node))
+        {
+            l.资源节点.组件.Set(node, l.资源节点.Remaining, remaining);
+        }
+        else
+        {
+            l.猎物.组件.Set(node, l.猎物.Meat, remaining);
+        }
+    }
 
     private static bool IsDropSite(SimWorld world, in GatherLayout l, long id) =>
         world.IsAlive(id) && l.投放点.组件.Has(id) && IsUsableDropSite(world, l, id);
@@ -219,11 +255,11 @@ public static class GatherSystem
     /// <summary>未指定投放点时，按目标资源种类在己方已完工投放建筑中就近选取。</summary>
     private static long ResolveNearestDropSite(SimWorld world, in GatherLayout l, long villager, long node)
     {
-        if (!l.资源节点.组件.Has(node))
+        if (!IsGatherable(world, l, node))
         {
             return -1;
         }
-        long resourceKind = l.资源节点.组件.Get(node, l.资源节点.NodeType);
+        long resourceKind = NodeResourceKind(l, node);
         long team = l.阵营.组件.Get(villager, l.阵营.TeamId);
         long x = Fixed.ToInt(l.位置.组件.Get(villager, l.位置.X));
         long y = Fixed.ToInt(l.位置.组件.Get(villager, l.位置.Y));

@@ -535,6 +535,26 @@ internal readonly struct 猎物列
     }
 }
 
+internal readonly struct 野兽列
+{
+    public readonly ComponentAccess 组件;
+    public readonly ColumnSlot BeastHomeX;
+    public readonly ColumnSlot BeastHomeY;
+    public readonly ColumnSlot BeastLure;
+    public readonly ColumnSlot BeastRoused;
+    public readonly ColumnSlot HerdOwner;
+
+    public 野兽列(SimWorld world)
+    {
+        组件 = world.Access(SimComponents.Beast);
+        BeastHomeX = 组件.Slot(SimComponents.BeastHomeX);
+        BeastHomeY = 组件.Slot(SimComponents.BeastHomeY);
+        BeastLure = 组件.Slot(SimComponents.BeastLure);
+        BeastRoused = 组件.Slot(SimComponents.BeastRoused);
+        HerdOwner = 组件.Slot(SimComponents.HerdOwner);
+    }
+}
+
 internal readonly struct 尸体列
 {
     public readonly ComponentAccess 组件;

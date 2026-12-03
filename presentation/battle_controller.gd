@@ -557,6 +557,17 @@ func _issue_order(position: Vector2) -> void:
 				hud.set_notice("村民前往采集")
 			_move_ids(_without_ids(unit_ids, villagers), cell)
 			return
+		if kind == _kind_hunting_animal:
+			var drivers: Array = []
+			for id in unit_ids:
+				if _类别(id) == _kind_villager:
+					drivers.append(id)
+			if not drivers.is_empty():
+				# 目的地留空交由模拟层选最近城镇中心：羊鹿被赶回并自动采集，野猪被激怒后追来。
+				bridge.DriveUnits(drivers, int(target["id"]), -1, -1)
+				_flash(cell, Color(0.95, 0.8, 0.45))
+				hud.set_notice("村民前往驱赶动物")
+				return
 		if _is_trade_stop(target) and _all_trade_units(unit_ids):
 			for id in unit_ids:
 				bridge.TradeRouteToTarget(int(id), int(target["id"]))
