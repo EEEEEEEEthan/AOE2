@@ -61,7 +61,21 @@ public static class BuildingSystem
     public const long GateOpen = 1;
     public const long GateLocked = 2;
 
-    public static bool CanPlace(NavGrid grid, TerrainGrid terrain, long type, int originX, int originY)
+    /// <summary>无队伍上下文的地形放置校验：供地图生成与不涉及敌我关系的既有场景使用。</summary>
+    public static bool CanPlace(NavGrid grid, TerrainGrid terrain, long type, int originX, int originY) =>
+        CanPlaceOnTerrain(grid, terrain, type, originX, originY);
+
+    /// <summary>
+    /// 带队伍上下文的放置校验：地形合法之外，还要避开敌方城镇中心/城堡的禁建区。
+    /// 单建筑与城墙段共用本入口，保证正式放置、预览与 AI 选点同源。
+    /// </summary>
+    public static bool CanPlace(
+        SimWorld world, NavGrid grid, TerrainGrid terrain, long type, int originX, int originY, long team) =>
+        CanPlaceOnTerrain(grid, terrain, type, originX, originY)
+        && !IsInEnemyExclusionZone(world, type, originX, originY, team);
+
+    private static bool CanPlaceOnTerrain(
+        NavGrid grid, TerrainGrid terrain, long type, int originX, int originY)
     {
         if (!BuildingTypes.IsKnown(type))
         {
@@ -111,6 +125,56 @@ public static class BuildingSystem
             return false;
         }
         return footprintMaxHeight - footprintMinHeight <= TerrainGrid.MaxWalkableSlope;
+    }
+
+    /// <summary>
+    /// 是否落入敌方城镇中心/城堡的禁建区。距离按两块占地外沿之间隔开的整格数、
+    /// 以欧氏距离判定；遍历建筑 id 升序且全程整型运算，保证同世界同输入的判定确定。
+    /// </summary>
+    private static bool IsInEnemyExclusionZone(
+        SimWorld world, long type, int originX, int originY, long team)
+    {
+        var l = new BuildingLayout(world);
+        int targetMaxX = originX + BuildingTypes.SizeWidth(type) - 1;
+        int targetMaxY = originY + BuildingTypes.SizeHeight(type) - 1;
+        int radius = BuildingTypes.EnemyExclusionRadius;
+        int radiusSquared = radius * radius;
+        foreach (long id in l.建筑.组件.Store.ActiveIds())
+        {
+            if (!BuildingTypes.ProjectsEnemyExclusionZone(l.建筑.组件.Get(id, l.建筑.BuildingType)))
+            {
+                continue;
+            }
+            if (!world.Teams.AreHostile(team, l.阵营.组件.Get(id, l.阵营.TeamId)))
+            {
+                continue;
+            }
+            int enemyOriginX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+            int enemyOriginY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+            int enemyMaxX = enemyOriginX + (int)l.建筑.组件.Get(id, l.建筑.SizeWidth) - 1;
+            int enemyMaxY = enemyOriginY + (int)l.建筑.组件.Get(id, l.建筑.SizeHeight) - 1;
+            int gapX = AxisGap(originX, targetMaxX, enemyOriginX, enemyMaxX);
+            int gapY = AxisGap(originY, targetMaxY, enemyOriginY, enemyMaxY);
+            if (gapX * gapX + gapY * gapY <= radiusSquared)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>两段闭区间之间隔开的整格数：重叠或相邻时为 0。</summary>
+    private static int AxisGap(int firstMin, int firstMax, int secondMin, int secondMax)
+    {
+        if (firstMax < secondMin)
+        {
+            return secondMin - firstMax - 1;
+        }
+        if (secondMax < firstMin)
+        {
+            return firstMin - secondMax - 1;
+        }
+        return 0;
     }
 
     /// <summary>码头必须临水：四邻中至少一格是水面。</summary>
@@ -711,6 +775,10 @@ public static class BuildingSystem
         {
             return -1;
         }
+        if (!CanPlace(world, sim.Grid, sim.Terrain, type, cellX, cellY, player))
+        {
+            return -1;
+        }
         ResourceCost cost = BuildingTypes.Cost(type);
         for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
         {
@@ -752,7 +820,7 @@ public static class BuildingSystem
         List<(int X, int Y)> cells = WallSegment.Rasterize(startX, startY, endX, endY);
         foreach ((int cellX, int cellY) in cells)
         {
-            if (!CanPlace(sim.Grid, sim.Terrain, type, cellX, cellY))
+            if (!CanPlace(world, sim.Grid, sim.Terrain, type, cellX, cellY, player))
             {
                 return System.Array.Empty<long>();
             }
