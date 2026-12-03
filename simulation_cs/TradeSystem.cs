@@ -173,6 +173,9 @@ public static class TradeSystem
         {
             return;
         }
+        long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+        // 商队：按当前研究位图每 tick 重算移速，研究前已存在的贸易单位也立即提速。
+        ApplyTradeSpeed(world, id, team, domain);
         int targetX = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
         int targetY = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
         int sizeWidth = (int)l.建筑.组件.Get(target, l.建筑.SizeWidth);
@@ -182,8 +185,7 @@ public static class TradeSystem
         if (BuildingSystem.IsAdjacent(unitX, unitY, targetX, targetY, sizeWidth, sizeHeight))
         {
             BuildingSystem.StopWorker(world, id);
-            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
-            long gold = TripGold(world, l, home, target);
+            long gold = ApplyGuilds(world, team, TripGold(world, l, home, target));
             if (gold > 0)
             {
                 sim.AddResource(team, GameSim.ResourceGold, gold);
@@ -202,6 +204,33 @@ public static class TradeSystem
             BuildingSystem.Approach(
                 world, grid, terrain, id, unitX, unitY, targetX, targetY, sizeWidth, sizeHeight);
         }
+    }
+
+    /// <summary>按通行域取贸易单位基础移速，叠加船只通用移速科技与商队的比例加成。</summary>
+    private static void ApplyTradeSpeed(SimWorld world, long id, long team, long domain)
+    {
+        long baseSpeed = Fixed.FromFloat(
+            domain == MovementDomain.Water ? ShipSpeedTilesPerTick : CartSpeedTilesPerTick);
+        long speed = domain == MovementDomain.Water
+            ? TechCatalog.TeamEffectiveStat(
+                world, team, TechCatalog.StatSpeed, baseSpeed, TechCatalog.TargetShip)
+            : baseSpeed;
+        long caravan = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatTradeSpeed, 0, TechCatalog.TargetAll);
+        speed = Fixed.Add(speed, Fixed.Mul(baseSpeed, caravan));
+        world.SetValue(id, SimComponents.Move, SimComponents.Speed, speed);
+    }
+
+    /// <summary>行会：按研究位图放大到站黄金，未研究时原样返回。</summary>
+    private static long ApplyGuilds(SimWorld world, long team, long gold)
+    {
+        long bonus = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatTradeGold, 0, TechCatalog.TargetAll);
+        if (bonus <= 0)
+        {
+            return gold;
+        }
+        return gold + Fixed.ToInt(Fixed.Mul(Fixed.FromInt(gold), bonus));
     }
 
     private static long TripGold(SimWorld world, in TradeLayout l, long first, long second)

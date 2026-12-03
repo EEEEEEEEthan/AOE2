@@ -23,6 +23,8 @@ public static class MarketSelfTest
         CheckTradeShipRejections(failures);
         CheckTradeShipProduction(failures);
         CheckTradeShipDeterministic(failures);
+        CheckTradeTechResearch(failures);
+        CheckTradeTechEffects(failures);
         CheckCommandDispatch(failures);
         CheckSnapshotExposesRates(failures);
         CheckDeterministic(failures);
@@ -338,6 +340,86 @@ public static class MarketSelfTest
         long ship = sim.SpawnTradeShip(8, 4, 0);
         sim.IssueTradeRoute(ship, homeDock, targetDock);
         for (int tick = 0; tick < 400; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
+    /// <summary>商队/行会都在市场承载：商队城堡时代可研究，行会需帝王时代。</summary>
+    private static void CheckTradeTechResearch(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 1250, 2, 6);
+        BuildMarket(sim, 4, 4, 0);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.AddResource(0, GameSim.ResourceFood, 1000);
+        sim.AddResource(0, GameSim.ResourceGold, 1000);
+        Expect(failures, sim.Research(0, TechCatalog.TechCaravan),
+            "caravan research starts at a castle-age market");
+        Expect(failures, !sim.Research(0, TechCatalog.TechGuilds),
+            "guilds research is gated behind the imperial age");
+        long caravanTicks = TechCatalog.TechResearchTicksFor(TechCatalog.TechCaravan);
+        for (long tick = 0; tick < caravanTicks; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechCaravan),
+            "caravan research completes");
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        Expect(failures, sim.Research(0, TechCatalog.TechGuilds),
+            "guilds research starts at an imperial-age market");
+    }
+
+    /// <summary>商队缩短单程耗时，行会提高同距离到站黄金；含科技运行校验和稳定。</summary>
+    private static void CheckTradeTechEffects(List<string> failures)
+    {
+        long baseGold = FirstTripGold(研究位图.空, out int baseTicks);
+        long guildGold = FirstTripGold(TechCatalog.ResearchBit(TechCatalog.TechGuilds), out _);
+        long caravanGold = FirstTripGold(TechCatalog.ResearchBit(TechCatalog.TechCaravan), out int caravanTicks);
+        Expect(failures, baseGold > 0 && baseTicks > 0, "baseline trade trip lands and pays gold");
+        Expect(failures, guildGold > baseGold, "guilds raises the gold paid for the same trip");
+        Expect(failures, caravanTicks < baseTicks,
+            "caravan shortens the time to the first trade arrival");
+        Expect(failures, caravanGold > 0, "caravan trade still pays gold");
+        Expect(failures, TradeTechChecksum() == TradeTechChecksum(),
+            "trade tech run is deterministic");
+        Expect(failures, TradeTechChecksum() != 0, "trade tech checksum is populated");
+    }
+
+    private static long FirstTripGold(研究位图 research, out int ticks)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 1251, 2, 6);
+        long firstMarket = BuildMarket(sim, 2, 2, 0);
+        long secondMarket = BuildMarket(sim, 14, 14, 1);
+        sim.Progress(0).Research = research;
+        long cart = sim.SpawnTradeCart(7, 3, 0);
+        sim.IssueTradeRoute(cart, firstMarket, secondMarket);
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
+        for (int tick = 0; tick < 3000; tick++)
+        {
+            sim.SimulateTick();
+            long gold = sim.Resource(0, GameSim.ResourceGold);
+            if (gold > goldBefore)
+            {
+                ticks = tick + 1;
+                return gold - goldBefore;
+            }
+        }
+        ticks = -1;
+        return 0;
+    }
+
+    private static long TradeTechChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 1252, 2, 6);
+        long firstMarket = BuildMarket(sim, 2, 2, 0);
+        long secondMarket = BuildMarket(sim, 14, 14, 1);
+        sim.Progress(0).Research = 研究位图.空
+            .置位(TechCatalog.TechCaravan)
+            .置位(TechCatalog.TechGuilds);
+        long cart = sim.SpawnTradeCart(7, 3, 0);
+        sim.IssueTradeRoute(cart, firstMarket, secondMarket);
+        for (int tick = 0; tick < 600; tick++)
         {
             sim.SimulateTick();
         }
