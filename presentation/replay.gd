@@ -20,6 +20,8 @@ func _ready() -> void:
 	%Progress.drag_started.connect(_on_progress_drag_started)
 	%Progress.drag_ended.connect(_on_progress_drag_ended)
 	%SpeedOption.item_selected.connect(_on_speed_selected)
+	%观察玩家下拉.item_selected.connect(_当选择观察玩家)
+	%显示迷雾开关.toggled.connect(_当切换迷雾)
 	_refresh_list()
 
 
@@ -55,6 +57,7 @@ func _on_item_selected(index: int) -> void:
 		%PlayButton.disabled = true
 		return
 	_rebuild_view()
+	_填充观察玩家()
 	bridge.SetReplayPaused(true)
 	_last_tick = -1
 	_playing(false)
@@ -80,6 +83,34 @@ func _rebuild_view() -> void:
 	camera.grid_height = float(bridge.GridHeight)
 	camera.focus = Vector3(bridge.GridWidth * 0.5, 0.0, bridge.GridHeight * 0.5)
 	camera.refresh_view()
+
+
+## 重建观察玩家下拉：第 0 项「观战全图」对应 -1，其后为「玩家 1..N」；迷雾默认关闭。
+func _填充观察玩家() -> void:
+	var option := %观察玩家下拉
+	option.clear()
+	option.add_item("观战全图")
+	for 序号 in range(int(bridge.ReplayPlayerCount)):
+		option.add_item("玩家 %d" % (序号 + 1))
+	option.select(0)
+	%显示迷雾开关.set_pressed_no_signal(false)
+
+
+## 把当前「观察玩家 + 显示迷雾」应用到回放并刷新画面。
+func _应用观察视角() -> void:
+	var 选中: int = int(%观察玩家下拉.selected)
+	bridge.SetReplayViewer(选中 - 1, %显示迷雾开关.button_pressed)
+	_last_tick = -1
+	if _view != null:
+		_view.refresh(bridge)
+
+
+func _当选择观察玩家(_index: int) -> void:
+	_应用观察视角()
+
+
+func _当切换迷雾(_开启: bool) -> void:
+	_应用观察视角()
 
 
 func _playing(value: bool) -> void:
