@@ -81,39 +81,87 @@ def 贴体素(目标, 源, ox=0, oy=0, oz=0):
         目标[(x + ox, y + oy, z + oz)] = color
 
 
+def _噪声(n: int) -> int:
+    n = (n ^ (n >> 16)) * 0x45D9F3B
+    n = (n ^ (n >> 16)) * 0x45D9F3B
+    return (n ^ (n >> 16)) & 0x7FFFFFFF
+
+
+def _兽皮色(x: int, y: int, z: int) -> int:
+    """兽皮噪声色：浅褐/驼/帆布/深皮交错。"""
+    h = _噪声(x * 73856093 ^ y * 19349663 ^ z * 83492791)
+    return (19, 19, 12, 16, 11, 19, 12, 16)[h % 8]
+
+
 def 搭棚(ox=0, oy=0, oz=0, 横放=False):
-    """同款披棚：默认 1×2（16×32）；横放=True 时转为 2×1（32×16）。原木柱+人字顶+阵营色檐。"""
+    """兽皮棚：默认 1×2（16×32）；横放=True 时 2×1。6 柱 + 低脊略圆兽皮顶，两端三角皮包并向里倾。"""
     v = {}
-    x0, x1 = 1, 14
-    y0, y1 = 1, 30
-    # 两侧各 3 根，共 6 柱（1×2 棚）
     柱列x = (2, 12)
     柱列y = (4, 15, 27)
+    柱顶 = 10
     for x in 柱列x:
         for y in 柱列y:
-            原木柱(v, x, y, 0, 11, 1)
+            原木柱(v, x, y, 0, 柱顶, 1)
             box(v, x, x + 1, y, y + 1, 0, 0, 13)
-    for y0b, y1b in ((4, 15), (15, 27)):
-        for t in range(0, 8):
-            put(v, 3 + t // 4, y0b + t, 2 + t, 21)
-            put(v, 11 - t // 4, y0b + t, 2 + t, 21)
+            put(v, x, y, 柱顶, 21)
+            put(v, x + 1, y + 1, 柱顶, 1)
     for y in 柱列y:
-        box(v, x0, x1, y, y + 1, 11, 11, 20)
-    box(v, x0, x1, y0, y0, 11, 11, 13)
-    box(v, x0, x1, y1, y1, 11, 11, 13)
-    人字坡顶(v, 0, 15, 0, 31, 12, 20, 19, 1)
-    for x in range(0, 16):
-        for yy in (0, 31):
-            put(v, x, yy, 11, 1)
-            put(v, x, yy, 12, 1)
+        box(v, 2, 13, y, y + 1, 柱顶, 柱顶, 20)
+
+    中线 = 7.5
+    半宽 = 7.5
+    檐高 = 10
+    脊基 = 14  # 突起压低；再加噪声略圆滑
+
     for y in range(0, 32):
-        put(v, 0, y, 11, 1)
-        put(v, 15, y, 11, 1)
+        脊高 = 脊基 + (_噪声(y * 97 + 11) % 3) - 1
+        for x in range(0, 16):
+            t = abs(x - 中线) / 半宽
+            圆 = 1.0 - (t ** 1.35)
+            起伏 = (_噪声(x * 131 + y * 17 + 3) % 3) - 1
+            z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
+            if 起伏 > 0 and t < 0.55:
+                z顶 += 1
+            elif 起伏 < 0 and t > 0.2:
+                z顶 = max(檐高, z顶 - 1)
+            for dz in (0, -1):
+                zz = z顶 + dz
+                if zz < 檐高 - 1:
+                    continue
+                put(v, x, y, zz, _兽皮色(x, y, zz))
+            if x in (0, 1, 14, 15) or t > 0.86:
+                put(v, x, y, 檐高, 1)
+                if (_噪声(x * 5 + y * 9) % 2) == 0:
+                    put(v, x, y, 檐高 - 1, 1)
+
+    # 两端三角兽皮包严，并随高度向棚内倾斜
+    for 端y, 朝向 in ((0, 1), (31, -1)):
+        for z in range(2, 脊基 + 3):
+            内收 = max(0, (z - 2) // 3)
+            yy = 端y + 朝向 * 内收
+            if yy < 0 or yy > 31:
+                continue
+            if z <= 檐高:
+                半 = 半宽
+            else:
+                th = (z - 檐高) / float(max(脊基 - 檐高, 1))
+                半 = 半宽 * max(0.15, 1.0 - th * 0.92)
+            x0 = max(0, int(round(中线 - 半)))
+            x1 = min(15, int(round(中线 + 半)))
+            for x in range(x0, x1 + 1):
+                put(v, x, yy, z, _兽皮色(x, yy, z))
+                yy2 = yy + 朝向
+                if 0 <= yy2 <= 31 and (_噪声(x * 9 + z * 13) % 3) != 0:
+                    put(v, x, yy2, z, _兽皮色(x, yy2, z))
+            put(v, x0, yy, min(z, 檐高), 1)
+            put(v, x1, yy, min(z, 檐高), 1)
+
     for bx, by in ((4, 8), (9, 20)):
         box(v, bx, bx + 2, by, by + 2, 0, 2, 21)
         box(v, bx, bx + 2, by, by + 2, 3, 4, 22)
     for gx, gy in ((3, 14), (12, 26)):
         box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
+
     if 横放:
         v = {(y, x, z): c for (x, y, z), c in v.items()}
     if ox or oy or oz:

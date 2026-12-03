@@ -25,7 +25,7 @@ func _capture() -> void:
 	var world_environment := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.42, 0.56, 0.36, 1.0)
+	environment.background_color = Color(0.40, 0.54, 0.34, 1.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.72, 0.74, 0.68, 1.0)
 	environment.ambient_light_energy = 0.85
@@ -33,7 +33,7 @@ func _capture() -> void:
 	root.add_child(world_environment)
 
 	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-50.0, 40.0, 0.0)
+	light.rotation_degrees = Vector3(-48.0, 38.0, 0.0)
 	light.light_energy = 1.15
 	light.shadow_enabled = false
 	root.add_child(light)
@@ -43,13 +43,23 @@ func _capture() -> void:
 	plane.size = Vector2(16.0, 16.0)
 	ground.mesh = plane
 	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.34, 0.48, 0.28, 1.0)
+	ground_mat.albedo_color = Color(0.33, 0.47, 0.27, 1.0)
 	ground.material_override = ground_mat
 	ground.position = Vector3(0.0, -0.01, 0.0)
 	root.add_child(ground)
 
-	# 4×4 足迹示意格线（可选视觉锚点）
 	_add_footprint_hint(root)
+
+	var abs_path := ProjectSettings.globalize_path(VOX_PATH)
+	var vox_md5 := FileAccess.get_md5(abs_path)
+	var vox_bytes := 0
+	var file := FileAccess.open(abs_path, FileAccess.READ)
+	if file != null:
+		vox_bytes = file.get_length()
+		file.close()
+	if vox_md5.is_empty():
+		vox_md5 = "missing"
+	print("VOX_LOADED path=%s bytes=%d md5=%s" % [abs_path, vox_bytes, vox_md5])
 
 	var team := Color(0.22, 0.42, 0.82, 1.0)
 	var model: Dictionary = VOX_MODEL.load_model(VOX_PATH, team, SCALE)
@@ -64,7 +74,17 @@ func _capture() -> void:
 	instance.material_override = mat
 	root.add_child(instance)
 
-	# 与 iso_camera 相同：从 +X+Y+Z 看向原点
+	var hud := CanvasLayer.new()
+	root.add_child(hud)
+	var label := Label.new()
+	label.text = "v4 hide-shed md5=%s" % vox_md5.substr(0, 12)
+	label.position = Vector2(16, 12)
+	label.add_theme_color_override("font_color", Color(1, 1, 0.75, 1))
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 1)
+	hud.add_child(label)
+
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 8.0
@@ -72,14 +92,16 @@ func _capture() -> void:
 	camera.far = 80.0
 	root.add_child(camera)
 	camera.current = true
-	_摆相机(camera, 8.0, Vector3(1.0, 1.0, 1.0), 28.0, Vector3(0.0, 0.7, 0.0))
 
+	# 近景：略偏右，露出 +X 梯与两侧棚柱
+	_摆相机(camera, 7.6, Vector3(1.05, 1.0, 0.95), 27.0, Vector3(-0.15, 0.75, 0.05))
 	for frame in CAPTURE_FRAMES:
 		await get_tree().process_frame
 	await _save("城镇中心-近景.png")
 
-	_摆相机(camera, 5.5, Vector3(1.0, 1.05, 1.0), 22.0, Vector3(0.0, 1.1, 0.2))
-	for frame in 12:
+	# 高台：贴主楼，核对顶棚相对位与朝向
+	_摆相机(camera, 4.8, Vector3(0.95, 1.15, 1.05), 20.0, Vector3(-0.35, 1.25, -0.15))
+	for frame in 16:
 		await get_tree().process_frame
 	await _save("城镇中心-高台特写.png")
 
@@ -88,8 +110,7 @@ func _capture() -> void:
 		await get_tree().process_frame
 	await _save("城镇中心-院落.png")
 
-	# 左棚（格 0,2-3）棚柱特写：应能数清 6 根
-	_摆相机(camera, 3.2, Vector3(1.0, 0.85, 1.2), 14.0, Vector3(-1.35, 0.55, 0.85))
+	_摆相机(camera, 3.0, Vector3(1.05, 0.8, 1.15), 13.0, Vector3(-1.4, 0.5, 0.9))
 	for frame in 12:
 		await get_tree().process_frame
 	await _save("城镇中心-棚柱特写.png")
@@ -103,7 +124,6 @@ func _摆相机(camera: Camera3D, ortho: float, 方向: Vector3, 距离: float, 
 
 
 func _add_footprint_hint(root: Node3D) -> void:
-	var mesh := ImmediateMesh.new()
 	var mi := MeshInstance3D.new()
 	mi.name = "足迹示意"
 	var mat := StandardMaterial3D.new()
@@ -111,7 +131,6 @@ func _add_footprint_hint(root: Node3D) -> void:
 	mat.albedo_color = Color(0.15, 0.2, 0.12, 0.55)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mi.material_override = mat
-	# 半透明底板标出 4×4
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = Vector3(4.0, 0.02, 4.0)
 	mi.mesh = box_mesh
