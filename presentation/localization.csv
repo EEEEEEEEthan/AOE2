@@ -121,6 +121,7 @@
 "资源不足或目标无效","资源不足或目标无效","Insufficient resources or invalid target"
 "向玩家 %d 进贡 %d %s","向玩家 %d 进贡 %d %s","Tribute to player %d: %d %s"
 "向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）","向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）","Tribute to player %d: %d %s (fee %d%%, received %d)"
+"%s：手续费 %d%%，实收 %d","%s：手续费 %d%%，实收 %d","%s: fee %d%%, received %d"
 "需要已完工市场","需要已完工市场","Requires a completed Market"
 "金币不足","金币不足","Not enough gold"
 "花费 %d 金买入 %d %s","花费 %d 金买入 %d %s","Spend %d gold to buy %d %s"

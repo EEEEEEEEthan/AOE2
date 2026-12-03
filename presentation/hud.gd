@@ -1096,22 +1096,26 @@ func _ensure_market_targets(my_team: int) -> void:
 
 func _update_tribute_button() -> void:
 	var button: Button = %MarketTributeButton
+	var hint: Label = %MarketTributeHint
 	if %MarketTargetOption.item_count == 0:
 		button.disabled = true
 		button.tooltip_text = tr("没有可进贡的玩家")
+		hint.text = ""
 		return
 	var target_index: int = %MarketTargetOption.selected
 	if target_index < 0:
 		button.disabled = true
 		button.tooltip_text = tr("请选择进贡目标")
+		hint.text = ""
 		return
 	var target := int(%MarketTargetOption.get_item_id(target_index))
 	var resource_index: int = %MarketResourceOption.selected
 	var resource := int(%MarketResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%MarketTributeAmount)
-	button.disabled = not _bridge.CanTribute(target, resource, amount)
 	var fee := int(_bridge.TributeFeePercent())
 	var received := amount * (100 - fee) / 100
+	hint.text = tr("%s：手续费 %d%%，实收 %d") % [tr(RESOURCE_NAMES[resource]), fee, received]
+	button.disabled = not _bridge.CanTribute(target, resource, amount)
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
 		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
 			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
@@ -1215,22 +1219,26 @@ func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:
 
 func _update_diplomacy_tribute_button() -> void:
 	var button: Button = %DiplomacyTributeButton
+	var hint: Label = %DiplomacyTributeHint
 	if _bridge == null or %DiplomacyTargetOption.item_count == 0:
 		button.disabled = true
 		button.tooltip_text = tr("没有可进贡的玩家")
+		hint.text = ""
 		return
 	var target_index: int = %DiplomacyTargetOption.selected
 	if target_index < 0:
 		button.disabled = true
 		button.tooltip_text = tr("请选择进贡目标")
+		hint.text = ""
 		return
 	var target := int(%DiplomacyTargetOption.get_item_id(target_index))
 	var resource_index: int = %DiplomacyResourceOption.selected
 	var resource := int(%DiplomacyResourceOption.get_item_id(resource_index))
 	var amount := _trade_amount(%DiplomacyTributeAmount)
-	button.disabled = not _bridge.CanTribute(target, resource, amount)
 	var fee := int(_bridge.TributeFeePercent())
 	var received := amount * (100 - fee) / 100
+	hint.text = tr("%s：手续费 %d%%，实收 %d") % [tr(RESOURCE_NAMES[resource]), fee, received]
+	button.disabled = not _bridge.CanTribute(target, resource, amount)
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
 		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
 			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
