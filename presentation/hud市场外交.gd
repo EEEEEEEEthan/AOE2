@@ -10,6 +10,11 @@ const RESOURCE_NAMES := {0: "木材", 1: "食物", 2: "金币", 3: "石料"}
 const TRIBUTE_RESOURCES := [RESOURCE_WOOD, RESOURCE_FOOD, RESOURCE_GOLD, RESOURCE_STONE]
 const MAX_TRADE_AMOUNT := 10000
 const SHIFT_BATCH := 100
+const DIPLOMACY_ALLY := 0
+const DIPLOMACY_NEUTRAL := 1
+const DIPLOMACY_ENEMY := 2
+const DIPLOMACY_RELATION_VALUES := [DIPLOMACY_ALLY, DIPLOMACY_NEUTRAL, DIPLOMACY_ENEMY]
+const DIPLOMACY_RELATION_NAMES := {0: "结盟", 1: "中立", 2: "敌对"}
 
 var _hud
 var _diplomacy_open = false
@@ -152,7 +157,8 @@ func _refresh_diplomacy() -> void:
 	var my_team = int(_hud._bridge.MyTeam)
 	var players: Array = _hud._bridge.PlayerStates()
 	var player_teams: Array = _hud._bridge.PlayerTeams()
-	var signature = _diplomacy_signature(players, player_teams)
+	var player_relations: Array = _hud._bridge.PlayerRelations()
+	var signature = _diplomacy_signature(players, player_teams, player_relations)
 	if signature != _diplomacy_relations_signature:
 		_diplomacy_relations_signature = signature
 		_rebuild_diplomacy_relations(players, player_teams, my_team)
@@ -160,7 +166,7 @@ func _refresh_diplomacy() -> void:
 	_update_diplomacy_tribute_button()
 
 
-func _diplomacy_signature(players: Array, player_teams: Array) -> String:
+func _diplomacy_signature(players: Array, player_teams: Array, player_relations: Array) -> String:
 	var parts: PackedStringArray = []
 	for player: Dictionary in players:
 		parts.append("%d:%d:%d:%d" % [
@@ -169,7 +175,7 @@ func _diplomacy_signature(players: Array, player_teams: Array) -> String:
 			int(player.get("winner", 0)),
 			int(player.get("age", 0)),
 		])
-	return "%s|%s" % [str(player_teams), ",".join(parts)]
+	return "%s|%s|%s" % [str(player_teams), str(player_relations), ",".join(parts)]
 
 
 func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: int) -> void:
@@ -178,7 +184,6 @@ func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: 
 		child.free()
 	for text: String in ["玩家", "队伍", "关系", "状态"]:
 		grid.add_child(_diplomacy_cell(text, HORIZONTAL_ALIGNMENT_CENTER, Color(0.85, 0.88, 0.95)))
-	var my_alliance = _alliance_of(player_teams, my_team)
 	for player: Dictionary in players:
 		var player_id = int(player.get("team", -1))
 		var alliance = _alliance_of(player_teams, player_id)
@@ -186,9 +191,32 @@ func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: 
 		grid.add_child(_diplomacy_cell(名称, HORIZONTAL_ALIGNMENT_LEFT, PlayerColors.color_of(player_id)))
 		var 队伍文本 = "中立" if alliance < 0 else "队伍 %d" % (alliance + 1)
 		grid.add_child(_diplomacy_cell(队伍文本, HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
-		var relation = _diplomacy_relation(player_id, alliance, my_alliance, my_team)
-		grid.add_child(_diplomacy_cell(str(relation["text"]), HORIZONTAL_ALIGNMENT_CENTER, relation["color"]))
+		if player_id == my_team:
+			var relation = _diplomacy_relation(player_id, my_team)
+			grid.add_child(_diplomacy_cell(str(relation["text"]), HORIZONTAL_ALIGNMENT_CENTER, relation["color"]))
+		else:
+			grid.add_child(_diplomacy_relation_option(player_id, my_team))
 		grid.add_child(_diplomacy_cell(_玩家状态文本(player), HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
+
+
+## 每名其他玩家一行关系下拉；改动即下发锁步指令，收到新快照后由签名变化重建。
+func _diplomacy_relation_option(player_id: int, my_team: int) -> OptionButton:
+	var option := OptionButton.new()
+	option.custom_minimum_size = Vector2(96, 0)
+	option.set_meta("player_id", player_id)
+	for value: int in DIPLOMACY_RELATION_VALUES:
+		option.add_item(tr(DIPLOMACY_RELATION_NAMES[value]), value)
+	var current := int(_hud._bridge.PlayerRelation(my_team, player_id))
+	for index in option.item_count:
+		if int(option.get_item_id(index)) == current:
+			option.select(index)
+			break
+	option.item_selected.connect(_on_diplomacy_relation_selected.bind(player_id, option))
+	return option
+
+
+func _on_diplomacy_relation_selected(index: int, player_id: int, option: OptionButton) -> void:
+	_hud.diplomacy_relation_requested.emit(player_id, int(option.get_item_id(index)))
 
 
 func _diplomacy_cell(text: String, alignment: int, color: Color) -> Label:
@@ -206,15 +234,19 @@ func _alliance_of(player_teams: Array, player_id: int) -> int:
 	return int(player_teams[player_id])
 
 
-## 己方与盟友明确区分：同联盟队伍的非本人玩家为盟友，其余有效玩家为敌人。
-func _diplomacy_relation(player_id: int, alliance: int, my_alliance: int, my_team: int) -> Dictionary:
+## 己方固定展示；其余玩家按模拟层下发的真实外交关系取值着色。
+func _diplomacy_relation(player_id: int, my_team: int) -> Dictionary:
 	if player_id == my_team:
-		return {"text": "己方", "color": Color(0.35, 0.86, 0.42)}
-	if alliance < 0 or my_alliance < 0:
-		return {"text": "中立", "color": Color(0.86, 0.8, 0.45)}
-	if alliance == my_alliance:
-		return {"text": "盟友", "color": Color(0.35, 0.72, 0.92)}
-	return {"text": "敌人", "color": Color(0.93, 0.32, 0.26)}
+		return {"text": "己方", "value": -1, "color": Color(0.35, 0.86, 0.42)}
+	var relation := int(_hud._bridge.PlayerRelation(my_team, player_id))
+	match relation:
+		DIPLOMACY_ALLY:
+			return {"text": "盟友", "value": relation, "color": Color(0.35, 0.72, 0.92)}
+		DIPLOMACY_NEUTRAL:
+			return {"text": "中立", "value": relation, "color": Color(0.86, 0.8, 0.45)}
+		DIPLOMACY_ENEMY:
+			return {"text": "敌人", "value": relation, "color": Color(0.93, 0.32, 0.26)}
+	return {"text": "未知", "value": relation, "color": Color(0.8, 0.83, 0.9)}
 
 
 func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:

@@ -328,8 +328,8 @@ public static class CombatSystem
         {
             return false;
         }
-        // 同队（含自己）不可攻击；不同队或 Gaia 中立目标可攻击，保持原有狩猎行为。
-        return !world.Teams.SameTeam(
+        // 友好玩家（自己或结盟）不可攻击；中立/敌对玩家与 Gaia 目标可攻击，保持原有狩猎行为。
+        return !world.Teams.IsFriendly(
             layout.阵营.组件.Get(attacker, layout.阵营.TeamId),
             layout.阵营.组件.Get(target, layout.阵营.TeamId));
     }
@@ -492,8 +492,8 @@ public static class CombatSystem
                 continue;
             }
             long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
-            // Gaia 野生动物只吃玩家显式攻击指令，不参与自动索敌，避免单位乱追猎物。
-            if (teams.SameTeam(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+            // 只对敌对关系自动索敌：盟友与中立都不主动攻击；Gaia 野生动物只吃显式指令。
+            if (!teams.AreHostile(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
             {
                 continue;
             }
@@ -606,7 +606,7 @@ public static class CombatSystem
             }
             if (Traversal.DomainOf(world, victim) != MovementDomain.Water
                 || !layout.阵营.组件.Has(victim)
-                || world.Teams.SameTeam(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+                || !world.Teams.AreHostile(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
             {
                 continue;
             }
@@ -658,7 +658,7 @@ public static class CombatSystem
                 || !layout.生命.组件.Has(victim)
                 || !layout.建筑.组件.Has(victim)
                 || !layout.阵营.组件.Has(victim)
-                || world.Teams.SameTeam(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+                || !world.Teams.AreHostile(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
             {
                 continue;
             }

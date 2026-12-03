@@ -498,6 +498,10 @@ public partial class GameBridge
     public void SetAutoReseed(bool enabled) =>
         SubmitCommands(CommandFactory.SetAutoReseed(MyTeam, enabled));
 
+    /// <summary>修改与某玩家的外交关系：关系值取结盟/中立/敌对，由模拟层校验并生效。</summary>
+    public void SetDiplomacyRelation(long target, long relation) =>
+        SubmitCommands(CommandFactory.SetDiplomacy(MyTeam, target, relation));
+
     public void Surrender() => SubmitCommands(CommandFactory.Surrender(MyTeam));
 
     public void FastForward(int maxTicks)

@@ -10,6 +10,10 @@ public sealed partial class GameSim
 {
     public void SetStance(long id, long stance) => OrderSystem.SetStance(World, id, stance);
 
+    /// <summary>修改玩家对玩家的外交关系；合法性由 <see cref="TeamAlliance.SetRelation"/> 判定。</summary>
+    public bool SetDiplomacyRelation(long player, long target, long relation) =>
+        World.Teams.SetRelation(player, target, relation);
+
     public void Surrender(long team)
     {
         if (Match == null || Match.Ended || team < 0 || team >= Match.PlayerCount)
@@ -257,7 +261,8 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindMarketBuy
         || kind == LockstepCommand.KindMarketSell
         || kind == LockstepCommand.KindTribute
-        || kind == LockstepCommand.KindSetAutoReseed;
+        || kind == LockstepCommand.KindSetAutoReseed
+        || kind == LockstepCommand.KindSetDiplomacy;
 
     private static bool IsEntityCommand(long kind) =>
         kind == LockstepCommand.KindMove
@@ -429,6 +434,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindSetAutoReseed:
                 IssueSetAutoReseed(command.Player, command.Aux != 0);
+                break;
+            case LockstepCommand.KindSetDiplomacy:
+                SetDiplomacyRelation(command.Player, command.TargetEntity, command.Aux);
                 break;
             case LockstepCommand.KindTransportLoad:
                 IssueTransportLoad(command.Entity, command.TargetEntity);

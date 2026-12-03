@@ -153,6 +153,11 @@ internal static class CommandFactory
         Single(new AoeSim.LockstepCommand(
             team, AoeSim.LockstepCommand.KindSetAutoReseed, -1, 0, 0, -1, -1, -1, 0, 0, enabled ? 1 : 0));
 
+    /// <summary>外交关系指令：目标玩家放在 TargetEntity，关系值放在 Aux。</summary>
+    public static AoeSim.LockstepCommand[] SetDiplomacy(long team, long target, long relation) =>
+        Single(new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindSetDiplomacy, -1, 0, 0, target, -1, -1, 0, 0, relation));
+
     public static AoeSim.LockstepCommand[] Surrender(long team) =>
         Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindSurrender));
 }

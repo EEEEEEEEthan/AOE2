@@ -20,6 +20,7 @@ public sealed class VisionSystem
         public long Y;
         public long Radius;
         public long Team;
+        public long OwnerPlayer;
         public int[] Cells = System.Array.Empty<int>();
         public int CellCount;
         public int Generation;
@@ -38,6 +39,7 @@ public sealed class VisionSystem
     private long[] _gridTeams = System.Array.Empty<long>();
     private int _generation;
     private bool _initialized;
+    private long _relationVersion = -1;
 
     /// <summary>最近一次 <see cref="Step"/> 中实际重新揭示的实体数，供增量维护的回归测试断言。</summary>
     public int LastRevealedEntities { get; private set; }
@@ -88,13 +90,15 @@ public sealed class VisionSystem
             _gridTeams[player] = teams.TeamOf(player);
         }
 
-        // 首帧（含读档后第一帧）网格里可能残留上一局/存档的可见层，先整体清空再由实体重建。
-        if (!_initialized)
+        // 首帧（含读档后第一帧）或外交关系变动时，网格里的可见贡献按旧关系展开，需整体清空重建。
+        if (!_initialized || teams.Version != _relationVersion)
         {
             for (int player = 0; player < grids.Count; player++)
             {
                 grids[player].ClearVisible();
             }
+            _cache.Clear();
+            _relationVersion = teams.Version;
             _initialized = true;
         }
 
@@ -107,8 +111,9 @@ public sealed class VisionSystem
             {
                 continue;
             }
-            long entityTeam = teams.TeamOf(teamAccess.Get(id, teamIdColumn));
-            if (entityTeam < 0)
+            long ownerPlayer = teamAccess.Get(id, teamIdColumn);
+            long entityTeam = teams.TeamOf(ownerPlayer);
+            if (entityTeam < 0 || ownerPlayer < 0)
             {
                 continue;
             }
@@ -162,6 +167,7 @@ public sealed class VisionSystem
             }
             else if (entry.X == positionX && entry.Y == positionY
                 && entry.Radius == entityRadius && entry.Team == entityTeam
+                && entry.OwnerPlayer == ownerPlayer
                 && entry.SpyMask == spyMask && entry.SpyCell == spyCell)
             {
                 // 静止且参数未变：整 tick 零开销，直接沿用上一帧贡献。
@@ -172,7 +178,7 @@ public sealed class VisionSystem
             // 先撤销旧贡献，再按新参数重算并写入；同一实体旧新圆重叠的格子净变化为 0。
             if (entry.CellCount > 0)
             {
-                ClearOnTeamGrids(grids, entry.Team, entry.Cells, entry.CellCount);
+                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount);
             }
             if (entry.SpyMask != 0 && entry.SpyCell >= 0)
             {
@@ -184,10 +190,11 @@ public sealed class VisionSystem
             entry.Y = positionY;
             entry.Radius = entityRadius;
             entry.Team = entityTeam;
+            entry.OwnerPlayer = ownerPlayer;
             entry.SpyMask = spyMask;
             entry.SpyCell = spyCell;
             entry.Generation = _generation;
-            RevealOnTeamGrids(grids, entityTeam, entry.Cells, entry.CellCount);
+            RevealOnFriendlyGrids(grids, teams, ownerPlayer, entry.Cells, entry.CellCount);
             if (spyMask != 0)
             {
                 RevealSpyCellOnTeams(grids, spyMask, spyCell);
@@ -210,7 +217,7 @@ public sealed class VisionSystem
             EntityVision entry = _cache[id];
             if (entry.CellCount > 0)
             {
-                ClearOnTeamGrids(grids, entry.Team, entry.Cells, entry.CellCount);
+                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount);
             }
             if (entry.SpyMask != 0 && entry.SpyCell >= 0)
             {
@@ -311,24 +318,26 @@ public sealed class VisionSystem
         }
     }
 
-    /// <summary>把一组格子的覆盖加到与该实体同队的每个玩家网格。</summary>
-    private void RevealOnTeamGrids(IReadOnlyList<VisionGrid> grids, long team, int[] cells, int count)
+    /// <summary>把一组格子的覆盖加到与该实体所属玩家友好的每个玩家网格（含自己）。</summary>
+    private void RevealOnFriendlyGrids(
+        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer, int[] cells, int count)
     {
         for (int player = 0; player < grids.Count; player++)
         {
-            if (_gridTeams[player] == team)
+            if (teams.IsFriendly(ownerPlayer, player))
             {
                 grids[player].AddCoverage(cells, count);
             }
         }
     }
 
-    /// <summary>把一组格子的覆盖从与该实体同队的每个玩家网格撤销。</summary>
-    private void ClearOnTeamGrids(IReadOnlyList<VisionGrid> grids, long team, int[] cells, int count)
+    /// <summary>把一组格子的覆盖从与该实体所属玩家友好的每个玩家网格撤销。</summary>
+    private void ClearOnFriendlyGrids(
+        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer, int[] cells, int count)
     {
         for (int player = 0; player < grids.Count; player++)
         {
-            if (_gridTeams[player] == team)
+            if (teams.IsFriendly(ownerPlayer, player))
             {
                 grids[player].RemoveCoverage(cells, count);
             }

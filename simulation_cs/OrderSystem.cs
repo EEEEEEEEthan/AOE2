@@ -315,7 +315,7 @@ public static class OrderSystem
         {
             return;
         }
-        if (world.Teams.SameTeam(
+        if (world.Teams.IsFriendly(
             l.阵营.组件.Get(attacker, l.阵营.TeamId),
             l.阵营.组件.Get(target, l.阵营.TeamId)))
         {
@@ -656,7 +656,7 @@ public static class OrderSystem
         }
         long target = l.攻击目标.组件.Get(id, l.攻击目标.TargetEntity);
         return target >= 0 && IsValidEntity(world, l, target)
-            && !world.Teams.SameTeam(
+            && !world.Teams.IsFriendly(
                 l.阵营.组件.Get(id, l.阵营.TeamId),
                 l.阵营.组件.Get(target, l.阵营.TeamId));
     }
@@ -711,7 +711,7 @@ public static class OrderSystem
             {
                 continue;
             }
-            if (world.Teams.SameTeam(
+            if (!world.Teams.AreHostile(
                 team,
                 l.阵营.组件.Get(candidate, l.阵营.TeamId)))
             {

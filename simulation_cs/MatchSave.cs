@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -54,6 +54,8 @@ public sealed class MatchSaveData
     public bool HasMatch;
     /// <summary>玩家到队伍的映射，随存档保存以保证读档后同盟关系不变。</summary>
     public long[] PlayerTeams = System.Array.Empty<long>();
+    /// <summary>玩家对玩家的外交关系矩阵，随存档保存以保证读档后关系不变。</summary>
+    public long[] PlayerRelations = System.Array.Empty<long>();
     public byte[] NavBlocked = System.Array.Empty<byte>();
     public byte[] NavBuildingBlocked = System.Array.Empty<byte>();
     public byte[] NavStructurePassable = System.Array.Empty<byte>();
@@ -90,6 +92,7 @@ public sealed class MatchSaveData
         writer.Write(LockstepTurn);
         writer.Write(HasMatch);
         WriteLongs(writer, PlayerTeams);
+        WriteLongs(writer, PlayerRelations);
         WriteBytes(writer, NavBlocked);
         WriteBytes(writer, NavBuildingBlocked);
         WriteBytes(writer, NavStructurePassable);
@@ -141,6 +144,10 @@ public sealed class MatchSaveData
         if (data.Format >= 3)
         {
             data.PlayerTeams = ReadLongs(reader);
+        }
+        if (data.Format >= 5)
+        {
+            data.PlayerRelations = ReadLongs(reader);
         }
         data.NavBlocked = ReadBytes(reader);
         data.NavBuildingBlocked = ReadBytes(reader);
@@ -538,6 +545,7 @@ public sealed class MatchSaveData
             LockstepTurn = sim.Lockstep.Turn,
             HasMatch = sim.Match != null,
             PlayerTeams = sim.Teams.Snapshot(),
+            PlayerRelations = sim.Teams.SnapshotRelations(),
         };
         NavGrid nav = sim.Grid;
         data.NavBlocked = (byte[])nav.Blocked.Clone();
@@ -608,6 +616,10 @@ public sealed class MatchSaveData
             map.Nav, Seed, PlayerCount, TicksPerTurn, null, map.Terrain,
             GameSim.DefaultFieldCacheCapacity, null,
             PlayerTeams.Length > 0 ? PlayerTeams : null);
+        if (PlayerRelations.Length > 0)
+        {
+            sim.Teams.RestoreRelations(PlayerRelations);
+        }
         SimWorld world = sim.World;
         world.Tick = Tick;
         world.NextEntity = NextEntity;

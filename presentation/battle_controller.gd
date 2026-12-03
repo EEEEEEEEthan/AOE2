@@ -159,6 +159,7 @@ func setup(value: GameBridge) -> void:
 	hud.market_buy_requested.connect(_market_buy)
 	hud.market_sell_requested.connect(_market_sell)
 	hud.tribute_requested.connect(_tribute)
+	hud.diplomacy_relation_requested.connect(_set_diplomacy_relation)
 	hud.transport_unload_requested.connect(_unload_transport)
 	hud.idle_villager_requested.connect(_select_next_idle_villager)
 	hud.town_bell_toggled.connect(_toggle_town_bell)
@@ -1389,6 +1390,11 @@ func _market_sell(resource: int, amount: int) -> void:
 func _tribute(target: int, resource: int, amount: int) -> void:
 	bridge.Tribute(target, resource, amount)
 	hud.set_notice("已下达进贡指令")
+
+
+func _set_diplomacy_relation(target: int, relation: int) -> void:
+	bridge.SetDiplomacyRelation(target, relation)
+	hud.set_notice("已更新与玩家 %d 的外交关系" % (target + 1))
 
 
 func _select_next_idle_villager() -> void:

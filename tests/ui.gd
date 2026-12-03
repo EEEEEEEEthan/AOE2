@@ -472,18 +472,36 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_true(not panel.visible, "diplomacy panel starts hidden")
 	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
 	check_true(panel.visible, "diplomacy button opens the panel")
-	check_true(str(hud._diplomacy_relation(0, 0, 0, 0)["text"]) == "己方",
+	check_true(str(hud._diplomacy_relation(0, 0)["text"]) == "己方",
 		"own player is marked self")
-	check_true(str(hud._diplomacy_relation(1, 0, 0, 0)["text"]) == "盟友",
-		"same alliance is marked ally")
-	check_true(str(hud._diplomacy_relation(2, 1, 0, 0)["text"]) == "敌人",
-		"other alliance is marked enemy")
+	var initial_relation := int(bridge.PlayerRelation(0, 1))
+	var expected_text: String = {0: "盟友", 1: "中立", 2: "敌人"}.get(initial_relation, "未知")
+	check_true(str(hud._diplomacy_relation(1, 0)["text"]) == expected_text,
+		"other player is marked by the simulation relation")
 	var 玩家列表: Array = bridge.PlayerStates()
 	var 队伍表: Array = bridge.PlayerTeams()
 	check_eq(队伍表.size(), 玩家列表.size(), "bridge exposes player-to-team mapping")
 	var relations: GridContainer = scene.get_node("%DiplomacyRelations")
 	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 4,
 		"diplomacy lists every player with a header")
+	var relation_options: Array = []
+	for cell in relations.get_children():
+		if cell is OptionButton:
+			relation_options.append(cell)
+	check_eq(relation_options.size(), 玩家列表.size() - 1,
+		"every other player has an editable relation option")
+	var option: OptionButton = relation_options[0]
+	var option_target := int(option.get_meta("player_id", -1))
+	check_eq(int(bridge.PlayerRelation(0, option_target)), int(option.get_item_id(option.selected)),
+		"relation option starts on the simulation value")
+	var requested := [-1, -1]
+	hud.diplomacy_relation_requested.connect(func(t: int, r: int) -> void:
+		requested[0] = t
+		requested[1] = r)
+	option.select(0)
+	option.item_selected.emit(0)
+	check_eq(requested[0], option_target, "relation option emits the selected player")
+	check_eq(requested[1], 0, "relation option emits the selected relation")
 	var targets: OptionButton = scene.get_node("%DiplomacyTargetOption")
 	check_eq(targets.item_count, maxi(玩家列表.size() - 1, 0),
 		"tribute targets exclude the local player")
@@ -507,6 +525,14 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_true(bridge.AcceptedCommands > accepted_before, "diplomacy tribute reaches the simulation")
 	check_eq(_player_resource(bridge, target, 0), before + 7,
 		"diplomacy tribute changes the target's snapshot resources after 30% fee")
+	# 放在进贡断言之后：结盟可能让两人对局直接判定结束，避免影响前面的资源断言。
+	var accepted_before_relation: int = bridge.AcceptedCommands
+	bridge.SetDiplomacyRelation(target, 0)
+	bridge.FastForward(12)
+	check_true(bridge.AcceptedCommands > accepted_before_relation,
+		"diplomacy relation change reaches the simulation")
+	check_eq(int(bridge.PlayerRelation(0, target)), 0,
+		"diplomacy relation change is reflected in the snapshot")
 	scene.queue_free()
 	bridge.queue_free()
 

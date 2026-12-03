@@ -41,6 +41,11 @@ public sealed partial class SnapshotFrame
             {
                 writer.Write(team);
             }
+            writer.Write(PlayerRelations.Length);
+            foreach (long relation in PlayerRelations)
+            {
+                writer.Write(relation);
+            }
             writer.Write(Entities.Length);
             for (int index = 0; index < Entities.Length; index++)
             {

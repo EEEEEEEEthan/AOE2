@@ -26,6 +26,7 @@ signal formation_requested(formation: int)
 signal market_buy_requested(resource: int, amount: int)
 signal market_sell_requested(resource: int, amount: int)
 signal tribute_requested(target: int, resource: int, amount: int)
+signal diplomacy_relation_requested(target: int, relation: int)
 signal transport_unload_requested(ship_id: int)
 signal garrison_release_requested(building_id: int)
 signal gate_state_requested(gate_id: int, state: int)
@@ -286,8 +287,8 @@ func _翻到下一页() -> void:
 	_命令卡.翻到下一页()
 
 
-func _diplomacy_relation(player_id: int, alliance: int, my_alliance: int, my_team: int) -> Dictionary:
-	return _市场外交._diplomacy_relation(player_id, alliance, my_alliance, my_team)
+func _diplomacy_relation(player_id: int, my_team: int) -> Dictionary:
+	return _市场外交._diplomacy_relation(player_id, my_team)
 
 
 func _确保玩家列表对话框() -> void:

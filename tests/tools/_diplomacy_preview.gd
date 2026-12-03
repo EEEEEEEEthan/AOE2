@@ -14,6 +14,11 @@ func _capture() -> void:
 	while get_tree().current_scene == null and waited < 240:
 		await get_tree().process_frame
 		waited += 1
+	if get_tree().current_scene.get("bridge") == null:
+		await get_tree().process_frame
+		get_tree().change_scene_to_file("res://presentation/main.tscn")
+		await get_tree().process_frame
+		await get_tree().process_frame
 	var scene := get_tree().current_scene
 	get_window().size = Vector2i(1440, 900)
 	var bridge: GameBridge = scene.get("bridge") as GameBridge
@@ -33,6 +38,11 @@ func _capture() -> void:
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	var panel: Control = scene.get_node("%DiplomacyPanel")
+	panel.offset_top = -430.0
+	# 演示关系可改：把原本敌对的一名玩家改为结盟，截图里同时出现盟友与敌人。
+	bridge.SetDiplomacyRelation(2, 0)
+	bridge.FastForward(12)
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("diplomacy_panel.png")

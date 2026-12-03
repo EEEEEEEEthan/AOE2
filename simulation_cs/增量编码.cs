@@ -105,6 +105,7 @@ public sealed class SnapshotDelta
             ScoreTickLimit = current.ScoreTickLimit,
             Players = current.Players,
             PlayerTeams = current.PlayerTeams,
+            PlayerRelations = current.PlayerRelations,
             HasHistory = historyChanged,
             HistoryTicks = historyChanged ? current.HistoryTicks : System.Array.Empty<long>(),
             HistoryScores = historyChanged ? current.HistoryScores : System.Array.Empty<long[]>(),
