@@ -117,24 +117,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "科技树"
 
-[node name="SpeedLabel" type="Label" parent="Hud/MenuBar/Margin/Row"]
-layout_mode = 2
-text = "速度"
-
-[node name="SpeedOption" type="OptionButton" parent="Hud/MenuBar/Margin/Row"]
-unique_name_in_owner = true
-layout_mode = 2
-item_count = 4
-selected = 1
-popup/item_0/text = "0.5×"
-popup/item_0/id = 0
-popup/item_1/text = "1×"
-popup/item_1/id = 1
-popup/item_2/text = "1.5×"
-popup/item_2/id = 2
-popup/item_3/text = "2×"
-popup/item_3/id = 3
-
 [node name="TopBar" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
 offset_top = 60.0
@@ -1519,7 +1501,6 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/ObjectivesButton" to="Hud" method="_on_objectives_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/PlayerListButton" to="Hud" method="_on_player_list_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/TechTreeButton" to="." method="_on_tech_tree_pressed"]
-[connection signal="item_selected" from="Hud/MenuBar/Margin/Row/SpeedOption" to="Hud" method="_on_speed_selected"]
 [connection signal="pressed" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatSend" to="Hud" method="_on_chat_send_pressed"]
 [connection signal="text_submitted" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatInput" to="Hud" method="_on_chat_submitted"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/IdleVillagerButton" to="Hud" method="_on_idle_villager_pressed"]
