@@ -77,7 +77,7 @@ func _capture() -> void:
 	var hud := CanvasLayer.new()
 	root.add_child(hud)
 	var label := Label.new()
-	label.text = "v5 hide-shed md5=%s" % vox_md5.substr(0, 12)
+	label.text = "v6 hide-shed md5=%s" % vox_md5.substr(0, 12)
 	label.position = Vector2(16, 12)
 	label.add_theme_color_override("font_color", Color(1, 1, 0.75, 1))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -110,7 +110,8 @@ func _capture() -> void:
 		await get_tree().process_frame
 	await _save("城镇中心-院落.png")
 
-	_摆相机(camera, 3.0, Vector3(1.05, 0.8, 1.15), 13.0, Vector3(-1.4, 0.5, 0.9))
+	# 贴近左棚近端，核对三角兽皮内倾与木柱外露
+	_摆相机(camera, 2.5, Vector3(0.65, 0.75, 1.35), 11.5, Vector3(-1.55, 0.75, 0.35))
 	for frame in 12:
 		await get_tree().process_frame
 	await _save("城镇中心-棚柱特写.png")

@@ -103,15 +103,16 @@ def 搭棚(ox=0, oy=0, oz=0, 横放=False):
     半宽 = 7.5
     檐高 = 10
     脊基 = 14
+    端内收 = 4  # 脊处相对端檐往棚内收 4 体素，三角皮明显内倾
 
-    # 先铺顶部兽皮（不含柱身）
-    for y in range(0, 32):
-        脊高 = 脊基 + ((_噪声(y * 97 + 11) % 2) - 0)  # 0..1，起伏很弱
+    # 顶部兽皮主体：两端留给斜三角面，避免直立端面
+    for y in range(端内收, 32 - 端内收):
+        脊高 = 脊基 + (_噪声(y * 97 + 11) % 2)
         for x in range(0, 16):
             t = abs(x - 中线) / 半宽
             圆 = 1.0 - (t ** 1.35)
             z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
-            if (_噪声(x * 131 + y * 17) % 7) == 0 and t < 0.45:
+            if (_噪声(x * 131 + y * 17) % 9) == 0 and t < 0.4:
                 z顶 += 1
             for dz in (0, -1):
                 zz = z顶 + dz
@@ -121,21 +122,28 @@ def 搭棚(ox=0, oy=0, oz=0, 横放=False):
             if x in (0, 15) or t > 0.9:
                 put(v, x, y, 檐高, 1)
 
-    # 仅顶部两端三角兽皮（z≥檐高），向里倾；不包柱身
+    # 两端三角兽皮：沿 YZ 斜面往里倾（越高越靠棚心），不包柱
+    高差 = max(脊基 - 檐高, 1)
     for 端y, 朝向 in ((0, 1), (31, -1)):
-        for z in range(檐高, 脊基 + 2):
-            内收 = max(0, (z - 檐高) // 2)
-            yy = 端y + 朝向 * 内收
-            if yy < 0 or yy > 31:
-                continue
-            th = (z - 檐高) / float(max(脊基 - 檐高, 1))
-            半 = 半宽 * max(0.2, 1.0 - th * 0.9)
+        for z in range(檐高, 脊基 + 1):
+            th = (z - 檐高) / float(高差)
+            yy = int(round(端y + 朝向 * th * 端内收))
+            yy = max(0, min(31, yy))
+            半 = 半宽 * max(0.18, 1.0 - th * 0.92)
             x0 = max(0, int(round(中线 - 半)))
             x1 = min(15, int(round(中线 + 半)))
+            yy_prev = int(round(端y + 朝向 * max(0, z - 1 - 檐高) / float(高差) * 端内收))
+            yy_prev = max(0, min(31, yy_prev))
             for x in range(x0, x1 + 1):
                 put(v, x, yy, z, _兽皮色(x, yy, z))
+                # 斜面补缝，避免看起来像直立台阶墙
+                if yy != yy_prev:
+                    put(v, x, yy_prev, z, _兽皮色(x, yy_prev, z))
             put(v, x0, yy, 檐高, 1)
             put(v, x1, yy, 檐高, 1)
+        # 檐口端边阵营色（最外、最低）
+        for x in range(0, 16):
+            put(v, x, 端y, 檐高, 1)
 
     # 木柱后写，保证不被兽皮盖住
     for x in 柱列x:
