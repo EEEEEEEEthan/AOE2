@@ -21,6 +21,7 @@ func run() -> void:
 	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
 	_hud_tech_menu_follows_building()
+	_hud_multi_selection_shows_icon_array()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -308,6 +309,32 @@ func _hud_tech_menu_follows_building() -> void:
 	check_true(_tech_disabled(hud, learned, 17, 0), "已研发科技置灰")
 	check_true(not _tech_disabled(hud, rich, 17, 0), "满足条件的科技可点")
 	bridge.queue_free()
+	scene.queue_free()
+
+
+## 多选选择面板：逐单位生成图标阵列，标题保留计数；单选/空选回落单头像或隐藏。
+func _hud_multi_selection_shows_icon_array() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var icons: ScrollContainer = scene.get_node("%SelectionIcons")
+	var flow: HFlowContainer = scene.get_node("%SelectionIconFlow")
+	var avatar: Control = scene.get_node("%SelectionAvatar")
+	var selection := [
+		{"id": 1, "kind": 0, "unit_type": 0, "name": "剑士", "hp": 10, "max_hp": 10},
+		{"id": 2, "kind": 0, "unit_type": 2, "name": "弓手", "hp": 10, "max_hp": 10},
+		{"id": 3, "kind": 0, "unit_type": 3, "name": "骑兵", "hp": 10, "max_hp": 10},
+	]
+	hud.show_selection(selection)
+	check_true(icons.visible, "多选显示图标阵列")
+	check_true(not avatar.visible, "多选隐藏单头像")
+	check_eq(flow.get_child_count(), 3, "多选逐单位生成图标")
+	check_true("3" in (scene.get_node("%SelectionTitle") as Label).text, "标题保留选择计数")
+	hud.show_selection([selection[0]])
+	check_true(not icons.visible, "单选隐藏图标阵列")
+	check_true(avatar.visible, "单选显示单头像")
+	hud.show_selection([])
+	check_true(not avatar.visible and not icons.visible, "空选隐藏全部头像")
 	scene.queue_free()
 
 

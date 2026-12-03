@@ -37,6 +37,9 @@ public sealed class UnitDef
     public double MinRangeTiles { get; init; }
     public double MaxRangeTiles { get; init; }
     public double SpeedTilesPerTick { get; init; }
+
+    /// <summary>该兵种自身的视野半径（格）。默认 4 格，侦察骑兵等远视兵种在静态构造里按兵种覆盖。</summary>
+    public double SightTiles { get; set; } = 4.0;
     public long Cooldown { get; init; }
     public long ArmorMelee { get; init; }
     public long ArmorPierce { get; init; }
@@ -393,6 +396,40 @@ public static class UnitDefs
         ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
     };
 
+    /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
+    public const double VillagerSightTiles = 4.0;
+    public const double MonkSightTiles = 6.0;
+
+    static UnitDefs()
+    {
+        for (long unitType = 0; unitType < Count; unitType++)
+        {
+            Table[(int)unitType].SightTiles = SightTilesFor(unitType);
+        }
+        WarshipDef.SightTiles = 5.0;
+        FireShipDef.SightTiles = 4.0;
+        DemolitionShipDef.SightTiles = 3.0;
+    }
+
+    /// <summary>
+    /// 按兵种设定视野半径（格）：侦察/轻骑兵最远，弓箭与骑射居中，步兵、攻城与爆破船较近。
+    /// 与原作一致，侦察骑兵明显大于村民，用于探图；数值只在这里维护，避免逐项漏填。
+    /// </summary>
+    private static double SightTilesFor(long unitType) => unitType switch
+    {
+        Archer or Crossbowman or Arbalest
+            or Skirmisher or EliteSkirmisher or Longbowman => 6.0,
+        Scout or LightCavalry => 7.0,
+        Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
+        ThrowingAxeman => 5.0,
+        Mangonel or Scorpion or HeavyScorpion or BombardCannon => 5.0,
+        Trebuchet or HandCannoneer or CannonGalleon
+            or CavalryArcher or HeavyCavalryArcher or Mangudai => 6.0,
+        WarGalley or Galleon => 5.0,
+        DemolitionShipUpgraded or HeavyDemolitionShip => 3.0,
+        _ => 4.0,
+    };
+
     public const long Villager = -1;
 
     /// <summary>运输船没有战斗组件，单独用一个负类型表记，生产入口按码头特判。</summary>
@@ -427,6 +464,40 @@ public static class UnitDefs
     /// <summary>是否属于爆破船家族：自爆逻辑按家族而非单一编号判定，升级档位同样生效。</summary>
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
+
+    /// <summary>是否水面单位：包括渔船、运输船、贸易船与全部作战舰。</summary>
+    public static bool IsWaterUnit(long unitType) =>
+        unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == TradeShip
+        || unitType == CannonGalleon;
+
+    /// <summary>
+    /// 可被村民修理的单位：攻城器械与船只；普通步弓骑只由僧侣治疗。
+    /// 表现层与模拟层共用此判定，避免两边名单漂移。
+    /// </summary>
+    public static bool IsRepairableUnitType(long unitType) =>
+        unitType == BatteringRam
+        || unitType == Mangonel
+        || unitType == Trebuchet
+        || unitType == BombardCannon
+        || unitType == Scorpion
+        || unitType == HeavyScorpion
+        || unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == TradeShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == CannonGalleon
+        || unitType == WarGalley
+        || unitType == Galleon
+        || unitType == FastFireShip
+        || unitType == DemolitionShipUpgraded
+        || unitType == HeavyDemolitionShip;
 
     /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
     public static bool IsUnique(long unitType) =>

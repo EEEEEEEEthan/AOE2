@@ -197,6 +197,27 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechProgressionChecksum(true) != TechProgressionChecksum(false),
             "tech progression participates in checksum");
+
+        // 高位科技段：编号 ≥64 写入高段，快照往返与校验和都随两段同步。
+        研究位图 两段 = 研究位图.位(TechCatalog.TechDockGillnets)
+            | 研究位图.位(TechCatalog.TechDockCareening);
+        snapshotSim.Progress(0).Research = 两段;
+        frame = SnapshotFrame.Build(
+            snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
+        Expect(failures,
+            frame.Players[0].Research == 两段.低段
+            && frame.Players[0].ResearchHigh == 两段.高段
+            && frame.Players[0].ResearchHigh != 0,
+            "snapshot carries high research segment");
+        SnapshotFrame 两段解码 = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            两段解码.Players[0].Research == 两段.低段
+            && 两段解码.Players[0].ResearchHigh == 两段.高段,
+            "snapshot roundtrip keeps high research segment");
+        Expect(failures,
+            WideResearchChecksum(true) == WideResearchChecksum(true)
+            && WideResearchChecksum(true) != WideResearchChecksum(false),
+            "high research segment participates in checksum deterministically");
     }
 
     /// <summary>多建筑并行研究：不同建筑各自计时、同建筑单槽、同科技去重、按建筑取消只退该项。</summary>
@@ -386,6 +407,144 @@ public static partial class KernelSelfTest
             "new tech effects deterministic and checksum-stable");
     }
 
+    /// <summary>码头经济科技：刺网只加速渔船、倾覆维修加舰船护甲、干船坞加全部船只移速、造船匠给船只打折。</summary>
+    private static void CheckDockTechs(List<string> failures)
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(24, 12);
+        var nav = new NavGrid(24, 12);
+        for (int y = 0; y < 12; y++)
+        {
+            for (int x = 12; x < 24; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new GameSim(nav, 631, 2, 6, null, terrain);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 20000);
+        }
+        sim.AddPopulationCap(0, 40);
+        long dock = sim.SpawnDock(9, 4, 0);
+        Expect(failures, dock >= 0, "dock tech: carrier placed on shore");
+        long villager = sim.SpawnVillager(2, 2, 0, 0.10, 10, 0.45);
+        long fishing = sim.SpawnFishingShip(14, 4, 0);
+        long warship = sim.SpawnWarship(15, 4, 0);
+        long transport = sim.SpawnTransportShip(16, 4, 0);
+        Expect(failures,
+            fishing >= 0 && warship >= 0 && transport >= 0,
+            "dock tech: fishing ship, warship and transport spawned");
+
+        long villagerRate = sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate);
+        long fishingRate = sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate);
+        long warshipArmorMelee = sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorMelee);
+        long warshipArmorPierce = sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorPierce);
+        long transportSpeed = sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed);
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockGillnets), "dock tech: gillnets starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockGillnets) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDockGillnets), "dock tech: gillnets completes");
+        long gillnets = TechCatalog.EffectAmountOf(TechCatalog.TechDockGillnets);
+        Expect(failures,
+            sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            "dock tech: gillnets speeds up existing fishing ships");
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate) == villagerRate,
+            "dock tech: gillnets leaves land villagers unchanged");
+        long freshFishing = sim.SpawnFishingShip(14, 5, 0);
+        Expect(failures,
+            sim.World.GetValue(freshFishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            "dock tech: new fishing ships inherit gillnets");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockCareening), "dock tech: careening starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockCareening) + 5);
+        Expect(failures,
+            sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorMelee) == warshipArmorMelee + 1
+            && sim.World.GetValue(warship, SimComponents.Combat, SimComponents.ArmorPierce) == warshipArmorPierce + 1,
+            "dock tech: careening adds ship armor to existing warships");
+        long freshWarship = sim.SpawnWarship(15, 5, 0);
+        Expect(failures,
+            sim.World.GetValue(freshWarship, SimComponents.Combat, SimComponents.ArmorMelee) == warshipArmorMelee + 1
+            && sim.World.GetValue(freshWarship, SimComponents.Combat, SimComponents.ArmorPierce) == warshipArmorPierce + 1,
+            "dock tech: new warships inherit careening armor");
+
+        long fishingSpeedBeforeDryDock = sim.World.GetValue(fishing, SimComponents.Move, SimComponents.Speed);
+        long warshipSpeedBeforeDryDock = sim.World.GetValue(warship, SimComponents.Move, SimComponents.Speed);
+        long transportSpeedBeforeDryDock = sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed);
+        Expect(failures, sim.Research(0, TechCatalog.TechDockDryDock), "dock tech: dry dock starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockDryDock) + 5);
+        long dryDock = TechCatalog.EffectAmountOf(TechCatalog.TechDockDryDock);
+        Expect(failures,
+            sim.World.GetValue(fishing, SimComponents.Move, SimComponents.Speed) == fishingSpeedBeforeDryDock + dryDock
+            && sim.World.GetValue(warship, SimComponents.Move, SimComponents.Speed) == warshipSpeedBeforeDryDock + dryDock
+            && sim.World.GetValue(transport, SimComponents.Move, SimComponents.Speed) == transportSpeedBeforeDryDock + dryDock,
+            "dock tech: dry dock speeds up all existing ships");
+        long freshTransport = sim.SpawnTransportShip(17, 4, 0);
+        Expect(failures,
+            sim.World.GetValue(freshTransport, SimComponents.Move, SimComponents.Speed) == transportSpeed + dryDock,
+            "dock tech: new ships inherit dry dock speed");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechDockShipwright), "dock tech: shipwright starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockShipwright) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDockShipwright), "dock tech: shipwright completes");
+        研究位图 research = sim.PlayerResearch(0);
+        long shipWood = TechCatalog.UnitCostAmount(UnitDefs.Warship, GameSim.ResourceWood, research);
+        long shipGold = TechCatalog.UnitCostAmount(UnitDefs.Warship, GameSim.ResourceGold, research);
+        Expect(failures,
+            shipWood == UnitDefs.Cost(UnitDefs.Warship).Wood * TechCatalog.ShipwrightCostPercent / 100
+            && shipWood < UnitDefs.Cost(UnitDefs.Warship).Wood,
+            "dock tech: shipwright discounts ship cost");
+        Expect(failures,
+            TechCatalog.UnitCostAmount(UnitDefs.Swordsman, GameSim.ResourceWood, research)
+                == UnitDefs.Cost(UnitDefs.Swordsman).Wood,
+            "dock tech: shipwright leaves land units at full price");
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        long goldBeforeTrain = sim.Resource(0, GameSim.ResourceGold);
+        Expect(failures, sim.Train(dock, UnitDefs.Warship), "dock tech: discounted warship trains");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBefore - shipWood
+            && sim.Resource(0, GameSim.ResourceGold) == goldBeforeTrain - shipGold,
+            "dock tech: training charges the discounted ship cost");
+
+        Expect(failures, DockTechChecksum() == DockTechChecksum(),
+            "dock tech: effects deterministic and checksum-stable");
+    }
+
+    private static long DockTechChecksum()
+    {
+        TerrainGrid terrain = TerrainGrid.Flat(24, 12);
+        var nav = new NavGrid(24, 12);
+        for (int y = 0; y < 12; y++)
+        {
+            for (int x = 12; x < 24; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        var sim = new GameSim(nav, 632, 2, 6, null, terrain);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.AddPopulationCap(0, 20);
+        sim.SpawnDock(9, 4, 0);
+        sim.SpawnFishingShip(14, 4, 0);
+        sim.SpawnWarship(15, 4, 0);
+        sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechDockGillnets)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockCareening)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockDryDock)
+            | TechCatalog.ResearchBit(TechCatalog.TechDockShipwright);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     /// <summary>黑暗/封建铁匠铺基础科技对齐原作：锻造只加步兵与近战骑兵、鳞甲只加步兵护甲、锥形箭加弓兵攻击与射程。</summary>
     private static void CheckBasicBlacksmithTechs(List<string> failures)
     {
@@ -495,6 +654,142 @@ public static partial class KernelSelfTest
         long landBase = TowerDamageAgainst(shipTarget: false, heatedShot: false);
         long landHeated = TowerDamageAgainst(shipTarget: false, heatedShot: true);
         Expect(failures, landBase == landHeated, "heated shot leaves land targets unchanged");
+    }
+
+    /// <summary>大学补充科技（AOE-237）：城镇巡逻续阶视野、射击孔解除贴身盲区、踏轮起重机加快施工。</summary>
+    private static void CheckNewUniversityTechs(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechTownPatrol) == BuildingTypes.University
+            && TechCatalog.RequiredBuilding(TechCatalog.TechMurderHoles) == BuildingTypes.University
+            && TechCatalog.RequiredBuilding(TechCatalog.TechTreadmillCrane) == BuildingTypes.University,
+            "new university techs are researched at the university");
+        Expect(failures,
+            TechCatalog.PrerequisiteTech(TechCatalog.TechTownPatrol) == TechCatalog.TechTownWatch,
+            "town patrol requires town watch");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTownPatrol) == TechCatalog.StatSightRange
+            && TechCatalog.EffectTargetOf(TechCatalog.TechTownPatrol) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTownPatrol) == Fixed.FromFloat(4),
+            "town patrol adds building sight");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechMurderHoles) == TechCatalog.StatMinRange
+            && TechCatalog.EffectTargetOf(TechCatalog.TechMurderHoles) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechMurderHoles) == -1,
+            "murder holes lowers building minimum range");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTreadmillCrane) == TechCatalog.StatBuildSpeed
+            && TechCatalog.EffectTargetOf(TechCatalog.TechTreadmillCrane) == TechCatalog.TargetBuilding
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTreadmillCrane) == Fixed.FromFloat(0.2),
+            "treadmill crane adds construction speed");
+
+        // 城镇巡逻是城镇瞭望的续阶：研究后建筑视野在瞭望基础上继续扩大。
+        var sight = new GameSim(new NavGrid(32, 32), 730, 2, 6);
+        sight.Progress(0).Age = TechCatalog.AgeCastle;
+        sight.AddResource(0, GameSim.ResourceFood, 3000);
+        sight.AddResource(0, GameSim.ResourceGold, 3000);
+        sight.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        SpawnCompleteBuilding(sight, BuildingTypes.University, 24, 24, 0);
+        sight.SpawnBuilding(8, 8, 0, 100);
+        sight.SimulateTick();
+        Expect(failures,
+            !sight.VisionFor(0)!.VisibleAt(8, 19),
+            "town watch alone stops before the far tile");
+        Expect(failures, sight.Research(0, TechCatalog.TechTownPatrol), "town patrol research starts");
+        AdvanceTicks(sight, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechTownPatrol) + 5);
+        Expect(failures, sight.IsResearched(0, TechCatalog.TechTownPatrol), "town patrol completes");
+        sight.SimulateTick();
+        Expect(failures,
+            sight.VisionFor(0)!.VisibleAt(8, 19),
+            "town patrol extends building sight beyond town watch");
+
+        // 射击孔：可驻军建筑默认存在贴边盲区（最小射程 2），研究后降为 1，新塔同样生效。
+        var holes = new GameSim(new NavGrid(24, 24), 731, 2, 6);
+        holes.Progress(0).Age = TechCatalog.AgeCastle;
+        holes.AddResource(0, GameSim.ResourceFood, 3000);
+        holes.AddResource(0, GameSim.ResourceGold, 3000);
+        long tower = holes.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Tower);
+        long castle = holes.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Castle);
+        long townCenter = holes.SpawnCompletedBuilding(4, 14, 0, BuildingTypes.TownCenter);
+        Expect(failures,
+            holes.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMin) == 2
+            && holes.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMin) == 2
+            && holes.World.GetValue(townCenter, SimComponents.Combat, SimComponents.RangeMin) == 2,
+            "garrisonable buildings default to a minimum range of two");
+        SpawnCompleteBuilding(holes, BuildingTypes.University, 18, 4, 0);
+        Expect(failures, holes.Research(0, TechCatalog.TechMurderHoles), "murder holes research starts");
+        AdvanceTicks(holes, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechMurderHoles) + 5);
+        Expect(failures, holes.IsResearched(0, TechCatalog.TechMurderHoles), "murder holes completes");
+        Expect(failures,
+            holes.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMin) == 1
+            && holes.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMin) == 1
+            && holes.World.GetValue(townCenter, SimComponents.Combat, SimComponents.RangeMin) == 1,
+            "murder holes removes the adjacent blind spot on existing buildings");
+        long freshTower = holes.SpawnCompletedBuilding(20, 10, 0, BuildingTypes.Tower);
+        Expect(failures,
+            holes.World.GetValue(freshTower, SimComponents.Combat, SimComponents.RangeMin) == 1,
+            "murder holes applies to newly built towers");
+
+        // 踏轮起重机：相同 tick 数下施工进度更快；同时验证可从大学正常研究。
+        var speed = new GameSim(new NavGrid(24, 24), 732, 2, 6);
+        speed.Progress(0).Age = TechCatalog.AgeCastle;
+        speed.AddResource(0, GameSim.ResourceFood, 3000);
+        speed.AddResource(0, GameSim.ResourceGold, 3000);
+        SpawnCompleteBuilding(speed, BuildingTypes.University, 18, 18, 0);
+        Expect(failures, speed.Research(0, TechCatalog.TechTreadmillCrane), "treadmill crane research starts");
+        AdvanceTicks(speed, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechTreadmillCrane) + 5);
+        Expect(failures, speed.IsResearched(0, TechCatalog.TechTreadmillCrane), "treadmill crane completes");
+        long fast = ConstructionProgressAfter(40, true);
+        long plain = ConstructionProgressAfter(40, false);
+        Expect(failures, fast > plain && plain > 0, "treadmill crane accelerates construction progress");
+
+        // 三项新科技随研究位图进入快照与校验和。
+        研究位图 newBits = TechCatalog.ResearchBit(TechCatalog.TechTownPatrol)
+            | TechCatalog.ResearchBit(TechCatalog.TechMurderHoles)
+            | TechCatalog.ResearchBit(TechCatalog.TechTreadmillCrane);
+        var snap = new GameSim(new NavGrid(12, 12), 733, 2, 6, MatchConfig.Standard);
+        snap.Progress(0).Research = newBits;
+        SnapshotFrame frame = SnapshotFrame.Build(snap.World, snap.Lockstep.Turn, snap.Match);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            decoded.Players[0].Research == newBits.低段
+            && decoded.Players[0].ResearchHigh == newBits.高段,
+            "new university techs survive snapshot roundtrip");
+        Expect(failures,
+            NewTechChecksum(newBits) == NewTechChecksum(newBits)
+            && NewTechChecksum(newBits) != NewTechChecksum(研究位图.空),
+            "new university techs participate in checksum deterministically");
+    }
+
+    private static long ConstructionProgressAfter(int ticks, bool withTreadmillCrane)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 734, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        if (withTreadmillCrane)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTreadmillCrane);
+        }
+        long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
+        long builder = sim.SpawnVillager(6, 7, 0, 0.5, 20, 0.5);
+        sim.IssueConstruct(builder, building);
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.GetValue(building, SimComponents.Building, SimComponents.Progress);
+    }
+
+    private static long NewTechChecksum(研究位图 research)
+    {
+        var sim = new GameSim(new NavGrid(12, 12), 735, 2, 6);
+        sim.Progress(0).Research = research;
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static long TowerDamageAgainst(bool shipTarget, bool heatedShot)
@@ -662,6 +957,21 @@ public static partial class KernelSelfTest
         Expect(failures,
             !noTech.Research(0, TechCatalog.TechWatchTower),
             "tower upgrade: university is required");
+    }
+
+    private static long WideResearchChecksum(bool withHigh)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 412, 2, 6);
+        sim.SpawnUnit(2, 2, 0, 50, 5, 1.0, 1.0, 0.1);
+        if (withHigh)
+        {
+            sim.Progress(0).Research = 研究位图.位(TechCatalog.TechDockGillnets);
+        }
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static long TechProgressionChecksum(bool advanced)

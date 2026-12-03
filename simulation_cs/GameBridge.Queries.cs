@@ -74,7 +74,9 @@ public partial class GameBridge
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType) =>
         GameQueries.TrainableUnits(
-            buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
+            buildingType,
+            _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic,
+            _session?.Server.Sim.PlayerResearch(MyTeam) ?? AoeSim.研究位图.空);
 
     /// <summary>
     /// 选中某类建筑时可研究的科技列表：与模拟层 RequiredBuilding 同源，附带名称、描述、时代与造价，
@@ -136,6 +138,9 @@ public partial class GameBridge
     public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
     public long UnitTypeFishingShip => AoeSim.UnitDefs.FishingShip;
+
+    /// <summary>表现层修理目标判定：攻城器械与船只可修，普通步弓骑交由僧侣治疗。</summary>
+    public bool UnitRepairable(long unitType) => AoeSim.UnitDefs.IsRepairableUnitType(unitType);
 
     /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
     public string KindModelPath(long kind) => AoeSim.PresentationCatalog.KindModelPath(kind);

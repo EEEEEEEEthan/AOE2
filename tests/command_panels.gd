@@ -13,11 +13,13 @@ const 战斗控制器 := preload("res://presentation/battle_controller.gd")
 func run() -> void:
 	_选择操作合并()
 	_idle_villagers_are_idle_own_villagers()
+	_locate_idle_villager_shows_live_count()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
 	_formation_move_reaches_simulation()
 	_plain_move_ignores_formation()
 	_action_buttons_follow_selection()
+	_attack_ground_button_follows_siege_selection()
 	_monk_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
@@ -26,6 +28,7 @@ func run() -> void:
 	_gate_state_command_reaches_simulation()
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
+	_只读选择不接收己方指令()
 
 
 func _start_bridge() -> GameBridge:
@@ -52,6 +55,26 @@ func _idle_villagers_are_idle_own_villagers() -> void:
 		check_eq(int(entry["carry_amount"]), 0, "idle entry %d carries nothing" % id)
 		idle_lookup.erase(id)
 	check_eq(idle_lookup.size(), 0, "idle villagers resolve to live entities")
+	bridge.queue_free()
+
+
+## 小地图定位按钮常驻显示闲置数量，跟随 IdleVillagerIds 实时归零并在为 0 时置灰。
+func _locate_idle_villager_shows_live_count() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var button: Button = scene.get_node("%LocateIdleVillagerButton")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	hud.refresh(player, [], 0)
+	var count := bridge.IdleVillagerIds().size()
+	check_true(button.text == "闲置村民 (%d)" % count, "locate idle button shows the live idle count")
+	check_eq(int(button.disabled), int(count == 0), "locate idle button grays out when count is zero")
+	scene.queue_free()
 	bridge.queue_free()
 
 
@@ -140,6 +163,36 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
 	check_true(not (scene.get_node("%ReturnWorkButton") as Button).visible, "building selection hides return to work")
 	scene.queue_free()
+
+
+## 攻城单位「攻击地面」按钮只在选中投石车/投石机时出现，点击发信号接入控制器。
+func _attack_ground_button_follows_siege_selection() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var button: Button = scene.get_node("%AttackGroundButton")
+	var 投石车 := {
+		"id": -1, "name": "投石车", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0,
+		"unit_type": bridge.UnitTypeMangonel,
+	}
+	hud.refresh(player, [投石车], 0)
+	check_true(button.visible, "siege selection shows attack ground")
+	var emitted := [false]
+	hud.attack_ground_requested.connect(func() -> void: emitted[0] = true)
+	button.pressed.emit()
+	check_true(emitted[0], "attack ground button emits the request")
+	hud.refresh(player, [{"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}], 0)
+	check_true(not button.visible, "non-siege selection hides attack ground")
+	hud.refresh(player, [], 0)
+	check_true(not button.visible, "empty selection hides attack ground")
+	scene.queue_free()
+	bridge.queue_free()
 
 
 ## 僧侣命令卡：选中僧侣时出现治疗/招降/拾取/存放四个按钮，未携带圣物时存放置灰。
@@ -425,6 +478,22 @@ func _command_panel_follows_selection_context() -> void:
 	check_true(not tech_title.visible and not tech_row.visible, "empty selection hides research")
 	check_true(not age_row.visible, "empty selection hides age up")
 	scene.queue_free()
+
+
+## 敌方单位/建筑虽可点选查看，但右键、停止、返回工作等指挥路径只作用于本方非建筑实体。
+func _只读选择不接收己方指令() -> void:
+	var 选择条目 := [
+		{"id": 1, "kind": KIND_UNIT, "team": 0},
+		{"id": 2, "kind": KIND_VILLAGER, "team": 0},
+		{"id": 3, "kind": KIND_BUILDING, "team": 0},
+		{"id": 4, "kind": KIND_UNIT, "team": 1},
+		{"id": 5, "kind": KIND_BUILDING, "team": 1},
+	]
+	var 结果: Array = 战斗控制器.可指挥单位编号(选择条目, 0, KIND_BUILDING)
+	check_eq(结果.size(), 2, "只读选择只筛出本方非建筑实体")
+	check(结果.has(1) and 结果.has(2), "本方单位与村民可接收指令")
+	check(not 结果.has(3), "本方建筑不进入单位指挥列表")
+	check(not 结果.has(4) and not 结果.has(5), "敌方单位与建筑不接收己方指令")
 
 
 func _find_gate(bridge: GameBridge, team: int) -> Dictionary:

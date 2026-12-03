@@ -272,6 +272,7 @@ internal readonly struct 建筑列
 {
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot BuildingType;
+    public readonly ColumnSlot BuildWorkRemainder;
     public readonly ColumnSlot GateState;
     public readonly ColumnSlot MaxProgress;
     public readonly ColumnSlot Progress;
@@ -284,6 +285,7 @@ internal readonly struct 建筑列
     {
         组件 = world.Access(SimComponents.Building);
         BuildingType = 组件.Slot(SimComponents.BuildingType);
+        BuildWorkRemainder = 组件.Slot(SimComponents.BuildWorkRemainder);
         GateState = 组件.Slot(SimComponents.GateState);
         MaxProgress = 组件.Slot(SimComponents.MaxProgress);
         Progress = 组件.Slot(SimComponents.Progress);
@@ -469,12 +471,14 @@ internal readonly struct 玩家进度列
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot Age;
     public readonly ColumnSlot Research;
+    public readonly ColumnSlot ResearchHigh;
 
     public 玩家进度列(SimWorld world)
     {
         组件 = world.Access(SimComponents.PlayerProgress);
         Age = 组件.Slot(SimComponents.Age);
         Research = 组件.Slot(SimComponents.Research);
+        ResearchHigh = 组件.Slot(SimComponents.ResearchHigh);
     }
 }
 

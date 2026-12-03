@@ -50,7 +50,7 @@ public sealed partial class GameSim
             MatchSystem.Step(World, Match);
             Tutorial?.Step(this);
         }
-        VisionSystem.Step(World, Vision, _sightRadius);
+        _visionSystem.Step(World, Vision, _buildingSightRadius, Match?.Config.Visibility ?? VisionMode.Normal);
         World.Tick += 1;
     }
 

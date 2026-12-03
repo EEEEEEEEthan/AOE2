@@ -33,6 +33,7 @@ var _handing_off := false
 var _civ_names := PackedStringArray()
 var _map_option: OptionButton
 var _size_option: OptionButton
+var _visibility_option: OptionButton
 var _resource_option: OptionButton
 var _age_option: OptionButton
 var _seed_edit: LineEdit
@@ -93,6 +94,13 @@ func _build_host_settings() -> void:
 		_size_option.add_item(str(MatchSetup.MAP_SIZE_NAMES[index]), index)
 	_size_option.select(1)
 	type_row.add_child(_size_option)
+	var visibility_caption := Label.new()
+	visibility_caption.text = "显示地图"
+	type_row.add_child(visibility_caption)
+	_visibility_option = OptionButton.new()
+	for index in MatchSetup.VISIBILITY_NAMES.size():
+		_visibility_option.add_item(str(MatchSetup.VISIBILITY_NAMES[index]), index)
+	type_row.add_child(_visibility_option)
 
 	var economy_row := HBoxContainer.new()
 	economy_row.add_theme_constant_override("separation", 12)
@@ -142,6 +150,7 @@ func _build_host_settings() -> void:
 
 	_map_option.item_selected.connect(_on_settings_changed)
 	_size_option.item_selected.connect(_on_settings_changed)
+	_visibility_option.item_selected.connect(_on_settings_changed)
 	_resource_option.item_selected.connect(_on_settings_changed)
 	_age_option.item_selected.connect(_on_settings_changed)
 	_seed_edit.text_submitted.connect(_on_seed_submitted)
@@ -222,6 +231,10 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	var size_index := _matching_index_of_sizes(width, height)
 	_size_option.select(size_index)
 	_size_option.disabled = not host
+	var visibility := int(room.get("visibility", MatchSetup.VISIBILITY_NORMAL))
+	var visibility_index := MatchSetup.VISIBILITIES.find(visibility)
+	_visibility_option.select(visibility_index if visibility_index >= 0 else 0)
+	_visibility_option.disabled = not host
 	_resource_option.select(_resource_index(int(room.get("starting_wood", -1)),
 		int(room.get("starting_food", -1)), int(room.get("starting_gold", -1)),
 		int(room.get("starting_stone", -1))))
@@ -383,9 +396,10 @@ func _push_rules() -> void:
 	var size: Vector2i = MatchSetup.MAP_SIZES[_size_option.selected]
 	var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[_resource_option.selected]
 	var age: int = MatchSetup.STARTING_AGES[_age_option.selected]
+	var visibility: int = MatchSetup.VISIBILITIES[_visibility_option.selected]
 	_network.SetRules(
 		map_type, mask, size.x, size.y, _seed_value(),
-		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age)
+		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility)
 
 
 func _on_ready_toggled(pressed: bool) -> void:

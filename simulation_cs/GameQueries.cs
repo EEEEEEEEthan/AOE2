@@ -84,7 +84,7 @@ internal static class GameQueries
             var uniqueTechs = new Godot.Collections.Array<string>();
             for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
             {
-                if ((def.DisabledTechMask & AoeSim.TechCatalog.ResearchBit(techId)) != 0)
+                if (def.DisabledTechMask.含(techId))
                 {
                     disabledTechs.Add(AoeSim.TechCatalog.TechName(techId));
                 }
@@ -144,6 +144,7 @@ internal static class GameQueries
                 { "participants", player.Participants },
                 { "age", player.Age },
                 { "research", player.Research },
+                { "research_high", player.ResearchHigh },
                 { "research_kind", player.ResearchKind },
                 { "research_target", player.ResearchTarget },
                 { "research_progress", player.ResearchProgress },
@@ -270,7 +271,7 @@ internal static class GameQueries
         };
         foreach (long type in types)
         {
-            result.Add(UnitOption(type));
+            result.Add(UnitOption(type, AoeSim.研究位图.空));
         }
         return result;
     }
@@ -278,14 +279,15 @@ internal static class GameQueries
     /// <summary>
     /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
     /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。
+    /// 造价按已研发科技结算，保证造船匠折扣同步到界面。
     /// </summary>
     public static Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(
-        long buildingType, long civ)
+        long buildingType, long civ, AoeSim.研究位图 researchMask)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
         {
-            result.Add(UnitOption(type));
+            result.Add(UnitOption(type, researchMask));
         }
         return result;
     }
@@ -334,17 +336,16 @@ internal static class GameQueries
         };
     }
 
-    private static Godot.Collections.Dictionary UnitOption(long type)
+    private static Godot.Collections.Dictionary UnitOption(long type, AoeSim.研究位图 researchMask)
     {
-        AoeSim.ResourceCost cost = AoeSim.UnitDefs.Cost(type);
         return new Godot.Collections.Dictionary
         {
             { "id", type },
             { "name", AoeSim.UnitDefs.DisplayName(type) },
-            { "wood", cost.Wood },
-            { "food", cost.Food },
-            { "gold", cost.Gold },
-            { "stone", cost.Stone },
+            { "wood", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceWood, researchMask) },
+            { "food", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceFood, researchMask) },
+            { "gold", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceGold, researchMask) },
+            { "stone", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceStone, researchMask) },
         };
     }
 }

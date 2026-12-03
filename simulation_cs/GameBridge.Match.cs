@@ -94,7 +94,18 @@ public partial class GameBridge
         long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds,
         int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        int startingAge)
+        int startingAge) =>
+        StartGeneratedMatchWithVision(
+            seed, playerCount, mapType, aiDifficulty, civIds, mapWidth, mapHeight,
+            playerTeams, victoryRules, startingWood, startingFood, startingGold,
+            startingStone, startingAge, 0);
+
+    /// <summary>带「显示地图」档位的开局入口，visibilityMode 取 AoeSim.VisionMode 的整数值。</summary>
+    public void StartGeneratedMatchWithVision(
+        long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds,
+        int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge, int visibilityMode)
     {
         StopPlayback();
         AoeSim.MapData map =
@@ -112,7 +123,7 @@ public partial class GameBridge
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
-        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
             startingResources, startingAge);
@@ -150,7 +161,16 @@ public partial class GameBridge
     public bool StartFromMap(
         string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        int startingAge)
+        int startingAge) =>
+        StartFromMapWithVision(
+            path, aiDifficulty, civIds, playerTeams, victoryRules,
+            startingWood, startingFood, startingGold, startingStone, startingAge, 0);
+
+    /// <summary>带「显示地图」档位的自定义地图开局入口。</summary>
+    public bool StartFromMapWithVision(
+        string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        int startingAge, int visibilityMode)
     {
         StopPlayback();
         AoeSim.MapData map;
@@ -178,7 +198,7 @@ public partial class GameBridge
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
-        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules);
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
             startingResources, startingAge);
@@ -703,6 +723,10 @@ public partial class GameBridge
                 { "starting_gold", _startingResources[2] },
                 { "starting_stone", _startingResources[3] },
                 { "starting_age", _startingAge },
+                {
+                    "visibility",
+                    (int)(_session.Server.Sim.Match?.Config.Visibility ?? AoeSim.VisionMode.Normal)
+                },
             };
         }
     }

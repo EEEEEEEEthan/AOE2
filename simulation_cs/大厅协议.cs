@@ -1,0 +1,208 @@
+using System.IO;
+
+namespace AoeSim;
+
+/// <summary>
+/// 房间规则：容量决定最多可坐几个玩家位；地图、种子与胜利条件由房主在大厅里设置，
+/// 开局时据此生成对局，不再写死阿拉伯地图与固定规则。
+/// </summary>
+public sealed class LobbyRules
+{
+    public int MaxPlayers = 4;
+    public MapType Map = MapType.Arabia;
+    public string MapName = "阿拉伯";
+    public long Seed = 20261127;
+
+    /// <summary>地图宽高，按格计；房主可在大厅按小/中/大档位调整。</summary>
+    public int MapWidth = ArabiaMapGenerator.DefaultWidth;
+    public int MapHeight = ArabiaMapGenerator.DefaultHeight;
+
+    /// <summary>每名玩家的起始资源，缺省沿用单人的标准档位。</summary>
+    public long StartingWood = MapSetup.StartingWood;
+    public long StartingFood = MapSetup.StartingFood;
+    public long StartingGold = MapSetup.StartingGold;
+    public long StartingStone = MapSetup.StartingStone;
+
+    /// <summary>开局起始时代，取 TechCatalog.Age* 常量。</summary>
+    public int StartingAge = (int)TechCatalog.AgeDark;
+
+    /// <summary>本局启用的胜利条件位掩码，房主可在大厅调整；至少保留一项。</summary>
+    public VictoryCondition Rules = MatchConfig.Standard.Rules;
+
+    /// <summary>本局「显示地图」档位，房主可在大厅调整，开局时同步给全房间。</summary>
+    public VisionMode Visibility = VisionMode.Normal;
+
+    /// <summary>地图类型的中文显示名。</summary>
+    public static string MapNameOf(MapType type) => type switch
+    {
+        MapType.Islands => "岛屿",
+        MapType.黑森林 => "黑森林",
+        MapType.竞技场 => "竞技场",
+        _ => "阿拉伯",
+    };
+
+    /// <summary>把地图类型写入并同步显示名。</summary>
+    public void SetMap(MapType type)
+    {
+        Map = type;
+        MapName = MapNameOf(type);
+    }
+}
+
+public readonly struct LobbySlot
+{
+    public readonly long Seat;
+    public readonly string Name;
+    public readonly long Color;
+    public readonly bool Ready;
+
+    /// <summary>所属队伍（同盟分组）；默认等于座位，同值玩家互为同盟。</summary>
+    public readonly long Team;
+
+    /// <summary>所选文明 id。</summary>
+    public readonly long Civ;
+
+    public LobbySlot(long seat, string name, long color, bool ready, long team, long civ)
+    {
+        Seat = seat;
+        Name = name;
+        Color = color;
+        Ready = ready;
+        Team = team;
+        Civ = civ;
+    }
+}
+
+/// <summary>
+/// 大厅帧：客户端上行加入/资料/准备/开始，服务器下行房间快照/开始通知/错误。
+/// 对局开始后不再使用，改走 Welcome + StaticMap + Snapshot。
+/// </summary>
+public sealed class LobbyMessage
+{
+    public const byte KindJoin = 0;
+    public const byte KindProfile = 1;
+    public const byte KindStart = 2;
+    public const byte KindRoom = 3;
+    public const byte KindStartMatch = 4;
+    public const byte KindError = 5;
+    public const byte KindReady = 6;
+    /// <summary>改某座位的队伍/文明：本人只能改自己，房主可改任意座位。</summary>
+    public const byte KindSeat = 7;
+    /// <summary>房主改地图与胜利条件。</summary>
+    public const byte KindRules = 8;
+
+    public byte Kind;
+    public string Name = "";
+    public long Color;
+    public bool Ready;
+    public string MapName = "";
+    public string Error = "";
+    public long HostSeat = -1;
+    public bool Started;
+    public LobbySlot[] Slots = System.Array.Empty<LobbySlot>();
+
+    /// <summary>KindSeat 要修改的目标座位。</summary>
+    public long Seat = -1;
+    /// <summary>KindSeat 的目标队伍；KindRoom 回显房主规则时不用。</summary>
+    public long Team;
+    /// <summary>KindSeat 的目标文明。</summary>
+    public long Civ;
+    /// <summary>KindRules 的地图类型与胜利条件位掩码。</summary>
+    public long MapType;
+    public long RuleMask;
+
+    /// <summary>KindRules 的其余房主设置：地图宽高、种子、起始资源与起始时代，KindRoom 一并回显。</summary>
+    public long MapWidth;
+    public long MapHeight;
+    public long Seed;
+    public long StartingWood;
+    public long StartingFood;
+    public long StartingGold;
+    public long StartingStone;
+    public long StartingAge;
+
+    /// <summary>KindRules 的显示地图档位（AoeSim.VisionMode 整数值），KindRoom 一并回显。</summary>
+    public long Visibility;
+
+    public byte[] Encode()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(Kind);
+            writer.Write(Name);
+            writer.Write(Color);
+            writer.Write(Ready);
+            writer.Write(MapName);
+            writer.Write(Error);
+            writer.Write(HostSeat);
+            writer.Write(Started);
+            writer.Write(Seat);
+            writer.Write(Team);
+            writer.Write(Civ);
+            writer.Write(MapType);
+            writer.Write(RuleMask);
+            writer.Write(MapWidth);
+            writer.Write(MapHeight);
+            writer.Write(Seed);
+            writer.Write(StartingWood);
+            writer.Write(StartingFood);
+            writer.Write(StartingGold);
+            writer.Write(StartingStone);
+            writer.Write(StartingAge);
+            writer.Write(Visibility);
+            writer.Write(Slots.Length);
+            foreach (LobbySlot slot in Slots)
+            {
+                writer.Write(slot.Seat);
+                writer.Write(slot.Name);
+                writer.Write(slot.Color);
+                writer.Write(slot.Ready);
+                writer.Write(slot.Team);
+                writer.Write(slot.Civ);
+            }
+        }
+        return stream.ToArray();
+    }
+
+    public static LobbyMessage Decode(byte[] data)
+    {
+        using var stream = new MemoryStream(data);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        var message = new LobbyMessage
+        {
+            Kind = reader.ReadByte(),
+            Name = reader.ReadString(),
+            Color = reader.ReadInt64(),
+            Ready = reader.ReadBoolean(),
+            MapName = reader.ReadString(),
+            Error = reader.ReadString(),
+            HostSeat = reader.ReadInt64(),
+            Started = reader.ReadBoolean(),
+            Seat = reader.ReadInt64(),
+            Team = reader.ReadInt64(),
+            Civ = reader.ReadInt64(),
+            MapType = reader.ReadInt64(),
+            RuleMask = reader.ReadInt64(),
+            MapWidth = reader.ReadInt64(),
+            MapHeight = reader.ReadInt64(),
+            Seed = reader.ReadInt64(),
+            StartingWood = reader.ReadInt64(),
+            StartingFood = reader.ReadInt64(),
+            StartingGold = reader.ReadInt64(),
+            StartingStone = reader.ReadInt64(),
+            StartingAge = reader.ReadInt64(),
+            Visibility = reader.ReadInt64(),
+        };
+        int count = reader.ReadInt32();
+        var slots = new LobbySlot[count];
+        for (int index = 0; index < count; index++)
+        {
+            slots[index] = new LobbySlot(
+                reader.ReadInt64(), reader.ReadString(), reader.ReadInt64(), reader.ReadBoolean(),
+                reader.ReadInt64(), reader.ReadInt64());
+        }
+        message.Slots = slots;
+        return message;
+    }
+}

@@ -456,6 +456,21 @@ layout_mode = 2
 text = "左键点选或拖拽框选己方单位
 右键下达移动、攻击或采集指令"
 
+[node name="SelectionIcons" type="ScrollContainer" parent="Hud/SelectionPanel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="SelectionIconFlow" type="HFlowContainer" parent="Hud/SelectionPanel/Margin/Content/SelectionIcons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
 [node name="ChatPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true
 visible = false
@@ -859,6 +874,12 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "修理"
+
+[node name="AttackGroundButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "攻击地面"
 
 [node name="HealButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
@@ -1496,6 +1517,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PatrolButton" to="Hud" method="_on_patrol_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GuardButton" to="Hud" method="_on_guard_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/RepairButton" to="Hud" method="_on_repair_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/AttackGroundButton" to="Hud" method="_on_attack_ground_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/HealButton" to="Hud" method="_on_heal_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/ConvertButton" to="Hud" method="_on_convert_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PickupRelicButton" to="Hud" method="_on_pickup_relic_pressed"]

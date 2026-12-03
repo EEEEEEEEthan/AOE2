@@ -11,6 +11,7 @@ signal attack_move_requested
 signal patrol_requested
 signal guard_requested
 signal repair_requested
+signal attack_ground_requested
 signal heal_requested
 signal convert_requested
 signal pickup_relic_requested
@@ -49,6 +50,7 @@ var _building_gate := 0
 var _building_town_center := 0
 var _building_monastery := 0
 var _building_fish_trap := 0
+var _unit_mangonel := 0
 var _unit_trebuchet := 0
 var _unit_fishing_ship := 0
 var _gate_state_closed := 0
@@ -74,6 +76,11 @@ const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
 const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
+## 多选面板最多平铺的小图标数，超出的折叠为「+N」，避免超大队列逐 tick 铺满节点。
+const SELECTION_ICON_LIMIT := 48
+const SELECTION_ICON_SIZE := 28.0
+const SELECTION_PANEL_HEIGHT_SINGLE := -140.0
+const SELECTION_PANEL_HEIGHT_MULTI := -180.0
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
@@ -102,6 +109,7 @@ var _玩家列表单元格: Array[Label] = []
 var _玩家列表行数 := -1
 var _settings: SettingsStore
 var _hotkey_buttons: Dictionary = {}
+var _selection_icons_signature := ""
 
 
 func _ready() -> void:
@@ -167,6 +175,7 @@ func setup(bridge: GameBridge) -> void:
 	_building_town_center = bridge.BuildingTypeTownCenter
 	_building_monastery = bridge.BuildingTypeMonastery
 	_building_fish_trap = bridge.BuildingTypeFishTrap
+	_unit_mangonel = bridge.UnitTypeMangonel
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_unit_fishing_ship = bridge.UnitTypeFishingShip
 	_gate_state_closed = bridge.GateStateClosed
@@ -207,6 +216,7 @@ func _map_hotkey_buttons() -> void:
 	_bind_hotkey(%PatrolButton, "command_patrol")
 	_bind_hotkey(%GuardButton, "command_guard")
 	_bind_hotkey(%RepairButton, "command_repair")
+	_bind_hotkey(%AttackGroundButton, "command_attack_ground")
 	_bind_hotkey(%StopButton, "command_stop")
 	_bind_hotkey(%ReturnWorkButton, "command_return_work")
 	_bind_hotkey(%DeleteButton, "command_delete")
@@ -259,6 +269,7 @@ func _装饰命令卡() -> void:
 	_装饰带文字按钮(%PatrolButton, 实体图标.图标种类.指令, 实体图标.指令.巡逻)
 	_装饰带文字按钮(%GuardButton, 实体图标.图标种类.指令, 实体图标.指令.守卫)
 	_装饰带文字按钮(%RepairButton, 实体图标.图标种类.指令, 实体图标.指令.修理)
+	_装饰带文字按钮(%AttackGroundButton, 实体图标.图标种类.指令, 实体图标.指令.攻击地面)
 	_装饰带文字按钮(%StopButton, 实体图标.图标种类.指令, 实体图标.指令.停止)
 	_装饰带文字按钮(%ReturnWorkButton, 实体图标.图标种类.指令, 实体图标.指令.返回工作)
 	_装饰带文字按钮(%DeleteButton, 实体图标.图标种类.指令, 实体图标.指令.删除)
@@ -363,6 +374,7 @@ func activate_hotkey(action: String) -> bool:
 
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
+	_更新闲置村民定位按钮()
 	_update_build_buttons(player, selection, my_team)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
@@ -402,6 +414,13 @@ func _当前tick() -> int:
 	return int(_bridge.ClientTick()) if _bridge != null else 0
 
 
+## 小地图闲置村民定位按钮常驻显示本队闲置数量：随刷新实时归零，闲置为 0 时置灰。
+func _更新闲置村民定位按钮() -> void:
+	var 数量 := _bridge.IdleVillagerIds().size() if _bridge != null else 0
+	%LocateIdleVillagerButton.text = "%s (%d)" % [tr("闲置村民"), 数量]
+	%LocateIdleVillagerButton.disabled = 数量 == 0
+
+
 ## 与 load_game 的 _format_time 一致：30 tick = 1 秒，显示 m:ss。
 func _格式化时间(tick: int) -> String:
 	var seconds := int(tick / 30)
@@ -439,26 +458,79 @@ func show_selection(selection: Array) -> void:
 	%SelectionDetail.text = "　".join(parts)
 
 
-## 选择面板头像：多选时用首项代表，空选隐藏头像。
+## 选择面板头像：单选时显示大头像，多选时改为逐个图标阵列，空选全部隐藏。
 func _更新选择头像(selection: Array) -> void:
+	var panel: PanelContainer = %SelectionPanel
 	var avatar: 实体图标 = %SelectionAvatar
-	avatar.visible = not selection.is_empty()
+	var icons: ScrollContainer = %SelectionIcons
 	if selection.is_empty():
+		avatar.visible = false
+		icons.visible = false
+		_selection_icons_signature = ""
+		panel.offset_top = SELECTION_PANEL_HEIGHT_SINGLE
 		return
-	var entry: Dictionary = selection[0]
+	if selection.size() == 1:
+		avatar.visible = true
+		icons.visible = false
+		_selection_icons_signature = ""
+		panel.offset_top = SELECTION_PANEL_HEIGHT_SINGLE
+		_配置实体图标(avatar, selection[0])
+		return
+	avatar.visible = false
+	icons.visible = true
+	panel.offset_top = SELECTION_PANEL_HEIGHT_MULTI
+	var signature := _选择图标签名(selection)
+	if signature != _selection_icons_signature:
+		_selection_icons_signature = signature
+		_重建选择图标(selection)
+
+
+## 把单项选择映射为图标的种类与编号，供单选头像与多选阵列共用同一套映射。
+func _配置实体图标(icon: 实体图标, entry: Dictionary) -> void:
 	var kind := int(entry.get("kind", _kind_unit))
 	if kind == _kind_building:
-		avatar.种类 = 实体图标.图标种类.建筑
-		avatar.编号 = int(entry.get("building_type", -1))
+		icon.种类 = 实体图标.图标种类.建筑
+		icon.编号 = int(entry.get("building_type", -1))
 	elif kind == _kind_transport_ship:
-		avatar.种类 = 实体图标.图标种类.运输船
-		avatar.编号 = 0
+		icon.种类 = 实体图标.图标种类.运输船
+		icon.编号 = 0
 	elif kind == _kind_villager:
-		avatar.种类 = 实体图标.图标种类.村民
-		avatar.编号 = 0
+		icon.种类 = 实体图标.图标种类.村民
+		icon.编号 = 0
 	else:
-		avatar.种类 = 实体图标.图标种类.单位
-		avatar.编号 = int(entry.get("unit_type", 0))
+		icon.种类 = 实体图标.图标种类.单位
+		icon.编号 = int(entry.get("unit_type", 0))
+
+
+## 多选图标签名只由实体 id 组成：选中不变时跳过重建，避免逐 tick 重排节点。
+func _选择图标签名(selection: Array) -> String:
+	var parts: PackedStringArray = []
+	for entry: Dictionary in selection:
+		parts.append(str(int(entry.get("id", -1))))
+	return ",".join(parts)
+
+
+## 多选图标阵列：逐个实例化小图标，超过容量时折叠为「+N」提示，由外层 ScrollContainer 滚动。
+func _重建选择图标(selection: Array) -> void:
+	var flow: HFlowContainer = %SelectionIconFlow
+	for child in flow.get_children():
+		flow.remove_child(child)
+		child.queue_free()
+	var shown := mini(selection.size(), SELECTION_ICON_LIMIT)
+	for index in shown:
+		var icon := 实体图标.new()
+		icon.custom_minimum_size = Vector2(SELECTION_ICON_SIZE, SELECTION_ICON_SIZE)
+		_配置实体图标(icon, selection[index])
+		flow.add_child(icon)
+	var hidden := selection.size() - shown
+	if hidden > 0:
+		var more := Label.new()
+		more.text = "+%d" % hidden
+		more.custom_minimum_size = Vector2(SELECTION_ICON_SIZE, SELECTION_ICON_SIZE)
+		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		more.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		more.add_theme_color_override("font_color", Color("f2c14e"))
+		flow.add_child(more)
 
 
 func _building_state_text(entry: Dictionary) -> String:
@@ -698,6 +770,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	var has_deletable := false
 	var has_monk := false
 	var monk_carrying := false
+	var has_siege := false
 	for entry: Dictionary in selection:
 		if int(entry["team"]) != my_team:
 			continue
@@ -714,10 +787,14 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 				monk_carrying = true
 		elif int(entry["kind"]) == _kind_unit:
 			has_combat = true
+			var unit_type := int(entry.get("unit_type", -1))
+			if unit_type == _unit_mangonel or unit_type == _unit_trebuchet:
+				has_siege = true
 	%AttackMoveButton.visible = has_combat
 	%PatrolButton.visible = has_combat
 	%GuardButton.visible = has_combat
 	%RepairButton.visible = has_villager
+	%AttackGroundButton.visible = has_siege
 	%HealButton.visible = has_monk
 	%ConvertButton.visible = has_monk
 	%PickupRelicButton.visible = has_monk
@@ -828,6 +905,7 @@ func _on_production_queue_slot_pressed(slot: int) -> void:
 func _update_research_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
 	var age: int = int(player["age"])
 	var research: int = int(player["research"])
+	var research_high: int = int(player.get("research_high", 0))
 	var building_type := -1
 	var building_ready := false
 	var 研究类别 := 0
@@ -868,13 +946,20 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		var button := child as Button
 		var tech_id: int = int(button.get_meta("tech_id", -1))
 		var option: Dictionary = _tech_costs.get(tech_id, {})
-		var researched := ((research >> tech_id) & 1) == 1
+		var researched := _科技已研发(research, research_high, tech_id)
 		var age_ready := age >= int(option.get("required_age", 0))
 		var affordable := _can_afford(option, player)
 		var prerequisite := int(option.get("prerequisite_tech", -1))
-		var prereq_ready := prerequisite < 0 or ((research >> prerequisite) & 1) == 1
+		var prereq_ready := prerequisite < 0 or _科技已研发(research, research_high, prerequisite)
 		button.disabled = researched or not age_ready or not affordable or not prereq_ready
 		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
+
+
+## 按低段/高段两段研究位图判断科技是否已研发；编号 ≥64 落在高段。
+func _科技已研发(低段: int, 高段: int, 科技编号: int) -> bool:
+	if 科技编号 < 64:
+		return ((低段 >> 科技编号) & 1) == 1
+	return ((高段 >> (科技编号 - 64)) & 1) == 1
 
 
 ## 进行中研究/升时代：名称 + 进度条 + 剩余秒数；空闲或已完成时隐藏，按钮改回已研发/置灰状态。
@@ -1728,6 +1813,10 @@ func _on_guard_pressed() -> void:
 
 func _on_repair_pressed() -> void:
 	repair_requested.emit()
+
+
+func _on_attack_ground_pressed() -> void:
+	attack_ground_requested.emit()
 
 
 func _on_heal_pressed() -> void:

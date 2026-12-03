@@ -32,10 +32,12 @@ public sealed partial class GameSim
     /// <summary>玩家到队伍的映射；默认每位玩家自成一支队伍。</summary>
     public TeamAlliance Teams => World.Teams;
 
-    private readonly long _sightRadius = Fixed.FromFloat(DefaultSightTiles);
+    /// <summary>建筑基础视野；单位视野改由兵种自身的 SightTiles 决定，不再共用此常量。</summary>
+    private readonly long _buildingSightRadius = Fixed.FromFloat(DefaultSightTiles);
     private readonly FlowFieldCache _fieldCache;
     private readonly PlayerEntityIndex _inventoryIndex = new();
     private readonly PlayerEntityIndex _progressIndex = new();
+    private readonly VisionSystem _visionSystem = new();
     private bool _spatialReady;
 
     /// <summary>当前流场缓存中的条目数，供性能测试与监控断言。</summary>
@@ -47,6 +49,9 @@ public sealed partial class GameSim
     public int FieldsCreatedThisTick => _fieldCache.CreatedThisTick;
 
     public long FieldsCreatedTotal => _fieldCache.CreatedTotal;
+
+    /// <summary>本 tick 视野系统实际重新揭示的实体数，供增量视野的回归测试断言。</summary>
+    public int VisionRevealsThisTick => _visionSystem.LastRevealedEntities;
 
     public GameSim(
         NavGrid grid,

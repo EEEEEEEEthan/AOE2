@@ -100,9 +100,9 @@ public static class BuildingTypes
     {
         TownCenter => TechCatalog.AgeDark,
         House => TechCatalog.AgeDark,
-        Barracks => TechCatalog.AgeFeudal,
-        Wall => TechCatalog.AgeDark,
-        Tower => TechCatalog.AgeCastle,
+        Barracks => TechCatalog.AgeDark,
+        Wall => TechCatalog.AgeFeudal,
+        Tower => TechCatalog.AgeFeudal,
         Market => TechCatalog.AgeFeudal,
         Farm => TechCatalog.AgeDark,
         Dock => TechCatalog.AgeDark,
@@ -120,7 +120,7 @@ public static class BuildingTypes
         Castle => TechCatalog.AgeCastle,
         SiegeWorkshop => TechCatalog.AgeCastle,
         Wonder => TechCatalog.AgeCastle,
-        FishTrap => TechCatalog.AgeDark,
+        FishTrap => TechCatalog.AgeFeudal,
         _ => TechCatalog.AgeDark,
     };
 

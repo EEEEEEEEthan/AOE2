@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""按 .references/**/外观要点.md 的「参考图链接」下载到各实体 参考图/（gitignore）。
+"""按 .references/映射清单.json 的 image_url 下载到各实体 参考图/（gitignore）。
 
 用法：
   python tools/download_aoe2_references.py
@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import shutil
 import subprocess
@@ -20,8 +21,7 @@ from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 REF = ROOT / ".references"
-LINK_RE = re.compile(r"参考图链接[：:]\s*(\S+)")
-AUX_LABEL_RE = re.compile(r"辅图\s*([^\s：:]+)\s*[：:]\s*(https?://\S+)")
+MANIFEST = REF / "映射清单.json"
 REVISION_TAIL_RE = re.compile(r"/revision(?:/latest)?/?$", re.IGNORECASE)
 
 
@@ -111,35 +111,22 @@ def download(url: str, dest: Path, curl_bin: str) -> tuple[bool, str]:
 
 
 def collect_jobs(scope: str) -> list[tuple[Path, str, str]]:
+	"""从映射清单.json 生成下载任务：分类决定落盘目录，实体名作文件名。"""
 	jobs: list[tuple[Path, str, str]] = []
-	if scope == "units":
-		roots = [REF / "单位"]
-	elif scope == "buildings":
-		roots = [REF / "建筑"]
-	else:
-		roots = [REF]
-
-	mds: list[Path] = []
-	for root in roots:
-		if root.is_dir():
-			mds.extend(sorted(root.rglob("外观要点.md")))
-
-	for md in mds:
-		entity = md.parent.name
-		text = md.read_text(encoding="utf-8")
-		m = LINK_RE.search(text)
-		if m:
-			url = m.group(1).rstrip("）)、.")
-			jobs.append((md.parent / "参考图" / f"{entity}{ext_from_url(url)}", url, entity))
-		for aux in AUX_LABEL_RE.finditer(text):
-			label, url = aux.group(1), aux.group(2).rstrip("）)、.")
-			jobs.append(
-				(
-					md.parent / "参考图" / f"{entity}_{label}{ext_from_url(url)}",
-					url,
-					f"{entity}/{label}",
-				)
-			)
+	manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+	groups = [("buildings", "建筑"), ("units", "单位")]
+	for key, directory in groups:
+		if scope == "units" and key != "units":
+			continue
+		if scope == "buildings" and key != "buildings":
+			continue
+		for entry in manifest.get(key, []):
+			entity = entry["name"]
+			url = entry["image_url"].strip()
+			if not url:
+				continue
+			dest = REF / directory / entity / "参考图" / f"{entity}{ext_from_url(url)}"
+			jobs.append((dest, url, entity))
 	return jobs
 
 
@@ -159,15 +146,15 @@ def already_downloaded(dest: Path) -> Path | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-	parser = argparse.ArgumentParser(description="下载 .references 外观参考图到本地（不进 git）")
+	parser = argparse.ArgumentParser(description="按 .references/映射清单.json 下载外观参考图到本地（不进 git）")
 	group = parser.add_mutually_exclusive_group()
 	group.add_argument("--units-only", action="store_true", help="只下载单位外观图")
 	group.add_argument("--buildings-only", action="store_true", help="只下载建筑外观图")
 	parser.add_argument("--force", action="store_true", help="忽略已存在文件，强制重下")
 	args = parser.parse_args(argv)
 
-	if not REF.is_dir():
-		print(f"找不到 {REF}", file=sys.stderr)
+	if not MANIFEST.is_file():
+		print(f"找不到 {MANIFEST}", file=sys.stderr)
 		return 1
 
 	curl_bin = resolve_curl()

@@ -113,6 +113,7 @@ public static class ProductionSelfTest
         long archery = sim.SpawnCompletedBuilding(6, 2, 0, BuildingTypes.ArcheryRange);
         long stable = sim.SpawnCompletedBuilding(10, 2, 0, BuildingTypes.Stable);
         long siege = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.SiegeWorkshop);
+        long castle = sim.SpawnCompletedBuilding(18, 2, 0, BuildingTypes.Castle);
         Expect(failures, sim.Train(barracks, UnitDefs.Swordsman), "barracks trains swordsman");
         Expect(failures, sim.Train(barracks, UnitDefs.Spearman), "barracks trains spearman");
         Expect(failures, !sim.Train(barracks, UnitDefs.Archer), "barracks cannot train archer");
@@ -122,15 +123,16 @@ public static class ProductionSelfTest
         Expect(failures, !sim.Train(stable, UnitDefs.Archer), "stable cannot train archer");
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop trains battering ram");
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "siege workshop trains mangonel");
-        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop trains trebuchet");
+        Expect(failures, !sim.Train(siege, UnitDefs.Trebuchet), "siege workshop cannot train trebuchet");
         Expect(failures, !sim.Train(siege, UnitDefs.Archer), "siege workshop cannot train archer");
+        Expect(failures, sim.Train(castle, UnitDefs.Trebuchet), "castle trains trebuchet");
     }
 
     private static void CheckTrebuchetProduction(List<string> failures)
     {
         var sim = NewSim(617);
-        long siege = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.SiegeWorkshop);
-        Expect(failures, sim.Train(siege, UnitDefs.Trebuchet), "siege workshop accepts trebuchet");
+        long castle = sim.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.Castle);
+        Expect(failures, sim.Train(castle, UnitDefs.Trebuchet), "castle accepts trebuchet");
         for (int tick = 0; tick <= UnitCatalog.Ticks(UnitDefs.Trebuchet); tick++)
         {
             sim.SimulateTick();
@@ -146,7 +148,7 @@ public static class ProductionSelfTest
                 break;
             }
         }
-        Expect(failures, spawned >= 0, "trebuchet spawned from siege workshop");
+        Expect(failures, spawned >= 0, "trebuchet spawned from castle");
         Expect(failures,
             spawned >= 0 && sim.World.HasComponent(spawned, SimComponents.Trebuchet),
             "spawned trebuchet carries its state component");
@@ -238,6 +240,9 @@ public static class ProductionSelfTest
         Expect(failures,
             UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Longbowman),
             "castle trains civilization unique unit");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Trebuchet),
+            "castle trains trebuchet alongside unique unit");
         Expect(failures, sim.Train(castle, UnitDefs.Longbowman), "unique unit training accepted");
         for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Longbowman); tick++)
         {

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace AoeSim;
 
@@ -16,8 +15,11 @@ public sealed class VisionGrid
     private readonly byte[] _visible;
     private readonly byte[] _explored;
 
-    /// <summary>本 tick 处于可见状态的格子下标，供下一页差分清除，免去整图清零。</summary>
-    private readonly List<int> _revealedCells = new();
+    /// <summary>
+    /// 每格被多少个实体视野覆盖。静止实体只需在移动/死亡时增减计数，避免每 tick 全量重算；
+    /// 可见与否由计数是否大于 0 决定，因此多个实体重叠覆盖同一格时互不误删。
+    /// </summary>
+    private readonly int[] _coverage;
 
     public VisionGrid(int width, int height)
     {
@@ -25,20 +27,18 @@ public sealed class VisionGrid
         Height = height;
         _visible = new byte[width * height];
         _explored = new byte[width * height];
+        _coverage = new int[width * height];
     }
 
     public bool InBounds(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
 
     public int Index(int x, int y) => y * Width + x;
 
-    /// <summary>只清上一 tick 揭示过的格子，代价与视野覆盖面积成正比而非整图。</summary>
+    /// <summary>清空可见层与覆盖计数。只在读档或首帧重建时使用一次，代价与整图成正比。</summary>
     public void ClearVisible()
     {
-        foreach (int cell in _revealedCells)
-        {
-            _visible[cell] = 0;
-        }
-        _revealedCells.Clear();
+        Array.Clear(_visible, 0, _visible.Length);
+        Array.Clear(_coverage, 0, _coverage.Length);
     }
 
     public bool IsExplored(int x, int y) => InBounds(x, y) && _explored[Index(x, y)] == 1;
@@ -63,14 +63,81 @@ public sealed class VisionGrid
         return StateUnexplored;
     }
 
-    /// <summary>以定点坐标为中心揭示圆；欧氏距离用 Q16.16 计算，保证跨端一致。</summary>
+    /// <summary>
+    /// 把圆内格子下标写入调用方缓冲，返回有效个数；缓冲不足时按需扩容后由 ref 参数带回。
+    /// 供视野系统为实体缓存覆盖格子列表，移动时再按差集增删，避免每 tick 重复计算整圆。
+    /// </summary>
+    public int CollectCircleCells(long centerX, long centerY, long radius, ref int[] buffer)
+    {
+        if (radius <= 0 || Width == 0 || Height == 0)
+        {
+            return 0;
+        }
+        long radiusSquared = Fixed.Mul(radius, radius);
+        int minX = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Sub(centerX, radius)), 0, Width - 1);
+        int maxX = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Add(centerX, radius)), 0, Width - 1);
+        int minY = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Sub(centerY, radius)), 0, Height - 1);
+        int maxY = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Add(centerY, radius)), 0, Height - 1);
+        int capacity = (maxX - minX + 1) * (maxY - minY + 1);
+        if (buffer.Length < capacity)
+        {
+            buffer = new int[Math.Max(capacity, buffer.Length == 0 ? 16 : buffer.Length * 2)];
+        }
+        int count = 0;
+        for (int tileY = minY; tileY <= maxY; tileY++)
+        {
+            for (int tileX = minX; tileX <= maxX; tileX++)
+            {
+                long deltaX = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileX), Fixed.Half), centerX);
+                long deltaY = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileY), Fixed.Half), centerY);
+                long distance = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
+                if (distance > radiusSquared)
+                {
+                    continue;
+                }
+                buffer[count++] = Index(tileX, tileY);
+            }
+        }
+        return count;
+    }
+
+    /// <summary>把一组格子的覆盖计数加一，首次覆盖时点亮可见层，并永久记为已探索。</summary>
+    public void AddCoverage(int[] cells, int count)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            int cell = cells[index];
+            _explored[cell] = 1;
+            if (_coverage[cell]++ == 0)
+            {
+                _visible[cell] = 1;
+            }
+        }
+    }
+
+    /// <summary>把一组格子的覆盖计数减一，归零时熄灭可见层；已探索记录保留。</summary>
+    public void RemoveCoverage(int[] cells, int count)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            int cell = cells[index];
+            if (_coverage[cell] > 0 && --_coverage[cell] == 0)
+            {
+                _visible[cell] = 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 手动揭示圆形范围（预览/截图用）：直接点亮可见层与已探索层，不参与实体覆盖计数。
+    /// </summary>
     public void RevealCircle(long centerX, long centerY, long radius)
     {
         if (radius <= 0 || Width == 0 || Height == 0)
         {
             return;
         }
-        long radiusSq = Fixed.Mul(radius, radius);
+        long radiusSquared = Fixed.Mul(radius, radius);
         int minX = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Sub(centerX, radius)), 0, Width - 1);
         int maxX = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Add(centerX, radius)), 0, Width - 1);
         int minY = (int)Fixed.Clamp(Fixed.ToInt(Fixed.Sub(centerY, radius)), 0, Height - 1);
@@ -79,41 +146,49 @@ public sealed class VisionGrid
         {
             for (int tileX = minX; tileX <= maxX; tileX++)
             {
-                long dx = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileX), Fixed.Half), centerX);
-                long dy = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileY), Fixed.Half), centerY);
-                long distance = Fixed.Add(Fixed.Mul(dx, dx), Fixed.Mul(dy, dy));
-                if (distance > radiusSq)
+                long deltaX = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileX), Fixed.Half), centerX);
+                long deltaY = Fixed.Sub(Fixed.Add(Fixed.FromInt(tileY), Fixed.Half), centerY);
+                long distance = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
+                if (distance > radiusSquared)
                 {
                     continue;
                 }
                 int cell = Index(tileX, tileY);
                 _explored[cell] = 1;
-                if (_visible[cell] == 0)
-                {
-                    _visible[cell] = 1;
-                    _revealedCells.Add(cell);
-                }
+                _visible[cell] = 1;
             }
         }
     }
 
-    /// <summary>读档专用：按存档里的可视状态位图恢复可见层与已探索层。</summary>
+    /// <summary>「全部可见」档位：整张地图标记为可见与已探索。</summary>
+    public void RevealAll()
+    {
+        for (int cell = 0; cell < _visible.Length; cell++)
+        {
+            _explored[cell] = 1;
+            _visible[cell] = 1;
+        }
+    }
+
+    /// <summary>「已探索」档位：整张地图标记为已探索，但当前可见仍由实体视野决定。</summary>
+    public void ExploreAll()
+    {
+        for (int cell = 0; cell < _explored.Length; cell++)
+        {
+            _explored[cell] = 1;
+        }
+    }
+
+    /// <summary>读档专用：按存档里的可视状态位图恢复可见层与已探索层，覆盖计数清零待首帧重建。</summary>
     public void LoadStates(byte[] states)
     {
-        int count = System.Math.Min(states.Length, _visible.Length);
+        Array.Clear(_coverage, 0, _coverage.Length);
+        int count = Math.Min(states.Length, _visible.Length);
         for (int cell = 0; cell < count; cell++)
         {
             byte state = states[cell];
             _visible[cell] = state == StateVisible ? (byte)1 : (byte)0;
             _explored[cell] = state != StateUnexplored ? (byte)1 : (byte)0;
-        }
-        _revealedCells.Clear();
-        for (int cell = 0; cell < _visible.Length; cell++)
-        {
-            if (_visible[cell] == 1)
-            {
-                _revealedCells.Add(cell);
-            }
         }
     }
 

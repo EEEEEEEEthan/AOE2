@@ -125,11 +125,11 @@ public partial class MultiplayerSession : Node
             Civ = civ,
         });
 
-    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源与起始时代。</summary>
+    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代与显示地图档位。</summary>
     public void SetRules(
         long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        long startingAge) =>
+        long startingAge, long visibility) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindRules,
@@ -143,6 +143,7 @@ public partial class MultiplayerSession : Node
             StartingGold = startingGold,
             StartingStone = startingStone,
             StartingAge = startingAge,
+            Visibility = visibility,
         });
 
     /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
@@ -270,6 +271,7 @@ public partial class MultiplayerSession : Node
             { "starting_gold", room?.StartingGold ?? 0 },
             { "starting_stone", room?.StartingStone ?? 0 },
             { "starting_age", room?.StartingAge ?? 0 },
+            { "visibility", room?.Visibility ?? 0 },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },

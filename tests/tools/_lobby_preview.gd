@@ -40,6 +40,8 @@ func _capture() -> void:
 	lobby._resource_option.item_selected.emit(2)
 	lobby._age_option.select(1)
 	lobby._age_option.item_selected.emit(1)
+	lobby._visibility_option.select(2)
+	lobby._visibility_option.item_selected.emit(2)
 	lobby._seed_edit.text = "20261203"
 	lobby._push_rules()
 	for frame in 40:

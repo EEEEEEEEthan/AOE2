@@ -11,7 +11,7 @@ public sealed class CivilizationDef
     public long BonusRangeMax { get; init; }
     public long BonusCooldown { get; init; }
     /// <summary>被本文明禁用的科技位图；位为 1 表示不可研究。</summary>
-    public long DisabledTechMask { get; init; }
+    public 研究位图 DisabledTechMask { get; init; }
 }
 
 /// <summary>
@@ -105,8 +105,8 @@ public static class CivilizationCatalog
     {
         long effectiveCiv = IsValid(civ) ? civ : Generic;
         return TechCatalog.IsValidTech(techId)
-            && (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
-            && (Get(effectiveCiv).DisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
+            && !TechCatalog.GloballyDisabledTechMask.含(techId)
+            && !Get(effectiveCiv).DisabledTechMask.含(techId)
             && (TechCatalog.RequiredCiv(techId) < 0
                 || TechCatalog.RequiredCiv(techId) == effectiveCiv);
     }
