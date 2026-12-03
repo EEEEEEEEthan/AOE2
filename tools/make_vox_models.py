@@ -14,24 +14,28 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "vox"
 
 PALETTE = {
-    1: (220, 60, 50),     # team accent (replaced at render time)
-    2: (220, 174, 132),   # skin
-    3: (107, 71, 41),     # wood
-    4: (46, 46, 52),      # dark cloth
-    5: (61, 128, 51),     # leaf green
-    6: (140, 140, 150),   # stone
-    7: (153, 61, 46),     # roof
-    8: (178, 184, 196),   # steel
-    9: (230, 230, 230),   # white
-    10: (200, 164, 77),   # gold
-    11: (120, 80, 40),    # horse brown
-    12: (186, 154, 98),   # camel tan
-    13: (74, 48, 28),     # ship hull dark wood
-    14: (232, 124, 32),   # fire orange
-    15: (58, 60, 66),     # gunmetal
-    16: (226, 214, 190),  # sail canvas
-    17: (120, 60, 140),   # monk robe
-    18: (160, 32, 32),    # deep red banner
+    1: (220, 60, 50),     # 阵营色占位（渲染时替换）
+    2: (220, 174, 132),   # 肤色
+    3: (107, 71, 41),     # 木材
+    4: (46, 46, 52),      # 深色布
+    5: (61, 128, 51),     # 叶绿
+    6: (140, 140, 150),   # 石
+    7: (153, 61, 46),     # 瓦顶红
+    8: (178, 184, 196),   # 钢
+    9: (230, 230, 230),   # 白
+    10: (200, 164, 77),   # 金
+    11: (120, 80, 40),    # 马棕
+    12: (186, 154, 98),   # 驼褐
+    13: (74, 48, 28),     # 深木
+    14: (232, 124, 32),   # 火橙
+    15: (58, 60, 66),     # 枪铁
+    16: (226, 214, 190),  # 帆布
+    17: (120, 60, 140),   # 僧袍
+    18: (160, 32, 32),    # 深红旗
+    19: (198, 168, 118),  # 茅草/兽皮顶
+    20: (148, 118, 78),   # 风化原木
+    21: (92, 58, 32),     # 树皮/绳
+    22: (200, 48, 40),    # 浆果红
 }
 
 
@@ -40,6 +44,135 @@ def box(voxels, x0, x1, y0, y1, z0, z1, color):
         for y in range(y0, y1 + 1):
             for z in range(z0, z1 + 1):
                 voxels[(x, y, z)] = color
+
+
+def put(voxels, x, y, z, color):
+    voxels[(x, y, z)] = color
+
+
+def 原木柱(voxels, x, y, z0, z1, 粗=1):
+    """粗原木立柱，略不规则。"""
+    box(voxels, x, x + 粗, y, y + 粗, z0, z1, 20)
+    put(voxels, x, y, z1, 21)
+    if 粗 >= 1:
+        put(voxels, x + 粗, y + 粗, (z0 + z1) // 2, 13)
+
+
+def 人字坡顶(voxels, x0, x1, y0, y1, 檐高, 脊高, 顶色, 檐色):
+    """沿 Y 向的人字坡顶；檐边铺阵营色布条。"""
+    半宽 = (x1 - x0) / 2.0
+    中线 = (x0 + x1) / 2.0
+    for x in range(x0, x1 + 1):
+        距 = abs(x - 中线) / max(半宽, 1.0)
+        z顶 = int(round(脊高 - 距 * (脊高 - 檐高)))
+        for y in range(y0, y1 + 1):
+            put(voxels, x, y, z顶, 顶色)
+            if z顶 - 1 >= 檐高:
+                put(voxels, x, y, z顶 - 1, 顶色)
+        put(voxels, x, y0, 檐高, 檐色)
+        put(voxels, x, y1, 檐高, 檐色)
+        if x in (x0, x1):
+            for y in range(y0, y1 + 1):
+                put(voxels, x, y, 檐高, 檐色)
+
+
+def 贴体素(目标, 源, ox=0, oy=0, oz=0):
+    for (x, y, z), color in 源.items():
+        目标[(x + ox, y + oy, z + oz)] = color
+
+
+def _噪声(n: int) -> int:
+    n = (n ^ (n >> 16)) * 0x45D9F3B
+    n = (n ^ (n >> 16)) * 0x45D9F3B
+    return (n ^ (n >> 16)) & 0x7FFFFFFF
+
+
+def _兽皮色(x: int, y: int, z: int) -> int:
+    """兽皮色：以 19 为主，偶发浅驼，避免花斑。"""
+    h = _噪声(x * 73856093 ^ y * 19349663 ^ z * 83492791)
+    return 12 if (h % 11) == 0 else 19
+
+
+def _搭兽皮顶(x最大, y最大, 柱列x, 柱列y, 柱顶=14, 檐高=14, 脊基=18, 端内收=4):
+    """兽皮脊顶共用：柱 + 满铺顶 + 两端内倾三角 + 阵营色檐。"""
+    v = {}
+    中线 = x最大 * 0.5
+    半宽 = max(x最大 * 0.5, 1.0)
+    for x in 柱列x:
+        for y in 柱列y:
+            原木柱(v, x, y, 0, 柱顶, 1)
+            box(v, x, min(x + 1, x最大), y, min(y + 1, y最大), 0, 0, 13)
+    for y in 柱列y:
+        box(v, 0, x最大, y, min(y + 1, y最大), 柱顶, 柱顶, 20)
+
+    for y in range(0, y最大 + 1):
+        脊高 = 脊基 + (_噪声(y * 97 + 11) % 2)
+        for x in range(0, x最大 + 1):
+            t = abs(x - 中线) / 半宽
+            圆 = 1.0 - (t ** 1.35)
+            z顶 = int(round(檐高 + 圆 * (脊高 - 檐高)))
+            if (_噪声(x * 131 + y * 17) % 9) == 0 and t < 0.4:
+                z顶 += 1
+            for dz in (0, -1):
+                zz = z顶 + dz
+                if zz < 檐高:
+                    continue
+                put(v, x, y, zz, _兽皮色(x, y, zz))
+            if x in (0, x最大) or t > 0.9:
+                put(v, x, y, 檐高, 1)
+
+    高差 = max(脊基 - 檐高, 1)
+    for 端y, 朝向 in ((0, 1), (y最大, -1)):
+        for x in range(0, x最大 + 1):
+            put(v, x, 端y, 檐高, 1)
+            put(v, x, 端y, 檐高 + 1, _兽皮色(x, 端y, 檐高 + 1))
+        for z in range(檐高 + 1, 脊基 + 1):
+            th = (z - 檐高) / float(高差)
+            yy = int(round(端y + 朝向 * th * 端内收))
+            yy = max(0, min(y最大, yy))
+            半 = 半宽 * max(0.18, 1.0 - th * 0.92)
+            x0 = max(0, int(round(中线 - 半)))
+            x1 = min(x最大, int(round(中线 + 半)))
+            yy_prev = int(round(端y + 朝向 * max(0, z - 1 - 檐高) / float(高差) * 端内收))
+            yy_prev = max(0, min(y最大, yy_prev))
+            for x in range(x0, x1 + 1):
+                put(v, x, yy, z, _兽皮色(x, yy, z))
+                if yy != yy_prev:
+                    put(v, x, yy_prev, z, _兽皮色(x, yy_prev, z))
+    return v
+
+
+def 搭棚(ox=0, oy=0, oz=0, 横放=False):
+    """零件：兽皮棚 1×2（16×32）/横放 2×1。柱贴格边；顶盖柱且不越 tile。独立资产，组装进城镇中心。"""
+    # 柱贴 1×2 tile 边界：短边 x=0/14，长向 y=0、格缝 15、末端 30
+    v = _搭兽皮顶(
+        x最大=15, y最大=31,
+        柱列x=(0, 14), 柱列y=(0, 15, 30),
+    )
+    if 横放:
+        v = {(y, x, z): c for (x, y, z), c in v.items()}
+    if ox or oy or oz:
+        out = {}
+        贴体素(out, v, ox, oy, oz)
+        return out
+    return v
+
+
+def 搭浆果桶():
+    """零件：棚下浆果桶（独立 .vox；组装进城镇中心完整 mesh）。"""
+    v = {}
+    box(v, 0, 2, 0, 2, 0, 2, 21)
+    box(v, 0, 2, 0, 2, 3, 4, 22)
+    put(v, 1, 1, 4, 22)
+    return v
+
+
+def 搭野草():
+    """零件：地上野草簇（独立 .vox；组装进城镇中心完整 mesh）。"""
+    v = {}
+    box(v, 0, 1, 0, 1, 0, 2, 5)
+    put(v, 0, 1, 2, 5)
+    return v
 
 
 def build_villager():
@@ -91,18 +224,122 @@ def build_town_center():
 
 
 # 建筑按 1 格 = 16 体素建模，尺寸贴合 BuildingTypes 的占地，渲染时按 1/16 缩放即与 footprint 对齐。
+# 城镇中心（暗黑时代）iso 方位，4×4 占地原生精细：
+#   相机在 +X+Y+Z：Y 小=远(12 点)，Y 大=近(6 点空地)
+#   12 点：2×2 主楼高台（移动阻挡主体）
+#   9 / 3 点：各 1×2 同款棚（复用 搭棚）
+#   主楼顶：复用 搭棚(横放=True)（32×16，与满铺 2×2 甲板同宽）
+#   6 点：空地
+def _绕点逆时针90(源, cx, cy):
+    """水平面绕 (cx,cy) 逆时针 90°（z 不变）。"""
+    out = {}
+    for (x, y, z), color in 源.items():
+        dx, dy = x - cx, y - cy
+        out[(int(round(cx - dy)), int(round(cy + dx)), z)] = color
+    return out
+
+
+def _绕点旋转180(源, cx, cy):
+    """水平面绕 (cx,cy) 旋转 180°（z 不变）。"""
+    out = {}
+    for (x, y, z), color in 源.items():
+        out[(int(round(2 * cx - x)), int(round(2 * cy - y)), z)] = color
+    return out
+
+
 def build_town_center_hall():
+    """运行时城镇中心：零件（棚/浆果桶/野草/主楼）组装成一块完整 mesh。"""
     v = {}
-    box(v, 0, 31, 0, 31, 0, 1, 6)    # stone base (4x4 footprint)
-    box(v, 2, 29, 2, 29, 2, 12, 1)   # team-colored main hall
-    for x0, x1, y0, y1 in ((0, 5, 0, 5), (26, 31, 0, 5), (0, 5, 26, 31), (26, 31, 26, 31)):
-        box(v, x0, x1, y0, y1, 2, 16, 6)  # stone corner towers
-    box(v, 2, 29, 2, 29, 12, 12, 10)  # gold trim
-    box(v, 3, 28, 3, 28, 13, 13, 7)   # roof pyramid
-    box(v, 7, 24, 7, 24, 14, 14, 7)
-    box(v, 11, 20, 11, 20, 15, 15, 7)
-    box(v, 14, 17, 14, 17, 16, 16, 7)
-    box(v, 13, 18, 2, 2, 2, 8, 3)     # gate
+    # —— 零件组装（棚、桶、草均为独立可导出资产）——
+    # 左棚 格 (0,2)-(0,3)
+    贴体素(v, 搭棚(), 0, 32, 0)
+    贴体素(v, 搭浆果桶(), 4, 40, 0)
+    贴体素(v, 搭浆果桶(), 9, 52, 0)
+    # 右棚 格 (3,0)-(3,1)
+    贴体素(v, 搭棚(), 48, 0, 0)
+    贴体素(v, 搭浆果桶(), 52, 8, 0)
+    贴体素(v, 搭浆果桶(), 57, 20, 0)
+    # 地上野草（6 点空地一带）
+    for gx, gy in ((24, 50), (32, 54), (40, 58), (28, 48)):
+        贴体素(v, 搭野草(), gx, gy, 0)
+
+    # 12 点主楼：占格 (0,0)-(1,1) 满铺 32×32；一层高度对齐两侧棚（柱顶/檐高=14）
+    mx0, my0 = 0, 0
+    边0, 边1 = mx0, mx0 + 31  # 0..31 = 满 2 格
+    一层 = 14  # 与 搭棚 柱顶/檐高一致：甲板顶面
+    柱顶z = 一层 - 1
+    梁下, 梁上 = 一层 - 2, 一层 - 1
+    板下, 板上 = 一层 - 1, 一层
+    台面 = 一层 + 1  # 栏杆/道具/顶棚落点
+    主楼 = {}
+    for x, y in (
+        (边0 + 1, 边0 + 1), (边1 - 2, 边0 + 1),
+        (边0 + 1, 边1 - 2), (边1 - 2, 边1 - 2),
+    ):
+        原木柱(主楼, x, y, 0, 柱顶z, 2)
+        box(主楼, max(边0, x - 1), min(边1, x + 3), max(边0, y - 1), min(边1, y + 3), 0, 1, 13)
+    for x, y in (
+        (mx0 + 15, 边0 + 1), (边0 + 1, my0 + 15),
+        (边1 - 2, my0 + 15), (mx0 + 15, 边1 - 2),
+    ):
+        原木柱(主楼, x, y, 0, 柱顶z, 1)
+    for t in range(0, 柱顶z - 2):
+        put(主楼, 边0 + 3 + t, 边0 + 2, 2 + t, 21)
+        put(主楼, 边1 - 3 - t, 边0 + 2, 2 + t, 21)
+        put(主楼, 边0 + 3 + t, 边1 - 2, 2 + t, 21)
+        put(主楼, 边1 - 3 - t, 边1 - 2, 2 + t, 21)
+    box(主楼, 边0, 边1, 边0 + 1, 边0 + 2, 梁下, 梁上, 13)
+    box(主楼, 边0, 边1, 边1 - 2, 边1 - 1, 梁下, 梁上, 13)
+    box(主楼, 边0 + 1, 边0 + 2, 边0, 边1, 梁下, 梁上, 13)
+    box(主楼, 边1 - 2, 边1 - 1, 边0, 边1, 梁下, 梁上, 13)
+    for y in range(边0, 边1 + 1):
+        色 = 3 if (y % 2 == 0) else 20
+        box(主楼, 边0, 边1, y, y, 板下, 板下, 色)
+    box(主楼, 边0, 边1, 边0, 边1, 板上, 板上, 3)
+
+    for x in range(边0, 边1 + 1):
+        if mx0 + 7 <= x <= mx0 + 12:  # 直梯口
+            continue
+        h = 台面 + 1 + ((x * 3) % 4)
+        box(主楼, x, x, 边1, 边1, 台面, h, 20)
+        put(主楼, x, 边1, h, 21)
+    for x in range(边0, 边1 + 1):
+        box(主楼, x, x, 边0, 边0, 台面, 台面 + 1 + ((x * 5) % 3), 20)
+    for y in range(边0 + 1, 边1):
+        box(主楼, 边0, 边0, y, y, 台面, 台面 + 1 + ((y * 2) % 3), 20)
+        box(主楼, 边1, 边1, y, y, 台面, 台面 + 1 + ((y * 7) % 4), 20)
+
+    box(主楼, mx0 + 6, mx0 + 13, my0 + 20, my0 + 27, 台面, 台面, 9)
+    put(主楼, mx0 + 6, my0 + 20, 台面, 11)
+    put(主楼, mx0 + 13, my0 + 27, 台面, 11)
+    box(主楼, mx0 + 18, mx0 + 26, my0 + 18, my0 + 26, 台面, 台面, 11)
+    put(主楼, mx0 + 18, my0 + 18, 台面, 13)
+    for sx, sy in ((mx0 + 8, my0 + 22), (mx0 + 12, my0 + 25)):
+        box(主楼, sx, sx + 2, sy, sy + 2, 台面, 台面 + 3, 16)
+        put(主楼, sx + 1, sy + 1, 台面 + 3, 12)
+    box(主楼, mx0 + 20, mx0 + 25, my0 + 21, my0 + 26, 台面, 台面 + 2, 21)
+
+    # 直梯：贴高台近缘（+Y）；略偏左；顶端齐甲板
+    梯y = 边1 - 1
+    梯左, 梯右 = mx0 + 8, mx0 + 11
+    for z in range(0, 台面):
+        put(主楼, 梯左, 梯y, z, 20)
+        put(主楼, 梯右, 梯y, z, 20)
+        put(主楼, 梯左, 梯y + 1 if 梯y + 1 <= 边1 else 梯y, z, 13)
+        put(主楼, 梯右, 梯y + 1 if 梯y + 1 <= 边1 else 梯y, z, 13)
+        if z % 2 == 0:
+            box(主楼, 梯左, 梯右, 梯y, 梯y, z, z, 3)
+            put(主楼, 梯左, 梯y, z, 13)
+            put(主楼, 梯右, 梯y, z, 13)
+
+    # 顶棚：复用兽皮棚零件横放，贴远缘落在甲板上（长轴 32 与甲板同宽）
+    贴体素(主楼, 搭棚(横放=True), mx0, my0, 台面)
+
+    cx, cy = mx0 + 15.5, my0 + 15.5
+    旋转后 = _绕点旋转180(_绕点逆时针90(主楼, cx, cy), cx, cy)
+    for (x, y, z), color in 旋转后.items():
+        if 0 <= x <= 63 and 0 <= y <= 63:
+            v[(x, y, z)] = color
     return v
 
 
@@ -711,7 +948,10 @@ def main() -> None:
         "士兵.vox": build_soldier(),
         "树.vox": build_tree(),
         "城镇中心投放.vox": build_town_center(),
-        "城镇中心.vox": build_town_center_hall(),
+        "城镇中心.vox": build_town_center_hall(),  # 完整 mesh（零件组装）
+        "兽皮棚.vox": 搭棚(),
+        "浆果桶.vox": 搭浆果桶(),
+        "野草.vox": 搭野草(),
         "奇观.vox": build_wonder(),
         "房屋.vox": build_house(),
         "兵营.vox": build_barracks(),
@@ -782,8 +1022,11 @@ def main() -> None:
     for old in OUT.glob("*.vox"):
         if old.name not in models:
             old.unlink(missing_ok=True)
+    # 已按 16 体素/格原生精细建模的不升采样；其余仍 2× 放大到同口径。
+    原生精细 = {"城镇中心.vox", "兽皮棚.vox", "浆果桶.vox", "野草.vox"}
     for name, voxels in models.items():
-        voxels = upscale(voxels)
+        if name not in 原生精细:
+            voxels = upscale(voxels)
         write_vox(OUT / name, voxels)
         print(f"{name}: {len(voxels)} voxels")
 
