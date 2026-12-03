@@ -2,23 +2,27 @@ class_name SelectionModel
 extends RefCounted
 
 var ids: Array[int] = []
+var 版本 := 0
 
 var _groups: Dictionary = {}
 
 
 func clear() -> void:
 	ids.clear()
+	版本 += 1
 
 
 func set_ids(values: Array) -> void:
 	ids.clear()
 	for value in values:
 		add_id(int(value))
+	版本 += 1
 
 
 func add_id(value: int) -> void:
 	if not ids.has(value):
 		ids.append(value)
+		版本 += 1
 
 
 func has_id(value: int) -> bool:
@@ -31,6 +35,7 @@ func prune(alive: Dictionary) -> void:
 		if alive.has(id):
 			kept.append(id)
 	ids = kept
+	版本 += 1
 
 
 ## 用谓词判断存活，避免为全部实体构造 id 字典。
@@ -40,6 +45,7 @@ func 剔除不存在的(存在: Callable) -> void:
 		if 存在.call(id):
 			kept.append(id)
 	ids = kept
+	版本 += 1
 
 
 func assign_group(number: int, group_ids: Array) -> void:

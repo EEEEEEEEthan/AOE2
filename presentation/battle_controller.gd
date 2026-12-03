@@ -95,6 +95,10 @@ var _阵型 := 阵型.线列
 var _当前光标 := 光标_默认
 var _自定义光标已设置 := false
 var _光标贴图缓存: Dictionary = {}
+var _拾取索引 := 拾取索引.new()
+var _拾取索引脏 := true
+var _拾取版本 := 0
+var _悬停缓存 := 悬停缓存.new()
 
 
 func setup(value: GameBridge) -> void:
@@ -183,6 +187,8 @@ func refresh() -> void:
 	if batch.is_empty():
 		return
 	_实体.设置批次(batch)
+	_拾取索引脏 = true
+	_拾取版本 += 1
 	selection.剔除不存在的(_实体.有编号)
 	_restore_pending_selection()
 	world_view.set_selection(selection.ids)
@@ -305,6 +311,7 @@ func _process(_delta: float) -> void:
 	_同步社交消息()
 	var mouse_position := get_viewport().get_mouse_position()
 	if _placing_type >= 0:
+		_悬停缓存.失效()
 		hud.hide_unit_tooltip()
 		_hover_cell = _cell_at(mouse_position)
 		world_view.show_placement(
@@ -313,9 +320,15 @@ func _process(_delta: float) -> void:
 		_应用光标(光标_十字)
 		return
 	if get_viewport().gui_get_hovered_control() != null:
+		_悬停缓存.失效()
 		hud.hide_unit_tooltip()
 		_应用光标(光标_默认)
 		return
+	if _悬停缓存.命中(mouse_position, camera.global_transform, camera.size,
+			selection.版本, _pending_action, _拾取版本):
+		return
+	_悬停缓存.记录(mouse_position, camera.global_transform, camera.size,
+		selection.版本, _pending_action, _拾取版本)
 	var hovered := _pick(mouse_position, false)
 	if _pending_action != ACTION_NONE:
 		hud.hide_unit_tooltip()
@@ -1593,11 +1606,10 @@ func _is_selectable(entry: Dictionary) -> bool:
 
 
 func _pick(screen_position: Vector2, own_only: bool) -> Dictionary:
+	var world := _鼠标世界坐标(screen_position)
 	var 最佳 := -1
 	var best_distance := CLICK_RADIUS
-	for 下标 in _实体.数量():
-		if not (_实体.类别(下标) in _targetable_kinds):
-			continue
+	for 下标 in _候选下标(world.x, world.z, _世界拾取半径()):
 		if own_only and _实体.阵营(下标) != _my_team:
 			continue
 		var distance := screen_position.distance_to(_实体屏幕位置(下标))
@@ -1607,6 +1619,36 @@ func _pick(screen_position: Vector2, own_only: bool) -> Dictionary:
 	if 最佳 < 0:
 		return {}
 	return _实体.条目(最佳)
+
+
+func _候选下标(横: float, 纵: float, 半径: float) -> Array:
+	if _拾取索引脏:
+		_拾取索引.重建(_实体, _targetable_kinds, _kind_building)
+		_拾取索引脏 = false
+	return _拾取索引.候选(横, 纵, 半径)
+
+
+func _鼠标世界坐标(screen_position: Vector2) -> Vector3:
+	var origin := camera.project_ray_origin(screen_position)
+	var normal := camera.project_ray_normal(screen_position)
+	var 平面命中 = Plane(Vector3.UP, 0.0).intersects_ray(origin, normal)
+	if 平面命中 == null:
+		return Vector3.ZERO
+	var 平面点: Vector3 = 平面命中
+	var 地面 := world_view.ground_level_at(平面点.x, 平面点.z)
+	var 地面命中 = Plane(Vector3.UP, 地面).intersects_ray(origin, normal)
+	if 地面命中 == null:
+		return 平面点
+	var 地面点: Vector3 = 地面命中
+	return 地面点
+
+
+func _世界拾取半径() -> float:
+	var 视口高 := float(get_viewport().get_visible_rect().size.y)
+	if 视口高 <= 0.0:
+		return CLICK_RADIUS
+	var 每像素 := camera.size / 视口高
+	return maxf(CLICK_RADIUS * 每像素 / 0.55, 2.0) + 4.0
 
 
 func _实体屏幕位置(下标: int) -> Vector2:
