@@ -30,6 +30,11 @@ public static class MarketSystem
     public const long RateScale = 100;
     public const long MaxTradeAmount = 10000;
 
+    /// <summary>进贡手续费百分比：无科技 30%，铸币 20%，银行 0%。</summary>
+    public const long TributeFeeDefault = 30;
+    public const long TributeFeeCoinage = 20;
+    public const long TributeFeeBanking = 0;
+
     private static bool IsValidResource(long resourceKind) =>
         resourceKind >= 0 && resourceKind < SimComponents.ResourceColumns.Length;
 
@@ -183,10 +188,43 @@ public static class MarketSystem
         {
             return false;
         }
+        long received = TributeReceived(sim.World, from, amount);
         sim.AddResource(from, resourceKind, -amount);
-        sim.AddResource(to, resourceKind, amount);
+        sim.AddResource(to, resourceKind, received);
         return true;
     }
+
+    /// <summary>按已研究科技位图推导进贡手续费百分比：银行优先，其次铸币，否则默认。</summary>
+    public static long TributeFeePercent(研究位图 researchMask)
+    {
+        if (TechCatalog.IsResearched(researchMask, TechCatalog.TechBanking))
+        {
+            return TributeFeeBanking;
+        }
+        if (TechCatalog.IsResearched(researchMask, TechCatalog.TechCoinage))
+        {
+            return TributeFeeCoinage;
+        }
+        return TributeFeeDefault;
+    }
+
+    /// <summary>读取发起方进度实体的研究位图推导手续费；无进度实体时回落到默认 30%。</summary>
+    public static long TributeFeePercent(SimWorld world, long team)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long entity))
+        {
+            return TributeFeeDefault;
+        }
+        return TributeFeePercent(TechCatalog.ReadResearch(world, entity));
+    }
+
+    /// <summary>按已研究科技位图计算受贡方实收：名义额减去手续费后整数截断。</summary>
+    public static long TributeReceived(研究位图 researchMask, long amount) =>
+        ScaledAmount(amount, RateScale - TributeFeePercent(researchMask));
+
+    /// <summary>读取发起方进度实体计算受贡方实收。</summary>
+    public static long TributeReceived(SimWorld world, long from, long amount) =>
+        ScaledAmount(amount, RateScale - TributeFeePercent(world, from));
 
     private static void ShiftRate(SimWorld world, in MarketLayout l, long team, long resourceKind, long signedAmount)
     {

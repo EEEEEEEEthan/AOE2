@@ -461,8 +461,8 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_eq(emitted[2], 10, "diplomacy tribute emits the spin amount")
 	bridge.FastForward(3)
 	check_true(bridge.AcceptedCommands > accepted_before, "diplomacy tribute reaches the simulation")
-	check_eq(_player_resource(bridge, target, 0), before + 10,
-		"diplomacy tribute changes the target's snapshot resources")
+	check_eq(_player_resource(bridge, target, 0), before + 7,
+		"diplomacy tribute changes the target's snapshot resources after 30% fee")
 	scene.queue_free()
 	bridge.queue_free()
 

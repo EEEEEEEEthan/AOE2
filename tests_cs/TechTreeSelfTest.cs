@@ -120,6 +120,17 @@ public static class TechTreeSelfTest
             && TechCatalog.PrerequisiteTech(TechCatalog.TechSiegeOnager) == TechCatalog.TechOnager,
             "siege upgrades are common techs gated behind their previous tier");
         Expect(failures,
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCoinage)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBanking)
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechBanking) == TechCatalog.TechCoinage,
+            "coinage/banking are common market techs with banking gated behind coinage");
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechCoinage) == BuildingTypes.Market
+            && TechCatalog.RequiredBuilding(TechCatalog.TechBanking) == BuildingTypes.Market
+            && TechCatalog.RequiredAge(TechCatalog.TechCoinage) == TechCatalog.AgeCastle
+            && TechCatalog.RequiredAge(TechCatalog.TechBanking) == TechCatalog.AgeImperial,
+            "coinage/banking require the market and the correct age");
+        Expect(failures,
             !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechScaleMail),
             "longbow civ lacks scale mail");
         Expect(failures,
