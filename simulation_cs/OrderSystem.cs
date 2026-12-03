@@ -253,6 +253,19 @@ public static class OrderSystem
         l.修理.组件.Detach(id);
         l.贸易.组件.Detach(id);
         l.攻地.组件.Detach(id);
+        ClearChase(id, l);
+    }
+
+    /// <summary>
+    /// 普通移动/新指令要撤掉追击共享锚点：仅当该列已经存在且为激活态时才写 0，
+    /// 避免给从未追击过的单位凭空建出锚点列、改变既有场景校验和。
+    /// </summary>
+    private static void ClearChase(long id, OrderLayout l)
+    {
+        if (l.移动.组件.Get(id, l.移动.ChaseActive) != 0)
+        {
+            l.移动.组件.Set(id, l.移动.ChaseActive, 0);
+        }
     }
 
     /// <summary>
@@ -616,6 +629,7 @@ public static class OrderSystem
         l.移动.组件.Set(id, l.移动.TargetX, cellX);
         l.移动.组件.Set(id, l.移动.TargetY, cellY);
         l.移动.组件.Set(id, l.移动.Active, 1);
+        ClearChase(id, l);
     }
 
     private static void StopMoving(SimWorld world, in OrderLayout l, long id)

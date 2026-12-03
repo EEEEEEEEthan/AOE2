@@ -12,6 +12,12 @@ public static class CombatSystem
     /// </summary>
     private const int AcquireIntervalTicks = 4;
 
+    /// <summary>
+    /// 追击移动单位时的共享锚点块边长（格）。目标在同一块内移动时复用同一张锚点流场，
+    /// 只有跨块才换锚点，避免每 tick 因目标格抖动而重建整图流场；块取 2 的幂便于位运算。
+    /// </summary>
+    private const int ChaseAnchorBlock = 4;
+
     [ThreadStatic]
     private static List<long>? _candidates;
 
@@ -367,16 +373,41 @@ public static class CombatSystem
         {
             return;
         }
-        // 追击目标取「从攻击者一侧看最近的目标占地格」，而不是建筑原点；该格对建筑仍不可站，
-        // 但 MovementSystem 会把它改写成最近的可站立邻格，单位即从临近一侧贴边，避免绕到角落。
         FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
         int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
         int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
+        if (width > 1 || height > 1)
+        {
+            // 建筑等大占地目标：统一取建筑中心作为目标格，让所有攻击者共享同一张流场，
+            // 而不是各自按所在侧 clamp 到不同的边缘格、各建一张整图流场。
+            // 中心不可站立，MovementSystem 会改写成同一个最近的可站立邻格。
+            layout.移动.组件.Set(attacker, layout.移动.TargetX, originX + width / 2);
+            layout.移动.组件.Set(attacker, layout.移动.TargetY, originY + height / 2);
+            layout.移动.组件.Set(attacker, layout.移动.Active, 1);
+            ClearChase(in layout, attacker);
+            return;
+        }
+        // 移动单位目标：追击格仍是目标当前格（到达/射程判定不受影响），但流场改用按块量化的
+        // 共享锚点，目标在同一块内漂移时命中同一张缓存流场，不再每 tick 重建。
         int goalX = Math.Clamp(attackerX, originX, originX + width - 1);
         int goalY = Math.Clamp(attackerY, originY, originY + height - 1);
         layout.移动.组件.Set(attacker, layout.移动.TargetX, goalX);
         layout.移动.组件.Set(attacker, layout.移动.TargetY, goalY);
         layout.移动.组件.Set(attacker, layout.移动.Active, 1);
+        int anchorX = (goalX & ~(ChaseAnchorBlock - 1)) + ChaseAnchorBlock / 2;
+        int anchorY = (goalY & ~(ChaseAnchorBlock - 1)) + ChaseAnchorBlock / 2;
+        layout.移动.组件.Set(attacker, layout.移动.ChaseActive, 1);
+        layout.移动.组件.Set(attacker, layout.移动.ChaseAnchorX, anchorX);
+        layout.移动.组件.Set(attacker, layout.移动.ChaseAnchorY, anchorY);
+    }
+
+    /// <summary>清除追击共享锚点标记；仅在已建列且为激活态时写 0，避免给普通移动凭空建列。</summary>
+    private static void ClearChase(in CombatLayout layout, long id)
+    {
+        if (layout.移动.组件.Get(id, layout.移动.ChaseActive) != 0)
+        {
+            layout.移动.组件.Set(id, layout.移动.ChaseActive, 0);
+        }
     }
 
     private static void StopMoving(in CombatLayout layout, long id)
@@ -388,6 +419,7 @@ public static class CombatSystem
         layout.移动.组件.Set(id, layout.移动.Active, 0);
         layout.速度.组件.Set(id, layout.速度.X, 0);
         layout.速度.组件.Set(id, layout.速度.Y, 0);
+        ClearChase(in layout, id);
     }
 
     /// <summary>

@@ -19,6 +19,7 @@ public static partial class KernelSelfTest
         CheckColumnBinding(failures);
         CheckSimulationTickAllocation(failures);
         CheckMovingCombatTickAllocation(failures);
+        CheckChaseFieldChurn(failures);
         CheckPathfinding(failures);
         CheckFlowFieldCache(failures);
         CheckFormationMove(failures);

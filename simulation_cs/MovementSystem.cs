@@ -96,9 +96,9 @@ public static class MovementSystem
             return;
         }
         long domain = layout.领域.组件.Has(id) ? layout.领域.组件.Get(id, layout.领域.DomainId) : MovementDomain.Land;
-        // 编队移动：停靠点是各自槽位，长距离共享锚点流场；只有目标仍等于登记的槽位时才认作编队，
-        // 一旦被战斗/采集等系统改写目标，就自动退回普通逐单位寻路，避免用过期锚点乱走。
-        bool formation = false;
+        // 共享锚点移动（编队或追击）：停靠点仍是各自的槽位/真实目标格，长距离走同一张共享锚点流场，
+        // 只有在接近锚点时切到局部微调，避免每个单位或目标每次位移都新建整图流场。
+        bool anchored = false;
         int anchorX = targetX;
         int anchorY = targetY;
         // 列未创建说明本局从未下达编队移动，直接跳过，避免热路径按名查找。
@@ -113,7 +113,7 @@ public static class MovementSystem
                 int candidateY = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorY);
                 if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
                 {
-                    formation = true;
+                    anchored = true;
                     anchorX = candidateX;
                     anchorY = candidateY;
                 }
@@ -123,10 +123,24 @@ public static class MovementSystem
                 layout.移动.组件.Set(id, layout.移动.FormationActive, 0);
             }
         }
+        // 追击移动目标：目标格每 tick 都在变，但按块量化的锚点只在跨块时变，多个攻击者共享同一张锚点流场。
+        if (!anchored
+            && layout.移动.ChaseActive.Id >= 0
+            && layout.移动.组件.Get(id, layout.移动.ChaseActive) != 0)
+        {
+            int candidateX = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorX);
+            int candidateY = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorY);
+            if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+            {
+                anchored = true;
+                anchorX = candidateX;
+                anchorY = candidateY;
+            }
+        }
         // 目标格不可站立（例如点在被战斗锁定的建筑占地上）时改走向最近的可站立邻格，
         // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
-        int goalX = formation ? anchorX : targetX;
-        int goalY = formation ? anchorY : targetY;
+        int goalX = anchored ? anchorX : targetX;
+        int goalY = anchored ? anchorY : targetY;
         if (!Traversal.CellPassable(grid, terrain, goalX, goalY, domain)
             && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, out goalX, out goalY))
         {
@@ -140,12 +154,12 @@ public static class MovementSystem
             return;
         }
         // 编队到达停靠点计数；普通移动到达实际落点（可能被建筑占地改写为邻格）即停。
-        int arrivalX = formation ? targetX : goalX;
-        int arrivalY = formation ? targetY : goalY;
+        int arrivalX = anchored ? targetX : goalX;
+        int arrivalY = anchored ? targetY : goalY;
         bool picked;
         int nextX;
         int nextY;
-        if (formation && Chebyshev(cellX, cellY, anchorX, anchorY)
+        if (anchored && Chebyshev(cellX, cellY, anchorX, anchorY)
             <= Chebyshev(targetX, targetY, anchorX, anchorY) + 1)
         {
             // 已接近阵型外圈，脱离共享流场，按槽位做局部让位微调。
