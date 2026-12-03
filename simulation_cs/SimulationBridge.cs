@@ -224,6 +224,9 @@ public partial class SimulationBridge : Node
 
     public string BuildingModelPath(long buildingType) => AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
 
+    public string BuildingModelPathForAge(long buildingType, long age) =>
+        AoeSim.PresentationCatalog.BuildingModelPath(buildingType, age);
+
     public bool HasBuildingModel(long buildingType) => AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
 
     public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;

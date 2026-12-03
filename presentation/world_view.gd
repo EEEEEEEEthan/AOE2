@@ -402,7 +402,7 @@ func _update_building(building: Node3D, entity: Dictionary) -> void:
 	var state: int = entity["building_state"]
 	var type: int = int(entity.get("building_type", 0))
 	if state == _bridge.BuildingStateComplete:
-		var path: String = _建筑模型路径(type)
+		var path: String = _建筑模型路径(type, int(entity.get("team", -1)))
 		if path.is_empty():
 			_show_building_placeholder(building, entity)
 			return
@@ -614,7 +614,13 @@ func _单位模型路径(kind: int, unit_type: int) -> String:
 	return _种类模型路径(kind)
 
 
-func _建筑模型路径(building_type: int) -> String:
+func _建筑模型路径(building_type: int, team: int = -1) -> String:
+	if building_type == _bridge.BuildingTypeTownCenter and team >= 0:
+		var age := int(_bridge.PlayerAge(team))
+		var 键 := "tc:%d:%d" % [building_type, age]
+		if not _建筑模型路径缓存.has(键):
+			_建筑模型路径缓存[键] = _bridge.BuildingModelPathForAge(building_type, age)
+		return _建筑模型路径缓存[键]
 	if not _建筑模型路径缓存.has(building_type):
 		_建筑模型路径缓存[building_type] = _bridge.BuildingModelPath(building_type)
 	return _建筑模型路径缓存[building_type]

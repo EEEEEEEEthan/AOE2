@@ -36,6 +36,10 @@ PALETTE = {
     20: (148, 118, 78),   # 风化原木
     21: (92, 58, 32),     # 树皮/绳
     22: (200, 48, 40),    # 浆果红
+    23: (210, 178, 96),   # 茅草黄
+    24: (72, 68, 70),     # 瓦深灰
+    25: (228, 220, 204),  # 白墙
+    26: (236, 170, 64),   # 暖光
 }
 
 
@@ -341,6 +345,280 @@ def build_town_center_hall():
         if 0 <= x <= 63 and 0 <= y <= 63:
             v[(x, y, z)] = color
     return v
+
+
+
+def _茅草色(x: int, y: int, z: int) -> int:
+    h = _噪声(x * 91 ^ y * 57 ^ z * 13)
+    if (h % 13) == 0:
+        return 12
+    if (h % 7) == 0:
+        return 20
+    return 23
+
+
+def _瓦色(x: int, y: int, z: int) -> int:
+    h = _噪声(x * 41 ^ y * 73 ^ z * 19)
+    return 15 if (h % 5) == 0 else 24
+
+
+def _千木(v, cx: int, cy: int, z0: int, 高=4):
+    for t in range(高):
+        put(v, cx - t // 2, cy, z0 + t, 1)
+        put(v, cx + t // 2, cy, z0 + t, 1)
+        put(v, cx - 1 - t // 2, cy, z0 + t, 1)
+        put(v, cx + 1 + t // 2, cy, z0 + t, 1)
+
+
+def _钩饰(v, x: int, y: int, z: int):
+    put(v, x, y, z, 1)
+    put(v, x, y, z + 1, 1)
+    put(v, x - 1, y, z + 1, 1)
+    put(v, x + 1, y, z + 1, 1)
+    put(v, x - 1, y, z + 2, 1)
+    put(v, x + 1, y, z + 2, 1)
+
+
+def _人字茅草顶(v, x0, x1, y0, y1, 檐高, 脊高):
+    中线 = (x0 + x1) / 2.0
+    半宽 = max((x1 - x0) / 2.0, 1.0)
+    for x in range(x0, x1 + 1):
+        t = abs(x - 中线) / 半宽
+        z顶 = int(round(脊高 - t * (脊高 - 檐高)))
+        for y in range(y0, y1 + 1):
+            put(v, x, y, z顶, _茅草色(x, y, z顶))
+            if z顶 - 1 >= 檐高:
+                put(v, x, y, z顶 - 1, _茅草色(x, y, z顶 - 1))
+            if t < 0.12:
+                put(v, x, y, z顶 + 1, 21)
+    _千木(v, int(round(中线)), y0, 脊高 + 1)
+    _千木(v, int(round(中线)), y1, 脊高 + 1)
+
+
+def _人字瓦顶(v, x0, x1, y0, y1, 檐高, 脊高, 钩=True, 飞檐=False):
+    中线 = (x0 + x1) / 2.0
+    半宽 = max((x1 - x0) / 2.0, 1.0)
+    for x in range(x0, x1 + 1):
+        t = abs(x - 中线) / 半宽
+        z顶 = int(round(脊高 - t * (脊高 - 檐高)))
+        if 飞檐 and t > 0.82:
+            z顶 += 1
+        for y in range(y0, y1 + 1):
+            put(v, x, y, z顶, _瓦色(x, y, z顶))
+            if z顶 - 1 >= 檐高:
+                put(v, x, y, z顶 - 1, _瓦色(x, y, z顶 - 1))
+            if t < 0.1:
+                put(v, x, y, z顶 + 1, 1)
+    if 钩:
+        _钩饰(v, int(round(中线)), y0, 脊高 + 1)
+        _钩饰(v, int(round(中线)), y1, 脊高 + 1)
+        put(v, x0, y0, 檐高 + 1, 1)
+        put(v, x1, y0, 檐高 + 1, 1)
+        put(v, x0, y1, 檐高 + 1, 1)
+        put(v, x1, y1, 檐高 + 1, 1)
+
+
+def 搭木桶():
+    v = {}
+    box(v, 0, 2, 0, 2, 0, 3, 13)
+    box(v, 0, 2, 0, 2, 1, 1, 21)
+    box(v, 0, 2, 0, 2, 3, 3, 20)
+    return v
+
+
+def 搭石碑():
+    v = {}
+    box(v, 0, 2, 0, 1, 0, 1, 6)
+    box(v, 0, 2, 0, 1, 2, 8, 6)
+    put(v, 1, 0, 5, 1)
+    put(v, 1, 0, 6, 25)
+    return v
+
+
+def 搭茅草棚(ox=0, oy=0, oz=0, 横放=False):
+    """零件：封建 1×2 茅草披厦（脊端千木）。"""
+    v = {}
+    x最大, y最大 = 15, 31
+    for x in (0, 14):
+        for y in (0, 15, 30):
+            原木柱(v, x, y, 0, 12, 1)
+            box(v, x, min(x + 1, x最大), y, min(y + 1, y最大), 0, 0, 13)
+    for y in (0, 15, 30):
+        box(v, 0, x最大, y, min(y + 1, y最大), 12, 12, 20)
+    _人字茅草顶(v, 0, x最大, 0, y最大, 13, 20)
+    if 横放:
+        v = {(y, x, z): c for (x, y, z), c in v.items()}
+    if ox or oy or oz:
+        out = {}
+        贴体素(out, v, ox, oy, oz)
+        return out
+    return v
+
+
+def 搭木瓦棚(ox=0, oy=0, oz=0, 横放=False):
+    """零件：城堡 1×2 木瓦披厦。"""
+    v = {}
+    x最大, y最大 = 15, 31
+    for x in (0, 14):
+        for y in (0, 15, 30):
+            box(v, x, x + 1, y, y + 1, 0, 1, 6)
+            原木柱(v, x, y, 2, 13, 1)
+    for y in (0, 15, 30):
+        box(v, 0, x最大, y, min(y + 1, y最大), 13, 13, 13)
+    _人字瓦顶(v, 0, x最大, 0, y最大, 14, 21, 钩=True)
+    if 横放:
+        v = {(y, x, z): c for (x, y, z), c in v.items()}
+    if ox or oy or oz:
+        out = {}
+        贴体素(out, v, ox, oy, oz)
+        return out
+    return v
+
+
+def 搭飞檐棚(ox=0, oy=0, oz=0, 横放=False):
+    """零件：帝王 1×2 飞檐瓦顶披厦。"""
+    v = {}
+    x最大, y最大 = 15, 31
+    for x in (0, 14):
+        for y in (0, 15, 30):
+            box(v, x, x + 1, y, y + 1, 0, 2, 6)
+            原木柱(v, x, y, 3, 14, 1)
+            put(v, x, y, 8, 1)
+    for y in (0, 15, 30):
+        box(v, 0, x最大, y, min(y + 1, y最大), 14, 14, 13)
+    _人字瓦顶(v, 0, x最大, 0, y最大, 15, 23, 钩=True, 飞檐=True)
+    if 横放:
+        v = {(y, x, z): c for (x, y, z), c in v.items()}
+    if ox or oy or oz:
+        out = {}
+        贴体素(out, v, ox, oy, oz)
+        return out
+    return v
+
+
+def 搭中国封建主楼():
+    """地面茅草厅：三面木骨泥墙，+Y 前廊敞开，脊端千木。"""
+    v = {}
+    边0, 边1 = 0, 31
+    for x, y in ((2, 2), (28, 2), (2, 28), (28, 28), (15, 2), (2, 15), (28, 15), (15, 28)):
+        原木柱(v, x, y, 0, 14, 1)
+        box(v, x, x + 1, y, y + 1, 0, 0, 13)
+        if _噪声(x * 3 + y) % 3 == 0:
+            box(v, x, x + 1, y, y, 0, 5, 5)
+    # 后墙与两侧木骨（前缘 +Y 留空）
+    box(v, 边0 + 2, 边1 - 2, 边0 + 1, 边0 + 2, 1, 13, 20)
+    for y in range(边0 + 3, 边1 - 2):
+        if y % 2 == 0:
+            box(v, 边0 + 1, 边0 + 2, y, y, 1, 13, 20)
+            box(v, 边1 - 2, 边1 - 1, y, y, 1, 13, 20)
+        else:
+            box(v, 边0 + 2, 边0 + 2, y, y, 4, 11, 12)
+            box(v, 边1 - 2, 边1 - 2, y, y, 4, 11, 12)
+    box(v, 边0 + 4, 边1 - 4, 边1 - 1, 边1 - 1, 10, 13, 20)
+    box(v, 边0 + 6, 边1 - 6, 边0 + 4, 边1 - 6, 0, 0, 12)
+    box(v, 边0 + 10, 边0 + 14, 边0 + 8, 边0 + 12, 1, 2, 11)
+    put(v, 边0 + 4, 边0 + 6, 8, 1)
+    put(v, 边0 + 4, 边0 + 6, 9, 25)
+    box(v, 边0 + 12, 边0 + 19, 边0 + 10, 边0 + 16, 1, 3, 26)
+    for x in range(边0, 边1 + 1):
+        for y in range(边0, 边1 + 1):
+            put(v, x, y, 14, 13)
+    _人字茅草顶(v, 边0, 边1, 边0, 边1, 15, 28)
+    # 屋顶右侧小木梯装饰
+    for t in range(5):
+        put(v, 22 + t, 8, 20 + t // 2, 13)
+    return v
+
+
+def 搭中国城堡主楼():
+    """木瓦厅：厚柱落石础，+Y 开口，脊端阵营色钩饰。"""
+    v = {}
+    边0, 边1 = 0, 31
+    for x, y in ((2, 2), (28, 2), (2, 28), (28, 28), (15, 2), (2, 15), (28, 15), (15, 28)):
+        box(v, x, x + 1, y, y + 1, 0, 1, 6)
+        原木柱(v, x, y, 2, 15, 1)
+    box(v, 边0 + 1, 边1 - 1, 边0 + 1, 边0 + 2, 2, 14, 13)
+    for y in range(边0 + 3, 边1 - 2):
+        box(v, 边0 + 1, 边0 + 2, y, y, 2, 14, 13)
+        box(v, 边1 - 2, 边1 - 1, y, y, 2, 14, 13)
+        if y % 3 == 0:
+            box(v, 边0 + 2, 边0 + 2, y, y, 6, 12, 20)
+            box(v, 边1 - 2, 边1 - 2, y, y, 6, 12, 20)
+    box(v, 边0 + 8, 边1 - 8, 边1 - 1, 边1 - 1, 8, 14, 13)
+    box(v, 边0 + 6, 边1 - 6, 边0 + 5, 边1 - 6, 1, 1, 11)
+    box(v, 边0 + 11, 边0 + 18, 边0 + 10, 边0 + 16, 2, 4, 26)
+    for x in range(边0, 边1 + 1):
+        for y in range(边0, 边1 + 1):
+            put(v, x, y, 15, 13)
+    _人字瓦顶(v, 边0, 边1, 边0, 边1, 16, 28, 钩=True)
+    # 屋面小气窗
+    box(v, 边0 + 13, 边0 + 17, 边0 + 8, 边0 + 10, 22, 24, 24)
+    return v
+
+
+def 搭中国帝王主楼():
+    """重檐飞檐：石铺基、白墙上层、底层开敞柱廊。"""
+    v = {}
+    边0, 边1 = 0, 31
+    for x in range(边0, 边1 + 1):
+        for y in range(边0, 边1 + 1):
+            put(v, x, y, 0, 6 if (x + y) % 3 == 0 else 9)
+    for x, y in ((3, 3), (27, 3), (3, 27), (27, 27), (15, 3), (3, 15), (27, 15), (15, 27)):
+        box(v, x, x + 1, y, y + 1, 1, 2, 6)
+        原木柱(v, x, y, 3, 16, 1)
+        put(v, x, y, 10, 1)
+    for x in range(边0 + 4, 边1 - 3):
+        for y in range(边0 + 4, 边1 - 3):
+            put(v, x, y, 16, 13)
+    # 上层白墙（前缘开口）
+    box(v, 边0 + 6, 边1 - 6, 边0 + 6, 边0 + 7, 17, 28, 25)
+    box(v, 边0 + 6, 边0 + 7, 边0 + 6, 边1 - 8, 17, 28, 25)
+    box(v, 边1 - 7, 边1 - 6, 边0 + 6, 边1 - 8, 17, 28, 25)
+    box(v, 边0 + 8, 边1 - 8, 边1 - 8, 边1 - 8, 22, 28, 25)
+    for x in range(边0 + 8, 边1 - 7, 3):
+        for z in (20, 24):
+            box(v, x, x + 1, 边0 + 6, 边0 + 6, z, z + 1, 13)
+            box(v, x, x + 1, 边1 - 8, 边1 - 8, z, z + 1, 13)
+    box(v, 边0 + 12, 边0 + 18, 边0 + 12, 边0 + 18, 18, 22, 26)
+    _人字瓦顶(v, 边0 + 2, 边1 - 2, 边0 + 2, 边1 - 2, 17, 26, 钩=True, 飞檐=True)
+    _人字瓦顶(v, 边0 + 8, 边1 - 8, 边0 + 8, 边1 - 8, 29, 36, 钩=True, 飞檐=True)
+    return v
+
+
+def _组装中国时代城镇中心(主楼函数, 棚函数, 用木桶=False, 石碑=False):
+    """中国封建/城堡/帝王：棚零件 + 主楼旋转，沿用 3/9 棚与 6 点空地布局。"""
+    v = {}
+    棚 = 棚函数()
+    贴体素(v, 棚, 0, 32, 0)
+    贴体素(v, 棚, 48, 0, 0)
+    if 用木桶:
+        贴体素(v, 搭木桶(), 6, 44, 0)
+        贴体素(v, 搭木桶(), 54, 10, 0)
+        贴体素(v, 搭木桶(), 20, 36, 0)
+    for gx, gy in ((24, 50), (32, 54), (40, 58), (28, 48)):
+        贴体素(v, 搭野草(), gx, gy, 0)
+    if 石碑:
+        贴体素(v, 搭石碑(), 28, 34, 0)
+    楼 = 主楼函数()
+    cx, cy = 15.5, 15.5
+    旋转后 = _绕点旋转180(_绕点逆时针90(楼, cx, cy), cx, cy)
+    for (x, y, z), color in 旋转后.items():
+        if 0 <= x <= 63 and 0 <= y <= 63:
+            v[(x, y, z)] = color
+    return v
+
+
+def build_town_center_feudal_chinese():
+    return _组装中国时代城镇中心(搭中国封建主楼, 搭茅草棚, 用木桶=True)
+
+
+def build_town_center_castle_chinese():
+    return _组装中国时代城镇中心(搭中国城堡主楼, 搭木瓦棚, 用木桶=True)
+
+
+def build_town_center_imperial_chinese():
+    return _组装中国时代城镇中心(搭中国帝王主楼, 搭飞檐棚, 用木桶=True, 石碑=True)
+
 
 
 def build_wonder():
@@ -948,9 +1226,18 @@ def main() -> None:
         "士兵.vox": build_soldier(),
         "树.vox": build_tree(),
         "城镇中心投放.vox": build_town_center(),
-        "城镇中心.vox": build_town_center_hall(),  # 完整 mesh（零件组装）
+        "城镇中心.vox": build_town_center_hall(),  # 黑暗时代完整 mesh（零件组装）
+        "城镇中心_黑暗时代.vox": build_town_center_hall(),
+        "城镇中心_封建时代.vox": build_town_center_feudal_chinese(),
+        "城镇中心_城堡时代.vox": build_town_center_castle_chinese(),
+        "城镇中心_帝王时代.vox": build_town_center_imperial_chinese(),
         "兽皮棚.vox": 搭棚(),
+        "茅草棚.vox": 搭茅草棚(),
+        "木瓦棚.vox": 搭木瓦棚(),
+        "飞檐棚.vox": 搭飞檐棚(),
         "浆果桶.vox": 搭浆果桶(),
+        "木桶.vox": 搭木桶(),
+        "石碑.vox": 搭石碑(),
         "野草.vox": 搭野草(),
         "奇观.vox": build_wonder(),
         "房屋.vox": build_house(),
@@ -1023,7 +1310,12 @@ def main() -> None:
         if old.name not in models:
             old.unlink(missing_ok=True)
     # 已按 16 体素/格原生精细建模的不升采样；其余仍 2× 放大到同口径。
-    原生精细 = {"城镇中心.vox", "兽皮棚.vox", "浆果桶.vox", "野草.vox"}
+    原生精细 = {
+        "城镇中心.vox", "城镇中心_黑暗时代.vox", "城镇中心_封建时代.vox",
+        "城镇中心_城堡时代.vox", "城镇中心_帝王时代.vox",
+        "兽皮棚.vox", "茅草棚.vox", "木瓦棚.vox", "飞檐棚.vox",
+        "浆果桶.vox", "木桶.vox", "石碑.vox", "野草.vox",
+    }
     for name, voxels in models.items():
         if name not in 原生精细:
             voxels = upscale(voxels)

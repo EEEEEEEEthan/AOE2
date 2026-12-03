@@ -88,12 +88,24 @@ public static class PresentationCatalog
     public const string GateOpenModelPath = "res://assets/vox/城门开启.vox";
 
     /// <summary>
+    /// 中国（东亚）城镇中心按时代切外观：黑暗/封建/城堡/帝王各有完整 .vox。
+    /// </summary>
+    public static string TownCenterModelPath(long age) => age switch
+    {
+        TechCatalog.AgeFeudal => "res://assets/vox/城镇中心_封建时代.vox",
+        TechCatalog.AgeCastle => "res://assets/vox/城镇中心_城堡时代.vox",
+        TechCatalog.AgeImperial => "res://assets/vox/城镇中心_帝王时代.vox",
+        _ => "res://assets/vox/城镇中心_黑暗时代.vox",
+    };
+
+    /// <summary>
     /// 建筑类型对应的完工模型路径。未建模返回空串，由表现层走带建筑名的统一占位；
     /// 不允许把缺失类型复用成别的建筑模型（旧代码曾把 SiegeWorkshop 画成兵营）。
+    /// 城镇中心可按玩家时代选东亚各时代 mesh；age&lt;0 时回退黑暗时代默认。
     /// </summary>
-    public static string BuildingModelPath(long buildingType) => buildingType switch
+    public static string BuildingModelPath(long buildingType, long age = -1) => buildingType switch
     {
-        BuildingTypes.TownCenter => "res://assets/vox/城镇中心.vox",
+        BuildingTypes.TownCenter => age < 0 ? "res://assets/vox/城镇中心.vox" : TownCenterModelPath(age),
         BuildingTypes.House => "res://assets/vox/房屋.vox",
         BuildingTypes.Barracks => "res://assets/vox/兵营.vox",
         BuildingTypes.Wall => "res://assets/vox/石墙.vox",
