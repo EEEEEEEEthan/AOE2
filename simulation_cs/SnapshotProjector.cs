@@ -54,6 +54,9 @@ internal sealed class SnapshotProjector
     private long[] _研究目标 = System.Array.Empty<long>();
     private long[] _研究进度 = System.Array.Empty<long>();
     private long[] _研究总进度 = System.Array.Empty<long>();
+    private long[] _集结X = System.Array.Empty<long>();
+    private long[] _集结Y = System.Array.Empty<long>();
+    private long[] _集结目标 = System.Array.Empty<long>();
 
     // 整批列都要重新转换（首次、Reset 或容量重建后）。
     private bool _全部转换 = true;
@@ -132,6 +135,9 @@ internal sealed class SnapshotProjector
                 { "research_target", entity.ResearchTarget },
                 { "research_progress", entity.ResearchProgress },
                 { "research_max_progress", entity.ResearchMaxProgress },
+                { "rally_x", entity.RallyX },
+                { "rally_y", entity.RallyY },
+                { "rally_target", entity.RallyTarget },
             });
         }
         return result;
@@ -203,6 +209,9 @@ internal sealed class SnapshotProjector
             _研究目标 = new long[容量];
             _研究进度 = new long[容量];
             _研究总进度 = new long[容量];
+            _集结X = new long[容量];
+            _集结Y = new long[容量];
+            _集结目标 = new long[容量];
             分配次数++;
             _全部转换 = true;
         }
@@ -251,6 +260,9 @@ internal sealed class SnapshotProjector
         bool 研究目标脏 = _全部转换;
         bool 研究进度脏 = _全部转换;
         bool 研究总进度脏 = _全部转换;
+        bool 集结X脏 = _全部转换;
+        bool 集结Y脏 = _全部转换;
+        bool 集结目标脏 = _全部转换;
         // 原地写入列值，同时按「与上一 tick 的值是否相同」标记脏列。
         for (int 下标 = 0; 下标 < 数量; 下标++)
         {
@@ -435,6 +447,18 @@ internal sealed class SnapshotProjector
             long 研究总进度 = 项.ResearchMaxProgress;
             研究总进度脏 |= _研究总进度[下标] != 研究总进度;
             _研究总进度[下标] = 研究总进度;
+
+            long 集结X = 项.RallyX;
+            集结X脏 |= _集结X[下标] != 集结X;
+            _集结X[下标] = 集结X;
+
+            long 集结Y = 项.RallyY;
+            集结Y脏 |= _集结Y[下标] != 集结Y;
+            _集结Y[下标] = 集结Y;
+
+            long 集结目标 = 项.RallyTarget;
+            集结目标脏 |= _集结目标[下标] != 集结目标;
+            _集结目标[下标] = 集结目标;
         }
         _batch["tick"] = frame.Tick;
         _batch["count"] = 数量;
@@ -484,6 +508,9 @@ internal sealed class SnapshotProjector
         if (研究目标脏) { _batch["research_target"] = _研究目标; 列转换次数++; }
         if (研究进度脏) { _batch["research_progress"] = _研究进度; 列转换次数++; }
         if (研究总进度脏) { _batch["research_max_progress"] = _研究总进度; 列转换次数++; }
+        if (集结X脏) { _batch["rally_x"] = _集结X; 列转换次数++; }
+        if (集结Y脏) { _batch["rally_y"] = _集结Y; 列转换次数++; }
+        if (集结目标脏) { _batch["rally_target"] = _集结目标; 列转换次数++; }
         _全部转换 = false;
         _batchTick = frame.Tick;
         快照次数++;

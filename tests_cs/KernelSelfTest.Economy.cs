@@ -57,4 +57,34 @@ public static partial class KernelSelfTest
         }
         return (-1, -1);
     }
+
+    private static void CheckRallySnapshot(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 909);
+        long building = sim.SpawnBuilding(4, 4, 0, 100);
+        SnapshotFrame none = SnapshotFrame.Decode(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn).Encode());
+        Expect(failures, Rally(none, building) == (-1, -1, -1), "building without rally carries sentinel");
+
+        sim.IssueSetRally(building, 10, 11, -1);
+        SnapshotFrame set = SnapshotFrame.Decode(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn).Encode());
+        Expect(failures, Rally(set, building) == (10, 11, -1), "rally point survives full snapshot round-trip");
+
+        var delta = new SnapshotDelta();
+        SnapshotFrame key = delta.Build(none);
+        SnapshotFrame outgoing = delta.Build(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn));
+        SnapshotFrame merged = SnapshotFrame.Decode(outgoing.Encode(), key).Merge(key);
+        Expect(failures, Rally(merged, building) == (10, 11, -1), "rally point survives delta snapshot round-trip");
+    }
+
+    private static (long X, long Y, long Target) Rally(SnapshotFrame frame, long id)
+    {
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id == id)
+            {
+                return (entity.RallyX, entity.RallyY, entity.RallyTarget);
+            }
+        }
+        return (-2, -2, -2);
+    }
 }

@@ -160,7 +160,7 @@ func refresh() -> void:
 	_player = _find_player()
 	hud.refresh(_player, _selected_entries(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments())
+	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
 	_resolve_pending_constructions()
 
 
@@ -1315,7 +1315,7 @@ func _flash(cell: Vector2i, color: Color) -> void:
 func _push_hud() -> void:
 	_player = _find_player()
 	hud.refresh(_player, _selected_entries(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments())
+	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
 
 
 func _is_selectable(entry: Dictionary) -> bool:

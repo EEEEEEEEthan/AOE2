@@ -287,6 +287,11 @@ public readonly struct EntitySnapshot
     public readonly long TowerLevel;
     public readonly long Moving;
     public readonly long Constructing;
+    /// <summary>集结点格坐标；-1 表示该实体没有集结点。</summary>
+    public readonly long RallyX;
+    public readonly long RallyY;
+    /// <summary>集结点目标实体编号；-1 表示只集结到地面坐标。</summary>
+    public readonly long RallyTarget;
 
     public EntitySnapshot(
         long id,
@@ -336,7 +341,10 @@ public readonly struct EntitySnapshot
         long researchMaxProgress,
         long towerLevel,
         long moving,
-        long constructing)
+        long constructing,
+        long rallyX,
+        long rallyY,
+        long rallyTarget)
     {
         Id = id;
         X = x;
@@ -386,6 +394,9 @@ public readonly struct EntitySnapshot
         TowerLevel = towerLevel;
         Moving = moving;
         Constructing = constructing;
+        RallyX = rallyX;
+        RallyY = rallyY;
+        RallyTarget = rallyTarget;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -437,7 +448,10 @@ public readonly struct EntitySnapshot
         && ResearchMaxProgress == other.ResearchMaxProgress
         && TowerLevel == other.TowerLevel
         && Moving == other.Moving
-        && Constructing == other.Constructing;
+        && Constructing == other.Constructing
+        && RallyX == other.RallyX
+        && RallyY == other.RallyY
+        && RallyTarget == other.RallyTarget;
 }
 
 public readonly struct PlayerSnapshot
@@ -614,6 +628,7 @@ public sealed class SnapshotFrame
         public readonly 投石机列 投石机;
         public readonly 研究槽列 研究槽;
         public readonly 领域列 领域;
+        public readonly 集结点列 集结点;
 
         public SnapshotLayout(SimWorld world)
         {
@@ -643,6 +658,7 @@ public sealed class SnapshotFrame
             投石机 = new 投石机列(world);
             研究槽 = new 研究槽列(world);
             领域 = new 领域列(world);
+            集结点 = new 集结点列(world);
         }
     }
 
@@ -755,6 +771,9 @@ public sealed class SnapshotFrame
             long researchProgress = 0;
             long researchMaxProgress = 0;
             long towerLevel = 0;
+            long rallyX = -1;
+            long rallyY = -1;
+            long rallyTarget = -1;
             long moving = layout.移动.组件.Has(id)
                 ? layout.移动.组件.Get(id, layout.移动.Active)
                 : 0;
@@ -804,6 +823,17 @@ public sealed class SnapshotFrame
                     researchTarget = layout.研究槽.组件.Get(id, layout.研究槽.ResearchTarget);
                     researchProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchProgress);
                     researchMaxProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchMaxProgress);
+                }
+            }
+            if (layout.集结点.组件.Has(id))
+            {
+                long storedTarget = layout.集结点.组件.Get(id, layout.集结点.RallyTarget);
+                // 目标实体已消失时不再下发集结点：表现层据此清除失效旗帜。
+                if (storedTarget < 0 || world.IsAlive(storedTarget))
+                {
+                    rallyX = layout.集结点.组件.Get(id, layout.集结点.RallyX);
+                    rallyY = layout.集结点.组件.Get(id, layout.集结点.RallyY);
+                    rallyTarget = storedTarget;
                 }
             }
             if (layout.运输.组件.Has(id))
@@ -859,7 +889,10 @@ public sealed class SnapshotFrame
                 researchMaxProgress,
                 towerLevel,
                 moving,
-                constructing));
+                constructing,
+                rallyX,
+                rallyY,
+                rallyTarget));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -1255,6 +1288,9 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 44)) != 0) writer.Write(entity.TowerLevel);
         if ((mask & (1ul << 45)) != 0) writer.Write(entity.Moving);
         if ((mask & (1ul << 46)) != 0) writer.Write(entity.Constructing);
+        if ((mask & (1ul << 47)) != 0) writer.Write(entity.RallyX);
+        if ((mask & (1ul << 48)) != 0) writer.Write(entity.RallyY);
+        if ((mask & (1ul << 49)) != 0) writer.Write(entity.RallyTarget);
     }
 
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
@@ -1307,6 +1343,9 @@ public sealed class SnapshotFrame
         long towerLevel = baseline.TowerLevel;
         long moving = baseline.Moving;
         long constructing = baseline.Constructing;
+        long rallyX = baseline.RallyX;
+        long rallyY = baseline.RallyY;
+        long rallyTarget = baseline.RallyTarget;
         if ((mask & 1ul) != 0) x = reader.ReadInt64();
         if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
         if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
@@ -1354,6 +1393,9 @@ public sealed class SnapshotFrame
         if ((mask & (1ul << 44)) != 0) towerLevel = reader.ReadInt64();
         if ((mask & (1ul << 45)) != 0) moving = reader.ReadInt64();
         if ((mask & (1ul << 46)) != 0) constructing = reader.ReadInt64();
+        if ((mask & (1ul << 47)) != 0) rallyX = reader.ReadInt64();
+        if ((mask & (1ul << 48)) != 0) rallyY = reader.ReadInt64();
+        if ((mask & (1ul << 49)) != 0) rallyTarget = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
@@ -1363,7 +1405,7 @@ public sealed class SnapshotFrame
             transportCount, transportCapacity, trebuchetState, damage, armorMelee,
             armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed,
             researchKind, researchTarget, researchProgress, researchMaxProgress, towerLevel,
-            moving, constructing);
+            moving, constructing, rallyX, rallyY, rallyTarget);
     }
 
     private static void WriteVisionStates(BinaryWriter writer, byte[] states)
@@ -1615,8 +1657,8 @@ public sealed class SnapshotFrame
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 45 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 47) - 1ul;
+    /// <summary>实体全部 50 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 50) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -1776,6 +1818,9 @@ public sealed class SnapshotDelta
         if (current.TowerLevel != previous.TowerLevel) mask |= 1ul << 44;
         if (current.Moving != previous.Moving) mask |= 1ul << 45;
         if (current.Constructing != previous.Constructing) mask |= 1ul << 46;
+        if (current.RallyX != previous.RallyX) mask |= 1ul << 47;
+        if (current.RallyY != previous.RallyY) mask |= 1ul << 48;
+        if (current.RallyTarget != previous.RallyTarget) mask |= 1ul << 49;
         return mask;
     }
 

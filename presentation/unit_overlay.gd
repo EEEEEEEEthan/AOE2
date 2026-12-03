@@ -15,6 +15,7 @@ const FLAG_WIDTH := 11.0
 const FLAG_HEIGHT := 7.0
 
 var _实体列: 实体列
+var _my_team := -1
 var _selected: Dictionary = {}
 var _groups: Dictionary = {}
 var _flags: Array = []
@@ -29,8 +30,9 @@ func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> v
 	_kind_building = bridge.KindBuilding
 
 
-func update(列: 实体列, selected_ids: Array, groups: Dictionary) -> void:
+func update(列: 实体列, selected_ids: Array, groups: Dictionary, my_team := -1) -> void:
 	_实体列 = 列
+	_my_team = my_team
 	_selected.clear()
 	for entity_id in selected_ids:
 		_selected[int(entity_id)] = true
@@ -103,6 +105,8 @@ func _draw() -> void:
 			_draw_health_bar(screen, 下标)
 		if _groups.has(entity_id):
 			_draw_group_badge(screen, int(_groups[entity_id]), font, font_size)
+		if _selected.has(entity_id) and _实体列.类别(下标) == _kind_building:
+			_draw_selected_rally(下标)
 	for flag in _flags:
 		_draw_flag(flag)
 	for ping in _pings:
@@ -156,13 +160,25 @@ func _draw_group_badge(screen: Vector2, group: int, font: Font, font_size: int) 
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 
 
+func _draw_selected_rally(下标: int) -> void:
+	# 只画己方建筑的集结点，避免联机时看到敌方旗帜；未设集结点或坐标无效则跳过。
+	if _实体列.阵营(下标) != _my_team:
+		return
+	var cell_x := _实体列.集结X(下标)
+	var cell_y := _实体列.集结Y(下标)
+	if cell_x < 0 or cell_y < 0:
+		return
+	_draw_flag_at(float(cell_x) + 0.5, float(cell_y) + 0.5, PlayerColors.color_of(_my_team))
+
+
 func _draw_flag(flag: Dictionary) -> void:
-	var world_x := float(flag["x"])
-	var world_y := float(flag["y"])
+	_draw_flag_at(float(flag["x"]), float(flag["y"]), flag["color"])
+
+
+func _draw_flag_at(world_x: float, world_y: float, color: Color) -> void:
 	var ground := _world_view.ground_level_at(world_x, world_y)
 	var base := _camera.unproject_position(Vector3(world_x, ground, world_y))
 	var top := base - Vector2(0.0, FLAG_POLE_HEIGHT)
-	var color: Color = flag["color"]
 	draw_line(base, top, Color(0.94, 0.94, 0.9), 2.0)
 	draw_colored_polygon(
 		PackedVector2Array([
