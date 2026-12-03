@@ -19,6 +19,7 @@ public static partial class KernelSelfTest
         CheckColumnBinding(failures);
         CheckSimulationTickAllocation(failures);
         CheckMovingCombatTickAllocation(failures);
+        CheckChaseFieldChurn(failures);
         CheckPathfinding(failures);
         CheckFlowFieldCache(failures);
         CheckFormationMove(failures);
@@ -42,6 +43,7 @@ public static partial class KernelSelfTest
         CheckMonk(failures);
         CheckRelic(failures);
         CheckMonkCommands(failures);
+        CheckRedemption(failures);
         CheckLockstep(failures);
         CheckVision(failures);
         CheckVisionIncremental(failures);
@@ -53,6 +55,7 @@ public static partial class KernelSelfTest
         CheckBasicBlacksmithTechs(failures);
         CheckUniversityTechs(failures);
         CheckNewUniversityTechs(failures);
+        CheckCastleTechs(failures);
         CheckTowerUpgrades(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);

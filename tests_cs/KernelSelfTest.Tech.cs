@@ -310,6 +310,49 @@ public static partial class KernelSelfTest
             economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
             "gather tech applies to new villagers");
 
+        var cart = new GameSim(new NavGrid(16, 16), 505, 2, 6);
+        cart.Progress(0).Age = TechCatalog.AgeFeudal;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            cart.AddResource(0, kind, 5000);
+        }
+        SpawnCompleteBuilding(cart, BuildingTypes.TownCenter, 8, 8, 0);
+        long cartVillager = cart.SpawnVillager(2, 2, 0, 0.10, 20, 0.45);
+        long baseSpeed = cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed);
+        long baseCapacity = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity);
+        long baseRate = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.Rate);
+        cart.World.SetValue(cartVillager, SimComponents.Gather, SimComponents.CarryAmount, baseCapacity);
+        Expect(failures, cart.Research(0, TechCatalog.TechWheelbarrow), "wheelbarrow research starts");
+        AdvanceTicks(cart, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechWheelbarrow) + 5);
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed)
+                == baseSpeed + TechCatalog.EffectAmountOf(TechCatalog.TechWheelbarrow)
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == baseCapacity + 3,
+            "wheelbarrow adds villager speed and carry capacity");
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryAmount) == baseCapacity
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.Rate) == baseRate,
+            "wheelbarrow keeps in-flight load and leaves gather rate unchanged");
+        cart.Progress(0).Age = TechCatalog.AgeCastle;
+        Expect(failures, cart.Research(0, TechCatalog.TechHandCart), "hand cart research starts");
+        AdvanceTicks(cart, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHandCart) + 5);
+        long handCartSpeed = baseSpeed
+            + TechCatalog.EffectAmountOf(TechCatalog.TechWheelbarrow)
+            + TechCatalog.EffectAmountOf(TechCatalog.TechHandCart);
+        long handCartCapacity = baseCapacity + 3 + 4;
+        long freshCartVillager = cart.SpawnVillager(3, 2, 0, 0.10, 20, 0.45);
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed) == handCartSpeed
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == handCartCapacity,
+            "hand cart further adds villager speed and carry capacity");
+        Expect(failures,
+            cart.World.GetValue(freshCartVillager, SimComponents.Move, SimComponents.Speed) == handCartSpeed
+            && cart.World.GetValue(freshCartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == handCartCapacity,
+            "new villagers inherit wheelbarrow and hand cart bonuses");
+
         var defense = new GameSim(new NavGrid(16, 16), 502, 2, 6);
         defense.Progress(0).Age = TechCatalog.AgeFeudal;
         defense.AddResource(0, GameSim.ResourceFood, 2000);
@@ -710,6 +753,228 @@ public static partial class KernelSelfTest
             NewTechChecksum(newBits) == NewTechChecksum(newBits)
             && NewTechChecksum(newBits) != NewTechChecksum(研究位图.空),
             "new university techs participate in checksum deterministically");
+    }
+
+    /// <summary>城堡通用科技（AOE-236）：征兵/纵火/工兵/加固工事/间谍的承载、效果与快照校验和。</summary>
+    private static void CheckCastleTechs(List<string> failures)
+    {
+        long[] castleTechs =
+        {
+            TechCatalog.TechConscription, TechCatalog.TechArson, TechCatalog.TechSappers,
+            TechCatalog.TechHoardings, TechCatalog.TechSpies,
+        };
+        foreach (long tech in castleTechs)
+        {
+            Expect(failures,
+                TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle
+                && TechCatalog.RequiredCiv(tech) < 0
+                && TechCatalog.IsAvailable(CivilizationCatalog.Generic, tech)
+                && TechCatalog.IsAvailable(CivilizationCatalog.Longbow, tech),
+                "castle tech is a generic castle-carried research");
+        }
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechConscription) == TechCatalog.StatTrainingSpeed
+            && TechCatalog.EffectStatOf(TechCatalog.TechArson) == TechCatalog.StatBonusVsBuilding
+            && TechCatalog.EffectTargetOf(TechCatalog.TechArson) == TechCatalog.TargetInfantry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechArson) == 2,
+            "conscription and arson carry their stat effects");
+        Expect(failures,
+            TechCatalog.EffectTargetOf(TechCatalog.TechSappers) == TechCatalog.TargetVillager
+            && TechCatalog.EffectAmountOf(TechCatalog.TechSappers) == 15,
+            "sappers adds villager building damage");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechHoardings) == TechCatalog.StatMaxHp
+            && TechCatalog.EffectTargetOf(TechCatalog.TechHoardings) == TechCatalog.TargetCastle
+            && TechCatalog.EffectAmountOf(TechCatalog.TechHoardings) == 1000,
+            "hoardings adds castle max hp only");
+
+        // 征兵：研究后军事单位耗时下降，村民保持原值；生产队列写入缩短后的总 tick。
+        var conscription = NewCastleTechSim(801);
+        Expect(failures,
+            conscription.Research(0, TechCatalog.TechConscription),
+            "conscription starts at the castle");
+        AdvanceTicks(conscription, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechConscription) + 5);
+        Expect(failures, conscription.IsResearched(0, TechCatalog.TechConscription), "conscription completes");
+        long soldierTicks = ProductionSystem.EffectiveTicks(
+            conscription.PlayerResearch(0), UnitDefs.Swordsman);
+        long villagerTicks = ProductionSystem.EffectiveTicks(
+            conscription.PlayerResearch(0), UnitDefs.Villager);
+        Expect(failures,
+            soldierTicks < UnitCatalog.Ticks(UnitDefs.Swordsman)
+            && villagerTicks == UnitCatalog.Ticks(UnitDefs.Villager),
+            "conscription shortens military but not villager training");
+        long barracks = SpawnCompleteBuilding(conscription, BuildingTypes.Barracks, 2, 2, 0);
+        Expect(failures, conscription.Train(barracks, UnitDefs.Swordsman), "conscription training starts");
+        Expect(failures,
+            conscription.World.GetValue(barracks, SimComponents.Production, SimComponents.ProdTicksTotal)
+                == soldierTicks,
+            "production queue stores the shortened total ticks");
+
+        // 纵火：步兵攻击建筑多出 2 点，非步兵目标不吃该加成。
+        long arsonBase = MeleeBuildingDamage(802, TechCatalog.TechArson, false);
+        long arsonBoost = MeleeBuildingDamage(802, TechCatalog.TechArson, true);
+        Expect(failures, arsonBoost - arsonBase == 2,
+            $"arson adds two damage against buildings (base={arsonBase}, boosted={arsonBoost})");
+        Expect(failures,
+            TechCatalog.TechBonus(
+                TechCatalog.ResearchBit(TechCatalog.TechArson), TechCatalog.StatBonusVsBuilding,
+                TechCatalog.TargetArcher) == 0,
+            "arson leaves archers unchanged");
+        long sappersBase = VillagerBuildingDamage(803, false);
+        long sappersBoost = VillagerBuildingDamage(803, true);
+        Expect(failures, sappersBoost - sappersBase == 15,
+            $"sappers adds fifteen villager damage against buildings (base={sappersBase}, boost={sappersBoost})");
+
+        // 加固工事：研究后全体现存城堡 +1000 生命，新建城堡同样抬升，其它建筑不变。
+        var hoardings = NewCastleTechSim(804);
+        long castle = SpawnCompleteBuilding(hoardings, BuildingTypes.Castle, 17, 17, 0);
+        long house = hoardings.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.House);
+        long houseMax = hoardings.World.GetValue(house, SimComponents.Health, SimComponents.MaxHp);
+        long castleMax = hoardings.World.GetValue(castle, SimComponents.Health, SimComponents.MaxHp);
+        Expect(failures,
+            hoardings.Research(0, TechCatalog.TechHoardings),
+            "hoardings starts at the castle");
+        AdvanceTicks(hoardings, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHoardings) + 5);
+        Expect(failures,
+            hoardings.World.GetValue(castle, SimComponents.Health, SimComponents.MaxHp) == castleMax + 1000,
+            "hoardings raises existing castle max hp");
+        long freshCastle = hoardings.SpawnCompletedBuilding(2, 17, 0, BuildingTypes.Castle);
+        Expect(failures,
+            hoardings.World.GetValue(freshCastle, SimComponents.Health, SimComponents.MaxHp)
+                == BuildingTypes.MaxHp(BuildingTypes.Castle) + 1000,
+            "hoardings applies to newly built castles");
+        Expect(failures,
+            hoardings.World.GetValue(house, SimComponents.Health, SimComponents.MaxHp) == houseMax,
+            "hoardings leaves other buildings unchanged");
+
+        // 间谍：研究后对本方揭示远处敌方单位与建筑。
+        var spies = new GameSim(new NavGrid(32, 32), 805, 2, 6);
+        spies.Progress(0).Age = TechCatalog.AgeCastle;
+        long enemySoldier = spies.SpawnUnit(28, 28, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long enemyHouse = spies.SpawnCompletedBuilding(24, 24, 1, BuildingTypes.House);
+        spies.SimulateTick();
+        Expect(failures,
+            !spies.VisionFor(0)!.VisibleAt(28, 28)
+            && !spies.VisionFor(0)!.IsExplored(24, 24),
+            "enemies stay hidden without spies");
+        spies.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechSpies);
+        spies.SimulateTick();
+        Expect(failures,
+            spies.VisionFor(0)!.VisibleAt(28, 28)
+            && spies.VisionFor(0)!.IsExplored(24, 24),
+            "spies reveal enemy units and buildings");
+
+        // 五项科技都进入高段研究位图，随快照往返与校验和稳定。
+        研究位图 castleBits = 研究位图.空;
+        foreach (long tech in castleTechs)
+        {
+            castleBits |= TechCatalog.ResearchBit(tech);
+        }
+        var snapshotSim = new GameSim(new NavGrid(12, 12), 806, 2, 6, MatchConfig.Standard);
+        snapshotSim.Progress(0).Research = castleBits;
+        SnapshotFrame frame = SnapshotFrame.Build(
+            snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            decoded.Players[0].ResearchHigh == castleBits.高段
+            && decoded.Players[0].Research == castleBits.低段,
+            "castle techs survive snapshot roundtrip in the high segment");
+        Expect(failures,
+            CastleTechChecksum(true) == CastleTechChecksum(true)
+            && CastleTechChecksum(true) != CastleTechChecksum(false),
+            "castle techs participate in checksum deterministically");
+    }
+
+    private static GameSim NewCastleTechSim(long seed)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), seed, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 20000);
+        }
+        SpawnCompleteBuilding(sim, BuildingTypes.Castle, 10, 10, 0);
+        return sim;
+    }
+
+    /// <summary>步兵攻击己方无护甲建筑一次造成的伤害；可切换是否已研究纵火。</summary>
+    private static long MeleeBuildingDamage(long seed, long tech, bool researched)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), seed, 2, 6);
+        if (researched)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(tech);
+        }
+        long target = sim.SpawnCompletedBuilding(6, 5, 1, BuildingTypes.House);
+        long attacker = sim.SpawnUnit(5, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        return FirstBuildingHitDamage(sim, attacker, target);
+    }
+
+    /// <summary>村民（测试手工挂载战斗组件）攻击建筑一次造成的伤害；可切换是否研究工兵。</summary>
+    private static long VillagerBuildingDamage(long seed, bool sappers)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), seed, 2, 6);
+        if (sappers)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechSappers);
+        }
+        long target = sim.SpawnCompletedBuilding(6, 5, 1, BuildingTypes.House);
+        long villager = sim.SpawnVillager(5, 5, 0, 0.09, 10, 0.45);
+        AttachVillagerCombat(sim, villager);
+        return FirstBuildingHitDamage(sim, villager, target);
+    }
+
+    private static long FirstBuildingHitDamage(GameSim sim, long attacker, long target)
+    {
+        long fullHp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(attacker, target);
+        long after = fullHp;
+        for (int tick = 0; tick < 60 && after == fullHp; tick++)
+        {
+            sim.SimulateTick();
+            after = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        }
+        return fullHp - after;
+    }
+
+    private static void AttachVillagerCombat(GameSim sim, long villager)
+    {
+        sim.World.Attach(villager, SimComponents.Combat);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Villager);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.AttackClass, UnitAttackClass.Melee);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.IsRanged, 0L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.RangeMin, 1L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.RangeMax, 1L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.Cooldown, 6L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.CooldownLeft, 0L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.Damage, 3L);
+        sim.World.SetValue(villager, SimComponents.Combat, SimComponents.Stance, CombatStance.Aggressive);
+    }
+
+    private static long CastleTechChecksum(bool withTechs)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 807, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        if (withTechs)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechConscription)
+                | TechCatalog.ResearchBit(TechCatalog.TechArson)
+                | TechCatalog.ResearchBit(TechCatalog.TechSappers)
+                | TechCatalog.ResearchBit(TechCatalog.TechHoardings)
+                | TechCatalog.ResearchBit(TechCatalog.TechSpies);
+        }
+        SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 8, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static long ConstructionProgressAfter(int ticks, bool withTreadmillCrane)

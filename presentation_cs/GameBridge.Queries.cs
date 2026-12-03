@@ -26,6 +26,10 @@ public partial class GameBridge
     /// <summary>当前本地对局中某玩家实际生效的文明 id；无会话时返回 -1。</summary>
     public long PlayerCivilization(long team) => _session?.Server.Sim.Civ(team) ?? -1;
 
+    /// <summary>本方是否已研究救赎：决定僧侣能否把敌方建筑作为招降目标。</summary>
+    public bool CanConvertBuildings() =>
+        _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechRedemption) ?? false;
+
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
         GameQueries.TechTree(civ);
 

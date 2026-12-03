@@ -17,7 +17,7 @@ func _capture() -> void:
 	var menu := get_tree().current_scene
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
-	menu.get_node("%LearnButton").pressed.emit()
+	menu.call("_on_learn_pressed")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("learn_menu_entry.png")
@@ -32,6 +32,12 @@ func _capture() -> void:
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("civilopedia_longbow.png")
+	for civ in range(2, select.item_count):
+		select.select(civ)
+		select.item_selected.emit(civ)
+		for frame in SETTLE_FRAMES:
+			await get_tree().process_frame
+		await _save("civilopedia_civ%d.png" % civ)
 	get_tree().quit(0)
 
 

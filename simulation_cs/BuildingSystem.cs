@@ -155,7 +155,7 @@ public static class BuildingSystem
             ? BuildingTypes.TowerMaxHp(towerLevel)
             : BuildingTypes.MaxHp(type);
         long maxHp = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.TargetBuilding);
+            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.BuildingEffectTarget(type));
         l.生命.组件.Set(id, l.生命.Hp, maxHp);
         l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
         l.阵营.组件.Set(id, l.阵营.TeamId, team);
@@ -457,7 +457,12 @@ public static class BuildingSystem
         long subtype;
         if (type == BuildingTypes.Farm)
         {
-            amount = BuildingTypes.FarmFoodAmount;
+            // 农田储量 = 基础 175 + 挽具/重犁/作物轮作加成；只在落成或重播时结算，
+            // 已建成农田不追溯，符合原作行为。
+            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+            amount = TechCatalog.TeamTechStat(
+                world, team, TechCatalog.StatFarmFoodAmount,
+                BuildingTypes.FarmFoodAmount, TechCatalog.TargetBuilding);
             subtype = ResourceSubtype.None;
         }
         else if (type == BuildingTypes.FishTrap)

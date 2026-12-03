@@ -69,6 +69,44 @@ public static partial class KernelSelfTest
             $"moving-combat tick allocation {perTick} exceeds {MovingCombatTickAllocationBudget}");
     }
 
+    /// <summary>
+    /// 追击一个不断移动的目标：若按目标当前格建流场，目标每 tick 换格就会新建整图流场。
+    /// 共享锚点按块量化后，整段追击只应在跨块时新建（本例 240 tick 摆动实测 4 张，旧实现为 13 张），
+    /// 上界取 8 以区分修复前后；同时单位仍须真正追上目标并击杀，不能因复用锚点而停在原地。
+    /// </summary>
+    private static void CheckChaseFieldChurn(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(64, 64), 4242);
+        long chaser = sim.SpawnUnit(20, 20, 0, 100_000, 6, 1.0, 1.0, 0.6, CombatStance.NoAttack);
+        long target = sim.SpawnUnit(34, 20, 1, 1_000_000, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        sim.IssueAttack(chaser, target);
+        long createdBefore = sim.FieldsCreatedTotal;
+        const int ticks = 240;
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            // 目标沿 x 轴往返摆动，每 tick 换格：暴露「按精确目标格取流场」的抖动。
+            int phase = tick % 24;
+            int targetX = phase <= 12 ? 34 + phase : 46 - (phase - 12);
+            sim.World.SetValue(target, SimComponents.Position, SimComponents.X, Fixed.FromInt(targetX));
+            sim.World.SetValue(target, SimComponents.Position, SimComponents.Y, Fixed.FromInt(20));
+            sim.SimulateTick();
+        }
+        long created = sim.FieldsCreatedTotal - createdBefore;
+        Expect(failures,
+            created <= 8,
+            $"chasing a moving target rebuilt too many whole-map flow fields, created {created} over {ticks} ticks");
+        int chaserX = (int)Fixed.ToInt(
+            sim.World.GetValue(chaser, SimComponents.Position, SimComponents.X));
+        Expect(failures, chaserX > 34, $"chaser follows the moving target, stopped at x={chaserX}");
+        // 目标停下并削弱后应被追上击杀，证明共享锚点没有牺牲追击能力。
+        sim.World.SetValue(target, SimComponents.Health, SimComponents.Hp, 10);
+        for (int tick = 0; tick < 240; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(target), "chaser catches and kills the moving target");
+    }
+
     private static void CheckColumnBinding(List<string> failures)
     {
         var world = new SimWorld(1);

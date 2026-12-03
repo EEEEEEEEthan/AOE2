@@ -118,7 +118,8 @@ public sealed partial class GameSim
         bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return TechCatalog.TargetBuilding;
+            return TechCatalog.BuildingEffectTarget(
+                World.GetValue(id, SimComponents.Building, SimComponents.BuildingType));
         }
         if (World.HasComponent(id, SimComponents.Monk))
         {
@@ -197,6 +198,20 @@ public sealed partial class GameSim
                 {
                     long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
                     World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
+                }
+                break;
+            case TechCatalog.StatCarryCapacity:
+                if (World.HasComponent(id, SimComponents.Gather))
+                {
+                    long capacity = World.GetValue(id, SimComponents.Gather, SimComponents.CarryCapacity) + delta;
+                    capacity = System.Math.Max(0, capacity);
+                    World.SetValue(id, SimComponents.Gather, SimComponents.CarryCapacity, capacity);
+                    // 携带量上限提高只放宽限制；降低时把在途存量压回新上限，避免超载。
+                    long carry = World.GetValue(id, SimComponents.Gather, SimComponents.CarryAmount);
+                    if (carry > capacity)
+                    {
+                        World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, capacity);
+                    }
                 }
                 break;
             case TechCatalog.StatArmorMelee:
