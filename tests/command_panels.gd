@@ -18,6 +18,7 @@ func run() -> void:
 	_formation_move_reaches_simulation()
 	_plain_move_ignores_formation()
 	_action_buttons_follow_selection()
+	_attack_ground_button_follows_siege_selection()
 	_monk_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
@@ -140,6 +141,36 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "building selection shows delete")
 	check_true(not (scene.get_node("%ReturnWorkButton") as Button).visible, "building selection hides return to work")
 	scene.queue_free()
+
+
+## 攻城单位「攻击地面」按钮只在选中投石车/投石机时出现，点击发信号接入控制器。
+func _attack_ground_button_follows_siege_selection() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var button: Button = scene.get_node("%AttackGroundButton")
+	var 投石车 := {
+		"id": -1, "name": "投石车", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0,
+		"unit_type": bridge.UnitTypeMangonel,
+	}
+	hud.refresh(player, [投石车], 0)
+	check_true(button.visible, "siege selection shows attack ground")
+	var emitted := [false]
+	hud.attack_ground_requested.connect(func() -> void: emitted[0] = true)
+	button.pressed.emit()
+	check_true(emitted[0], "attack ground button emits the request")
+	hud.refresh(player, [{"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}], 0)
+	check_true(not button.visible, "non-siege selection hides attack ground")
+	hud.refresh(player, [], 0)
+	check_true(not button.visible, "empty selection hides attack ground")
+	scene.queue_free()
+	bridge.queue_free()
 
 
 ## 僧侣命令卡：选中僧侣时出现治疗/招降/拾取/存放四个按钮，未携带圣物时存放置灰。

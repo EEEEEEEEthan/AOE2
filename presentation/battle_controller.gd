@@ -117,6 +117,7 @@ func setup(value: GameBridge) -> void:
 	hud.patrol_requested.connect(_begin_patrol)
 	hud.guard_requested.connect(_begin_guard)
 	hud.repair_requested.connect(_begin_repair)
+	hud.attack_ground_requested.connect(_begin_attack_ground)
 	hud.heal_requested.connect(_begin_heal)
 	hud.convert_requested.connect(_begin_convert)
 	hud.pickup_relic_requested.connect(_begin_pickup_relic)
@@ -353,10 +354,6 @@ func _on_key(event: InputEventKey) -> void:
 	if _handle_command_hotkey(event):
 		return
 	var key := event.keycode
-	if key == KEY_M and not event.ctrl_pressed and not event.alt_pressed:
-		_begin_attack_ground()
-		get_viewport().set_input_as_handled()
-		return
 	if key == KEY_ESCAPE:
 		if _pending_action != ACTION_NONE:
 			_cancel_pending_action()

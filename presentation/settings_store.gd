@@ -149,6 +149,7 @@ const COMMAND_HOTKEY_DEFINITIONS := [
 	["command_patrol", "巡逻", KEY_COMMA],
 	["command_guard", "守卫", KEY_PERIOD],
 	["command_repair", "修理", KEY_SLASH],
+	["command_attack_ground", "攻击地面", KEY_M],
 	["command_delete", "删除", KEY_BACKSLASH],
 	["command_return_work", "返回工作", KEY_MINUS],
 	["command_cancel_placement", "取消放置", KEY_EQUAL],

@@ -860,6 +860,12 @@ visible = false
 layout_mode = 2
 text = "修理"
 
+[node name="AttackGroundButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "攻击地面"
+
 [node name="HealButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
 visible = false
@@ -1496,6 +1502,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PatrolButton" to="Hud" method="_on_patrol_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GuardButton" to="Hud" method="_on_guard_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/RepairButton" to="Hud" method="_on_repair_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/AttackGroundButton" to="Hud" method="_on_attack_ground_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/HealButton" to="Hud" method="_on_heal_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/ConvertButton" to="Hud" method="_on_convert_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PickupRelicButton" to="Hud" method="_on_pickup_relic_pressed"]
