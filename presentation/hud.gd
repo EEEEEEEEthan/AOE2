@@ -581,6 +581,7 @@ func _attribute_lines(entry: Dictionary) -> PackedStringArray:
 		var cooldown := float(entry.get("cooldown", 0)) / TICKS_PER_SECOND
 		if cooldown > 0.0:
 			lines.append("攻击间隔 %.1f 秒" % cooldown)
+		lines.append("高地：居高增伤，远程额外增程")
 	var speed := float(entry.get("speed", 0.0)) * TICKS_PER_SECOND
 	if speed > 0.0:
 		lines.append("移速 %.2f 格/秒" % speed)

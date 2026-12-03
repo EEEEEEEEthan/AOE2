@@ -73,4 +73,74 @@ public static partial class KernelSelfTest
             restored.Terrain.Checksum() == wall.Checksum(),
             "map json roundtrip keeps terrain checksum");
     }
+
+    /// <summary>
+    /// 高地战斗：居高增伤、居低减伤、等高不变；远程居高额外射程；同一场景两次运行校验和一致。
+    /// 单位零速且不移动，站位高度直接用 SetCellHeight 构造，避免表现层参与。
+    /// </summary>
+    private static void CheckHighlandCombat(List<string> failures)
+    {
+        long 等高 = 高地远程一次伤害(0, 0);
+        long 居高 = 高地远程一次伤害(8, 0);
+        long 居低 = 高地远程一次伤害(0, 8);
+        Expect(failures, 等高 > 0, "highland baseline deals damage");
+        Expect(failures, 居高 == 等高 + 2, $"high ground adds two damage (high={居高}, equal={等高})");
+        Expect(failures, 居低 == 等高 - 2, $"low ground cuts two damage (low={居低}, equal={等高})");
+
+        long 等高四格 = 高地远程一次伤害(0, 0, 4, 3.0);
+        long 居高四格 = 高地远程一次伤害(8, 0, 4, 3.0);
+        Expect(failures, 等高四格 == 0, "flat terrain cannot reach four cells with base range three");
+        Expect(failures, 居高四格 > 0, "high ground extends ranged reach to four cells");
+
+        Expect(failures, 高地战斗校验和() == 高地战斗校验和(),
+            "highland combat lockstep deterministic");
+    }
+
+    /// <summary>两个等高、相距 3 格的远程单位之间的一次攻击伤害；高度可单独抬高攻方或目标。</summary>
+    private static long 高地远程一次伤害(
+        int 攻方高度层, int 目标高度层, int 距离 = 3, double 基础射程 = 3.0)
+    {
+        var terrain = TerrainGrid.Flat(20, 20);
+        const int 攻方格X = 3;
+        const int 攻方格Y = 5;
+        int 目标格X = 攻方格X + 距离;
+        if (攻方高度层 > 0)
+        {
+            terrain.SetCellHeight(攻方格X, 攻方格Y, (byte)攻方高度层);
+        }
+        if (目标高度层 > 0)
+        {
+            terrain.SetCellHeight(目标格X, 攻方格Y, (byte)目标高度层);
+        }
+        var sim = new GameSim(new NavGrid(20, 20), 700, 2, 6, null, terrain);
+        long 攻方 = sim.SpawnUnit(攻方格X, 攻方格Y, 0, 100, 10, 0.0, 基础射程, 0.0, CombatStance.NoAttack);
+        long 目标 = sim.SpawnUnit(目标格X, 攻方格Y, 1, 100, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        SetStat(sim, 攻方, SimComponents.Damage, 10);
+        SetStat(sim, 攻方, SimComponents.AttackClass, UnitAttackClass.Melee);
+        SetStat(sim, 攻方, SimComponents.Cooldown, 1000);
+        SetStat(sim, 目标, SimComponents.ArmorMelee, 0);
+        long 满血 = sim.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(攻方, 目标);
+        AdvanceTicks(sim, 8);
+        return 满血 - sim.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+    }
+
+    /// <summary>含高地的攻防场景校验和，用于断言纯整数高度修正不破坏锁步确定性。</summary>
+    private static long 高地战斗校验和()
+    {
+        var terrain = TerrainGrid.Flat(20, 20);
+        for (int y = 4; y <= 7; y++)
+        {
+            terrain.SetCellHeight(6, y, 3);
+        }
+        var sim = new GameSim(new NavGrid(20, 20), 701, 2, 6, null, terrain);
+        for (int index = 0; index < 4; index++)
+        {
+            long 攻方 = sim.SpawnUnit(3, 5 + index, 0, 60, 8, 1.0, 3.0, 0.2, CombatStance.Aggressive);
+            long 守方 = sim.SpawnUnit(12, 5 + index, 1, 60, 8, 1.0, 1.0, 0.0, CombatStance.NoAttack);
+            sim.IssueAttack(攻方, 守方);
+        }
+        AdvanceTicks(sim, 120);
+        return sim.World.Checksum();
+    }
 }
