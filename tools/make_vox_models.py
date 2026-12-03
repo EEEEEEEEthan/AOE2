@@ -177,6 +177,15 @@ def build_town_center():
 #   9 / 3 点：各 1×2 同款棚（复用 搭棚）
 #   主楼顶：再盖一座同款棚
 #   6 点：空地
+def _绕点逆时针90(源, cx, cy):
+    """水平面绕 (cx,cy) 逆时针 90°（z 不变）。"""
+    out = {}
+    for (x, y, z), color in 源.items():
+        dx, dy = x - cx, y - cy
+        out[(int(round(cx - dy)), int(round(cy + dx)), z)] = color
+    return out
+
+
 def build_town_center_hall():
     v = {}
     # 左棚顺网格往左下：格 (0,2)-(0,3)
@@ -184,67 +193,72 @@ def build_town_center_hall():
     # 右棚顺网格往右上：格 (3,0)-(3,1)
     贴体素(v, 搭棚(), 48, 0, 0)
 
-    # 整栋主楼（含顶棚）顺网格往左上：格 (0,0)-(1,1)
-    # 顶棚相对主楼固定贴在远缘，不单独挪
+    # 12 点主楼：占格 (0,0)-(1,1)；整栋（含顶棚）原地逆时针 90°
     mx0, my0 = 0, 0
+    主楼 = {}
     for x, y in (
         (mx0 + 2, my0 + 2), (mx0 + 28, my0 + 2),
         (mx0 + 2, my0 + 28), (mx0 + 28, my0 + 28),
     ):
-        原木柱(v, x, y, 0, 15, 2)
-        box(v, x - 1, x + 3, y - 1, y + 3, 0, 1, 13)
+        原木柱(主楼, x, y, 0, 15, 2)
+        box(主楼, x - 1, x + 3, y - 1, y + 3, 0, 1, 13)
     for x, y in (
         (mx0 + 15, my0 + 2), (mx0 + 2, my0 + 15),
         (mx0 + 28, my0 + 15), (mx0 + 15, my0 + 28),
     ):
-        原木柱(v, x, y, 0, 15, 1)
+        原木柱(主楼, x, y, 0, 15, 1)
     for t in range(0, 10):
-        put(v, mx0 + 4 + t, my0 + 3, 3 + t, 21)
-        put(v, mx0 + 27 - t, my0 + 3, 3 + t, 21)
-        put(v, mx0 + 4 + t, my0 + 28, 3 + t, 21)
-        put(v, mx0 + 27 - t, my0 + 28, 3 + t, 21)
-    box(v, mx0 + 2, mx0 + 29, my0 + 2, my0 + 3, 15, 16, 13)
-    box(v, mx0 + 2, mx0 + 29, my0 + 28, my0 + 29, 15, 16, 13)
-    box(v, mx0 + 2, mx0 + 3, my0 + 2, my0 + 29, 15, 16, 13)
-    box(v, mx0 + 28, mx0 + 29, my0 + 2, my0 + 29, 15, 16, 13)
+        put(主楼, mx0 + 4 + t, my0 + 3, 3 + t, 21)
+        put(主楼, mx0 + 27 - t, my0 + 3, 3 + t, 21)
+        put(主楼, mx0 + 4 + t, my0 + 28, 3 + t, 21)
+        put(主楼, mx0 + 27 - t, my0 + 28, 3 + t, 21)
+    box(主楼, mx0 + 2, mx0 + 29, my0 + 2, my0 + 3, 15, 16, 13)
+    box(主楼, mx0 + 2, mx0 + 29, my0 + 28, my0 + 29, 15, 16, 13)
+    box(主楼, mx0 + 2, mx0 + 3, my0 + 2, my0 + 29, 15, 16, 13)
+    box(主楼, mx0 + 28, mx0 + 29, my0 + 2, my0 + 29, 15, 16, 13)
     for y in range(my0 + 2, my0 + 30):
         色 = 3 if (y % 2 == 0) else 20
-        box(v, mx0 + 2, mx0 + 29, y, y, 17, 17, 色)
-    box(v, mx0 + 2, mx0 + 29, my0 + 2, my0 + 29, 18, 18, 3)
+        box(主楼, mx0 + 2, mx0 + 29, y, y, 17, 17, 色)
+    box(主楼, mx0 + 2, mx0 + 29, my0 + 2, my0 + 29, 18, 18, 3)
 
     for x in range(mx0 + 2, mx0 + 30):
         if mx0 + 12 <= x <= mx0 + 19:
             continue
         h = 20 + ((x * 3) % 4)
-        box(v, x, x, my0 + 29, my0 + 29, 19, h, 20)
-        put(v, x, my0 + 29, h, 21)
+        box(主楼, x, x, my0 + 29, my0 + 29, 19, h, 20)
+        put(主楼, x, my0 + 29, h, 21)
     for x in range(mx0 + 2, mx0 + 30):
-        box(v, x, x, my0 + 2, my0 + 2, 19, 20 + ((x * 5) % 3), 20)
+        box(主楼, x, x, my0 + 2, my0 + 2, 19, 20 + ((x * 5) % 3), 20)
     for y in range(my0 + 3, my0 + 29):
-        box(v, mx0 + 2, mx0 + 2, y, y, 19, 20 + ((y * 2) % 3), 20)
-        box(v, mx0 + 29, mx0 + 29, y, y, 19, 20 + ((y * 7) % 4), 20)
+        box(主楼, mx0 + 2, mx0 + 2, y, y, 19, 20 + ((y * 2) % 3), 20)
+        box(主楼, mx0 + 29, mx0 + 29, y, y, 19, 20 + ((y * 7) % 4), 20)
 
-    box(v, mx0 + 6, mx0 + 13, my0 + 20, my0 + 27, 19, 19, 9)
-    put(v, mx0 + 6, my0 + 20, 19, 11)
-    put(v, mx0 + 13, my0 + 27, 19, 11)
-    box(v, mx0 + 18, mx0 + 26, my0 + 18, my0 + 26, 19, 19, 11)
-    put(v, mx0 + 18, my0 + 18, 19, 13)
+    box(主楼, mx0 + 6, mx0 + 13, my0 + 20, my0 + 27, 19, 19, 9)
+    put(主楼, mx0 + 6, my0 + 20, 19, 11)
+    put(主楼, mx0 + 13, my0 + 27, 19, 11)
+    box(主楼, mx0 + 18, mx0 + 26, my0 + 18, my0 + 26, 19, 19, 11)
+    put(主楼, mx0 + 18, my0 + 18, 19, 13)
     for sx, sy in ((mx0 + 8, my0 + 22), (mx0 + 12, my0 + 25)):
-        box(v, sx, sx + 2, sy, sy + 2, 19, 22, 16)
-        put(v, sx + 1, sy + 1, 22, 12)
-    box(v, mx0 + 20, mx0 + 25, my0 + 21, my0 + 26, 19, 21, 21)
+        box(主楼, sx, sx + 2, sy, sy + 2, 19, 22, 16)
+        put(主楼, sx + 1, sy + 1, 22, 12)
+    box(主楼, mx0 + 20, mx0 + 25, my0 + 21, my0 + 26, 19, 21, 21)
 
     for step in range(0, 19):
         z = step
         y = my0 + 29 + (step + 1) // 2
         if y > 48:
             break
-        box(v, mx0 + 13, mx0 + 18, y, y, z, z, 3)
-        put(v, mx0 + 13, y, z, 13)
-        put(v, mx0 + 18, y, z, 13)
+        box(主楼, mx0 + 13, mx0 + 18, y, y, z, z, 3)
+        put(主楼, mx0 + 13, y, z, 13)
+        put(主楼, mx0 + 18, y, z, 13)
 
-    # 顶棚相对主楼：横放贴远缘（随主楼一起平移）
-    贴体素(v, 搭棚(横放=True), mx0, my0, 19)
+    # 顶棚相对主楼固定（横放贴远缘），随后一起旋转
+    贴体素(主楼, 搭棚(横放=True), mx0, my0, 19)
+
+    cx, cy = mx0 + 15.5, my0 + 15.5
+    for (x, y, z), color in _绕点逆时针90(主楼, cx, cy).items():
+        if 0 <= x <= 63 and 0 <= y <= 63:
+            v[(x, y, z)] = color
 
     for gx, gy in ((24, 50), (32, 54), (40, 58), (28, 48)):
         box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
