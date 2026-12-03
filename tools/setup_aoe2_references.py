@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""生成 .references/：仅 md/json（链接+外观要点），不下载原作二进制。"""
+"""生成 .references/：单一 README + 映射清单.json（链接+外观要点），不下载原作二进制。"""
 
 from __future__ import annotations
 
@@ -341,46 +341,19 @@ UNITS = [
 ]
 
 
-def write_md(path: Path, kind: str, name: str, ident: str, wiki: str, image: str, look: str) -> None:
-	path.write_text(
-		"\n".join(
-			[
-				f"# {name}",
-				"",
-				f"- 类型：{kind}",
-				f"- 项目标识：`{ident}`",
-				f"- AOE2 对照：{name}",
-				f"- Wiki：{wiki}",
-				f"- 参考图链接：{image}",
-				f"- 外观要点：{look}",
-				"",
-				"## 版权",
-				"",
-				"- 《Age of Empires II / Definitive Edition》版权归 Microsoft / World's Edge / Forgotten Empires 等权利方。",
-				"- 本文件只记录公开 wiki 链接与外观文字，**不存储、不提交原作二进制**。",
-				"- 仅供本地体素建模对照；不得把原作资源打进发布包。",
-				"",
-			]
-		),
-		encoding="utf-8",
-		newline="\n",
-	)
-
-
 def main() -> int:
 	REF.mkdir(parents=True, exist_ok=True)
-	(REF / "建筑").mkdir(exist_ok=True)
-	(REF / "单位").mkdir(exist_ok=True)
 	(REF / "README.md").write_text(
 		"""# AOE2 原作参考（仅链接与说明）
 
-对照《帝国时代2》原作为本仓库已定义建筑/单位提供体素建模参考。
+对照《帝国时代2》原作为本仓库已定义建筑/单位提供体素建模参考。本目录只有两个入口：
+本说明与机器可读的 `映射清单.json`（字段：`name` / `id` / `wiki` / `image_url` / `look`）。
 
 ## 策略
 
-- **不把原作二进制进 git**
-- 每个实体一个中文目录 + `外观要点.md`（wiki / 参考图直链 + 外观要点）
-- 汇总：`覆盖清单.md`、`映射清单.json`
+- **不把原作二进制进 git**，只登记公开 wiki 链接与外观文字。
+- 单一数据源 `映射清单.json`：建筑/单位逐条记录 wiki、参考图直链与外观要点，供脚本与建模对照读取，不再按实体散落同名 md。
+- 新增或修改实体时改 `tools/setup_aoe2_references.py` 的 `BUILDINGS` / `UNITS` 后重跑本脚本。
 
 ## 本地下载参考图
 
@@ -390,48 +363,30 @@ python tools/download_aoe2_references.py --units-only
 python tools/download_aoe2_references.py --buildings-only
 ```
 
-图片写入各实体 `参考图/<中文名>.<扩展名>`（已 gitignore）。
+脚本读 `映射清单.json`，图片写入 `建筑|单位/<中文名>/参考图/<中文名>.<扩展名>`（已 gitignore）。
+
+## 版权
+
+- 《Age of Empires II / Definitive Edition》版权归 Microsoft / World's Edge / Forgotten Empires 等权利方。
+- 本目录只记录公开 wiki 链接与外观文字，**不存储、不提交原作二进制**。
+- 仅供本地体素建模对照；不得把原作资源打进发布包。
 """,
 		encoding="utf-8",
 		newline="\n",
 	)
 
-	rows = [
-		"# 覆盖清单",
-		"",
-		"| 分类 | 项目名 | 标识 | 参考图链接 |",
-		"| --- | --- | --- | --- |",
-	]
 	manifest: dict = {"buildings": [], "units": [], "policy": "markdown_links_only_no_binaries"}
 
 	for name, ident, wiki, image, look in BUILDINGS:
-		base = REF / "建筑" / name
-		base.mkdir(parents=True, exist_ok=True)
-		write_md(base / "外观要点.md", "建筑", name, ident, wiki, image, look)
-		rows.append(f"| 建筑 | {name} | `{ident}` | {image} |")
 		manifest["buildings"].append(
-			{"name": name, "id": ident, "wiki": wiki, "image_url": image}
+			{"name": name, "id": ident, "wiki": wiki, "image_url": image, "look": look}
 		)
 
 	for name, ident, wiki, image, look in UNITS:
-		base = REF / "单位" / name
-		base.mkdir(parents=True, exist_ok=True)
-		write_md(base / "外观要点.md", "单位", name, ident, wiki, image, look)
-		rows.append(f"| 单位 | {name} | `{ident}` | {image} |")
 		manifest["units"].append(
-			{"name": name, "id": ident, "wiki": wiki, "image_url": image}
+			{"name": name, "id": ident, "wiki": wiki, "image_url": image, "look": look}
 		)
 
-	rows += [
-		"",
-		"## 说明",
-		"",
-		"- 建筑来自 `BuildingTypes`；单位覆盖可生产家族基础兵与船/僧侣/贸易等。",
-		"- 升级变体（长剑士、圣骑士等）可共用同系 wiki 外观，未逐条拆目录。",
-		"- 原作二进制默认不进仓；用 `python tools/download_aoe2_references.py` 仅落本地。",
-		"",
-	]
-	(REF / "覆盖清单.md").write_text("\n".join(rows) + "\n", encoding="utf-8", newline="\n")
 	(REF / "映射清单.json").write_text(
 		json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
 		encoding="utf-8",
