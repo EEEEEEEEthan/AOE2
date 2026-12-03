@@ -357,9 +357,10 @@ static func 计算光标(选择条目: Array, 悬停条目: Dictionary, 上下�
 		if int(条目.get("team", -1)) != 本方队伍:
 			continue
 		var 类别 := int(条目.get("kind", -1))
-		if 类别 == 建筑种类:
+		if 类别 != 建筑种类:
+			指挥数 += 1
+		else:
 			continue
-		指挥数 += 1
 		if 贸易种类.has(类别):
 			贸易数 += 1
 		if 类别 == 村民种类:
