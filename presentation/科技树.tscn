@@ -1,0 +1,94 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://presentation/科技树.gd" id="1_tree"]
+[ext_resource type="PackedScene" path="res://presentation/科技卡.tscn" id="2_card"]
+[ext_resource type="Script" path="res://presentation/科技树画布.gd" id="3_canvas"]
+
+[node name="科技树" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_tree")
+卡片场景 = ExtResource("2_card")
+
+[node name="背景遮罩" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="外框" type="PanelContainer" parent="."]
+anchors_preset = 15
+anchor_left = 0.04
+anchor_top = 0.04
+anchor_right = 0.96
+anchor_bottom = 0.96
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="边距" type="MarginContainer" parent="外框"]
+layout_mode = 2
+
+[node name="内容" type="VBoxContainer" parent="外框/边距"]
+layout_mode = 2
+
+[node name="顶栏" type="HBoxContainer" parent="外框/边距/内容"]
+layout_mode = 2
+
+[node name="标题" type="Label" parent="外框/边距/内容/顶栏"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "文明科技树"
+
+[node name="缩放值" type="Label" parent="外框/边距/内容/顶栏"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 0)
+layout_mode = 2
+horizontal_alignment = 1
+text = "100%"
+
+[node name="缩小按钮" type="Button" parent="外框/边距/内容/顶栏"]
+layout_mode = 2
+text = "缩小"
+
+[node name="复位按钮" type="Button" parent="外框/边距/内容/顶栏"]
+layout_mode = 2
+text = "复位"
+
+[node name="放大按钮" type="Button" parent="外框/边距/内容/顶栏"]
+layout_mode = 2
+text = "放大"
+
+[node name="文明标签" type="Label" parent="外框/边距/内容/顶栏"]
+layout_mode = 2
+text = "文明："
+
+[node name="CivSelect" type="OptionButton" parent="外框/边距/内容/顶栏"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 1
+popup/item_0/text = "通用"
+popup/item_0/id = 0
+
+[node name="关闭按钮" type="Button" parent="外框/边距/内容/顶栏"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "关闭"
+
+[node name="滚动" type="ScrollContainer" parent="外框/边距/内容"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 1
+
+[node name="画布" type="Control" parent="外框/边距/内容/滚动"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("3_canvas")
+
+[connection signal="pressed" from="外框/边距/内容/顶栏/缩小按钮" to="." method="_on_zoom_out_pressed"]
+[connection signal="pressed" from="外框/边距/内容/顶栏/复位按钮" to="." method="_on_zoom_reset_pressed"]
+[connection signal="pressed" from="外框/边距/内容/顶栏/放大按钮" to="." method="_on_zoom_in_pressed"]
+[connection signal="pressed" from="外框/边距/内容/顶栏/关闭按钮" to="." method="_on_close_pressed"]
+[connection signal="item_selected" from="外框/边距/内容/顶栏/CivSelect" to="." method="_on_civ_selected"]
