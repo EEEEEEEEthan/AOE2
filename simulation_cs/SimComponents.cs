@@ -141,6 +141,8 @@ public static class SimComponents
 
     public const string Age = "age";
     public const string Research = "research";
+    /// <summary>科技编号 ≥64 的高位研究位图，与研究低段列合并成完整研究位图。</summary>
+    public const string ResearchHigh = "research_high";
     public const string Civ = "civ";
     /// <summary>研究槽组件：挂在承载建筑或玩家进度实体上，每个承载实体同时只容纳一项研究。</summary>
     public const string ResearchSlot = "research_slot";

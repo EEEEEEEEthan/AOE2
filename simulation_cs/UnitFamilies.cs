@@ -109,7 +109,7 @@ public static class UnitFamilies
             : -1;
 
     /// <summary>当前研究位图下该家族已达成的最高等级。</summary>
-    public static long CurrentLevel(long researchMask, long family)
+    public static long CurrentLevel(研究位图 researchMask, long family)
     {
         if (family < 0 || family >= Count)
         {
@@ -128,7 +128,7 @@ public static class UnitFamilies
     }
 
     /// <summary>把某家族任意等级的单位解析为当前研究位图下的最新等级。</summary>
-    public static long ResolveUnit(long researchMask, long unitType)
+    public static long ResolveUnit(研究位图 researchMask, long unitType)
     {
         long family = FamilyOf(unitType);
         if (family < 0)

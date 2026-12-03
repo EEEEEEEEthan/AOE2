@@ -670,7 +670,7 @@ public static class TechCatalog
         techId == TechWatchTower || techId == TechLargeTower || techId == TechKeep;
 
     /// <summary>按已研发科技位图推导塔等级：无科技为基础箭塔 0，最高为要塞 3。</summary>
-    public static long TowerLevelFor(long researchMask)
+    public static long TowerLevelFor(研究位图 researchMask)
     {
         if (IsResearched(researchMask, TechKeep))
         {
@@ -690,8 +690,7 @@ public static class TechCatalog
         {
             return 0;
         }
-        return TowerLevelFor(
-            world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research));
+        return TowerLevelFor(ReadResearch(world, entity));
     }
 
     /// <summary>该科技修改的属性；升级类科技返回 StatNone。</summary>
@@ -743,19 +742,25 @@ public static class TechCatalog
 
     public static long TechResearchTicksFor(long techId) => TechResearchTicks[techId];
 
-    public static long ResearchBit(long techId) => 1L << (int)techId;
+    public static 研究位图 ResearchBit(long techId) => 研究位图.位(techId);
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
     /// 炮塔无对应建筑与升级路径，禁用后不再是可以研究却无玩法的死科技。
     /// </summary>
-    public static readonly long GloballyDisabledTechMask = ResearchBit(TechBombardTower);
+    public static readonly 研究位图 GloballyDisabledTechMask = ResearchBit(TechBombardTower);
 
-    public static bool IsResearched(long researchMask, long techId) =>
-        (researchMask & ResearchBit(techId)) != 0;
+    public static bool IsResearched(研究位图 researchMask, long techId) =>
+        researchMask.含(techId);
+
+    /// <summary>从玩家进度实体读取两段研究位图。</summary>
+    public static 研究位图 ReadResearch(SimWorld world, long entity) =>
+        new(
+            world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research),
+            world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh));
 
     /// <summary>全局科技加成（只统计作用于所有对象的科技）。</summary>
-    public static long TechBonus(long researchMask, long stat) =>
+    public static long TechBonus(研究位图 researchMask, long stat) =>
         TechBonus(researchMask, stat, TargetAll);
 
     /// <summary>该科技的效果条目总数；锥形箭为 2，其余为 1。</summary>
@@ -770,7 +775,7 @@ public static class TechCatalog
     }
 
     /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效，组合目标按规则展开。</summary>
-    public static long TechBonus(long researchMask, long stat, long target)
+    public static long TechBonus(研究位图 researchMask, long stat, long target)
     {
         long bonus = 0;
         for (long techId = 0; techId < TechCount; techId++)
@@ -815,22 +820,22 @@ public static class TechCatalog
     }
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>
-    public static long EffectiveStat(long researchMask, long stat, long baseValue) =>
+    public static long EffectiveStat(研究位图 researchMask, long stat, long baseValue) =>
         baseValue + TechBonus(researchMask, stat);
 
     public static long EffectiveStatFor(
-        long researchMask, long stat, long baseValue, long target) =>
+        研究位图 researchMask, long stat, long baseValue, long target) =>
         baseValue + TechBonus(researchMask, stat, target);
 
     /// <summary>在科技加成之上再叠加文明全局加成。</summary>
     public static long EffectiveStat(
-        long civ, long researchMask, long stat, long baseValue) =>
+        long civ, 研究位图 researchMask, long stat, long baseValue) =>
         EffectiveStat(researchMask, stat, baseValue)
         + CivilizationCatalog.StatBonus(civ, stat);
 
     /// <summary>面向指定对象时同时叠加文明全局加成。</summary>
     public static long EffectiveStat(
-        long civ, long researchMask, long stat, long baseValue, long target) =>
+        long civ, 研究位图 researchMask, long stat, long baseValue, long target) =>
         EffectiveStatFor(researchMask, stat, baseValue, target)
         + CivilizationCatalog.StatBonus(civ, stat);
 
@@ -842,8 +847,7 @@ public static class TechCatalog
         {
             return baseValue;
         }
-        long research = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
-        return baseValue + TechBonus(research, stat, target);
+        return baseValue + TechBonus(ReadResearch(world, entity), stat, target);
     }
 
     /// <summary>按玩家进度实体读取科技/文明后计算属性，供无 GameSim 引用的建筑系统使用。</summary>
@@ -854,8 +858,7 @@ public static class TechCatalog
         {
             return baseValue;
         }
-        long research = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Research);
         long civ = world.GetValue(entity, SimComponents.PlayerProgress, SimComponents.Civ);
-        return EffectiveStat(civ, research, stat, baseValue, target);
+        return EffectiveStat(civ, ReadResearch(world, entity), stat, baseValue, target);
     }
 }

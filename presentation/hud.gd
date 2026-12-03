@@ -828,6 +828,7 @@ func _on_production_queue_slot_pressed(slot: int) -> void:
 func _update_research_buttons(player: Dictionary, selection: Array, my_team: int) -> void:
 	var age: int = int(player["age"])
 	var research: int = int(player["research"])
+	var research_high: int = int(player.get("research_high", 0))
 	var building_type := -1
 	var building_ready := false
 	var 研究类别 := 0
@@ -868,13 +869,20 @@ func _update_research_buttons(player: Dictionary, selection: Array, my_team: int
 		var button := child as Button
 		var tech_id: int = int(button.get_meta("tech_id", -1))
 		var option: Dictionary = _tech_costs.get(tech_id, {})
-		var researched := ((research >> tech_id) & 1) == 1
+		var researched := _科技已研发(research, research_high, tech_id)
 		var age_ready := age >= int(option.get("required_age", 0))
 		var affordable := _can_afford(option, player)
 		var prerequisite := int(option.get("prerequisite_tech", -1))
-		var prereq_ready := prerequisite < 0 or ((research >> prerequisite) & 1) == 1
+		var prereq_ready := prerequisite < 0 or _科技已研发(research, research_high, prerequisite)
 		button.disabled = researched or not age_ready or not affordable or not prereq_ready
 		button.tooltip_text = _tech_tooltip(option, researched, age_ready, affordable, prereq_ready)
+
+
+## 按低段/高段两段研究位图判断科技是否已研发；编号 ≥64 落在高段。
+func _科技已研发(低段: int, 高段: int, 科技编号: int) -> bool:
+	if 科技编号 < 64:
+		return ((低段 >> 科技编号) & 1) == 1
+	return ((高段 >> (科技编号 - 64)) & 1) == 1
 
 
 ## 进行中研究/升时代：名称 + 进度条 + 剩余秒数；空闲或已完成时隐藏，按钮改回已研发/置灰状态。
