@@ -55,8 +55,19 @@ public static class CombatSystem
         }
     }
 
+    /// <summary>高地战斗：高度以 1/16 格层数计，每档 4 层（约一个可通行坡度单位）折算一档优势。</summary>
+    private const int 高地每档层数 = 4;
+    /// <summary>每档优势带来的伤害修正，居高为正、居低为负，最终伤害仍保底 1。</summary>
+    private const int 高地每档伤害修正 = 1;
+    /// <summary>单次伤害修正的绝对值上限，避免极高台地无限增伤。</summary>
+    private const int 高地最大伤害修正 = 3;
+    /// <summary>远程单位居高时每档提升的最大射程格数，封顶。</summary>
+    private const int 高地向射程每档加成 = 1;
+    private const int 高地向射程加成上限 = 2;
+
     public static void Step(
         SimWorld world,
+        TerrainGrid terrain,
         SpatialHash spatial,
         List<long> deaths,
         HashSet<long> deathSet,
@@ -83,7 +94,7 @@ public static class CombatSystem
             {
                 continue;
             }
-            long explicitTarget = LockedTarget(world, layout, id);
+            long explicitTarget = LockedTarget(world, layout, terrain, id);
             long cooldownLeft = layout.战斗.组件.Get(id, layout.战斗.CooldownLeft);
             if (cooldownLeft > 0)
             {
@@ -92,18 +103,18 @@ public static class CombatSystem
             }
             if (explicitTarget >= 0)
             {
-                if (InRange(layout, id, explicitTarget))
+                if (InRange(layout, terrain, id, explicitTarget))
                 {
-                    Attack(world, layout, spatial, id, explicitTarget, deaths, deathSet, killEvents);
+                    Attack(world, layout, terrain, spatial, id, explicitTarget, deaths, deathSet, killEvents);
                 }
                 continue;
             }
             if (layout.攻地.组件.Has(id))
             {
-                StepAttackGround(world, layout, id);
+                StepAttackGround(world, layout, terrain, id);
                 continue;
             }
-            AutoEngage(world, layout, spatial, id, deaths, deathSet, killEvents);
+            AutoEngage(world, layout, terrain, spatial, id, deaths, deathSet, killEvents);
         }
     }
 
@@ -111,7 +122,7 @@ public static class CombatSystem
     /// 读取显式攻击目标并推进追击；目标非法或已死亡时清除锁定并停止移动。
     /// 返回有效的锁定目标 id，无锁定时返回 -1。显式指令优先级高于姿态自动索敌。
     /// </summary>
-    private static long LockedTarget(SimWorld world, in CombatLayout layout, long attacker)
+    private static long LockedTarget(SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker)
     {
         if (!layout.攻击目标.组件.Has(attacker))
         {
@@ -124,7 +135,7 @@ public static class CombatSystem
             StopMoving(layout, attacker);
             return -1;
         }
-        if (InRange(layout, attacker, target))
+        if (InRange(layout, terrain, attacker, target))
         {
             StopMoving(layout, attacker);
         }
@@ -139,14 +150,19 @@ public static class CombatSystem
     /// 攻击地面：射程外先移动到落点，进入射程后按投石机架设规则开火。
     /// 落点是固定格坐标，命中由 <see cref="ProjectileSystem.LaunchGround"/> 统一做范围结算。
     /// </summary>
-    private static void StepAttackGround(SimWorld world, in CombatLayout layout, long attacker)
+    private static void StepAttackGround(SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker)
     {
         long cellX = layout.攻地.组件.Get(attacker, layout.攻地.X);
         long cellY = layout.攻地.组件.Get(attacker, layout.攻地.Y);
         int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
         int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
         long distance = Math.Max(Math.Abs(attackerX - cellX), Math.Abs(attackerY - cellY));
-        if (distance > layout.战斗.组件.Get(attacker, layout.战斗.RangeMax))
+        bool 远程 = layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) != 0;
+        int 档差 = 远程
+            ? (terrain.CellLevel(attackerX, attackerY) - terrain.CellLevel((int)cellX, (int)cellY)) / 高地每档层数
+            : 0;
+        long rangeMax = 射程加成(layout.战斗.组件.Get(attacker, layout.战斗.RangeMax), 档差);
+        if (distance > rangeMax)
         {
             ChaseCell(layout, attacker, cellX, cellY);
             return;
@@ -188,6 +204,7 @@ public static class CombatSystem
     private static void AutoEngage(
         SimWorld world,
         in CombatLayout layout,
+        TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
         List<long> deaths,
@@ -222,17 +239,17 @@ public static class CombatSystem
             {
                 return;
             }
-            target = AcquireTarget(world, layout, spatial, attacker, stance);
+            target = AcquireTarget(world, layout, terrain, spatial, attacker, stance);
             if (target < 0)
             {
                 return;
             }
             BeginEngagement(layout, attacker, target);
         }
-        if (InRange(layout, attacker, target))
+        if (InRange(layout, terrain, attacker, target))
         {
             StopMoving(layout, attacker);
-            Attack(world, layout, spatial, attacker, target, deaths, deathSet, killEvents);
+            Attack(world, layout, terrain, spatial, attacker, target, deaths, deathSet, killEvents);
             return;
         }
         if (CombatStance.LeashTiles(stance) == 0)
@@ -311,10 +328,10 @@ public static class CombatSystem
             layout.阵营.组件.Get(target, layout.阵营.TeamId));
     }
 
-    private static bool InRange(in CombatLayout layout, long attacker, long target)
+    private static bool InRange(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
     {
         long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
-        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
+        long rangeMax = 有效最大射程(layout, terrain, attacker, target);
         long distance = FootprintDistance(layout, attacker, target);
         return distance >= rangeMin && distance <= rangeMax;
     }
@@ -407,6 +424,7 @@ public static class CombatSystem
     private static long AcquireTarget(
         SimWorld world,
         in CombatLayout layout,
+        TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
         long stance)
@@ -414,10 +432,12 @@ public static class CombatSystem
         long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
         long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
         long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
-        long acquireMax = rangeMax + CombatStance.AcquireTiles(stance);
+        long acquireTiles = CombatStance.AcquireTiles(stance);
+        bool 远程 = layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) != 0;
+        long queryMax = rangeMax + (远程 ? 高地向射程加成上限 : 0) + acquireTiles;
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
-        long queryRadius = Fixed.Add(Fixed.FromInt(acquireMax * 2), Fixed.Half);
+        long queryRadius = Fixed.Add(Fixed.FromInt(queryMax * 2), Fixed.Half);
         TeamAlliance teams = world.Teams;
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, queryRadius, candidates);
@@ -447,7 +467,8 @@ public static class CombatSystem
             long candidateX = layout.位置.组件.Get(candidate, layout.位置.X);
             long candidateY = layout.位置.组件.Get(candidate, layout.位置.Y);
             long cellDistance = FootprintDistance(layout, attacker, candidate);
-            if (cellDistance < rangeMin || cellDistance > acquireMax)
+            long candidateAcquireMax = 有效最大射程(layout, terrain, attacker, candidate) + acquireTiles;
+            if (cellDistance < rangeMin || cellDistance > candidateAcquireMax)
             {
                 continue;
             }
@@ -469,6 +490,7 @@ public static class CombatSystem
     private static void Attack(
         SimWorld world,
         in CombatLayout layout,
+        TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
         long target,
@@ -495,7 +517,7 @@ public static class CombatSystem
             DetonateShip(world, layout, spatial, attacker, deaths, deathSet, killEvents);
             return;
         }
-        long damage = ResolveDamage(world, layout, attacker, target);
+        long damage = ResolveDamage(world, layout, terrain, attacker, target);
         long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
         layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
         if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
@@ -566,7 +588,7 @@ public static class CombatSystem
     /// 全程整数，保证跨端确定性。
     /// </summary>
     private static long ResolveDamage(
-        SimWorld world, in CombatLayout layout, long attacker, long target)
+        SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
     {
         long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
         long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
@@ -574,7 +596,50 @@ public static class CombatSystem
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
         damage += ShipDamageBonus(world, layout, attacker, target);
+        damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
+    }
+
+    /// <summary>
+    /// 攻击方站位相对目标站位的高度档差：取双方占地中彼此最近的代表格，用格高度层相减后
+    /// 按 <see cref="高地每档层数"/> 折算，纯整数、结果确定。正数代表居高，负数代表居低。
+    /// </summary>
+    private static int 高度档差(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    {
+        FootprintRect(layout, attacker, out int 攻方X, out int 攻方Y, out int 攻方宽, out int 攻方高);
+        FootprintRect(layout, target, out int 目标X, out int 目标Y, out int 目标宽, out int 目标高);
+        int 攻方代表X = Math.Clamp(目标X, 攻方X, 攻方X + 攻方宽 - 1);
+        int 攻方代表Y = Math.Clamp(目标Y, 攻方Y, 攻方Y + 攻方高 - 1);
+        int 目标代表X = Math.Clamp(攻方X, 目标X, 目标X + 目标宽 - 1);
+        int 目标代表Y = Math.Clamp(攻方Y, 目标Y, 目标Y + 目标高 - 1);
+        int 高差 = terrain.CellLevel(攻方代表X, 攻方代表Y) - terrain.CellLevel(目标代表X, 目标代表Y);
+        return 高差 / 高地每档层数;
+    }
+
+    /// <summary>伤害修正：按高度档差线性增减并对称封顶，低于目标时削减但仍由外层保底 1。</summary>
+    private static int 高地伤害修正(in CombatLayout layout, TerrainGrid terrain, long attacker, long target) =>
+        Math.Clamp(高度档差(layout, terrain, attacker, target), -高地最大伤害修正, 高地最大伤害修正)
+        * 高地每档伤害修正;
+
+    /// <summary>远程单位居高时按档差抬升最大射程，近战不享受射程加成。</summary>
+    private static long 有效最大射程(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    {
+        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
+        if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
+        {
+            return rangeMax;
+        }
+        return 射程加成(rangeMax, 高度档差(layout, terrain, attacker, target));
+    }
+
+    /// <summary>把高度档差折算成最大射程加成：居高才加成，逐档递增并封顶，居低与等高不变。</summary>
+    private static long 射程加成(long 基础射程, int 档差)
+    {
+        if (档差 <= 0)
+        {
+            return 基础射程;
+        }
+        return 基础射程 + Math.Min(档差 * 高地向射程每档加成, 高地向射程加成上限);
     }
 
     /// <summary>

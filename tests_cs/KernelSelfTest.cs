@@ -56,6 +56,7 @@ public static partial class KernelSelfTest
         CheckTowerUpgrades(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
+        CheckHighlandCombat(failures);
         return failures;
     }
 }
