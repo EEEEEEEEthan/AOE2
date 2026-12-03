@@ -138,10 +138,13 @@ public partial class GameBridge
     public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
     public long BuildingTypeMonastery => AoeSim.BuildingTypes.Monastery;
     public long BuildingTypeFishTrap => AoeSim.BuildingTypes.FishTrap;
+    public long BuildingTypeOutpost => AoeSim.BuildingTypes.Outpost;
+    public long BuildingTypeCastle => AoeSim.BuildingTypes.Castle;
 
     public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
     public long UnitTypeFishingShip => AoeSim.UnitDefs.FishingShip;
+    public long UnitTypePetard => AoeSim.UnitDefs.Petard;
 
     /// <summary>表现层修理目标判定：攻城器械与船只可修，普通步弓骑交由僧侣治疗。</summary>
     public bool UnitRepairable(long unitType) => AoeSim.UnitDefs.IsRepairableUnitType(unitType);

@@ -43,7 +43,7 @@ public sealed class VisionSystem
     public int LastRevealedEntities { get; private set; }
 
     public void Step(
-        SimWorld world, IReadOnlyList<VisionGrid> grids, long buildingRadius,
+        SimWorld world, IReadOnlyList<VisionGrid> grids,
         VisionMode visibility = VisionMode.Normal)
     {
         int teamComponentId = world.ComponentId(SimComponents.Team);
@@ -65,6 +65,14 @@ public sealed class VisionSystem
         {
             combatAccess = world.Access(combatComponentId);
             unitTypeColumn = combatAccess.Column(SimComponents.UnitType);
+        }
+        int buildingComponentId = world.ComponentId(SimComponents.Building);
+        ComponentAccess buildingAccess = default;
+        int buildingTypeColumn = -1;
+        if (buildingComponentId >= 0)
+        {
+            buildingAccess = world.Access(buildingComponentId);
+            buildingTypeColumn = buildingAccess.Column(SimComponents.BuildingType);
         }
         bool hasMonk = world.ComponentId(SimComponents.Monk) >= 0;
         long villagerRadius = Fixed.FromFloat(UnitDefs.VillagerSightTiles);
@@ -109,8 +117,13 @@ public sealed class VisionSystem
             long entityRadius;
             if (world.HasComponent(id, SimComponents.Building))
             {
+                // 建筑按类型取基础视野（哨站远高于普通建筑），再叠加科技视野加成。
+                long buildingType = buildingTypeColumn >= 0
+                    ? buildingAccess.Get(id, buildingTypeColumn)
+                    : BuildingTypes.None;
+                long baseRadius = Fixed.FromFloat(BuildingTypes.SightTiles(buildingType));
                 entityRadius = TechCatalog.TeamTechStat(
-                    world, entityTeam, TechCatalog.StatSightRange, buildingRadius, TechCatalog.TargetBuilding);
+                    world, entityTeam, TechCatalog.StatSightRange, baseRadius, TechCatalog.TargetBuilding);
             }
             else if (combatComponentId >= 0 && combatAccess.Has(id))
             {

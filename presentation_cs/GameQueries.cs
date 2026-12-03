@@ -268,6 +268,7 @@ internal static class GameQueries
             AoeSim.UnitDefs.HandCannoneer,
             AoeSim.UnitDefs.BombardCannon,
             AoeSim.UnitDefs.CannonGalleon,
+            AoeSim.UnitDefs.Petard,
         };
         foreach (long type in types)
         {
