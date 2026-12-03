@@ -104,6 +104,9 @@ internal static class GameQueries
                 { "has_unique_unit", hasUniqueUnit },
                 { "unique_unit_name", hasUniqueUnit ? AoeSim.UnitDefs.DisplayName(def.UniqueUnit) : "" },
                 { "bonuses", bonuses },
+                { "team_bonus", def.TeamBonus },
+                { "history", def.History },
+                { "has_history", !string.IsNullOrEmpty(def.History) },
                 { "disabled_techs", disabledTechs },
                 { "unique_techs", uniqueTechs },
             });
