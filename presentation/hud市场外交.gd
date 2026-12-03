@@ -203,6 +203,7 @@ func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: 
 func _diplomacy_relation_option(player_id: int, my_team: int) -> OptionButton:
 	var option := OptionButton.new()
 	option.custom_minimum_size = Vector2(96, 0)
+	option.set_meta("player_id", player_id)
 	for value: int in DIPLOMACY_RELATION_VALUES:
 		option.add_item(tr(DIPLOMACY_RELATION_NAMES[value]), value)
 	var current := int(_hud._bridge.PlayerRelation(my_team, player_id))

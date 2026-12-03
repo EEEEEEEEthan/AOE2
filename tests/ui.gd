@@ -484,6 +484,24 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	var relations: GridContainer = scene.get_node("%DiplomacyRelations")
 	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 4,
 		"diplomacy lists every player with a header")
+	var relation_options: Array = []
+	for cell in relations.get_children():
+		if cell is OptionButton:
+			relation_options.append(cell)
+	check_eq(relation_options.size(), 玩家列表.size() - 1,
+		"every other player has an editable relation option")
+	var option: OptionButton = relation_options[0]
+	var option_target := int(option.get_meta("player_id", -1))
+	check_eq(int(bridge.PlayerRelation(0, option_target)), int(option.get_item_id(option.selected)),
+		"relation option starts on the simulation value")
+	var requested := [-1, -1]
+	hud.diplomacy_relation_requested.connect(func(t: int, r: int) -> void:
+		requested[0] = t
+		requested[1] = r)
+	option.select(0)
+	option.item_selected.emit(0)
+	check_eq(requested[0], option_target, "relation option emits the selected player")
+	check_eq(requested[1], 0, "relation option emits the selected relation")
 	var targets: OptionButton = scene.get_node("%DiplomacyTargetOption")
 	check_eq(targets.item_count, maxi(玩家列表.size() - 1, 0),
 		"tribute targets exclude the local player")
