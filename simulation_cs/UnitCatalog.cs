@@ -159,6 +159,7 @@ public static class UnitCatalog
         UnitDefs.Knight => 30,
         UnitDefs.Skirmisher => 34,
         UnitDefs.Scout => 28,
+        UnitDefs.Hussar => 28,
         UnitDefs.Camel => 32,
         UnitDefs.BatteringRam or UnitDefs.CappedRam or UnitDefs.SiegeRam => 36,
         UnitDefs.Mangonel or UnitDefs.Onager or UnitDefs.SiegeOnager => 40,

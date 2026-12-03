@@ -23,7 +23,7 @@ public static class UnitFamilies
     public const long Mangonel = 14;
     public const long Count = 15;
 
-    private const long MaxUnits = 45;
+    private const long MaxUnits = 46;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;
@@ -41,7 +41,7 @@ public static class UnitFamilies
         new long[] { UnitDefs.Spearman, UnitDefs.Pikeman, UnitDefs.Halberdier },
         new long[] { UnitDefs.Archer, UnitDefs.Crossbowman, UnitDefs.Arbalest },
         new long[] { UnitDefs.Skirmisher, UnitDefs.EliteSkirmisher },
-        new long[] { UnitDefs.Scout, UnitDefs.LightCavalry },
+        new long[] { UnitDefs.Scout, UnitDefs.LightCavalry, UnitDefs.Hussar },
         new long[] { UnitDefs.Knight, UnitDefs.Cavalier, UnitDefs.Paladin },
         new long[] { UnitDefs.Camel },
         new long[] { UnitDefs.Longbowman },
@@ -65,7 +65,7 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechPikeman, TechCatalog.TechHalberdier },
         new long[] { -1, TechCatalog.TechCrossbowman, TechCatalog.TechArbalest },
         new long[] { -1, TechCatalog.TechEliteSkirmisher },
-        new long[] { -1, TechCatalog.TechLightCavalry },
+        new long[] { -1, TechCatalog.TechLightCavalry, TechCatalog.TechHussar },
         new long[] { -1, TechCatalog.TechCavalier, TechCatalog.TechPaladin },
         new long[] { -1 },
         new long[] { -1 },

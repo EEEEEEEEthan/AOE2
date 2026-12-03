@@ -249,6 +249,7 @@ internal static class GameQueries
             AoeSim.UnitDefs.Archer,
             AoeSim.UnitDefs.Skirmisher,
             AoeSim.UnitDefs.Scout,
+            AoeSim.UnitDefs.Hussar,
             AoeSim.UnitDefs.Knight,
             AoeSim.UnitDefs.Camel,
             AoeSim.UnitDefs.TransportShip,
