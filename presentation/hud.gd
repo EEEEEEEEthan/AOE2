@@ -74,6 +74,11 @@ const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
 const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
+## 多选面板最多平铺的小图标数，超出的折叠为「+N」，避免超大队列逐 tick 铺满节点。
+const SELECTION_ICON_LIMIT := 48
+const SELECTION_ICON_SIZE := 28.0
+const SELECTION_PANEL_HEIGHT_SINGLE := -140.0
+const SELECTION_PANEL_HEIGHT_MULTI := -180.0
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
@@ -102,6 +107,7 @@ var _玩家列表单元格: Array[Label] = []
 var _玩家列表行数 := -1
 var _settings: SettingsStore
 var _hotkey_buttons: Dictionary = {}
+var _selection_icons_signature := ""
 
 
 func _ready() -> void:
@@ -447,26 +453,79 @@ func show_selection(selection: Array) -> void:
 	%SelectionDetail.text = "　".join(parts)
 
 
-## 选择面板头像：多选时用首项代表，空选隐藏头像。
+## 选择面板头像：单选时显示大头像，多选时改为逐个图标阵列，空选全部隐藏。
 func _更新选择头像(selection: Array) -> void:
+	var panel: PanelContainer = %SelectionPanel
 	var avatar: 实体图标 = %SelectionAvatar
-	avatar.visible = not selection.is_empty()
+	var icons: ScrollContainer = %SelectionIcons
 	if selection.is_empty():
+		avatar.visible = false
+		icons.visible = false
+		_selection_icons_signature = ""
+		panel.offset_top = SELECTION_PANEL_HEIGHT_SINGLE
 		return
-	var entry: Dictionary = selection[0]
+	if selection.size() == 1:
+		avatar.visible = true
+		icons.visible = false
+		_selection_icons_signature = ""
+		panel.offset_top = SELECTION_PANEL_HEIGHT_SINGLE
+		_配置实体图标(avatar, selection[0])
+		return
+	avatar.visible = false
+	icons.visible = true
+	panel.offset_top = SELECTION_PANEL_HEIGHT_MULTI
+	var signature := _选择图标签名(selection)
+	if signature != _selection_icons_signature:
+		_selection_icons_signature = signature
+		_重建选择图标(selection)
+
+
+## 把单项选择映射为图标的种类与编号，供单选头像与多选阵列共用同一套映射。
+func _配置实体图标(icon: 实体图标, entry: Dictionary) -> void:
 	var kind := int(entry.get("kind", _kind_unit))
 	if kind == _kind_building:
-		avatar.种类 = 实体图标.图标种类.建筑
-		avatar.编号 = int(entry.get("building_type", -1))
+		icon.种类 = 实体图标.图标种类.建筑
+		icon.编号 = int(entry.get("building_type", -1))
 	elif kind == _kind_transport_ship:
-		avatar.种类 = 实体图标.图标种类.运输船
-		avatar.编号 = 0
+		icon.种类 = 实体图标.图标种类.运输船
+		icon.编号 = 0
 	elif kind == _kind_villager:
-		avatar.种类 = 实体图标.图标种类.村民
-		avatar.编号 = 0
+		icon.种类 = 实体图标.图标种类.村民
+		icon.编号 = 0
 	else:
-		avatar.种类 = 实体图标.图标种类.单位
-		avatar.编号 = int(entry.get("unit_type", 0))
+		icon.种类 = 实体图标.图标种类.单位
+		icon.编号 = int(entry.get("unit_type", 0))
+
+
+## 多选图标签名只由实体 id 组成：选中不变时跳过重建，避免逐 tick 重排节点。
+func _选择图标签名(selection: Array) -> String:
+	var parts: PackedStringArray = []
+	for entry: Dictionary in selection:
+		parts.append(str(int(entry.get("id", -1))))
+	return ",".join(parts)
+
+
+## 多选图标阵列：逐个实例化小图标，超过容量时折叠为「+N」提示，由外层 ScrollContainer 滚动。
+func _重建选择图标(selection: Array) -> void:
+	var flow: HFlowContainer = %SelectionIconFlow
+	for child in flow.get_children():
+		flow.remove_child(child)
+		child.queue_free()
+	var shown := mini(selection.size(), SELECTION_ICON_LIMIT)
+	for index in shown:
+		var icon := 实体图标.new()
+		icon.custom_minimum_size = Vector2(SELECTION_ICON_SIZE, SELECTION_ICON_SIZE)
+		_配置实体图标(icon, selection[index])
+		flow.add_child(icon)
+	var hidden := selection.size() - shown
+	if hidden > 0:
+		var more := Label.new()
+		more.text = "+%d" % hidden
+		more.custom_minimum_size = Vector2(SELECTION_ICON_SIZE, SELECTION_ICON_SIZE)
+		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		more.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		more.add_theme_color_override("font_color", Color("f2c14e"))
+		flow.add_child(more)
 
 
 func _building_state_text(entry: Dictionary) -> String:
