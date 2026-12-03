@@ -29,6 +29,7 @@ public sealed partial class GameSim
         BeastSystem.Step(World, Spatial);
         TrebuchetSystem.Step(World);
         BuildingSystem.Step(World, Grid, Terrain);
+        BuildingSystem.StepAutoReseed(this);
         GarrisonSystem.Step(World);
         RepairSystem.Step(World, Grid, Terrain, this);
         TradeSystem.Step(World, Grid, Terrain, this);

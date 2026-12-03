@@ -26,6 +26,17 @@ public partial class GameBridge
     /// <summary>当前本地对局中某玩家实际生效的文明 id；无会话时返回 -1。</summary>
     public long PlayerCivilization(long team) => _session?.Server.Sim.Civ(team) ?? -1;
 
+    /// <summary>本方自动重播开关；联机读自身快照，本地读权威模拟，供 HUD 按钮显示当前状态。</summary>
+    public bool AutoReseedEnabled()
+    {
+        if (_联机会话.已连接)
+        {
+            AoeSim.PlayerSnapshot? player = MyPlayerSnapshot();
+            return player != null && player.Value.AutoReseed != 0;
+        }
+        return _session != null && _session.Server.Sim.PlayerAutoReseed(MyTeam);
+    }
+
     /// <summary>本方是否已研究救赎：决定僧侣能否把敌方建筑作为招降目标。</summary>
     public bool CanConvertBuildings() =>
         _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechRedemption) ?? false;

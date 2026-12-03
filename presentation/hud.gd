@@ -21,6 +21,7 @@ signal return_to_work_requested
 signal placement_cancelled
 signal idle_villager_requested
 signal town_bell_toggled(enabled: bool)
+signal auto_reseed_toggled(enabled: bool)
 signal formation_requested(formation: int)
 signal market_buy_requested(resource: int, amount: int)
 signal market_sell_requested(resource: int, amount: int)
@@ -615,13 +616,18 @@ func _selection_context(selection: Array, my_team: int) -> Dictionary:
 	return context
 
 
-## 快捷区随归属出现：闲置村民按钮归村民，城镇警钟归己方城镇中心。
+## 快捷区随归属出现：闲置村民按钮归村民，城镇警钟与自动重播归己方城镇中心。
 func _update_utility_row(context: Dictionary) -> void:
 	var show_idle := bool(context["has_own_villager"])
 	var town_center: Dictionary = context["own_town_center"]
 	var show_bell := not town_center.is_empty()
 	%IdleVillagerButton.visible = show_idle
 	%TownBellButton.visible = show_bell
+	%AutoReseedButton.visible = show_bell
+	if show_bell:
+		var auto_enabled := _bridge != null and _bridge.AutoReseedEnabled()
+		%AutoReseedButton.set_pressed_no_signal(auto_enabled)
+		%AutoReseedButton.text = tr("自动重播：开") if auto_enabled else tr("自动重播：关")
 	var row_visible := show_idle or show_bell
 	%UtilityTitle.visible = row_visible
 	%UtilityRow.visible = row_visible
@@ -1785,6 +1791,11 @@ func _on_town_bell_pressed() -> void:
 	_town_bell_enabled = not _town_bell_enabled
 	%TownBellButton.text = tr("解除警钟") if _town_bell_enabled else tr("城镇警钟")
 	town_bell_toggled.emit(_town_bell_enabled)
+
+
+func _on_auto_reseed_toggled(enabled: bool) -> void:
+	%AutoReseedButton.text = tr("自动重播：开") if enabled else tr("自动重播：关")
+	auto_reseed_toggled.emit(enabled)
 
 
 func _on_formation_pressed(formation: int) -> void:

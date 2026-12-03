@@ -371,6 +371,9 @@ public sealed partial class SnapshotFrame
                 long researchHigh = progressEntity >= 0
                     ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.ResearchHigh)
                     : 0;
+                long autoReseed = progressEntity >= 0
+                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.AutoReseed)
+                    : 0;
                 // 玩家级研究态取该玩家第一项进行中的研究，供旧 HUD 单槽展示；每建筑细节见实体快照。
                 ResearchSystem.TryGetActive(
                     world,
@@ -424,6 +427,7 @@ public sealed partial class SnapshotFrame
                     RelicHold = player.RelicHold,
                     KingAlive = kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
                     HadKing = player.HadKing ? 1 : 0,
+                    AutoReseed = autoReseed != 0 ? 1 : 0,
                 };
             }
             frame.Players = players;

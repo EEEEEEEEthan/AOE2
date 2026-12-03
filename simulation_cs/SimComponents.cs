@@ -154,6 +154,8 @@ public static class SimComponents
     public const string HolderTeam = "holder_team";
 
     public const string Age = "age";
+    /// <summary>玩家级自动重播开关：1 表示空田在木材足够时自动续种，随校验和与存档同步。</summary>
+    public const string AutoReseed = "auto_reseed";
     public const string Research = "research";
     /// <summary>科技编号 ≥64 的高位研究位图，与研究低段列合并成完整研究位图。</summary>
     public const string ResearchHigh = "research_high";

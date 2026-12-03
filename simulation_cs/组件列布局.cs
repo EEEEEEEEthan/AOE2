@@ -477,6 +477,7 @@ internal readonly struct 玩家进度列
 {
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot Age;
+    public readonly ColumnSlot AutoReseed;
     public readonly ColumnSlot Research;
     public readonly ColumnSlot ResearchHigh;
 
@@ -484,6 +485,7 @@ internal readonly struct 玩家进度列
     {
         组件 = world.Access(SimComponents.PlayerProgress);
         Age = 组件.Slot(SimComponents.Age);
+        AutoReseed = 组件.Slot(SimComponents.AutoReseed);
         Research = 组件.Slot(SimComponents.Research);
         ResearchHigh = 组件.Slot(SimComponents.ResearchHigh);
     }
