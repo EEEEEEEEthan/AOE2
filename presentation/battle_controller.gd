@@ -466,8 +466,9 @@ static func 框选后选择(当前选择: Array, 框内: Array, 修饰: int) -> 
 
 func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 	var 修饰 := 修饰_剔除 if ctrl else (修饰_追加 if shift else 修饰_无)
-	var hit := _pick(position, true)
-	if hit.is_empty():
+	# 敌方/中立实体也允许进入「只读」选择集；框选与双击同类仍只对本方生效。
+	var hit := _pick(position, false)
+	if hit.is_empty() or not _is_selectable(hit):
 		if 修饰 != 修饰_无:
 			return
 		selection.clear()
@@ -476,7 +477,9 @@ func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 		return
 	var id: int = hit["id"]
 	var now := Time.get_ticks_msec()
-	var 双击 := id == _last_click_id and now - _last_click_msec <= DOUBLE_CLICK_MS
+	# 双击同类只在本方实体间生效，避免双击敌方时错选我方同类型单位。
+	var 双击 := int(hit["team"]) == _my_team and id == _last_click_id \
+			and now - _last_click_msec <= DOUBLE_CLICK_MS
 	_last_click_id = id
 	_last_click_msec = now
 	if 双击 and 修饰 == 修饰_追加:
@@ -701,12 +704,24 @@ func _single_selected_building() -> Dictionary:
 
 
 func _selected_unit_ids() -> Array:
-	var ids: Array = []
+	var 条目列表: Array = []
 	for id in selection.ids:
-		if not _实体.有编号(id):
+		if not _实体.有编号(int(id)):
 			continue
-		if _类别(id) != _kind_building:
-			ids.append(id)
+		条目列表.append(_实体.条目(_实体.编号下标(int(id))))
+	return 可指挥单位编号(条目列表, _my_team, _kind_building)
+
+
+## 指挥路径（右键、停止、返回工作、阵型等）只作用于非建筑的本方实体。
+## 敌方/中立实体进入选择集仅用于只读查看，绝不接收己方指令。
+static func 可指挥单位编号(选择条目: Array, 本方队伍: int, 建筑种类: int) -> Array:
+	var ids: Array = []
+	for 条目: Dictionary in 选择条目:
+		if int(条目.get("kind", -1)) == 建筑种类:
+			continue
+		if int(条目.get("team", -1)) != 本方队伍:
+			continue
+		ids.append(int(条目.get("id", -1)))
 	return ids
 
 

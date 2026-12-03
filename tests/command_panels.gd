@@ -28,6 +28,7 @@ func run() -> void:
 	_gate_state_command_reaches_simulation()
 	_gate_buttons_follow_gate_state()
 	_command_panel_follows_selection_context()
+	_只读选择不接收己方指令()
 
 
 func _start_bridge() -> GameBridge:
@@ -477,6 +478,22 @@ func _command_panel_follows_selection_context() -> void:
 	check_true(not tech_title.visible and not tech_row.visible, "empty selection hides research")
 	check_true(not age_row.visible, "empty selection hides age up")
 	scene.queue_free()
+
+
+## 敌方单位/建筑虽可点选查看，但右键、停止、返回工作等指挥路径只作用于本方非建筑实体。
+func _只读选择不接收己方指令() -> void:
+	var 选择条目 := [
+		{"id": 1, "kind": KIND_UNIT, "team": 0},
+		{"id": 2, "kind": KIND_VILLAGER, "team": 0},
+		{"id": 3, "kind": KIND_BUILDING, "team": 0},
+		{"id": 4, "kind": KIND_UNIT, "team": 1},
+		{"id": 5, "kind": KIND_BUILDING, "team": 1},
+	]
+	var 结果: Array = 战斗控制器.可指挥单位编号(选择条目, 0, KIND_BUILDING)
+	check_eq(结果.size(), 2, "只读选择只筛出本方非建筑实体")
+	check(结果.has(1) and 结果.has(2), "本方单位与村民可接收指令")
+	check(not 结果.has(3), "本方建筑不进入单位指挥列表")
+	check(not 结果.has(4) and not 结果.has(5), "敌方单位与建筑不接收己方指令")
 
 
 func _find_gate(bridge: GameBridge, team: int) -> Dictionary:
