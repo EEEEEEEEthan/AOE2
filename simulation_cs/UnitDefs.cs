@@ -428,6 +428,30 @@ public static class UnitDefs
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
+    /// <summary>
+    /// 可被村民修理的单位：攻城器械与船只；普通步弓骑只由僧侣治疗。
+    /// 表现层与模拟层共用此判定，避免两边名单漂移。
+    /// </summary>
+    public static bool IsRepairableUnitType(long unitType) =>
+        unitType == BatteringRam
+        || unitType == Mangonel
+        || unitType == Trebuchet
+        || unitType == BombardCannon
+        || unitType == Scorpion
+        || unitType == HeavyScorpion
+        || unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == TradeShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == CannonGalleon
+        || unitType == WarGalley
+        || unitType == Galleon
+        || unitType == FastFireShip
+        || unitType == DemolitionShipUpgraded
+        || unitType == HeavyDemolitionShip;
+
     /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
     public static bool IsUnique(long unitType) =>
         unitType == Longbowman

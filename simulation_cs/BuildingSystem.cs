@@ -875,8 +875,8 @@ public static class BuildingSystem
         l.修理.组件.Detach(villager);
     }
 
-    /// <summary>村民修理受损友方建筑：校验归属与目标状态后挂载 Repair 组件。</summary>
-    public static bool IssueRepair(SimWorld world, long villager, long building, long player)
+    /// <summary>村民修理受损友方建筑或可修理单位：校验归属与目标状态后挂载 Repair 组件。</summary>
+    public static bool IssueRepair(SimWorld world, long villager, long target, long player)
     {
         var l = new BuildingLayout(world);
         if (!world.IsAlive(villager) || !l.采集.组件.Has(villager))
@@ -887,7 +887,7 @@ public static class BuildingSystem
         {
             return false;
         }
-        if (!RepairSystem.CanRepair(world, villager, building))
+        if (!RepairSystem.CanRepair(world, villager, target))
         {
             return false;
         }
@@ -896,7 +896,7 @@ public static class BuildingSystem
         l.采集.组件.Set(villager, l.采集.Progress, 0);
         l.施工.组件.Detach(villager);
         l.修理.组件.Attach(villager);
-        l.修理.组件.Set(villager, l.修理.TargetBase, building);
+        l.修理.组件.Set(villager, l.修理.TargetBase, target);
         l.修理.组件.Set(villager, l.修理.State, RepairSystem.StateActive);
         return true;
     }
