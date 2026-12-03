@@ -132,7 +132,13 @@ public static class TechCatalog
     public const long TechHoardings = 79;
     public const long TechSpies = 80;
 
-    public const long TechCount = 81;
+    // 攻城武器升级线（AOE-197）：冲车线与投石车线各两阶，追加在末尾、不改旧 id。
+    public const long TechCappedRam = 81;
+    public const long TechSiegeRam = 82;
+    public const long TechOnager = 83;
+    public const long TechSiegeOnager = 84;
+
+    public const long TechCount = 85;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -226,6 +232,8 @@ public static class TechCatalog
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
         // 城堡通用科技
         AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeCastle,
+        // 攻城武器升级
+        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
     };
 
     /// <summary>
@@ -274,6 +282,8 @@ public static class TechCatalog
         CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
         // 城堡通用科技：任何文明都可研究。
         -1, -1, -1, -1, -1,
+        // 攻城武器升级
+        -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -318,6 +328,8 @@ public static class TechCatalog
         StatRangeMax, StatDamage, StatDamage, StatArmorMelee, StatDamage,
         // 城堡通用科技
         StatTrainingSpeed, StatBonusVsBuilding, StatBonusVsBuilding, StatMaxHp, StatNone,
+        // 攻城武器升级
+        StatNone, StatNone, StatNone, StatNone,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -362,6 +374,8 @@ public static class TechCatalog
         TargetInfantry, TargetInfantry, TargetCavalryArcher, TargetInfantry, TargetCavalry,
         // 城堡通用科技
         TargetAll, TargetInfantry, TargetVillager, TargetCastle, TargetAll,
+        // 攻城武器升级
+        TargetAll, TargetAll, TargetAll, TargetAll,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -407,6 +421,8 @@ public static class TechCatalog
         1, 1, 1, 2, 2,
         // 城堡通用科技
         Fixed.FromFloat(0.33), 2, 15, 1000, 0,
+        // 攻城武器升级
+        0, 0, 0, 0,
     };
 
     /// <summary>
@@ -481,6 +497,8 @@ public static class TechCatalog
         250, 250, 250, 300, 300,
         // 城堡通用科技
         300, 150, 250, 200, 100,
+        // 攻城武器升级
+        300, 500, 400, 800,
     };
 
     private static readonly long[] TechGoldCost =
@@ -522,6 +540,8 @@ public static class TechCatalog
         150, 150, 200, 200, 250,
         // 城堡通用科技
         200, 50, 100, 250, 200,
+        // 攻城武器升级
+        0, 300, 300, 500,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -563,6 +583,8 @@ public static class TechCatalog
         130, 130, 140, 150, 150,
         // 城堡通用科技
         150, 100, 140, 160, 120,
+        // 攻城武器升级
+        150, 160, 160, 200,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -605,6 +627,8 @@ public static class TechCatalog
         "胡须斧", "无政府状态", "操练", "铁壁", "后勤学",
         // 城堡通用科技
         "征兵", "纵火", "工兵", "加固工事", "间谍",
+        // 攻城武器升级
+        "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -703,6 +727,11 @@ public static class TechCatalog
         "村民攻击建筑时造成额外伤害。",
         "城堡最大生命 +1000。",
         "持续揭示敌方单位与建筑的位置。",
+        // 攻城武器升级
+        "冲车升级为装甲冲车。",
+        "装甲冲车升级为攻城冲车。",
+        "投石车升级为中型投石车。",
+        "中型投石车升级为重型投石车。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -763,6 +792,9 @@ public static class TechCatalog
         // 城堡通用科技：城堡承载。
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         BuildingTypes.Castle, BuildingTypes.Castle,
+        // 攻城武器升级：攻城武器工厂承载。
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
+        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -812,13 +844,15 @@ public static class TechCatalog
     public static long BuildingEffectTarget(long buildingType) =>
         buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
-    /// <summary>科技前置科技：塔升级与海军升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级、海军升级与攻城武器升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
         TechTownPatrol => TechTownWatch,
         TechNavalHullUpgrade2 => TechNavalHullUpgrade1,
+        TechSiegeRam => TechCappedRam,
+        TechSiegeOnager => TechOnager,
         _ => -1,
     };
 
@@ -866,7 +900,11 @@ public static class TechCatalog
     public static long TargetOfUnit(long unitType, long armorClass)
     {
         if (unitType == UnitDefs.BatteringRam
+            || unitType == UnitDefs.CappedRam
+            || unitType == UnitDefs.SiegeRam
             || unitType == UnitDefs.Mangonel
+            || unitType == UnitDefs.Onager
+            || unitType == UnitDefs.SiegeOnager
             || unitType == UnitDefs.Trebuchet
             || unitType == UnitDefs.Scorpion
             || unitType == UnitDefs.HeavyScorpion)

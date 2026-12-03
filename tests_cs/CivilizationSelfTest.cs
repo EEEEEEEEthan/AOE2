@@ -94,7 +94,7 @@ public static class CivilizationSelfTest
             "longbow maps its unique unit");
         Expect(failures, UnitDefs.BaseUnitCount == 4, "four baseline unit types");
         Expect(failures, CivilizationCatalog.Count == 7, "seven civilizations in the roster");
-        Expect(failures, UnitDefs.Count == 41, "unit table grew with petard");
+        Expect(failures, UnitDefs.Count == 45, "unit table grew with petard and siege upgrades");
         foreach ((long civ, long uniqueUnit, string name) in NewCivs)
         {
             Expect(failures, CivilizationCatalog.IsValid(civ), $"{name} civ valid");

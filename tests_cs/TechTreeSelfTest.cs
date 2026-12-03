@@ -115,6 +115,11 @@ public static class TechTreeSelfTest
             && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
             "bombard tower is disabled for every civ");
         Expect(failures,
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechSiegeRam)
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechSiegeRam) == TechCatalog.TechCappedRam
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechSiegeOnager) == TechCatalog.TechOnager,
+            "siege upgrades are common techs gated behind their previous tier");
+        Expect(failures,
             !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechScaleMail),
             "longbow civ lacks scale mail");
         Expect(failures,

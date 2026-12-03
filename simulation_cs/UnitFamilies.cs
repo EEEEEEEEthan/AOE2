@@ -19,9 +19,11 @@ public static class UnitFamilies
     public const long ShipWarship = 10;
     public const long ShipFire = 11;
     public const long ShipDemolition = 12;
-    public const long Count = 13;
+    public const long Ram = 13;
+    public const long Mangonel = 14;
+    public const long Count = 15;
 
-    private const long MaxUnits = 40;
+    private const long MaxUnits = 45;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;
@@ -48,6 +50,8 @@ public static class UnitFamilies
         new long[] { UnitDefs.Warship, UnitDefs.WarGalley, UnitDefs.Galleon },
         new long[] { UnitDefs.FireShip, UnitDefs.FastFireShip },
         new long[] { UnitDefs.DemolitionShip, UnitDefs.DemolitionShipUpgraded, UnitDefs.HeavyDemolitionShip },
+        new long[] { UnitDefs.BatteringRam, UnitDefs.CappedRam, UnitDefs.SiegeRam },
+        new long[] { UnitDefs.Mangonel, UnitDefs.Onager, UnitDefs.SiegeOnager },
     };
 
     /// <summary>到达某等级所需的升级科技；等级 0 无科技，记 -1。</summary>
@@ -70,6 +74,8 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
         new long[] { -1, TechCatalog.TechNavalHullUpgrade1 },
         new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
+        new long[] { -1, TechCatalog.TechCappedRam, TechCatalog.TechSiegeRam },
+        new long[] { -1, TechCatalog.TechOnager, TechCatalog.TechSiegeOnager },
     };
 
     private static readonly long[] FamilyIndex = BuildFamilyIndex();

@@ -121,13 +121,23 @@ public static class UnitDefs
     /// <summary>破坏者：城堡时代自杀式攻城步兵，近身引爆后只对敌方建筑造成一次性高额攻城伤害。</summary>
     public const long Petard = 40;
 
-    /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 41;
+    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在破坏者之后，避免打乱既有编号。</summary>
+    public const long CappedRam = 41;
+    public const long SiegeRam = 42;
 
-    /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车与投石机具备范围伤害。</summary>
+    /// <summary>投石车升级线：中型投石车、重型投石车，编号接在冲车线之后。</summary>
+    public const long Onager = 43;
+    public const long SiegeOnager = 44;
+
+    /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
+    public const long Count = 45;
+
+    /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
     {
         Mangonel => 2,
+        Onager => 2,
+        SiegeOnager => 3,
         Trebuchet => 1,
         _ => 0,
     };
@@ -382,6 +392,32 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
         },
+        // 冲车升级线：装甲冲车、攻城冲车。
+        new UnitDef
+        {
+            MaxHp = 200, AttackDamage = 10, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 4,
+        },
+        new UnitDef
+        {
+            MaxHp = 270, AttackDamage = 15, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 6,
+        },
+        // 投石车升级线：中型投石车、重型投石车。
+        new UnitDef
+        {
+            MaxHp = 60, AttackDamage = 30, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.06, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 2,
+        },
+        new UnitDef
+        {
+            MaxHp = 70, AttackDamage = 35, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.055, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 3,
+        },
     };
 
     /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
@@ -432,7 +468,7 @@ public static class UnitDefs
         Scout or LightCavalry => 7.0,
         Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
         ThrowingAxeman => 5.0,
-        Mangonel or Scorpion or HeavyScorpion or BombardCannon => 5.0,
+        Mangonel or Onager or SiegeOnager or Scorpion or HeavyScorpion or BombardCannon => 5.0,
         Trebuchet or HandCannoneer or CannonGalleon
             or CavalryArcher or HeavyCavalryArcher or Mangudai => 6.0,
         WarGalley or Galleon => 5.0,
@@ -509,7 +545,11 @@ public static class UnitDefs
     /// </summary>
     public static bool IsRepairableUnitType(long unitType) =>
         unitType == BatteringRam
+        || unitType == CappedRam
+        || unitType == SiegeRam
         || unitType == Mangonel
+        || unitType == Onager
+        || unitType == SiegeOnager
         || unitType == Trebuchet
         || unitType == BombardCannon
         || unitType == Scorpion
@@ -588,6 +628,10 @@ public static class UnitDefs
         TeutonicKnight => "条顿武士",
         Cataphract => "甲胄骑兵",
         Petard => "破坏者",
+        CappedRam => "装甲冲车",
+        SiegeRam => "攻城冲车",
+        Onager => "中型投石车",
+        SiegeOnager => "重型投石车",
         _ => "单位",
     };
 
@@ -617,8 +661,10 @@ public static class UnitDefs
             new ResourceCost(wood: 0, food: 80, gold: 0, stone: 0),
         Camel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
         Longbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
-        BatteringRam => new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
-        Mangonel => new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
+        BatteringRam or CappedRam or SiegeRam =>
+            new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
+        Mangonel or Onager or SiegeOnager =>
+            new ResourceCost(wood: 160, food: 0, gold: 135, stone: 0),
         Trebuchet => new ResourceCost(wood: 200, food: 0, gold: 200, stone: 0),
         HandCannoneer => new ResourceCost(wood: 45, food: 0, gold: 60, stone: 0),
         BombardCannon => new ResourceCost(wood: 225, food: 0, gold: 225, stone: 0),
@@ -675,6 +721,14 @@ public static class UnitDefs
         {
             return 90;
         }
+        if (attackerType == CappedRam && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 120;
+        }
+        if (attackerType == SiegeRam && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 150;
+        }
         if (attackerType == Petard && targetArmorClass == UnitArmorClass.Building)
         {
             // 破坏者一次性自爆，对建筑追加远高于冲车的攻城伤害。
@@ -683,6 +737,14 @@ public static class UnitDefs
         if (attackerType == Mangonel && targetArmorClass == UnitArmorClass.Building)
         {
             return 40;
+        }
+        if (attackerType == Onager && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 60;
+        }
+        if (attackerType == SiegeOnager && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 80;
         }
         if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
         {
