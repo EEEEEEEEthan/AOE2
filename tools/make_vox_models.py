@@ -94,7 +94,7 @@ def _兽皮色(x: int, y: int, z: int) -> int:
 
 
 def 搭棚(ox=0, oy=0, oz=0, 横放=False):
-    """兽皮棚：1×2（16×32）/横放 2×1。柱贴格边；顶盖住柱且不越出 tile。"""
+    """零件：兽皮棚 1×2（16×32）/横放 2×1。柱贴格边；顶盖柱且不越 tile。独立资产，组装进城镇中心。"""
     v = {}
     # 柱贴 1×2 tile 边界：短边 x=0/15，长向 y=0、格缝 15、末端 30
     柱列x = (0, 14)
@@ -162,11 +162,19 @@ def 搭棚(ox=0, oy=0, oz=0, 横放=False):
 
 
 def 搭浆果桶():
-    """棚下浆果桶（独立资产，不并进棚模型）。"""
+    """零件：棚下浆果桶（独立 .vox；组装进城镇中心完整 mesh）。"""
     v = {}
     box(v, 0, 2, 0, 2, 0, 2, 21)
     box(v, 0, 2, 0, 2, 3, 4, 22)
     put(v, 1, 1, 4, 22)
+    return v
+
+
+def 搭野草():
+    """零件：地上野草簇（独立 .vox；组装进城镇中心完整 mesh）。"""
+    v = {}
+    box(v, 0, 1, 0, 1, 0, 2, 5)
+    put(v, 0, 1, 2, 5)
     return v
 
 
@@ -243,15 +251,20 @@ def _绕点旋转180(源, cx, cy):
 
 
 def build_town_center_hall():
+    """运行时城镇中心：零件（棚/浆果桶/野草/主楼）组装成一块完整 mesh。"""
     v = {}
-    # 左棚顺网格往左下：格 (0,2)-(0,3)；浆果桶为独立资产另贴
+    # —— 零件组装（棚、桶、草均为独立可导出资产）——
+    # 左棚 格 (0,2)-(0,3)
     贴体素(v, 搭棚(), 0, 32, 0)
     贴体素(v, 搭浆果桶(), 4, 40, 0)
     贴体素(v, 搭浆果桶(), 9, 52, 0)
-    # 右棚顺网格往右上：格 (3,0)-(3,1)
+    # 右棚 格 (3,0)-(3,1)
     贴体素(v, 搭棚(), 48, 0, 0)
     贴体素(v, 搭浆果桶(), 52, 8, 0)
     贴体素(v, 搭浆果桶(), 57, 20, 0)
+    # 地上野草（6 点空地一带）
+    for gx, gy in ((24, 50), (32, 54), (40, 58), (28, 48)):
+        贴体素(v, 搭野草(), gx, gy, 0)
 
     # 12 点主楼：占格 (0,0)-(1,1)；整栋含顶棚先逆时针 90°，再转 180° 纠正方向
     mx0, my0 = 0, 0
@@ -324,9 +337,6 @@ def build_town_center_hall():
     for (x, y, z), color in 旋转后.items():
         if 0 <= x <= 63 and 0 <= y <= 63:
             v[(x, y, z)] = color
-
-    for gx, gy in ((24, 50), (32, 54), (40, 58), (28, 48)):
-        box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
     return v
 
 
@@ -935,8 +945,10 @@ def main() -> None:
         "士兵.vox": build_soldier(),
         "树.vox": build_tree(),
         "城镇中心投放.vox": build_town_center(),
-        "城镇中心.vox": build_town_center_hall(),
+        "城镇中心.vox": build_town_center_hall(),  # 完整 mesh（零件组装）
+        "兽皮棚.vox": 搭棚(),
         "浆果桶.vox": 搭浆果桶(),
+        "野草.vox": 搭野草(),
         "奇观.vox": build_wonder(),
         "房屋.vox": build_house(),
         "兵营.vox": build_barracks(),
@@ -1008,7 +1020,7 @@ def main() -> None:
         if old.name not in models:
             old.unlink(missing_ok=True)
     # 已按 16 体素/格原生精细建模的不升采样；其余仍 2× 放大到同口径。
-    原生精细 = {"城镇中心.vox"}
+    原生精细 = {"城镇中心.vox", "兽皮棚.vox", "浆果桶.vox", "野草.vox"}
     for name, voxels in models.items():
         if name not in 原生精细:
             voxels = upscale(voxels)
