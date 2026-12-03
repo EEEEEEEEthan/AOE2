@@ -37,6 +37,7 @@ public sealed partial class GameSim
     private readonly FlowFieldCache _fieldCache;
     private readonly PlayerEntityIndex _inventoryIndex = new();
     private readonly PlayerEntityIndex _progressIndex = new();
+    private readonly VisionSystem _visionSystem = new();
     private bool _spatialReady;
 
     /// <summary>当前流场缓存中的条目数，供性能测试与监控断言。</summary>
@@ -48,6 +49,9 @@ public sealed partial class GameSim
     public int FieldsCreatedThisTick => _fieldCache.CreatedThisTick;
 
     public long FieldsCreatedTotal => _fieldCache.CreatedTotal;
+
+    /// <summary>本 tick 视野系统实际重新揭示的实体数，供增量视野的回归测试断言。</summary>
+    public int VisionRevealsThisTick => _visionSystem.LastRevealedEntities;
 
     public GameSim(
         NavGrid grid,
