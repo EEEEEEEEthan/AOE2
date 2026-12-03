@@ -37,6 +37,7 @@ public static partial class KernelSelfTest
         CheckStance(failures);
         CheckGather(failures);
         CheckSnapshotBusyFlags(failures);
+        CheckRallySnapshot(failures);
         CheckGarrison(failures);
         CheckMonk(failures);
         CheckRelic(failures);
