@@ -3,8 +3,16 @@ extends RefCounted
 ## 只负责读取快照数据写回固定节点，不持有游戏状态。
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
+## 人口距上限小于等于该值时进入黄色预警。
+const 人口接近上限差值 := 5
+const 人口颜色接近 := Color("f2c14e")
+const 人口颜色已满 := Color("e74c3c")
+const 人口状态正常 := 0
+const 人口状态接近 := 1
+const 人口状态已满 := 2
 
 var _hud
+var _人口警示状态 := 人口状态正常
 
 
 func _init(hud) -> void:
@@ -17,9 +25,7 @@ func 更新顶栏(player: Dictionary, tick: int) -> void:
 	(_hud.get_node("%食物数值") as Label).text = str(int(player.get("food", 0)))
 	(_hud.get_node("%金币数值") as Label).text = str(int(player.get("gold", 0)))
 	(_hud.get_node("%石料数值") as Label).text = str(int(player.get("stone", 0)))
-	var 人口 = _hud.get_node("%人口数值") as Label
-	人口.text = "%d / %d" % [int(player.get("population_used", 0)), int(player.get("population_cap", 0))]
-	人口.tooltip_text = tr("已用人口 / 人口上限")
+	_更新人口显示(int(player.get("population_used", 0)), int(player.get("population_cap", 0)))
 	var 时钟 = _hud.get_node("%时钟数值") as Label
 	时钟.text = 格式化时间(tick)
 	时钟.tooltip_text = tr("游戏时间")
@@ -30,6 +36,31 @@ func 更新顶栏(player: Dictionary, tick: int) -> void:
 	]
 	var age = int(player.get("age", 0))
 	(_hud.get_node("%时代标签") as Label).text = tr(AGE_NAMES[age]) if age >= 0 and age < AGE_NAMES.size() else tr("未知时代")
+
+
+## 人口显示：按已用/上限三档配色，并在初次达到上限时弹一次「需要住房」提示，回落自动复位以免刷屏。
+func _更新人口显示(已用: int, 上限: int) -> void:
+	var 人口 = _hud.get_node("%人口数值") as Label
+	人口.text = "%d / %d" % [已用, 上限]
+	var 状态 := 人口状态正常
+	if 上限 > 0:
+		if 已用 >= 上限:
+			状态 = 人口状态已满
+		elif 上限 - 已用 <= 人口接近上限差值:
+			状态 = 人口状态接近
+	match 状态:
+		人口状态已满:
+			人口.add_theme_color_override("font_color", 人口颜色已满)
+			人口.tooltip_text = tr("人口已达上限，需要建造住房")
+		人口状态接近:
+			人口.add_theme_color_override("font_color", 人口颜色接近)
+			人口.tooltip_text = tr("人口接近上限，尽快建造住房")
+		_:
+			人口.remove_theme_color_override("font_color")
+			人口.tooltip_text = tr("已用人口 / 人口上限")
+	if 状态 == 人口状态已满 and _人口警示状态 != 人口状态已满:
+		_hud.push_notification(tr("人口已达上限，需要建造住房"))
+	_人口警示状态 = 状态
 
 
 ## 小地图闲置村民定位按钮常驻显示本队闲置数量：随刷新实时归零，闲置为 0 时置灰。
