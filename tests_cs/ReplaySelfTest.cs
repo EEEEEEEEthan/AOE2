@@ -38,8 +38,8 @@ public static class ReplaySelfTest
         session.Server.Recorder = recorder;
         for (int tick = 0; tick < 12; tick++)
         {
-            long checksum = session.Step();
-            recorder.NoteTick(sim.World.Tick, checksum);
+            session.Step();
+            recorder.NoteTick(sim.World.Tick, session.Checksum());
         }
 
         string path = Path.Combine(
@@ -92,8 +92,8 @@ public static class ReplaySelfTest
         session.Server.Recorder = recorder;
         for (int tick = 0; tick < 20; tick++)
         {
-            long checksum = session.Step();
-            recorder.NoteTick(sim.World.Tick, checksum);
+            session.Step();
+            recorder.NoteTick(sim.World.Tick, session.Checksum());
         }
 
         ReplayData data = recorder.Build();
@@ -177,8 +177,8 @@ public static class ReplaySelfTest
 
         for (int tick = 0; tick < 30; tick++)
         {
-            long checksum = session.Step();
-            recorder.NoteTick(sim.World.Tick, checksum);
+            session.Step();
+            recorder.NoteTick(sim.World.Tick, session.Checksum());
         }
 
         ReplayData data = recorder.Build();

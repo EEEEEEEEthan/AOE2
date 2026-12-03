@@ -95,12 +95,12 @@ public partial class GameBridge : Node, 对局服务上下文
         int steps = 0;
         while (_accumulator >= TickSeconds && steps < MaxStepsPerFrame)
         {
-            long checksum = _session.Step();
+            _session.Step();
             _accumulator -= TickSeconds;
             steps += 1;
             if (_录像服务.有录制器)
             {
-                _录像服务.记录Tick(_session.Server.Sim, checksum);
+                _录像服务.记录Tick(_session.Server.Sim, _session.Checksum());
             }
         }
         if (steps > 0 && _map != null && !MatchEnded())
