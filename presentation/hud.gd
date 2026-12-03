@@ -2,7 +2,7 @@ class_name GameHud
 extends CanvasLayer
 
 signal build_requested(building_type: int)
-signal train_requested(unit_type: int)
+signal train_requested(unit_type: int, count: int)
 signal production_cancel_requested(building_id: int, slot: int)
 signal research_requested(tech_id: int)
 signal age_up_requested(target_age: int)
@@ -75,6 +75,8 @@ const RESEARCH_KIND_TECH := 2
 const VISION_TILES := 4.0
 const PROD_NONE := -1000000
 const TRAIN_SLOT_COUNT := 8
+## 按住 Shift 点击训练按钮时一次排入的单位数；最终仍受生产队列上限与资源约束。
+const 批量训练数量 := 5
 const TECH_HOTKEY_SLOTS := 3
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 ## 多选面板最多平铺的小图标数，超出的折叠为「+N」，避免超大队列逐 tick 铺满节点。
@@ -920,9 +922,8 @@ func _update_train_buttons(player: Dictionary, selection: Array, my_team: int) -
 		var option: Dictionary = _unit_costs.get(unit_type, {})
 		var unlocked: bool = _bridge == null or _bridge.UnitUnlocked(unit_type)
 		button.visible = building_ready
-		button.tooltip_text = _带名称提示(
-			str(option.get("name", "")),
-			_cost_text(option) if unlocked else tr("需研发化学"))
+		var 详情 := _cost_text(option) if unlocked else tr("需研发化学")
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [详情, _批量训练提示()])
 		button.disabled = not building_ready or not unlocked or not _can_afford(option, player)
 
 
@@ -947,7 +948,7 @@ func _rebuild_train_buttons(building_type: int) -> void:
 		button.custom_minimum_size = 命令按钮最小尺寸
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.set_meta("unit_type", unit_type)
-		button.tooltip_text = _带名称提示(str(option["name"]), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option["name"]), "%s　%s" % [_cost_text(option), _批量训练提示()])
 		button.pressed.connect(_on_train_button_pressed.bind(unit_type))
 		_装饰训练按钮(button, unit_type)
 		_命令模型.add_child(button)
@@ -1598,7 +1599,12 @@ func _apply_unit_tooltips() -> void:
 	for button in _训练按钮:
 		var unit_type: int = button.get_meta("unit_type", -999)
 		var option: Dictionary = _unit_costs.get(unit_type, {})
-		button.tooltip_text = _带名称提示(str(option.get("name", "")), _cost_text(option))
+		button.tooltip_text = _带名称提示(str(option.get("name", "")), "%s　%s" % [_cost_text(option), _批量训练提示()])
+
+
+## 训练按钮提示的统一批量快捷说明，避免三处 tooltip 刷新时口径不一。
+func _批量训练提示() -> String:
+	return tr("按住 Shift 一次排入 %d 个") % 批量训练数量
 
 
 func _带名称提示(名称: String, 详情: String) -> String:
@@ -2086,7 +2092,12 @@ func _on_build_button_pressed(building_type: int) -> void:
 
 
 func _on_train_button_pressed(unit_type: int) -> void:
-	train_requested.emit(unit_type)
+	train_requested.emit(unit_type, 训练数量(Input.is_key_pressed(KEY_SHIFT)))
+
+
+## 训练数量由 Shift 修饰键决定：按住 Shift 排入一批，否则排 1 个。热键路径与鼠标点击共用此入口。
+func 训练数量(shift按下: bool) -> int:
+	return 批量训练数量 if shift按下 else 1
 
 
 func _on_tech_button_pressed(tech_id: int) -> void:
