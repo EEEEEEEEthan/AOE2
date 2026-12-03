@@ -76,11 +76,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            xvfb mesa-vulkan-drivers libgl1 libglu1-mesa libegl1 libgles2 \
+            xvfb mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
             libxi6 libxcursor1 libxrandr2 libxinerama1 libxkbcommon0 \
             libasound2t64 libpulse0 libfontconfig1 fonts-noto-cjk
-          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd.*.json | head -n1)
-          echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
+          # 优先锁定 Mesa lavapipe（软件 Vulkan）；不同发行版文件名不一，找不到就交给
+          # Vulkan loader 自行枚举。
+          echo "Vulkan ICD 目录："
+          ls -1 /usr/share/vulkan/icd.d || true
+          icd=$(find /usr/share/vulkan/icd.d -iname '*lvp*' | head -n1)
+          if [ -n "$icd" ]; then
+            echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
+          fi
 
       - name: 编译 C# 内核
         run: dotnet build AOE2Framework.sln -c Debug
