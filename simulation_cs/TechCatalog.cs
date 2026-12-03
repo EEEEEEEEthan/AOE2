@@ -149,15 +149,20 @@ public static class TechCatalog
     public const long TechCaravan = 88;
     public const long TechGuilds = 89;
 
-    // 精锐独特单位（AOE-252）：各文明在城堡把基础独特单位升为精锐形态，仅所属文明可研究。追加在末尾、不改旧 id。
-    public const long TechEliteLongbowman = 90;
-    public const long TechEliteThrowingAxeman = 91;
-    public const long TechEliteHuskarl = 92;
-    public const long TechEliteMangudai = 93;
-    public const long TechEliteTeutonicKnight = 94;
-    public const long TechEliteCataphract = 95;
+    // 铁匠铺护甲补齐三阶（AOE-251）：弓兵环甲补齐射手护甲第三阶，骑兵锁子甲补齐鳞甲与板甲之间的中间阶。
+    // 追加在末尾、不改旧 id，两条线各自逐级前置。
+    public const long TechRingArcherArmor = 90;
+    public const long TechChainBardingArmor = 91;
 
-    public const long TechCount = 96;
+    // 精锐独特单位（AOE-252）：各文明在城堡把基础独特单位升为精锐形态，仅所属文明可研究。追加在末尾、不改旧 id。
+    public const long TechEliteLongbowman = 92;
+    public const long TechEliteThrowingAxeman = 93;
+    public const long TechEliteHuskarl = 94;
+    public const long TechEliteMangudai = 95;
+    public const long TechEliteTeutonicKnight = 96;
+    public const long TechEliteCataphract = 97;
+
+    public const long TechCount = 98;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -232,7 +237,7 @@ public static class TechCatalog
         AgeFeudal, AgeCastle, AgeFeudal, AgeCastle,
         // 铁匠铺
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle, AgeFeudal, AgeCastle,
+        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle, AgeFeudal, AgeImperial,
         // 大学
         AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeCastle, AgeImperial,
         // 修道院
@@ -261,6 +266,8 @@ public static class TechCatalog
         AgeImperial,
         // 市场进贡科技与市场贸易科技
         AgeCastle, AgeImperial, AgeCastle, AgeImperial,
+        // 护甲补齐三阶：弓兵环甲帝王，骑兵锁子甲城堡。
+        AgeImperial, AgeCastle,
         // 精锐独特单位升级：城堡时代、城堡研究。
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
     };
@@ -317,6 +324,8 @@ public static class TechCatalog
         -1,
         // 市场进贡科技与市场贸易科技：通用科技。
         -1, -1, -1, -1,
+        // 护甲补齐三阶：通用科技。
+        -1, -1,
         // 精锐独特单位升级：仅所属文明可研究。
         CivilizationCatalog.Longbow, CivilizationCatalog.Franks, CivilizationCatalog.Goths,
         CivilizationCatalog.Mongols, CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
@@ -340,7 +349,7 @@ public static class TechCatalog
         // 铁匠铺
         StatDamage, StatDamage, StatDamage, StatDamage,
         StatArmorMelee, StatArmorMelee, StatArmorPierce, StatArmorPierce,
-        StatArmorMelee, StatArmorPierce,
+        StatArmorMelee, StatArmorMelee,
         // 大学
         StatBallistics, StatMaxHp, StatMaxHp, StatSightRange, StatDamage, StatDamageVsShip, StatNone,
         // 修道院
@@ -370,6 +379,8 @@ public static class TechCatalog
         StatNone,
         // 市场进贡科技与市场贸易科技
         StatNone, StatNone, StatTradeSpeed, StatTradeGold,
+        // 护甲补齐三阶：弓兵环甲加远程护甲，骑兵锁子甲加近战护甲。
+        StatArmorPierce, StatArmorMelee,
         // 精锐独特单位升级：纯升级科技，效果由家族等级承载。
         StatNone, StatNone, StatNone, StatNone, StatNone, StatNone,
     };
@@ -422,6 +433,8 @@ public static class TechCatalog
         TargetAll,
         // 市场进贡科技与市场贸易科技
         TargetAll, TargetAll, TargetAll, TargetAll,
+        // 护甲补齐三阶：弓兵环甲作用弓兵，骑兵锁子甲作用骑兵。
+        TargetArcher, TargetCavalry,
         // 精锐独特单位升级
         TargetAll, TargetAll, TargetAll, TargetAll, TargetAll, TargetAll,
     };
@@ -475,6 +488,8 @@ public static class TechCatalog
         0,
         // 市场进贡科技与市场贸易科技
         0, 0, Fixed.FromFloat(0.50), Fixed.FromFloat(1.0 / 3.0),
+        // 护甲补齐三阶：每阶护甲 +1。
+        1, 1,
         // 精锐独特单位升级
         0, 0, 0, 0, 0, 0,
     };
@@ -557,6 +572,8 @@ public static class TechCatalog
         400,
         // 市场进贡科技与市场贸易科技
         100, 200, 200, 300,
+        // 护甲补齐三阶
+        300, 200,
         // 精锐独特单位升级
         600, 600, 600, 600, 600, 600,
     };
@@ -606,6 +623,8 @@ public static class TechCatalog
         400,
         // 市场进贡科技与市场贸易科技
         100, 200, 200, 300,
+        // 护甲补齐三阶
+        200, 100,
         // 精锐独特单位升级
         400, 400, 400, 400, 400, 400,
     };
@@ -655,6 +674,8 @@ public static class TechCatalog
         170,
         // 市场进贡科技与市场贸易科技
         100, 130, 150, 200,
+        // 护甲补齐三阶
+        130, 100,
         // 精锐独特单位升级
         120, 120, 120, 120, 120, 120,
     };
@@ -705,6 +726,8 @@ public static class TechCatalog
         "翼骑兵",
         // 市场进贡科技与市场贸易科技
         "铸币", "银行", "商队", "行会",
+        // 护甲补齐三阶
+        "射手环甲", "骑兵锁子甲",
         // 精锐独特单位升级
         "精锐长弓兵", "精锐掷斧兵", "精锐近卫军", "精锐蒙古骑射手", "精锐条顿武士", "精锐甲胄骑兵",
     };
@@ -749,7 +772,7 @@ public static class TechCatalog
         "弓兵远程护甲 +1。",
         "弓兵远程护甲 +1。",
         "骑兵近战护甲 +1。",
-        "骑兵远程护甲 +1。",
+        "骑兵近战护甲 +1。",
         // 大学
         "弓兵弹道预判，箭矢飞行更快。",
         "建筑最大生命 +200。",
@@ -817,6 +840,9 @@ public static class TechCatalog
         "进贡手续费降至 0%。",
         "贸易车与贸易船移动速度 +50%。",
         "贸易到站黄金收益 +33%。",
+        // 护甲补齐三阶
+        "弓兵远程护甲 +1。",
+        "骑兵近战护甲 +1。",
         // 精锐独特单位升级
         "长弓兵升级为精锐长弓兵。",
         "掷斧兵升级为精锐掷斧兵。",
@@ -855,7 +881,7 @@ public static class TechCatalog
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        BuildingTypes.Stable, BuildingTypes.Stable,
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         // 大学
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
         BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
@@ -892,6 +918,8 @@ public static class TechCatalog
         // 市场进贡科技与市场贸易科技：市场承载。
         BuildingTypes.Market, BuildingTypes.Market,
         BuildingTypes.Market, BuildingTypes.Market,
+        // 护甲补齐三阶：铁匠铺承载。
+        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
         // 精锐独特单位升级：城堡承载。
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
@@ -944,7 +972,7 @@ public static class TechCatalog
     public static long BuildingEffectTarget(long buildingType) =>
         buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
-    /// <summary>科技前置科技：塔升级、海军升级与攻城武器升级必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技与护甲三阶必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
@@ -955,6 +983,10 @@ public static class TechCatalog
         TechSiegeOnager => TechOnager,
         TechHussar => TechLightCavalry,
         TechBanking => TechCoinage,
+        TechLeatherArcherArmor => TechPaddedArcherArmor,
+        TechRingArcherArmor => TechLeatherArcherArmor,
+        TechChainBardingArmor => TechScaleBardingArmor,
+        TechPlateBardingArmor => TechChainBardingArmor,
         _ => -1,
     };
 

@@ -53,6 +53,7 @@ public static partial class KernelSelfTest
         CheckTechEffects(failures);
         CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
+        CheckArmorLineTechs(failures);
         CheckUniversityTechs(failures);
         CheckNewUniversityTechs(failures);
         CheckCastleTechs(failures);
