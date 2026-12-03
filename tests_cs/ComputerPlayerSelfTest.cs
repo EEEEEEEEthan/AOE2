@@ -41,12 +41,11 @@ public static class ComputerPlayerSelfTest
 
     private static long Advance(SimulationServer server, int ticks)
     {
-        long checksum = 0;
         for (int tick = 0; tick < ticks; tick++)
         {
-            checksum = server.Step();
+            server.Step();
         }
-        return checksum;
+        return server.Checksum();
     }
 
     private static int CountVillagers(GameSim sim, long team) =>
