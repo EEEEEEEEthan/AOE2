@@ -175,6 +175,12 @@ public static class OrderSystem
         long cellY = l.集结点.组件.Get(building, l.集结点.RallyY);
         if (target >= 0 && IsValidEntity(world, l, target))
         {
+            // 村民集结点落在资源/猎物上时直接下发采集指令，投放点交给模拟层就近解析。
+            if (GatherSystem.IsGatherer(world, unit) && GatherSystem.IsGatherable(world, target))
+            {
+                GatherSystem.IssueGather(world, unit, target, -1);
+                return true;
+            }
             if (TryPosition(world, l, target, out long targetX, out long targetY))
             {
                 cellX = targetX;
