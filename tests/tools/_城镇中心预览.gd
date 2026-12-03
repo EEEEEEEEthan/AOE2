@@ -77,7 +77,7 @@ func _capture() -> void:
 	var hud := CanvasLayer.new()
 	root.add_child(hud)
 	var label := Label.new()
-	label.text = "v10 roof-cover md5=%s" % vox_md5.substr(0, 12)
+	label.text = "v11 shed-no-barrel md5=%s" % vox_md5.substr(0, 12)
 	label.position = Vector2(16, 12)
 	label.add_theme_color_override("font_color", Color(1, 1, 0.75, 1))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))

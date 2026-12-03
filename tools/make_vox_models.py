@@ -152,18 +152,21 @@ def 搭棚(ox=0, oy=0, oz=0, 横放=False):
                 if yy != yy_prev:
                     put(v, x, yy_prev, z, _兽皮色(x, yy_prev, z))
 
-    for bx, by in ((4, 8), (9, 20)):
-        box(v, bx, bx + 2, by, by + 2, 0, 2, 21)
-        box(v, bx, bx + 2, by, by + 2, 3, 4, 22)
-    for gx, gy in ((3, 14), (12, 26)):
-        box(v, gx, gx + 1, gy, gy + 1, 0, 2, 5)
-
     if 横放:
         v = {(y, x, z): c for (x, y, z), c in v.items()}
     if ox or oy or oz:
         out = {}
         贴体素(out, v, ox, oy, oz)
         return out
+    return v
+
+
+def 搭浆果桶():
+    """棚下浆果桶（独立资产，不并进棚模型）。"""
+    v = {}
+    box(v, 0, 2, 0, 2, 0, 2, 21)
+    box(v, 0, 2, 0, 2, 3, 4, 22)
+    put(v, 1, 1, 4, 22)
     return v
 
 
@@ -241,10 +244,14 @@ def _绕点旋转180(源, cx, cy):
 
 def build_town_center_hall():
     v = {}
-    # 左棚顺网格往左下：格 (0,2)-(0,3)
+    # 左棚顺网格往左下：格 (0,2)-(0,3)；浆果桶为独立资产另贴
     贴体素(v, 搭棚(), 0, 32, 0)
+    贴体素(v, 搭浆果桶(), 4, 40, 0)
+    贴体素(v, 搭浆果桶(), 9, 52, 0)
     # 右棚顺网格往右上：格 (3,0)-(3,1)
     贴体素(v, 搭棚(), 48, 0, 0)
+    贴体素(v, 搭浆果桶(), 52, 8, 0)
+    贴体素(v, 搭浆果桶(), 57, 20, 0)
 
     # 12 点主楼：占格 (0,0)-(1,1)；整栋含顶棚先逆时针 90°，再转 180° 纠正方向
     mx0, my0 = 0, 0
@@ -929,6 +936,7 @@ def main() -> None:
         "树.vox": build_tree(),
         "城镇中心投放.vox": build_town_center(),
         "城镇中心.vox": build_town_center_hall(),
+        "浆果桶.vox": 搭浆果桶(),
         "奇观.vox": build_wonder(),
         "房屋.vox": build_house(),
         "兵营.vox": build_barracks(),
