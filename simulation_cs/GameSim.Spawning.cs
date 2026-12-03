@@ -515,7 +515,15 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
+        World.SetValue(
+            id,
+            SimComponents.Move,
+            SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(speedTilesPerTick),
+                TechCatalog.EffectiveStat(
+                    Civ(team), PlayerResearch(team),
+                    TechCatalog.StatSpeed, 0, TechCatalog.TargetVillager)));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
         World.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateIdle);
@@ -532,7 +540,13 @@ public sealed partial class GameSim
                     TechCatalog.StatGatherRate, 0, TechCatalog.TargetVillager)));
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
-        World.SetValue(id, SimComponents.Gather, SimComponents.CarryCapacity, carryCapacity);
+        World.SetValue(
+            id,
+            SimComponents.Gather,
+            SimComponents.CarryCapacity,
+            carryCapacity + TechCatalog.EffectiveStat(
+                Civ(team), PlayerResearch(team),
+                TechCatalog.StatCarryCapacity, 0, TechCatalog.TargetVillager));
         World.SetValue(id, SimComponents.Gather, SimComponents.Progress, 0);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);

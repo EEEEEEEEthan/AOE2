@@ -359,6 +359,49 @@ public static partial class KernelSelfTest
             economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
             "gather tech applies to new villagers");
 
+        var cart = new GameSim(new NavGrid(16, 16), 505, 2, 6);
+        cart.Progress(0).Age = TechCatalog.AgeFeudal;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            cart.AddResource(0, kind, 5000);
+        }
+        SpawnCompleteBuilding(cart, BuildingTypes.TownCenter, 8, 8, 0);
+        long cartVillager = cart.SpawnVillager(2, 2, 0, 0.10, 20, 0.45);
+        long baseSpeed = cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed);
+        long baseCapacity = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity);
+        long baseRate = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.Rate);
+        cart.World.SetValue(cartVillager, SimComponents.Gather, SimComponents.CarryAmount, baseCapacity);
+        Expect(failures, cart.Research(0, TechCatalog.TechWheelbarrow), "wheelbarrow research starts");
+        AdvanceTicks(cart, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechWheelbarrow) + 5);
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed)
+                == baseSpeed + TechCatalog.EffectAmountOf(TechCatalog.TechWheelbarrow)
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == baseCapacity + 3,
+            "wheelbarrow adds villager speed and carry capacity");
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryAmount) == baseCapacity
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.Rate) == baseRate,
+            "wheelbarrow keeps in-flight load and leaves gather rate unchanged");
+        cart.Progress(0).Age = TechCatalog.AgeCastle;
+        Expect(failures, cart.Research(0, TechCatalog.TechHandCart), "hand cart research starts");
+        AdvanceTicks(cart, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHandCart) + 5);
+        long handCartSpeed = baseSpeed
+            + TechCatalog.EffectAmountOf(TechCatalog.TechWheelbarrow)
+            + TechCatalog.EffectAmountOf(TechCatalog.TechHandCart);
+        long handCartCapacity = baseCapacity + 3 + 4;
+        long freshCartVillager = cart.SpawnVillager(3, 2, 0, 0.10, 20, 0.45);
+        Expect(failures,
+            cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed) == handCartSpeed
+            && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == handCartCapacity,
+            "hand cart further adds villager speed and carry capacity");
+        Expect(failures,
+            cart.World.GetValue(freshCartVillager, SimComponents.Move, SimComponents.Speed) == handCartSpeed
+            && cart.World.GetValue(freshCartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
+                == handCartCapacity,
+            "new villagers inherit wheelbarrow and hand cart bonuses");
+
         var defense = new GameSim(new NavGrid(16, 16), 502, 2, 6);
         defense.Progress(0).Age = TechCatalog.AgeFeudal;
         defense.AddResource(0, GameSim.ResourceFood, 2000);
