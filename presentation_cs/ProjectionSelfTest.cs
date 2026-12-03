@@ -1,3 +1,4 @@
+#if DEBUG
 using System.Collections.Generic;
 using AoeSim;
 
@@ -93,3 +94,4 @@ public static class ProjectionSelfTest
         return id;
     }
 }
+#endif

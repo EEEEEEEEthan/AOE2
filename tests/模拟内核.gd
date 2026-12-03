@@ -7,6 +7,7 @@ extends TestBase
 func run() -> void:
 	_计算机玩家()
 	_内核语义()
+	_投影()
 	_经济()
 	_人口()
 	_指令集()
@@ -22,6 +23,12 @@ func _计算机玩家() -> void:
 func _内核语义() -> void:
 	var bridge := SimulationBridge.new()
 	_断言无失败(bridge.KernelSelfTest(), "c# kernel semantic self test")
+	bridge.free()
+
+
+func _投影() -> void:
+	var bridge := SimulationBridge.new()
+	_断言无失败(bridge.ProjectionSelfTest(), "c# snapshot projection self test")
 	bridge.free()
 
 
