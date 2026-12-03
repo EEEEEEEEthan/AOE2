@@ -132,6 +132,8 @@ var _训练按钮: Array[Button] = []
 var _科技按钮: Array[Button] = []
 var _可见命令页: Array = []
 var _当前页名称 := ""
+## 当前已渲染命令网格的签名（页名 + 页码 + 槽位按钮序列）；签名不变时跳过重建，避免每 tick 节点 churn。
+var _命令页签名 := ""
 
 
 func _ready() -> void:
@@ -269,6 +271,8 @@ func _全部命令按钮() -> Array[Button]:
 
 
 ## 每帧末尾重算页集合：只保留存在可见按钮的页，上下文切换时自动回到第一页。
+## 生成页集合后先比对本帧签名，页名、页码与槽位按钮序列都不变时直接返回，
+## 不触碰网格，避免每 tick 反复 reparent 与新建占位控件。
 func _更新命令页() -> void:
 	if _命令网格 == null:
 		return
@@ -279,7 +283,9 @@ func _更新命令页() -> void:
 			_可见命令页.append(页)
 	_隐藏模型命令区()
 	if _可见命令页.is_empty():
-		_清空命令网格()
+		if not _命令页签名.is_empty():
+			_清空命令网格()
+			_命令页签名 = ""
 		_页码栏.visible = false
 		_当前页名称 = ""
 		return
@@ -287,11 +293,30 @@ func _更新命令页() -> void:
 	if 序号 < 0:
 		序号 = 0
 		_当前页名称 = str(_可见命令页[0]["名称"])
+	var 签名 := _命令页签名值(_可见命令页[序号], 序号)
+	if 签名 == _命令页签名:
+		return
+	_命令页签名 = 签名
 	_刷新命令网格(_可见命令页[序号])
 	_页码栏.visible = true
 	_页码标签.text = "%s（%d/%d）" % [_当前页名称, 序号 + 1, _可见命令页.size()]
 	_上一页按钮.disabled = _可见命令页.size() <= 1
 	_下一页按钮.disabled = _可见命令页.size() <= 1
+
+
+## 签名同时覆盖页名、页码与每个槽位的实际内容：可见按钮用实例 id，占位槽记 0，
+## 因此切页、上下文变化、按钮显隐变化都会改变签名触发重建。
+func _命令页签名值(页: Dictionary, 序号: int) -> String:
+	var 槽位标识 := PackedStringArray()
+	var 按钮列表: Array = 页["按钮"]
+	for 槽位 in 命令页每页:
+		var 标识 := "0"
+		if 槽位 < 按钮列表.size():
+			var 按钮 = 按钮列表[槽位]
+			if 按钮 is Button and is_instance_valid(按钮) and 按钮.visible:
+				标识 = str(按钮.get_instance_id())
+		槽位标识.append(标识)
+	return "%s#%d/%d#%s" % [_当前页名称, 序号, _可见命令页.size(), ",".join(槽位标识)]
 
 
 func _生成命令页() -> Array:
