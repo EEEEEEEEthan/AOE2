@@ -187,6 +187,20 @@ public static class GatherSystem
     private static bool IsGatherable(SimWorld world, in GatherLayout l, long id) =>
         world.IsAlive(id) && (l.资源节点.组件.Has(id) || l.猎物.组件.Has(id));
 
+    /// <summary>对外判定某实体是否可被采集，供集结点等其它系统复用同一口径。</summary>
+    public static bool IsGatherable(SimWorld world, long id)
+    {
+        var l = new GatherLayout(world);
+        return IsGatherable(world, l, id);
+    }
+
+    /// <summary>对外判定某单位是否具备采集能力（村民等带采集组件的单位）。</summary>
+    public static bool IsGatherer(SimWorld world, long id)
+    {
+        var l = new GatherLayout(world);
+        return world.IsAlive(id) && l.采集.组件.Has(id);
+    }
+
     private static long NodeRemaining(in GatherLayout l, long node) =>
         l.资源节点.组件.Has(node)
             ? l.资源节点.组件.Get(node, l.资源节点.Remaining)

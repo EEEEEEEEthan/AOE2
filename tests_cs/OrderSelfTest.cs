@@ -18,6 +18,7 @@ public static class OrderSelfTest
         CheckFollow(failures);
         CheckHold(failures);
         CheckRally(failures);
+        CheckRallyGather(failures);
         CheckDelete(failures);
         CheckQueue(failures);
         CheckTargetDeath(failures);
@@ -137,6 +138,34 @@ public static class OrderSelfTest
             sim.SimulateTick();
         }
         Expect(failures, CellX(sim, unit) == 16 && CellY(sim, unit) == 16, "rallied unit reaches rally point");
+    }
+
+    private static void CheckRallyGather(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 311, 2, 6);
+        long node = sim.SpawnResourceNode(16, 5, GameSim.ResourceGold, 100);
+        long townCenter = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(10, 5, 0, 0.2, 10, 1.0);
+        sim.IssueSetRally(townCenter, 16, 5, node);
+        Expect(failures, sim.ApplyRallyTo(townCenter, villager), "rally applies gather to villager");
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.GatherState) == GatherSystem.GatherStateGathering,
+            "villager rally enters gathering state");
+        for (int tick = 0; tick < 400; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, sim.Resource(0, GameSim.ResourceGold) > 0, "rallied villager gathers gold automatically");
+
+        var militarySim = new GameSim(new NavGrid(24, 24), 312, 2, 6);
+        long enemyNode = militarySim.SpawnResourceNode(16, 5, GameSim.ResourceGold, 100);
+        long barracks = militarySim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Barracks);
+        long soldier = militarySim.SpawnUnit(10, 5, 0, 100, 10, 1.0, 1.0, 0.5);
+        militarySim.IssueSetRally(barracks, 12, 5, enemyNode);
+        Expect(failures, militarySim.ApplyRallyTo(barracks, soldier), "military rally still applies");
+        Expect(failures,
+            militarySim.World.GetValue(soldier, SimComponents.Order, SimComponents.OrderType) == OrderSystem.TypeAttackMove,
+            "military rally keeps attack move");
     }
 
     private static void CheckDelete(List<string> failures)
