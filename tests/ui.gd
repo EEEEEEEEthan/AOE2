@@ -15,6 +15,7 @@ func run() -> void:
 	_hud_band_keeps_panels_inside()
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
+	_minimap_idle_military_button_tracks_count()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
 	_hud_player_list_shows_all_players()
@@ -487,7 +488,7 @@ func _minimap_exposes_mode_and_locate_controls() -> void:
 		check_true(按钮 != null, "%s exists" % 节点名)
 		check_true(按钮 != null and 按钮.toggle_mode, "%s is a toggle" % 节点名)
 	var 定位按钮: Array[String] = [
-		"LocateTownCenterButton", "LocateIdleVillagerButton", "LocateMilitaryButton",
+		"LocateTownCenterButton", "LocateIdleVillagerButton", "定位闲置军事", "LocateMilitaryButton",
 		"LocatePrevEventButton", "LocateNextEventButton"]
 	for 节点名 in 定位按钮:
 		check_true(scene.get_node_or_null("%" + 节点名) != null, "%s exists" % 节点名)
@@ -496,4 +497,29 @@ func _minimap_exposes_mode_and_locate_controls() -> void:
 	minimap.设置地图模式(MINIMAP.地图模式.经济)
 	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.经济, "minimap switches to economy view")
 	check_true(minimap.受袭记录() is Array, "minimap exposes attack event history")
+	scene.queue_free()
+
+
+## 闲置军事定位按钮：桥接层筛出本方闲置军事单位，按钮实时显示数量并在无闲置时置灰。
+func _minimap_idle_military_button_tracks_count() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var button := scene.get_node_or_null("%定位闲置军事") as Button
+	check_true(button != null, "闲置军事定位按钮存在")
+	var 数量: int = bridge.IdleMilitaryIds().size()
+	hud._更新闲置军事定位按钮()
+	check_true(button.text.contains("(%d)" % 数量), "闲置军事按钮显示实时数量")
+	check_eq(button.disabled, 数量 == 0, "闲置军事按钮按数量置灰")
+	var empty_bridge := GameBridge.new()
+	add_child(empty_bridge)
+	hud.setup(empty_bridge)
+	hud._更新闲置军事定位按钮()
+	check_true(button.disabled, "无闲置军事时按钮置灰")
+	bridge.queue_free()
+	empty_bridge.queue_free()
 	scene.queue_free()

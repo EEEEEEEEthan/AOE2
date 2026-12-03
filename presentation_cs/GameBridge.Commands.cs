@@ -145,6 +145,26 @@ public partial class GameBridge
         return result;
     }
 
+    /// <summary>本队闲置军事单位 id：含战斗组件且无指令、无攻击/交战目标、未移动、未施工。按实体 id 升序返回。</summary>
+    public Godot.Collections.Array<long> IdleMilitaryIds()
+    {
+        var result = new Godot.Collections.Array<long>();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        foreach (AoeSim.EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Team != MyTeam || entity.Kind != AoeSim.EntityKind.Unit || entity.Idle == 0)
+            {
+                continue;
+            }
+            result.Add(entity.Id);
+        }
+        return result;
+    }
+
     /// <summary>本队距目标格最近、未移动且未施工的可用村民 id，无则返回 -1；距离相同取 id 较小者。</summary>
     public long NearestAvailableVillager(long cellX, long cellY)
     {

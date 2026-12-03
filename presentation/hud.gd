@@ -231,6 +231,9 @@ func _map_hotkey_buttons() -> void:
 	var idle_button := find_child("IdleVillagerButton", true, false) as Button
 	if idle_button != null:
 		_bind_hotkey(idle_button, "command_idle_villager")
+	var 定位闲置军事 := get_node_or_null("%定位闲置军事") as Button
+	if 定位闲置军事 != null:
+		_bind_hotkey(定位闲置军事, "command_idle_military")
 
 
 func _bind_hotkey(button: Button, action: String) -> void:
@@ -376,6 +379,7 @@ func activate_hotkey(action: String) -> bool:
 func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_更新顶栏(player, _当前tick())
 	_更新闲置村民定位按钮()
+	_更新闲置军事定位按钮()
 	_update_build_buttons(player, selection, my_team)
 	_update_train_buttons(player, selection, my_team)
 	_update_research_buttons(player, selection, my_team)
@@ -420,6 +424,13 @@ func _更新闲置村民定位按钮() -> void:
 	var 数量 := _bridge.IdleVillagerIds().size() if _bridge != null else 0
 	%LocateIdleVillagerButton.text = "%s (%d)" % [tr("闲置村民"), 数量]
 	%LocateIdleVillagerButton.disabled = 数量 == 0
+
+
+## 小地图闲置军事定位按钮：显示本队闲置军事数量，闲置为 0 时置灰。
+func _更新闲置军事定位按钮() -> void:
+	var 数量 := _bridge.IdleMilitaryIds().size() if _bridge != null else 0
+	%定位闲置军事.text = "%s (%d)" % [tr("闲置军事"), 数量]
+	%定位闲置军事.disabled = 数量 == 0
 
 
 ## 与 load_game 的 _format_time 一致：30 tick = 1 秒，显示 m:ss。

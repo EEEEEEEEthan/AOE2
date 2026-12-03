@@ -143,6 +143,7 @@ const FORMATION_HOTKEY_KEYCODES := [KEY_HOME, KEY_END, KEY_PAGEUP, KEY_PAGEDOWN,
 const FORMATION_HOTKEY_LABELS := ["阵型 线列", "阵型 楔形", "阵型 方阵", "阵型 散开", "阵型 侧翼"]
 const COMMAND_HOTKEY_DEFINITIONS := [
 	["command_idle_villager", "闲置村民", KEY_BRACKETLEFT],
+	["command_idle_military", "闲置军事", KEY_KP_5],
 	["command_town_bell", "城镇警钟", KEY_BRACKETRIGHT],
 	["command_stop", "停止", KEY_SEMICOLON],
 	["command_attack_move", "攻击移动", KEY_APOSTROPHE],
