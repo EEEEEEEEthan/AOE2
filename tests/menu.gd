@@ -45,6 +45,7 @@ func run() -> void:
 
 	check(menu.get_node("%TutorialButton") is Button, "learn page offers the tutorial")
 	check(menu.get_node("%TechTreeButton") is Button, "learn page offers the tech tree")
+	check(menu.get_node("%CivilopediaButton") is Button, "learn page offers the civilopedia")
 	check(menu.get_node("LearnPage/Content/LearnBackButton") is Button, "learn page returns to main")
 
 	menu.get_node("%SinglePlayerButton").pressed.emit()
@@ -71,6 +72,16 @@ func run() -> void:
 				"tech tree lists civilizations from the catalog")
 		tech_tree.call("_on_close_pressed")
 		check_true(not tech_tree.visible, "tech tree hides after close")
+	menu.call("_on_civilopedia_pressed")
+	var civilopedia: Variant = menu.get_node_or_null("Civilopedia")
+	check_true(civilopedia is 文明百科, "menu opens the civilopedia scene")
+	if civilopedia is 文明百科:
+		check_true(civilopedia.visible, "civilopedia is shown after opening")
+		var civ_select := civilopedia.get_node("Frame/Margin/Content/TopBar/CivSelect") as OptionButton
+		check_true(civ_select != null and civ_select.item_count >= 2,
+				"civilopedia lists civilizations from the catalog")
+		civilopedia.call("_关闭")
+		check_true(not civilopedia.visible, "civilopedia hides after close")
 	menu.queue_free()
 
 	var campaign_scene := load(CAMPAIGN_SCENE) as PackedScene
@@ -111,7 +122,8 @@ func run() -> void:
 		if content != null:
 			for option_name in ["MapTypeRow/MapTypeOption", "MapSizeRow/MapSizeOption",
 					"DifficultyRow/DifficultyOption", "VictoryRow/VictoryOption",
-					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption"]:
+					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption",
+					"VisibilityRow/VisibilityOption"]:
 				check(content.get_node_or_null(option_name) is OptionButton,
 						"match setup dialog exposes %s" % option_name)
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,

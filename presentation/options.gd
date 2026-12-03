@@ -28,6 +28,10 @@ var _game_speed: OptionButton
 var _locale: OptionButton
 var _tips: CheckButton
 var _edge_scroll: CheckButton
+var _scroll_speed: HSlider
+var _scroll_speed_label: Label
+var _zoom_speed: HSlider
+var _zoom_speed_label: Label
 var _status: Label
 
 
@@ -167,11 +171,19 @@ func _build_game_tab() -> Control:
 	_locale.name = "LocaleOption"
 	_tips = _check(grid, "提示与教程")
 	_edge_scroll = _check(grid, "镜头边缘滚屏")
+	var scroll_row := _slider_row(grid, "镜头滚动速度", 50, 200, 10)
+	_scroll_speed = scroll_row[0]
+	_scroll_speed_label = scroll_row[1]
+	var zoom_row := _slider_row(grid, "镜头缩放速度", 50, 200, 10)
+	_zoom_speed = zoom_row[0]
+	_zoom_speed_label = zoom_row[1]
 	_difficulty.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "difficulty"))
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
 	_locale.item_selected.connect(_on_locale_selected)
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
 	_edge_scroll.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "edge_scroll"))
+	_scroll_speed.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_GAME, "scroll_speed"))
+	_zoom_speed.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_GAME, "zoom_speed"))
 	return body
 
 
@@ -318,6 +330,8 @@ func _refresh_widgets() -> void:
 	_locale.select(clampi(locale_index, 0, SettingsStore.SUPPORTED_LOCALES.size() - 1))
 	_tips.set_pressed_no_signal(bool(game["tips"]))
 	_edge_scroll.set_pressed_no_signal(bool(game["edge_scroll"]))
+	_scroll_speed.set_value_no_signal(int(game["scroll_speed"]))
+	_zoom_speed.set_value_no_signal(int(game["zoom_speed"]))
 	_refresh_slider_labels()
 	_refresh_binding_labels()
 
@@ -327,6 +341,8 @@ func _refresh_slider_labels() -> void:
 	_master_label.text = "%d%%" % int(_master.value)
 	_sfx_label.text = "%d%%" % int(_sfx.value)
 	_music_label.text = "%d%%" % int(_music.value)
+	_scroll_speed_label.text = "%d%%" % int(_scroll_speed.value)
+	_zoom_speed_label.text = "%d%%" % int(_zoom_speed.value)
 
 
 func _refresh_binding_labels() -> void:

@@ -26,6 +26,7 @@ public static class BuildingSelfTest
         CheckPlaceDeductsCost(failures);
         CheckPlaceDeductsByResourceKind(failures);
         CheckTowerAndSiegeWorkshopStats(failures);
+        CheckAgeUnlock(failures);
         CheckFarmLifecycle(failures);
         CheckFarmReseed(failures);
         CheckFarmRuin(failures);
@@ -33,9 +34,11 @@ public static class BuildingSelfTest
         CheckRepair(failures);
         CheckRepairResourceShortage(failures);
         CheckRepairRejects(failures);
+        CheckRepairUnits(failures);
         CheckRepairDeterminism(failures);
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
+        CheckOutpostAndPetard(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -686,10 +689,79 @@ public static class BuildingSelfTest
         Expect(failures, !sim.IssueRepair(repairer, complete, 1), "command player must own the villager");
     }
 
+    private static void CheckRepairUnits(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 560);
+        sim.AddResource(0, GameSim.ResourceWood, 100);
+        long ram = sim.SpawnUnit(6, 6, 0, UnitDefs.BatteringRam);
+        long ramMaxHp = sim.World.GetValue(ram, SimComponents.Health, SimComponents.MaxHp);
+        sim.World.SetValue(ram, SimComponents.Health, SimComponents.Hp, ramMaxHp - 100);
+        long repairer = sim.SpawnVillager(5, 6, 0, 0.5, 20, 0.5);
+        Expect(failures, sim.IssueRepair(repairer, ram, 0), "villager accepts repair of damaged siege unit");
+        Expect(failures, sim.World.HasComponent(repairer, SimComponents.Repair), "repair task attaches for siege unit");
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+        EntitySnapshot ramSnapshot = FindEntity(frame, repairer);
+        Expect(failures, ramSnapshot.RepairTarget == ram, "snapshot carries siege repair target");
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(ram, SimComponents.Health, SimComponents.Hp) == ramMaxHp,
+            "repair restores siege unit to full health");
+        Expect(failures,
+            woodBefore - sim.Resource(0, GameSim.ResourceWood) == 10,
+            "siege repair spends wood per repaired tick");
+        Expect(failures, !sim.World.HasComponent(repairer, SimComponents.Repair), "siege repair ends at full health");
+
+        long swordsman = sim.SpawnUnit(10, 6, 0, UnitDefs.Swordsman);
+        sim.World.SetValue(swordsman, SimComponents.Health, SimComponents.Hp, 10);
+        Expect(failures, !sim.IssueRepair(repairer, swordsman, 0), "ordinary infantry cannot be repaired");
+        long healthyRam = sim.SpawnUnit(12, 6, 0, UnitDefs.BatteringRam);
+        Expect(failures, !sim.IssueRepair(repairer, healthyRam, 0), "full health siege unit cannot be repaired");
+        long enemyRam = sim.SpawnUnit(3, 3, 1, UnitDefs.BatteringRam);
+        sim.World.SetValue(enemyRam, SimComponents.Health, SimComponents.Hp, 10);
+        Expect(failures, !sim.IssueRepair(repairer, enemyRam, 0), "enemy siege unit cannot be repaired");
+
+        TerrainGrid terrain = TerrainGrid.Flat(16, 16);
+        var waterNav = new NavGrid(16, 16);
+        for (int cellY = 0; cellY < 16; cellY++)
+        {
+            for (int cellX = 8; cellX < 16; cellX++)
+            {
+                terrain.Set(cellX, cellY, TerrainGrid.TypeWater, 0);
+                waterNav.SetBlocked(cellX, cellY, true);
+            }
+        }
+        var sea = new GameSim(waterNav, 561, terrain: terrain);
+        sea.AddResource(0, GameSim.ResourceWood, 100);
+        long ship = sea.SpawnWarship(8, 6, 0);
+        long shipMaxHp = sea.World.GetValue(ship, SimComponents.Health, SimComponents.MaxHp);
+        sea.World.SetValue(ship, SimComponents.Health, SimComponents.Hp, shipMaxHp - 100);
+        long shipRepairer = sea.SpawnVillager(6, 6, 0, 0.5, 20, 0.5);
+        Expect(failures, sea.IssueRepair(shipRepairer, ship, 0), "villager accepts repair of damaged ship from shore");
+        long shipWoodBefore = sea.Resource(0, GameSim.ResourceWood);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            sea.SimulateTick();
+        }
+        Expect(failures,
+            sea.World.GetValue(ship, SimComponents.Health, SimComponents.Hp) == shipMaxHp,
+            "villager walks to shore and repairs ship to full health");
+        Expect(failures,
+            shipWoodBefore - sea.Resource(0, GameSim.ResourceWood) == 10,
+            "ship repair spends wood per repaired tick");
+    }
+
     private static void CheckRepairDeterminism(List<string> failures)
     {
         Expect(failures, RunRepairCycle(true) == RunRepairCycle(true), "repair cycles are deterministic");
         Expect(failures, RunRepairCycle(true) != RunRepairCycle(false), "repair state participates in checksum");
+        Expect(failures, RunUnitRepairCycle(true) == RunUnitRepairCycle(true), "unit repair cycles are deterministic");
+        Expect(failures,
+            RunUnitRepairCycle(true) != RunUnitRepairCycle(false),
+            "unit repair state participates in checksum");
     }
 
     private static long RunRepairCycle(bool repair)
@@ -704,6 +776,25 @@ public static class BuildingSelfTest
         if (repair)
         {
             sim.IssueRepair(repairer, building, 0);
+        }
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
+    }
+
+    private static long RunUnitRepairCycle(bool repair)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 562);
+        sim.AddResource(0, GameSim.ResourceWood, 300);
+        long ram = sim.SpawnUnit(6, 6, 0, UnitDefs.BatteringRam);
+        long maxHp = sim.World.GetValue(ram, SimComponents.Health, SimComponents.MaxHp);
+        sim.World.SetValue(ram, SimComponents.Health, SimComponents.Hp, maxHp - 100);
+        long repairer = sim.SpawnVillager(5, 6, 0, 0.5, 20, 0.5);
+        if (repair)
+        {
+            sim.IssueRepair(repairer, ram, 0);
         }
         for (int tick = 0; tick < 10; tick++)
         {
@@ -828,6 +919,89 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == BuildingSystem.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    private static void CheckOutpostAndPetard(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Outpost), "outpost is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.Outpost) == "哨站", "outpost has a name");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Outpost) == TechCatalog.AgeDark,
+            "outpost is buildable from the dark age");
+        Expect(failures,
+            BuildingTypes.SizeWidth(BuildingTypes.Outpost) == 1
+                && BuildingTypes.SizeHeight(BuildingTypes.Outpost) == 1,
+            "outpost uses a 1x1 footprint");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.Outpost).Wood > 0
+                && BuildingTypes.Cost(BuildingTypes.Outpost).Stone > 0,
+            "outpost costs wood and stone");
+        Expect(failures,
+            BuildingTypes.SightTiles(BuildingTypes.Outpost) > BuildingTypes.SightTiles(BuildingTypes.House),
+            "outpost sight exceeds ordinary buildings");
+
+        var visionSim = new GameSim(new NavGrid(24, 24), 704);
+        visionSim.SpawnCompletedBuilding(5, 5, 0, BuildingTypes.Outpost);
+        visionSim.SimulateTick();
+        VisionGrid outpostGrid = visionSim.VisionFor(0)!;
+        Expect(failures, outpostGrid.VisibleAt(5, 13), "outpost reveals far tiles");
+        Expect(failures, !outpostGrid.VisibleAt(5, 17), "outpost sight still has a finite radius");
+
+        var sim = new GameSim(new NavGrid(24, 24), 705);
+        long hall = sim.SpawnBuilding(8, 8, 1, 2000);
+        long petard = sim.SpawnUnit(4, 8, 0, UnitDefs.Petard);
+        Expect(failures, petard >= 0, "petard spawns");
+        sim.IssueAttack(petard, hall);
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, !sim.World.IsAlive(petard), "petard detonates and dies");
+        long hallHp = sim.World.GetValue(hall, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, hallHp <= 2000 - 400, "petard deals high siege damage to the building");
+        Expect(failures,
+            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Petard),
+            "petard is trainable at the castle");
+        Expect(failures,
+            System.Array.IndexOf(UnitCatalog.UnitsForBuilding(BuildingTypes.Castle, sim.Civ(0)), UnitDefs.Petard) >= 0,
+            "petard appears in the castle training list");
+        Expect(failures,
+            PetardChecksum() == PetardChecksum(),
+            "petard detonation stays deterministic");
+    }
+
+    private static long PetardChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 706);
+        long hall = sim.SpawnBuilding(8, 8, 1, 2000);
+        long petard = sim.SpawnUnit(4, 8, 0, UnitDefs.Petard);
+        sim.IssueAttack(petard, hall);
+        for (int tick = 0; tick < 80; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
+    /// <summary>校对原作建筑时代门槛：兵营属黑暗，石墙/箭塔/捕鱼陷阱属封建。</summary>
+    private static void CheckAgeUnlock(List<string> failures)
+    {
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Barracks) == TechCatalog.AgeDark,
+            "barracks is buildable from the dark age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Wall) == TechCatalog.AgeFeudal,
+            "stone wall requires the feudal age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.Tower) == TechCatalog.AgeFeudal,
+            "tower requires the feudal age");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.FishTrap) == TechCatalog.AgeFeudal,
+            "fish trap requires the feudal age");
+        Expect(failures,
+            TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Wall)
+                && TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Tower),
+            "dark age cannot build stone walls or towers");
     }
 
     private static void CheckWonderBuild(List<string> failures)

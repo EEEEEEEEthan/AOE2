@@ -24,6 +24,7 @@ public static class SimComponents
     public const string Resource = "resource";
     public const string ResourceNode = "resource_node";
     public const string HuntingAnimal = "hunting_animal";
+    public const string Beast = "beast";
     public const string Corpse = "corpse";
     public const string DropSite = "drop_site";
     public const string Match = "match";
@@ -60,6 +61,9 @@ public static class SimComponents
     public const string FormationAnchorY = "formation_anchor_y";
     public const string FormationSlotX = "formation_slot_x";
     public const string FormationSlotY = "formation_slot_y";
+    public const string ChaseActive = "chase_active";
+    public const string ChaseAnchorX = "chase_anchor_x";
+    public const string ChaseAnchorY = "chase_anchor_y";
     public const string Hp = "hp";
     public const string MaxHp = "max_hp";
     public const string Damage = "damage";
@@ -87,6 +91,7 @@ public static class SimComponents
     public const string SizeWidth = "size_w";
     public const string SizeHeight = "size_h";
     public const string MaxProgress = "max_progress";
+    public const string BuildWorkRemainder = "build_work_remainder";
     public const string TargetBase = "target_base";
     public const string ProjectileTarget = "projectile_target";
     public const string ProjectileDamage = "projectile_damage";
@@ -110,6 +115,15 @@ public static class SimComponents
     public const string Species = "species";
     public const string Meat = "meat";
     public const string RotTicks = "rot_ticks";
+    /// <summary>野兽归属：存「玩家 id + 1」，0 表示尚未被任何玩家认领。</summary>
+    public const string HerdOwner = "herd_owner";
+    /// <summary>野猪是否已被激怒（0 未激怒 / 1 已激怒）。</summary>
+    public const string BeastRoused = "beast_roused";
+    /// <summary>野兽出生巢穴格坐标，被激怒后脱战在此附近归巢。</summary>
+    public const string BeastHomeX = "beast_home_x";
+    public const string BeastHomeY = "beast_home_y";
+    /// <summary>诱捕目标实体：野猪被引诱时持续追击这名村民。</summary>
+    public const string BeastLure = "beast_lure";
     public const string AcceptMask = "accept_mask";
     public const string GatherState = "gather_state";
     public const string NodeEntity = "node_entity";
@@ -141,7 +155,7 @@ public static class SimComponents
 
     public const string Age = "age";
     public const string Research = "research";
-    /// <summary>第二组研究位图：科技 id 64..127 的已研究状态，与 Research 一同读取。</summary>
+    /// <summary>科技编号 ≥64 的高位研究位图，与研究低段列合并成完整研究位图。</summary>
     public const string ResearchHigh = "research_high";
     public const string Civ = "civ";
     /// <summary>研究槽组件：挂在承载建筑或玩家进度实体上，每个承载实体同时只容纳一项研究。</summary>

@@ -70,4 +70,21 @@ public static class AnimalSpecies
         Boar => 2400,
         _ => 0,
     };
+
+    /// <summary>被驱赶/逃逸时的移动速度（格 / tick）；羊最慢、鹿最快，野猪居中偏慢。</summary>
+    public static double SpeedTilesPerTick(long species) => species switch
+    {
+        Sheep => 0.28,
+        Deer => 0.4,
+        Boar => 0.24,
+        _ => 0.0,
+    };
+
+    /// <summary>只有野猪带反击能力；羊、鹿保持中立不还手。</summary>
+    public static bool IsAggressive(long species) => species == Boar;
+
+    /// <summary>野猪伤害与攻击间隔；羊鹿不用。</summary>
+    public static long AttackDamage(long species) => species == Boar ? 5 : 0;
+
+    public static long AttackCooldown(long species) => species == Boar ? 20 : 0;
 }

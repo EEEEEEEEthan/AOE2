@@ -7,15 +7,19 @@ const KIND_BUILDING := 8
 const BUILDING_GATE := 13
 const GATHER_STATE_IDLE := 0
 const MAIN_SCENE := preload("res://presentation/main.tscn")
+const 战斗控制器 := preload("res://presentation/battle_controller.gd")
 
 
 func run() -> void:
+	_选择操作合并()
 	_idle_villagers_are_idle_own_villagers()
+	_locate_idle_villager_shows_live_count()
 	_town_bell_command_is_accepted()
 	_flank_formation_reports_itself()
 	_formation_move_reaches_simulation()
 	_plain_move_ignores_formation()
 	_action_buttons_follow_selection()
+	_attack_ground_button_follows_siege_selection()
 	_monk_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
 	_combat_commands_reach_simulation()
@@ -23,6 +27,8 @@ func run() -> void:
 	_delete_removes_building()
 	_gate_state_command_reaches_simulation()
 	_gate_buttons_follow_gate_state()
+	_command_panel_follows_selection_context()
+	_只读选择不接收己方指令()
 
 
 func _start_bridge() -> GameBridge:
@@ -49,6 +55,26 @@ func _idle_villagers_are_idle_own_villagers() -> void:
 		check_eq(int(entry["carry_amount"]), 0, "idle entry %d carries nothing" % id)
 		idle_lookup.erase(id)
 	check_eq(idle_lookup.size(), 0, "idle villagers resolve to live entities")
+	bridge.queue_free()
+
+
+## 小地图定位按钮常驻显示闲置数量，跟随 IdleVillagerIds 实时归零并在为 0 时置灰。
+func _locate_idle_villager_shows_live_count() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var button: Button = scene.get_node("%LocateIdleVillagerButton")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	hud.refresh(player, [], 0)
+	var count := bridge.IdleVillagerIds().size()
+	check_true(button.text == "闲置村民 (%d)" % count, "locate idle button shows the live idle count")
+	check_eq(int(button.disabled), int(count == 0), "locate idle button grays out when count is zero")
+	scene.queue_free()
 	bridge.queue_free()
 
 
@@ -139,6 +165,36 @@ func _action_buttons_follow_selection() -> void:
 	scene.queue_free()
 
 
+## 攻城单位「攻击地面」按钮只在选中投石车/投石机时出现，点击发信号接入控制器。
+func _attack_ground_button_follows_siege_selection() -> void:
+	var bridge := _start_bridge()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var button: Button = scene.get_node("%AttackGroundButton")
+	var 投石车 := {
+		"id": -1, "name": "投石车", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0,
+		"unit_type": bridge.UnitTypeMangonel,
+	}
+	hud.refresh(player, [投石车], 0)
+	check_true(button.visible, "siege selection shows attack ground")
+	var emitted := [false]
+	hud.attack_ground_requested.connect(func() -> void: emitted[0] = true)
+	button.pressed.emit()
+	check_true(emitted[0], "attack ground button emits the request")
+	hud.refresh(player, [{"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}], 0)
+	check_true(not button.visible, "non-siege selection hides attack ground")
+	hud.refresh(player, [], 0)
+	check_true(not button.visible, "empty selection hides attack ground")
+	scene.queue_free()
+	bridge.queue_free()
+
+
 ## 僧侣命令卡：选中僧侣时出现治疗/招降/拾取/存放四个按钮，未携带圣物时存放置灰。
 func _monk_action_buttons_follow_selection() -> void:
 	var scene := MAIN_SCENE.instantiate()
@@ -180,6 +236,11 @@ func _hotkey_labels_match_settings_and_activate() -> void:
 	store.reset_defaults()
 	store.apply()
 	hud._refresh_hotkey_labels()
+	var player := {
+		"wood": 1000, "food": 1000, "gold": 1000, "stone": 1000,
+		"population_used": 0, "population_cap": 0, "age": 3, "research": 0,
+	}
+	hud.refresh(player, [{"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}], 0)
 	var house: Button = null
 	for child in hud.get_node("%BuildGrid").get_children():
 		if int(child.get_meta("building_type", -1)) == 2:
@@ -341,6 +402,100 @@ func _gate_buttons_follow_gate_state() -> void:
 	scene.queue_free()
 
 
+## 命令卡分组随选择上下文切换：村民只见建造与快捷，军事单位只见军事命令，
+## 己方建筑只见训练/研究，敌方对象与空选择不显示建造/训练/研究区块。
+func _command_panel_follows_selection_context() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 0, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var build_title: Label = scene.get_node("%BuildTitle")
+	var build_grid: GridContainer = scene.get_node("%BuildGrid")
+	var utility_title: Label = scene.get_node("%UtilityTitle")
+	var utility_row: HBoxContainer = scene.get_node("%UtilityRow")
+	var idle_button: Button = scene.get_node("%IdleVillagerButton")
+	var town_bell_button: Button = scene.get_node("%TownBellButton")
+	var train_title: Label = scene.get_node("%TrainTitle")
+	var train_row: HBoxContainer = scene.get_node("%TrainRow")
+	var tech_title: Label = scene.get_node("%TechTitle")
+	var tech_row: HFlowContainer = scene.get_node("%TechRow")
+	var age_row: HBoxContainer = scene.get_node("%AgeRow")
+	var stop_button: Button = scene.get_node("%StopButton")
+	var cancel_button: Button = scene.get_node("%CancelPlacementButton")
+
+	var villager := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
+	hud.refresh(player, [villager], 0)
+	check_true(build_title.visible and build_grid.visible, "villager selection shows build menu")
+	check_true(utility_row.visible and idle_button.visible, "villager selection shows idle villager")
+	check_true(not town_bell_button.visible, "villager selection hides town bell")
+	check_true(stop_button.visible, "villager selection shows stop")
+	check_true(not cancel_button.visible, "no placement hides cancel placement")
+	check_true(not train_title.visible and not train_row.visible, "villager selection hides training")
+	check_true(not tech_title.visible and not tech_row.visible, "villager selection hides research")
+
+	var soldier := {"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}
+	hud.refresh(player, [soldier], 0)
+	check_true(not build_title.visible and not build_grid.visible, "military selection hides build menu")
+	check_true(not utility_row.visible and not utility_title.visible, "military selection hides utility row")
+	check_true(not train_title.visible and not train_row.visible, "military selection hides training")
+	check_true(not tech_title.visible and not tech_row.visible, "military selection hides research")
+
+	var town_center := {
+		"id": 7, "name": "城镇中心", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": 1, "building_state": 1,
+		"building_progress": 1, "building_max_progress": 1,
+	}
+	hud.refresh(player, [town_center], 0)
+	check_true(not build_title.visible and not build_grid.visible, "building selection hides build menu")
+	check_true(utility_row.visible and town_bell_button.visible, "town center selection shows town bell")
+	check_true(not idle_button.visible, "town center selection hides idle villager")
+	check_true(train_title.visible and train_row.visible, "own building selection shows training")
+	check_true(tech_title.visible and tech_row.visible, "own building selection shows research")
+	check_true(age_row.visible, "town center selection shows age up")
+
+	var foundation := town_center.duplicate()
+	foundation["building_state"] = 0
+	hud.refresh(player, [foundation], 0)
+	check_true(not train_title.visible and not train_row.visible, "foundation selection hides training")
+	check_true(not tech_title.visible and not tech_row.visible, "foundation selection hides research")
+
+	var enemy := {"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 1}
+	hud.refresh(player, [enemy], 0)
+	check_true(not build_title.visible and not build_grid.visible, "enemy selection hides build menu")
+	check_true(not utility_row.visible, "enemy selection hides utility row")
+	check_true(not stop_button.visible, "enemy selection hides stop")
+	check_true(not train_title.visible and not train_row.visible, "enemy selection hides training")
+	check_true(not tech_title.visible and not tech_row.visible, "enemy selection hides research")
+
+	hud.refresh(player, [], 0)
+	check_true(not build_title.visible and not build_grid.visible, "empty selection hides build menu")
+	check_true(not utility_row.visible and not utility_title.visible, "empty selection hides utility row")
+	check_true(not stop_button.visible and not cancel_button.visible, "empty selection hides stop and cancel")
+	check_true(not train_title.visible and not train_row.visible, "empty selection hides training")
+	check_true(not tech_title.visible and not tech_row.visible, "empty selection hides research")
+	check_true(not age_row.visible, "empty selection hides age up")
+	scene.queue_free()
+
+
+## 敌方单位/建筑虽可点选查看，但右键、停止、返回工作等指挥路径只作用于本方非建筑实体。
+func _只读选择不接收己方指令() -> void:
+	var 选择条目 := [
+		{"id": 1, "kind": KIND_UNIT, "team": 0},
+		{"id": 2, "kind": KIND_VILLAGER, "team": 0},
+		{"id": 3, "kind": KIND_BUILDING, "team": 0},
+		{"id": 4, "kind": KIND_UNIT, "team": 1},
+		{"id": 5, "kind": KIND_BUILDING, "team": 1},
+	]
+	var 结果: Array = 战斗控制器.可指挥单位编号(选择条目, 0, KIND_BUILDING)
+	check_eq(结果.size(), 2, "只读选择只筛出本方非建筑实体")
+	check(结果.has(1) and 结果.has(2), "本方单位与村民可接收指令")
+	check(not 结果.has(3), "本方建筑不进入单位指挥列表")
+	check(not 结果.has(4) and not 结果.has(5), "敌方单位与建筑不接收己方指令")
+
+
 func _find_gate(bridge: GameBridge, team: int) -> Dictionary:
 	for entry: Dictionary in bridge.Snapshot():
 		if int(entry["kind"]) == KIND_BUILDING and int(entry["team"]) == team \
@@ -368,3 +523,38 @@ func _population_used(bridge: GameBridge, team: int) -> int:
 		if int(player["team"]) == team:
 			return int(player["population_used"])
 	return -1
+
+
+## Shift 追加、Ctrl 剔除的纯逻辑自测（合并自原「选择操作」条目，复用同一进程）。
+func _选择操作合并() -> void:
+	_点击追加()
+	_点击剔除()
+	_框选追加()
+	_框选剔除()
+
+
+func _点击追加() -> void:
+	var 结果: Array = 战斗控制器.点击后选择([1, 2], 3, 战斗控制器.修饰_追加)
+	check_eq(结果.size(), 3, "Shift 点击把新单位并入选择")
+	check(结果.has(3), "Shift 点击后包含命中的单位")
+
+	var 重复: Array = 战斗控制器.点击后选择([1, 2], 2, 战斗控制器.修饰_追加)
+	check_eq(重复.size(), 2, "Shift 点击已选单位不重复追加")
+
+
+func _点击剔除() -> void:
+	var 结果: Array = 战斗控制器.点击后选择([1, 2, 3], 2, 战斗控制器.修饰_剔除)
+	check_eq(结果.size(), 2, "Ctrl 点击从选择中移除单位")
+	check(not 结果.has(2), "Ctrl 点击后被移除的单位不在选择中")
+
+
+func _框选追加() -> void:
+	var 结果: Array = 战斗控制器.框选后选择([1], [2, 3, 1], 战斗控制器.修饰_追加)
+	check_eq(结果.size(), 3, "Shift 框选与当前选择合并去重")
+	check(结果.has(1) and 结果.has(2) and 结果.has(3), "Shift 框选结果包含原有与框内单位")
+
+
+func _框选剔除() -> void:
+	var 结果: Array = 战斗控制器.框选后选择([1, 2, 3], [2, 3], 战斗控制器.修饰_剔除)
+	check_eq(结果.size(), 1, "Ctrl 框选移除框内的已选单位")
+	check(结果.has(1), "Ctrl 框选保留框外已选单位")

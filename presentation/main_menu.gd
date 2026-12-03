@@ -9,6 +9,7 @@ const LOBBY_SCENE := "res://presentation/lobby.tscn"
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
 const TECH_TREE_SCENE := "res://presentation/tech_tree.tscn"
+const CIVILOPEDIA_SCENE := "res://presentation/文明百科.tscn"
 const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
 const TUTORIAL_ID := "tutorial_valley"
 const DEDICATED_FEATURE := "dedicated_server"
@@ -16,6 +17,8 @@ const SERVER_ARGUMENT := "--server"
 
 var _tech_tree: TechTree
 var _tech_tree_bridge: GameBridge
+var _文明百科: 文明百科
+var _文明百科桥: GameBridge
 
 
 func _ready() -> void:
@@ -105,6 +108,24 @@ func _on_tech_tree_closed() -> void:
 	if _tech_tree_bridge != null:
 		_tech_tree_bridge.queue_free()
 		_tech_tree_bridge = null
+
+
+func _on_civilopedia_pressed() -> void:
+	if _文明百科 == null:
+		_文明百科 = load(CIVILOPEDIA_SCENE).instantiate() as 文明百科
+		add_child(_文明百科)
+		_文明百科.已关闭.connect(_on_civilopedia_closed)
+	if _文明百科桥 == null:
+		_文明百科桥 = GameBridge.new()
+		add_child(_文明百科桥)
+	_文明百科.打开(_文明百科桥)
+
+
+## 关闭百科后释放临时数据桥，避免菜单里多挂一个模拟节点。
+func _on_civilopedia_closed() -> void:
+	if _文明百科桥 != null:
+		_文明百科桥.queue_free()
+		_文明百科桥 = null
 
 
 func _on_campaign_pressed() -> void:

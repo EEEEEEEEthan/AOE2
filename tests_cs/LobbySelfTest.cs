@@ -76,6 +76,7 @@ public static class LobbySelfTest
                 StartingGold = 300,
                 StartingStone = 400,
                 StartingAge = TechCatalog.AgeCastle,
+                Visibility = (long)VisionMode.Full,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -91,8 +92,9 @@ public static class LobbySelfTest
                     && host.Room?.Seed == 424242
                     && host.Room?.StartingWood == 1000 && host.Room?.StartingFood == 500
                     && host.Room?.StartingGold == 300 && host.Room?.StartingStone == 400
-                    && host.Room?.StartingAge == TechCatalog.AgeCastle,
-                "host-selected size, seed, resources and age reach the room state");
+                    && host.Room?.StartingAge == TechCatalog.AgeCastle
+                    && host.Room?.Visibility == (long)VisionMode.Full,
+                "host-selected size, seed, resources, age and visibility reach the room state");
 
             // 非房主改规则应被拒绝。
             guest.SendLobby(new LobbyMessage
@@ -127,6 +129,8 @@ public static class LobbySelfTest
                 "guest is allied with the host team in the match");
             Expect(failures, server.MatchSim?.Civ(1) == 1,
                 "guest civilization takes effect in the match");
+            Expect(failures, server.MatchSim?.Match?.Config.Visibility == VisionMode.Full,
+                "host-selected visibility takes effect in the match");
             Expect(failures,
                 host.PlayerTeams.Length == 2 && host.PlayerTeams[0] == 0 && host.PlayerTeams[1] == 0,
                 "client welcome carries the configured team mapping");

@@ -19,6 +19,7 @@ public static partial class KernelSelfTest
         CheckColumnBinding(failures);
         CheckSimulationTickAllocation(failures);
         CheckMovingCombatTickAllocation(failures);
+        CheckChaseFieldChurn(failures);
         CheckPathfinding(failures);
         CheckFlowFieldCache(failures);
         CheckFormationMove(failures);
@@ -37,21 +38,28 @@ public static partial class KernelSelfTest
         CheckStance(failures);
         CheckGather(failures);
         CheckSnapshotBusyFlags(failures);
+        CheckRallySnapshot(failures);
         CheckGarrison(failures);
         CheckMonk(failures);
         CheckRelic(failures);
         CheckMonkCommands(failures);
+        CheckRedemption(failures);
         CheckLockstep(failures);
         CheckVision(failures);
+        CheckVisionIncremental(failures);
         CheckTeams(failures);
         CheckTech(failures);
         CheckParallelResearch(failures);
         CheckTechEffects(failures);
+        CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
         CheckUniversityTechs(failures);
+        CheckNewUniversityTechs(failures);
+        CheckCastleTechs(failures);
         CheckTowerUpgrades(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
+        CheckHighlandCombat(failures);
         return failures;
     }
 }

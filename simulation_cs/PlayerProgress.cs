@@ -1,6 +1,6 @@
 namespace AoeSim;
 
-/// <summary>按玩家承载时代与已研究科技的进度实体；研究位图以整数 bitset 存储。</summary>
+/// <summary>按玩家承载时代与已研究科技的进度实体；研究位图分低段/高段两列存储。</summary>
 public sealed class PlayerProgress
 {
     private readonly SimWorld _world;
@@ -21,17 +21,16 @@ public sealed class PlayerProgress
         set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.Age, value);
     }
 
-    public long Research
+    public 研究位图 Research
     {
-        get => _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.Research);
-        set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.Research, value);
-    }
-
-    /// <summary>第二组研究位图：科技 id 64..127 的已研究状态。</summary>
-    public long ResearchHigh
-    {
-        get => _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh);
-        set => _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh, value);
+        get => new(
+            _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.Research),
+            _world.GetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh));
+        set
+        {
+            _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.Research, value.低段);
+            _world.SetValue(Entity, SimComponents.PlayerProgress, SimComponents.ResearchHigh, value.高段);
+        }
     }
 
     /// <summary>所属文明 id；缺省为通用文明。写入后随校验和同步。</summary>

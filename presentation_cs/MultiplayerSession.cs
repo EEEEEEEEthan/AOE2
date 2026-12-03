@@ -1,0 +1,282 @@
+using Godot;
+using AoeSim;
+
+namespace AOE2Framework;
+
+/// <summary>
+/// 多人大厅与联机对局共用的网络节点：房主进程内跑带大厅的 DedicatedServer，
+/// 自己再以普通客户端连上去，房主与加入者走同一条加入/房间/开始路径。
+/// </summary>
+[GlobalClass]
+public partial class MultiplayerSession : Node
+{
+    private static readonly Color[] TeamPalette =
+    {
+        new(0.28f, 0.52f, 0.95f),
+        new(0.9f, 0.3f, 0.28f),
+        new(0.3f, 0.75f, 0.42f),
+        new(0.88f, 0.75f, 0.2f),
+        new(0.85f, 0.5f, 0.2f),
+        new(0.62f, 0.38f, 0.85f),
+        new(0.25f, 0.75f, 0.78f),
+        new(0.7f, 0.7f, 0.72f),
+    };
+
+    private RemoteClient? _client;
+    private DedicatedServer? _hostServer;
+    private bool _handoff;
+
+    public string LastError { get; private set; } = "";
+
+    public bool IsHost => _hostServer != null;
+
+    public RemoteClient? Client => _client;
+
+    public bool Connected => _client != null && _client.ViewerTeam >= 0;
+
+    public bool MatchStarted => _client != null && _client.MatchStarted;
+
+    public long MySeat => _client?.ViewerTeam ?? -1;
+
+    public long LobbyVersion => _client?.LobbyVersion ?? 0;
+
+    public Color TeamColor(long team) =>
+        TeamPalette[System.Math.Clamp(team, 0, TeamPalette.Length - 1)];
+
+    public override void _Process(double delta) => Poll();
+
+    /// <summary>清空一条连接的待读帧；房间与快照都在这里落地。</summary>
+    public void Poll()
+    {
+        if (_client == null)
+        {
+            return;
+        }
+        while (_client.Poll())
+        {
+        }
+    }
+
+    public bool HostRoom(int port, string playerName)
+    {
+        Teardown();
+        try
+        {
+            _hostServer = new DedicatedServer(port, new AoeSim.LobbyRules());
+            _hostServer.Start();
+            _client = new RemoteClient();
+            _client.ConnectLobby("127.0.0.1", _hostServer.Port);
+            _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
+            LastError = "";
+            return true;
+        }
+        catch (System.Exception exception)
+        {
+            LastError = exception.Message;
+            Teardown();
+            return false;
+        }
+    }
+
+    public bool JoinRoom(string address, int port, string playerName)
+    {
+        Teardown();
+        try
+        {
+            _client = new RemoteClient();
+            _client.ConnectLobby(address, port);
+            _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
+            LastError = "";
+            return true;
+        }
+        catch (System.Exception exception)
+        {
+            LastError = exception.Message;
+            Teardown();
+            return false;
+        }
+    }
+
+    public void SetProfile(string name, long color) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindProfile,
+            Name = name,
+            Color = color,
+        });
+
+    public void SetReady(bool ready) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindReady,
+            Ready = ready,
+        });
+
+    public void RequestStart() =>
+        _client?.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindStart });
+
+    /// <summary>改某座位的队伍与文明；非房主只能改自己，越权由服务器拒绝。</summary>
+    public void SetSeat(long seat, long team, long civ) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindSeat,
+            Seat = seat,
+            Team = team,
+            Civ = civ,
+        });
+
+    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代与显示地图档位。</summary>
+    public void SetRules(
+        long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
+        long startingWood, long startingFood, long startingGold, long startingStone,
+        long startingAge, long visibility) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindRules,
+            MapType = mapType,
+            RuleMask = ruleMask,
+            MapWidth = mapWidth,
+            MapHeight = mapHeight,
+            Seed = seed,
+            StartingWood = startingWood,
+            StartingFood = startingFood,
+            StartingGold = startingGold,
+            StartingStone = startingStone,
+            StartingAge = startingAge,
+            Visibility = visibility,
+        });
+
+    /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
+    public void SendChat(long channel, string text) =>
+        _client?.发送聊天(new AoeSim.聊天帧 { 频道 = channel, 正文 = text });
+
+    /// <summary>上行一次地图信号，只发给同队队员。</summary>
+    public void SendMapSignal(long cellX, long cellY) =>
+        _client?.发送地图信号(new AoeSim.地图信号帧 { 格子X = cellX, 格子Y = cellY });
+
+    /// <summary>排空已收到的聊天，逐条交给 GDScript。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainChat()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_client == null)
+        {
+            return result;
+        }
+        AoeSim.聊天帧? frame = _client.取出聊天();
+        while (frame != null)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "channel", frame.频道 },
+                { "sender", frame.发送者 },
+                { "sender_name", frame.发送者名称 },
+                { "text", frame.正文 },
+            });
+            frame = _client.取出聊天();
+        }
+        return result;
+    }
+
+    /// <summary>排空已收到的地图信号，逐条交给 GDScript。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> DrainMapSignals()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_client == null)
+        {
+            return result;
+        }
+        AoeSim.地图信号帧? frame = _client.取出地图信号();
+        while (frame != null)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "sender", frame.发送者 },
+                { "x", frame.格子X },
+                { "y", frame.格子Y },
+            });
+            frame = _client.取出地图信号();
+        }
+        return result;
+    }
+
+    /// <summary>从节点上摘下来、交给对局场景持有；期间离开场景树不触发断线清理。</summary>
+    public void PrepareHandoff() => _handoff = true;
+
+    public override void _ExitTree()
+    {
+        if (_handoff)
+        {
+            _handoff = false;
+            return;
+        }
+        Teardown();
+    }
+
+    public void Leave()
+    {
+        Teardown();
+    }
+
+    private void Teardown()
+    {
+        if (_client != null)
+        {
+            _client.Disconnect();
+            _client = null;
+        }
+        if (_hostServer != null)
+        {
+            _hostServer.Stop();
+            _hostServer = null;
+        }
+    }
+
+    /// <summary>给 GDScript 的房间快照：连接状态、错误、槽位与房主/自己座位。</summary>
+    public Godot.Collections.Dictionary Snapshot()
+    {
+        AoeSim.LobbyMessage? room = _client?.Room;
+        var slots = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (room != null)
+        {
+            foreach (AoeSim.LobbySlot slot in room.Slots)
+            {
+                slots.Add(new Godot.Collections.Dictionary
+                {
+                    { "seat", slot.Seat },
+                    { "name", slot.Name },
+                    { "color", slot.Color },
+                    { "ready", slot.Ready },
+                    { "team", slot.Team },
+                    { "civ", slot.Civ },
+                    { "host", slot.Seat == room.HostSeat },
+                    { "mine", slot.Seat == MySeat },
+                });
+            }
+        }
+        string error = room != null && room.Kind == AoeSim.LobbyMessage.KindError
+            ? room.Error
+            : "";
+        return new Godot.Collections.Dictionary
+        {
+            { "connected", Connected },
+            { "started", MatchStarted },
+            { "error", error },
+            { "map_name", room?.MapName ?? "" },
+            { "map_type", room?.MapType ?? 0 },
+            { "map_width", room?.MapWidth ?? 0 },
+            { "map_height", room?.MapHeight ?? 0 },
+            { "seed", room?.Seed ?? 0 },
+            { "starting_wood", room?.StartingWood ?? 0 },
+            { "starting_food", room?.StartingFood ?? 0 },
+            { "starting_gold", room?.StartingGold ?? 0 },
+            { "starting_stone", room?.StartingStone ?? 0 },
+            { "starting_age", room?.StartingAge ?? 0 },
+            { "visibility", room?.Visibility ?? 0 },
+            { "rule_mask", room?.RuleMask ?? 0 },
+            { "host_seat", room?.HostSeat ?? -1 },
+            { "my_seat", MySeat },
+            { "version", LobbyVersion },
+            { "slots", slots },
+        };
+    }
+}

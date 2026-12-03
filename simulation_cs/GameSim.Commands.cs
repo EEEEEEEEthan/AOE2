@@ -114,6 +114,10 @@ public sealed partial class GameSim
     public void IssueGather(long villager, long node, long drop) =>
         GatherSystem.IssueGather(World, villager, node, drop);
 
+    /// <summary>驱赶/诱捕中立动物；cellX/cellY 越界时动物或被诱村民自动前往最近己方食物投放点。</summary>
+    public void IssueDrive(long villager, long animal, long cellX, long cellY) =>
+        BeastSystem.IssueDrive(this, villager, animal, cellX, cellY);
+
     public void IssueHeal(long monk, long target) =>
         MonkSystem.IssueHeal(World, monk, target);
 
@@ -261,6 +265,7 @@ public sealed partial class GameSim
         || kind == LockstepCommand.KindAttackGround
         || kind == LockstepCommand.KindStop
         || kind == LockstepCommand.KindGather
+        || kind == LockstepCommand.KindDrive
         || kind == LockstepCommand.KindHeal
         || kind == LockstepCommand.KindConvert
         || kind == LockstepCommand.KindPickupRelic
@@ -313,6 +318,9 @@ public sealed partial class GameSim
                 break;
             case LockstepCommand.KindGather:
                 IssueGather(command.Entity, command.TargetEntity, command.DropEntity);
+                break;
+            case LockstepCommand.KindDrive:
+                IssueDrive(command.Entity, command.TargetEntity, command.CellX, command.CellY);
                 break;
             case LockstepCommand.KindSurrender:
                 Surrender(command.Player);

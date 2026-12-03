@@ -4,13 +4,15 @@
 
 ## 模块
 
-| 模块 | 目录 | 职责 |
-| --- | --- | --- |
-| C# 模拟内核 | `simulation_cs/` | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
-| 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
-| 协议与网络 | `simulation_cs/Protocol.cs`、`DedicatedServer.cs` | 快照/指令帧编解码、TCP dedicated server |
-| 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | 权威模拟出快照，瘦客户端只消费快照 |
-| 表现 | `presentation/` | 3D 等距相机、单位与地形渲染、经 `GameBridge` 消费快照 |
+| 模块 | 目录 | 工程 | 职责 |
+| --- | --- | --- | --- |
+| C# 模拟内核 | `simulation_cs/` | `AoeSim.Core.csproj`（`net10.0`，无 Godot） | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
+| 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | `AoeSim.Core.csproj` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
+| 协议与网络 | `simulation_cs/协议基础帧.cs`、`实体快照.cs`、`玩家快照.cs`、`快照帧*.cs`、`视野压缩.cs`、`增量编码.cs`、`指令帧.cs`、`DedicatedServer.cs` | `AoeSim.Core.csproj` | 快照/指令帧编解码、TCP dedicated server |
+| 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | `AoeSim.Core.csproj` | 权威模拟出快照，瘦客户端只消费快照 |
+| 内核自测 | `tests_cs/` | `AoeSim.SelfTests.csproj`（无 Godot） | 各 `*SelfTest` 用例；`kernel_tests/` 控制台入口可脱离 Godot 直跑 |
+| 表现/胶水 | `presentation_cs/` | `AOE2Framework.csproj`（Godot） | `GameBridge*`、快照投影、会话与存读档/录像服务等引擎侧胶水 |
+| 表现 | `presentation/` | `AOE2Framework.csproj` | 3D 等距相机、单位与地形渲染、经 `GameBridge` 消费快照 |
 
 ## 确定性约定
 
@@ -27,7 +29,7 @@
 
 游戏引擎已切到 Godot 的 .NET 版（`project.godot` 的 `[engine_host] dotnet="true"`），模拟内核在 `simulation_cs/` 用 C# 且**不依赖 Godot**，前后端彻底拆分：
 
-- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`Protocol.cs` 的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
+- **服务器**：`SimulationServer` 持有权威 `GameSim`，按 30Hz 推进并产出 `SnapshotFrame`；`DedicatedServer` 把同一内核放进独立进程，经 TCP（`协议基础帧.cs` 等协议文件的长度前缀帧）广播快照、接收 `CommandFrame`。每个连接按接入顺序占用一个空闲玩家位，满员后拒绝新连接，避免复用 team 冒充已有玩家。每条连接由 `SnapshotDelta` 做增量下发：首帧关键帧，其后只发新增/变化实体（按字段掩码）与消失实体 id，慢客户端丢帧则重发关键帧。模拟仍按 30Hz 推进，快照默认每 2 tick（15Hz）下发一次；同一 tick 的全量快照只构建一份，再按各连接队伍裁剪，避免多观察者重复遍历世界。
 - **连接身份与权限**：连接层把「连接 → 玩家」绑定好，指令入队时以该玩家覆写 `CommandFrame.Player` 与指令自报的 `Player`；`GameSim.IsCommandAllowed` 再校验：作用于实体的指令要求该实体属于该玩家，作用于玩家的指令（投降/时代/科技/放置建筑）要求玩家合法。越权、过期、非法指令直接丢弃并计入 `RejectedCommands`，不进入模拟。
 - **锁步回合**：服务器固定每 `Lockstep.TicksPerTurn` 个 tick 为一次回合边界，回合开始时按玩家升序统一应用该回合收到的输入，再递增回合号；缺输入的玩家按空输入推进，服务器不会为等待输入而停顿。本地局与联机对局共用这套「不等输入」语义，`Lockstep` 只是一枚回合时钟（`AdvanceTurn`），不再有 `SubmitTurn`/`CanAdvance` 等会让人误以为要等待全员的接口。早于当前回合的帧被拒绝，当前回合已开始后收到的帧顺延到下一回合，允许提前提交至多 `InputTiming.MaxLookaheadTurns` 个回合。
 - **客户端提前提交**：`RemoteClient` 用 Ping/Echo 帧持续采样 RTT（EWMA 平滑、超时丢弃），`SubmitCommands` 据此经 `InputTiming.LookaheadForLatency` 动态换算提前量并以最近快照回合为基准填 `CommandFrame.Turn`；无有效样本或样本过期时回退 `InputTiming.DefaultLookaheadTurns`，显式传入则覆盖实测。握手帧随 `Welcome` 下发每回合 tick 数与模拟频率，客户端不再硬编码对局节奏。服务器与客户端共用的窗口上限只有 `InputTiming.MaxLookaheadTurns` 一处定义，避免两处魔数漂移。否则高 RTT 下帧到达时回合已过会被整帧丢弃。`ServerSelfTest` 用 300ms 单向延迟回归守住「不丢指令 + 本地/联机校验和一致」，并验证 Ping/Echo 采样链路。
@@ -37,9 +39,11 @@
 
 ## 战争迷雾
 
-- 每个玩家一份 `VisionGrid`（`_visible` 每 tick 重置、`_explored` 持久），`VisionSystem` 每 tick 以定点欧氏圆揭示单位/建筑视距内的格子并写回已探索。
+- 每个玩家一份 `VisionGrid`，按格维护「被多少实体视野覆盖」的计数；`VisionSystem` 只为**本 tick 位置/视距/队伍变化**的实体撤销旧覆盖、写入新覆盖，静止实体整 tick 零开销，`_explored` 持续累积。同格被多实体重叠覆盖时靠计数而非直接清零，撤销其一时不会误熄仍被他人覆盖的格子。
+- 视距按兵种区分：作战单位读取 `UnitDef.SightTiles`（侦察/轻骑兵 7 格最远，弓箭与骑射 6 格，骑兵 5 格，步兵 4 格）；村民、贸易与运输等非战斗单位沿用 4 格，僧侣 6 格；建筑仍以基础视野叠加 `Town Watch` 等科技加成。`KernelSelfTest` 校验侦察骑兵探图范围明显大于村民且校验和稳定。
 - 视野随 `SnapshotFrame` 下发：快照按观察者玩家裁剪实体（己方恒见、中立与静态建筑按已探索、敌方单位仅当前可见）；可视性位图仅在内容变化时附带，编码用游程压缩，不再每帧整图。
 - 表现层 `WorldView` 依据位图渲染迷雾（未探索黑 / 已探索灰 / 可见透明）并隐藏未探索地形；`GameBridge` 只暴露解码后的客户端快照。`KernelSelfTest` 覆盖揭示、离开转已探索、双玩家独立、快照裁剪与确定性。
+- 「显示地图」档位（普通 / 已探索 / 全部可见）写入 `MatchConfig.Visibility`，单人设置与多人大厅共用同一组档位；`VisionSystem` 每 tick 按档位补全已探索或全部可见。多人由房主设置、服务器权威写进各玩家视野网格，避免客户端各自改视野；档位随存档、录像与大厅协议一并保存。
 
 ## 体素地形与单位
 
@@ -49,8 +53,8 @@
 - 寻路与建造按坡度判定：`FlowField` 与 `MovementSystem` 通过 `TerrainGrid.CanTraverse` 判定，水/崖类型、任一端陡坡（单格四角高差超阈值）或相邻格高差超阈值都不可通行；`BuildingSystem.CanPlace` 要求占地各格非陡坡且整体高差在阈值内，可在缓坡上建造。
 - 地图格式由 `MapData`（`simulation_cs/MapData.cs`）组合 TerrainGrid 与 NavGrid；行优先扁平数组 `types` / `blocked`，`vertexHeights` 为顶点高度场，`heights` 为逐格最高角（兼容旧地图，缺 `vertexHeights` 时按逐格高度展开四角）。
 - 表现层（`presentation/world_view.gd`）按共享顶点高度场生成连续地形顶面，`presentation/voxel_mesher.gd` 提供体素贪心合并与高度场网格两种生成；只用顶点色，单位保留全部六面（倒地时可看到底面）。
-- 自建体素模型在 `assets/vox/`（`.vox`），由 `tools/make_vox_models.py` 生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
-- 原作素材放在项目点开头的 `.reference/` 目录，**正常提交入库**（不加入 `.gitignore`），用于对照制作体素模型。
+- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py` 生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
+- 原作参考只登记公开 wiki 链接与外观文字，放在项目点开头的 `.references/` 目录（单份 `README.md` + 机器可读 `映射清单.json`）；参考图仅本地下载、已 gitignore，用于对照制作体素模型。
 
 ## 地图编辑器
 
@@ -58,7 +62,7 @@
 
 - 工具：抬升/降低/平滑顶点高度（按格同步四角、半径可调）、涂抹地形类型、标记悬崖、放置出生点/资源/建筑、标记/清除障碍。
 - 编辑结果实时生成高度场地形预览与放置标记；差分层面的撤销/重做（含地形格、顶点高度与放置项），支持 `Ctrl+Z` / `Ctrl+Y` / `Ctrl+S`。
-- 存读走 `simulation_cs/MapEditorBridge.cs`，与运行期共用同一 `MapData`：默认 `res://maps/editor_map.json`，格式含 `types` / `vertexHeights` / `blocked` / `placements`。
+- 存读走 `presentation_cs/MapEditorBridge.cs`，与运行期共用同一 `MapData`：默认 `res://maps/editor_map.json`，格式含 `types` / `vertexHeights` / `blocked` / `placements`。
 - 校验用 `TerrainGrid` + `NavGrid` + `FlowField`：出生点须彼此连通，资源点须能从出生点到达。
 
 ## 地图生成与起始资源
@@ -75,6 +79,12 @@
 - 投放点不再是独立实体：建筑完工时按类型挂载 `DropSite` 组件——城镇中心与码头收全部资源、伐木场只收木材、磨坊只收食物、采矿营收金与石。施工现场与废墟不提供投放点。
 - 采集指令未指定投放点时，按资源种类在己方已完工投放建筑中取 footprint 最近者（平手取实体 id 较小者），保证确定性；回运途中投放点失效会按携带资源自动改投，资源不匹配仍拒绝回运。
 
+## 农田经济
+
+- 农田基础食物储量为 175，对齐原作；农田完工或空田重播时，按该玩家当前已研究的农田科技结算储量：挽具 +75、重犁 +125、作物轮作 +175，三者叠加后为 175 / 250 / 375 / 550。
+- 这三项科技只提高农田总产出，不再提供村民采集速度：`TechCatalog.StatFarmFoodAmount` 在 `BuildingSystem` 挂载食物节点时按玩家研究位图结算（`TechCatalog.TeamTechStat`）。
+- 口径：加成只影响新建与重播，已建成农田的剩余量不追溯；`EconomySelfTest.CheckFarmTechCapacity` 覆盖四级储量与重播结算。
+
 ## 水上玩法：码头、渔船与水战
 
 - 通行域：单位分为陆地与水面两域。`TerrainGrid.CanTraverse` 增加按域判定（陆地：非水非崖；水面：水且平坦），`FlowField` 按「目标格 + 域」缓存、`MovementSystem` 读取实体的 `domain` 组件（缺省为陆地），陆船互不越界。`NavGrid` 仍把水面当作陆地单位的静态阻塞，水面域改由地形水格判定。
@@ -90,6 +100,7 @@
 - 野生动物：`GameSim.SpawnHuntingAnimal` 生成中立 gaia（team = -1）的羊/鹿/野猪，带血量、物种与尸体肉量；不挂 `Combat`，因此不反击，且 `CombatSystem` 索敌显式跳过 gaia——想打猎必须玩家下达攻击指令。
 - 死亡转尸体：`ResolveDeaths` 把死掉的动物原地转成食物 `ResourceNode`（subtype = 尸体），肉量取自物种；`HuntingSystem` 每 tick 推进腐烂倒计时，采空或腐烂归零后消失，采集复用普通 `GatherSystem`。
 - 采集差异：尸体食物采集速度 ×2、浆果 ×1.5，树木/矿脉维持原速，同样受 `GatherSystem` 携带上限约束。
+- 手推车/大粮车科技还原原作：不再提升采集速度，改为提高村民移动速度（两档各 +10%）并增加携带量（手推车 +3、大粮车 +4）；携带量上限提高不打断在途村民，新造村民按当前研究位图直接继承。`KernelSelfTest.CheckTechEffects` 覆盖研究前后移速、携带量与采集速率不变。
 - 地图：阿拉伯与群岛生成器按子类型成簇（树、浆果丛、金矿、石矿），阿拉伯另在起始点附近成簇投放羊群与少量鹿/野猪并沿中轴镜像；`MapSetup` 落图时生成动物，初始村民优先采浆果。
 - 自测：`HuntingSelfTest`（`tests/模拟内核.gd`）覆盖子类型成簇、击杀→尸体→采集→腐烂、gaia 不被自动索敌与全流程确定性；黄金校验和已更新。
 
@@ -118,14 +129,14 @@
 
 ## 文明
 
-- `CivilizationCatalog` 定义每个文明：名称、独特单位、全局属性加成与被禁科技位图。一期落两个文明——通用 baseline 与不列颠（长弓兵、全局攻击 +1、禁用鳞甲）。
+- `CivilizationCatalog` 定义每个文明：名称、独特单位、全局属性加成与被禁科技位图。当前共 7 个文明：通用 baseline，以及不列颠（长弓兵、攻击 +1、禁用鳞甲）、法兰克（掷斧兵、最大生命 +10、禁用护腕）、哥特（近卫军、攻击 +1、禁用板甲）、蒙古（蒙古骑射手、攻击间隔 -1、禁用石匠）、条顿（条顿武士、最大生命 +20、禁用护腕）、拜占庭（甲胄骑兵、最大生命 +15、禁用高炉）。
 - `GameSim` 构造时按玩家传入 `civIds` 选择文明（缺省通用）；文明 id 写入 `PlayerProgress.civ` 列，随校验和同步。
 - 兵种生成前校验 `UnitDefs.IsUnitAvailable(civ, unitType)`，独特单位非所属文明不可造；属性走 `TechCatalog.EffectiveStat(civ, ...)`，在科技加成之上叠加文明加成。升时代只解锁新建筑/兵种/科技，不提供任何单位属性加成。
 - 研究前校验 `TechCatalog.IsAvailable(civ, techId)`，被本文明禁用的科技不可研究。
 
 ## 兵种升级线与克制
 
-- 兵种按家族分层，0–3 保留剑士/长枪兵/弓兵/骑士四个基础兵，4 为不列颠长弓兵；`UnitFamilies` 定义步兵、长枪、弓兵、散兵、侦察、骑士、骆驼与独特单位八条家族，每条家族按等级列出成员。
+- 兵种按家族分层，0–3 保留剑士/长枪兵/弓兵/骑士四个基础兵，4 为不列颠长弓兵，35–39 为法兰克掷斧兵、哥特近卫军、蒙古骑射手、条顿武士、拜占庭甲胄骑兵；`UnitFamilies` 定义步兵、长枪、弓兵、散兵、侦察、骑士、骆驼与独特单位八条家族，每条家族按等级列出成员，上述独特单位不参与家族升级、按独立兵种处理。
 - 升级科技（`TechCatalog` 3–14）消耗食物/黄金与研究时间，前置为兵营/靶场/马厩；完成时把玩家现存该家族单位原地升到新等级（同步 `unit_type` 与 `combat` 各列，血量按上限同比缩放并封顶），训练队列仍存家族基础兵，出生时按当前研究位图解析最新等级。
 - 可训练映射：兵营出剑士/长枪兵，靶场出弓兵/散兵，马厩出骑士/侦察骑兵/骆驼兵，城堡出独特单位；升级后的单位不直接入队，避免绕过前置。
 - 克制矩阵集中维护：长枪→长戟→戟兵克骑兵（15/22/29），骆驼克骑兵（18），散兵→精锐散兵克弓兵（3/5），弓兵系克步兵（1/2/3）；公式仍是 `max(基础攻-对应护甲,1)+附加`。
@@ -153,16 +164,35 @@
 - `GameBridge` 增加联机接管：地形取自静态地图、指令经 `RemoteClient` 提交，市场/训练等本地预判读快照，最终仍由服务器校验。
 - 连接失败、房间已满、未准备就开局等都有明确文案；`tests/lobby.gd` + `LobbySelfTest` 用回环地址覆盖建房、加入、准备、开始与满员拒绝。
 
-## 运行与测试
+## 工程拆分与依赖方向
 
+- 纯内核 `simulation_cs/AoeSim.Core.csproj`（`net10.0`，无任何 Godot 引用）只收模拟、协议、寻路与快照数据结构；仅装 .NET SDK 即可 `dotnet build`。
+- 内核自测 `tests_cs/AoeSim.SelfTests.csproj` 同样无 Godot 引用；`kernel_tests/AoeSim.KernelTests.csproj` 是控制台入口，`dotnet run` 即跑全部自测并以退出码报告。
+- 表现/胶水由 Godot 工程 `AOE2Framework.csproj` 承载：`GameBridge*`、`SnapshotProjector`、`SimulationBridge`、`MapEditorBridge`、`MultiplayerSession`、`联机会话`、`对局存档服务`、`录像服务` 等位于 `presentation_cs/`。
+- 依赖严格单向：Godot 表现工程引用内核工程与自测工程，内核不引用表现层；内核 `internal` 类型经 `InternalsVisibleTo` 只对表现与自测程序集开放。Release/ExportRelease 不引用自测工程，发布包不含自测代码。
+
+## 运行与测试
 ```text
-python .engine_test.py --ci              # CI 测试档（内核语义 + 协议 + 服务器/客户端 + 黄金校验和）
-python .engine_test.py --id determinism  # 只跑黄金校验和回归
+python .engine_test.py --ci           # CI 测试档：tests/ 一层全部条目、固定 4 线程，实测约 40s（目标 < 5 分钟）
+python .engine_test.py --id 模拟流程   # 只跑黄金校验和与对局流程回归
+python .engine_test.py --full         # 全量档（含 _ 开头条目），只给定时任务用
 python .engine.py --headless --path . -- --server --port=27015   # 本机 headless dedicated server
-dotnet build AOE2Framework.sln           # 单独编译 C# 内核
+dotnet build simulation_cs/AoeSim.Core.csproj                 # 只编纯内核（仅需 .NET SDK，无 Godot）
+dotnet run --project kernel_tests/AoeSim.KernelTests.csproj   # 脱离 Godot 直跑全部内核自测
+dotnet build AOE2Framework.sln                                # 编译含 Godot 表现层的完整解决方案
 ```
 
 引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `beta5` / `dotnet="true"`（自动取 mono 构建）。
+
+## 持续集成
+
+`.github/workflows/ci.yml` 把上面三档测试接入 GitHub Actions：
+
+- **PR / 推送 main**：`dotnet build AOE2Framework.sln` 编译 C# 内核，再跑 `python .engine_test.py --ci`（b 档），任一步失败即红。建议在仓库分支保护里把该工作流设为 PR 必需检查。
+- **定时任务**：每天 18:00 UTC 跑一次 `python .engine_test.py --full`（c 档全量）。
+- **运行环境**：Ubuntu runner + Xvfb + Mesa lavapipe 软件 Vulkan，无需显卡；引擎版本从 `[engine_host]` 读取，不写死在工作流里。
+- **缓存**：`~/godots` 引擎、`~/.nuget/packages`、`.godot/imported` 导入产物，缓存键绑定引擎版本，冷启动后不再重复下载与导入。
+- 工作流带 `concurrency` 串行约束，避免冷缓存时两路 b 档同时写同一份 `.godot`。
 
 ## 里程碑
 

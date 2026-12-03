@@ -13,6 +13,7 @@ func run() -> void:
 	_world_view_draws_selection_rings()
 	_hud_periphery_frameworks()
 	_hud_band_keeps_panels_inside()
+	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_hud_build_menu_covers_all_types()
 	_hud_top_bar_shows_resources_clock_score()
@@ -20,6 +21,7 @@ func run() -> void:
 	_hud_player_list_highlight_follows_rank()
 	_hud_train_menu_follows_building()
 	_hud_tech_menu_follows_building()
+	_hud_multi_selection_shows_icon_array()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -116,7 +118,7 @@ func _hud_periphery_frameworks() -> void:
 	scene.queue_free()
 
 
-## 建造菜单必须覆盖 1..22 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
+## 建造菜单必须覆盖 1..24 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
 func _hud_build_menu_covers_all_types() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -125,24 +127,28 @@ func _hud_build_menu_covers_all_types() -> void:
 	var seen: Dictionary = {}
 	for child in grid.get_children():
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(grid.get_child_count(), 23, "建造菜单共 23 个按钮")
-	check_eq(seen.size(), 23, "建造按钮 building_type 唯一")
-	for expected in range(1, 24):
+	check_eq(grid.get_child_count(), 24, "建造菜单共 24 个按钮")
+	check_eq(seen.size(), 24, "建造按钮 building_type 唯一")
+	for expected in range(1, 25):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	hud.setup(bridge)
 	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 0}
-	hud._update_build_buttons(rich, [])
+	hud._update_build_buttons(rich, [], 0)
 	check_true(_build_button(grid, 15).disabled, "黑暗时代不能建靶场")
 	check_true(_build_button(grid, 20).disabled, "黑暗时代不能建城堡")
 	check_true(_build_button(grid, 22).disabled, "黑暗时代不能建奇观")
-	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [])
+	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [], 0)
 	check_true(not _build_button(grid, 15).disabled, "城堡时代可建靶场")
 	check_true(not _build_button(grid, 20).disabled, "城堡时代可建城堡")
 	check_true(not _build_button(grid, 22).disabled, "城堡时代可建奇观")
 	check_true("需要城堡时代" in _build_button(grid, 20).tooltip_text, "城堡提示所需时代")
 	check_true("需要城堡时代" in _build_button(grid, 22).tooltip_text, "奇观提示所需时代")
+	var build_requests: Array = []
+	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
+	_build_button(grid, 24).pressed.emit()
+	check_true(build_requests.has(24), "按下哨站按钮发出 build_requested")
 	bridge.queue_free()
 	scene.queue_free()
 
@@ -310,6 +316,32 @@ func _hud_tech_menu_follows_building() -> void:
 	scene.queue_free()
 
 
+## 多选选择面板：逐单位生成图标阵列，标题保留计数；单选/空选回落单头像或隐藏。
+func _hud_multi_selection_shows_icon_array() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var icons: ScrollContainer = scene.get_node("%SelectionIcons")
+	var flow: HFlowContainer = scene.get_node("%SelectionIconFlow")
+	var avatar: Control = scene.get_node("%SelectionAvatar")
+	var selection := [
+		{"id": 1, "kind": 0, "unit_type": 0, "name": "剑士", "hp": 10, "max_hp": 10},
+		{"id": 2, "kind": 0, "unit_type": 2, "name": "弓手", "hp": 10, "max_hp": 10},
+		{"id": 3, "kind": 0, "unit_type": 3, "name": "骑兵", "hp": 10, "max_hp": 10},
+	]
+	hud.show_selection(selection)
+	check_true(icons.visible, "多选显示图标阵列")
+	check_true(not avatar.visible, "多选隐藏单头像")
+	check_eq(flow.get_child_count(), 3, "多选逐单位生成图标")
+	check_true("3" in (scene.get_node("%SelectionTitle") as Label).text, "标题保留选择计数")
+	hud.show_selection([selection[0]])
+	check_true(not icons.visible, "单选隐藏图标阵列")
+	check_true(avatar.visible, "单选显示单头像")
+	hud.show_selection([])
+	check_true(not avatar.visible and not icons.visible, "空选隐藏全部头像")
+	scene.queue_free()
+
+
 func _tech_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:
 	var selection: Array = []
 	if building_type >= 0:
@@ -353,11 +385,16 @@ func _hud_band_keeps_panels_inside() -> void:
 	add_child(scene)
 	var chat: Control = scene.get_node("Hud/ChatPanel")
 	var market: Control = scene.get_node("Hud/MarketPanel")
+	var diplomacy: Control = scene.get_node("Hud/DiplomacyPanel")
 	check_true(not chat.visible, "chat panel starts collapsed")
 	check_true(not market.visible, "market panel starts collapsed")
+	check_true(not diplomacy.visible, "diplomacy panel starts collapsed")
 	chat.show()
 	market.show()
-	var panel_names := ["MinimapPanel", "SelectionPanel", "CommandPanel", "ChatPanel", "MarketPanel"]
+	diplomacy.show()
+	var panel_names := [
+		"MinimapPanel", "SelectionPanel", "CommandPanel", "ChatPanel",
+		"MarketPanel", "DiplomacyPanel"]
 	for resolution: Vector2 in [Vector2(1920, 1080), Vector2(1600, 900), Vector2(1280, 720)]:
 		var band_top := resolution.y * 0.75
 		for panel_name: String in panel_names:
@@ -375,6 +412,67 @@ func _hud_band_keeps_panels_inside() -> void:
 			check_true(left >= 0.0 and right <= resolution.x + 0.5,
 				"%s stays inside the viewport width at %dx%d" % [panel_name, int(resolution.x), int(resolution.y)])
 	scene.queue_free()
+
+
+## 外交面板：点击顶栏「外交」打开，逐玩家列出队伍与关系，并能向其他玩家进贡。
+func _diplomacy_panel_lists_relations_and_tributes() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	bridge.FastForward(3)
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var panel: Control = scene.get_node("%DiplomacyPanel")
+	check_true(not panel.visible, "diplomacy panel starts hidden")
+	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	check_true(panel.visible, "diplomacy button opens the panel")
+	check_true(str(hud._diplomacy_relation(0, 0, 0, 0)["text"]) == "己方",
+		"own player is marked self")
+	check_true(str(hud._diplomacy_relation(1, 0, 0, 0)["text"]) == "盟友",
+		"same alliance is marked ally")
+	check_true(str(hud._diplomacy_relation(2, 1, 0, 0)["text"]) == "敌人",
+		"other alliance is marked enemy")
+	var 玩家列表: Array = bridge.PlayerStates()
+	var 队伍表: Array = bridge.PlayerTeams()
+	check_eq(队伍表.size(), 玩家列表.size(), "bridge exposes player-to-team mapping")
+	var relations: GridContainer = scene.get_node("%DiplomacyRelations")
+	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 4,
+		"diplomacy lists every player with a header")
+	var targets: OptionButton = scene.get_node("%DiplomacyTargetOption")
+	check_eq(targets.item_count, maxi(玩家列表.size() - 1, 0),
+		"tribute targets exclude the local player")
+	var amount_spin: SpinBox = scene.get_node("%DiplomacyTributeAmount")
+	amount_spin.value = 10.0
+	var button: Button = scene.get_node("%DiplomacyTributeButton")
+	check_true(not button.disabled, "tribute button enables when resources suffice")
+	var target := int(targets.get_item_id(0))
+	var before := _player_resource(bridge, target, 0)
+	var accepted_before: int = bridge.AcceptedCommands
+	var emitted := [-1, -1, -1]
+	hud.tribute_requested.connect(func(t: int, r: int, a: int) -> void:
+		emitted[0] = t
+		emitted[1] = r
+		emitted[2] = a)
+	hud.tribute_requested.connect(func(t: int, r: int, a: int) -> void: bridge.Tribute(t, r, a))
+	button.pressed.emit()
+	check_eq(emitted[0], target, "diplomacy tribute emits the selected target")
+	check_eq(emitted[2], 10, "diplomacy tribute emits the spin amount")
+	bridge.FastForward(3)
+	check_true(bridge.AcceptedCommands > accepted_before, "diplomacy tribute reaches the simulation")
+	check_eq(_player_resource(bridge, target, 0), before + 10,
+		"diplomacy tribute changes the target's snapshot resources")
+	scene.queue_free()
+	bridge.queue_free()
+
+
+func _player_resource(bridge: GameBridge, team: int, resource: int) -> int:
+	var key: String = ["wood", "food", "gold", "stone"][resource]
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player["team"]) == team:
+			return int(player[key])
+	return -1
 
 
 ## 小地图必须具备地形 / 外交 / 经济三视图与四种快捷定位按钮。

@@ -48,7 +48,7 @@ public static class MatchSystem
         var wondersComplete = new bool[playerCount];
         var kingsAlive = new bool[playerCount];
         var ages = new long[playerCount];
-        var research = new long[playerCount];
+        var research = new 研究位图[playerCount];
         long relicTotal = 0;
         var relicsHeld = new long[playerCount];
 
@@ -85,7 +85,9 @@ public static class MatchSystem
                 if (l.玩家进度.组件.Has(id))
                 {
                     ages[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Age);
-                    research[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Research);
+                    research[owner] = new 研究位图(
+                        l.玩家进度.组件.Get(id, l.玩家进度.Research),
+                        l.玩家进度.组件.Get(id, l.玩家进度.ResearchHigh));
                 }
             }
             // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
@@ -144,7 +146,7 @@ public static class MatchSystem
                 groupHadKing |= previousHadKing[mate];
                 groupWonderHold = System.Math.Max(groupWonderHold, previousWonderHold[mate]);
                 groupRelicHold = System.Math.Max(groupRelicHold, previousRelicHold[mate]);
-                long mateTech = ages[mate] * 100 + PopCount(research[mate]) * 30;
+                long mateTech = ages[mate] * 100 + research[mate].计数 * 30;
                 groupTech = System.Math.Max(groupTech, mateTech);
             }
 
@@ -196,18 +198,6 @@ public static class MatchSystem
             ResolveScoreVictory(match);
         }
         match.SampleScoreHistory(world.Tick, match.Ended);
-    }
-
-    private static long PopCount(long value)
-    {
-        long count = 0;
-        ulong bits = (ulong)value;
-        while (bits != 0)
-        {
-            bits &= bits - 1;
-            count += 1;
-        }
-        return count;
     }
 
     private static void ResolveDirectVictory(MatchState match)

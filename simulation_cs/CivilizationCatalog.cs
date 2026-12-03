@@ -11,19 +11,24 @@ public sealed class CivilizationDef
     public long BonusRangeMax { get; init; }
     public long BonusCooldown { get; init; }
     /// <summary>被本文明禁用的科技位图；位为 1 表示不可研究。</summary>
-    public long DisabledTechMask { get; init; }
+    public 研究位图 DisabledTechMask { get; init; }
 }
 
 /// <summary>
-/// 文明定义表。一期只落两个文明：通用 baseline 与一个带独特单位、缺失科技和
-/// 全局攻击加成的示例，后续铺开全文明内容另开 issue。
+/// 文明定义表：通用 baseline 之外，先补齐不列颠、法兰克、哥特、蒙古、条顿、拜占庭
+/// 六个经典文明，每个都有独特单位、全局属性加成与被禁科技位图；后续铺开全文明内容另开 issue。
 /// 全部是整数常量，禁止 float，保证锁步校验和稳定。
 /// </summary>
 public static class CivilizationCatalog
 {
     public const long Generic = 0;
     public const long Longbow = 1;
-    public const long Count = 2;
+    public const long Franks = 2;
+    public const long Goths = 3;
+    public const long Mongols = 4;
+    public const long Teutons = 5;
+    public const long Byzantines = 6;
+    public const long Count = 7;
 
     private static readonly CivilizationDef[] Table =
     {
@@ -41,6 +46,46 @@ public static class CivilizationCatalog
             UniqueUnit = UnitDefs.Longbowman,
             BonusDamage = 1,
             DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechScaleMail),
+        },
+        new CivilizationDef
+        {
+            Id = Franks,
+            Name = "法兰克",
+            UniqueUnit = UnitDefs.ThrowingAxeman,
+            BonusMaxHp = 10,
+            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
+        },
+        new CivilizationDef
+        {
+            Id = Goths,
+            Name = "哥特",
+            UniqueUnit = UnitDefs.Huskarl,
+            BonusDamage = 1,
+            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechPlateArmor),
+        },
+        new CivilizationDef
+        {
+            Id = Mongols,
+            Name = "蒙古",
+            UniqueUnit = UnitDefs.Mangudai,
+            BonusCooldown = -1,
+            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechMasonry),
+        },
+        new CivilizationDef
+        {
+            Id = Teutons,
+            Name = "条顿",
+            UniqueUnit = UnitDefs.TeutonicKnight,
+            BonusMaxHp = 20,
+            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
+        },
+        new CivilizationDef
+        {
+            Id = Byzantines,
+            Name = "拜占庭",
+            UniqueUnit = UnitDefs.Cataphract,
+            BonusMaxHp = 15,
+            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBlastFurnace),
         },
     };
 
@@ -60,8 +105,8 @@ public static class CivilizationCatalog
     {
         long effectiveCiv = IsValid(civ) ? civ : Generic;
         return TechCatalog.IsValidTech(techId)
-            && (TechCatalog.GloballyDisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
-            && (Get(effectiveCiv).DisabledTechMask & TechCatalog.ResearchBit(techId)) == 0
+            && !TechCatalog.GloballyDisabledTechMask.含(techId)
+            && !Get(effectiveCiv).DisabledTechMask.含(techId)
             && (TechCatalog.RequiredCiv(techId) < 0
                 || TechCatalog.RequiredCiv(techId) == effectiveCiv);
     }

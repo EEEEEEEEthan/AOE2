@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace AoeSim;
 
 /// <summary>
@@ -15,6 +17,8 @@ public static class HuntingSystem
         public readonly 猎物列 猎物;
         public readonly 资源节点列 资源节点;
         public readonly 阵营列 阵营;
+        public readonly 移动列 移动;
+        public readonly 速度列 速度;
 
         public HuntingLayout(SimWorld world)
         {
@@ -24,11 +28,17 @@ public static class HuntingSystem
             猎物 = new 猎物列(world);
             资源节点 = new 资源节点列(world);
             阵营 = new 阵营列(world);
+            移动 = new 移动列(world);
+            速度 = new 速度列(world);
         }
     }
 
     /// <summary>把刚被击杀的动物实体原地转成食物尸体资源点，供普通采集系统复用。</summary>
-    public static void TurnIntoCorpse(SimWorld world, long id)
+    public static void TurnIntoCorpse(SimWorld world, long id) =>
+        TurnIntoCorpse(world, id, -1);
+
+    /// <summary>内部带肉量覆盖：击杀时按现有肉量；被活体采集干净时强制 0 肉量直接销毁。</summary>
+    private static void TurnIntoCorpse(SimWorld world, long id, long forcedMeat)
     {
         var l = new HuntingLayout(world);
         if (!world.IsAlive(id) || !l.猎物.组件.Has(id))
@@ -36,12 +46,24 @@ public static class HuntingSystem
             return;
         }
         long species = l.猎物.组件.Get(id, l.猎物.Species);
-        long meat = l.猎物.组件.Get(id, l.猎物.Meat);
-        if (meat <= 0)
+        long meat = forcedMeat >= 0 ? forcedMeat : l.猎物.组件.Get(id, l.猎物.Meat);
+        if (meat <= 0 && forcedMeat < 0)
         {
             meat = AnimalSpecies.Meat(species);
         }
         l.猎物.组件.Detach(id);
+        // 动物在驱赶/追击途中被击杀时，必须停住并摘掉移动能力，否则尸体会继续滑行。
+        if (l.移动.组件.Has(id))
+        {
+            l.移动.组件.Set(id, l.移动.Active, 0);
+            l.移动.组件.Detach(id);
+        }
+        if (l.速度.组件.Has(id))
+        {
+            l.速度.组件.Set(id, l.速度.X, 0);
+            l.速度.组件.Set(id, l.速度.Y, 0);
+            l.速度.组件.Detach(id);
+        }
         if (l.战斗.组件.Has(id))
         {
             l.战斗.组件.Detach(id);
@@ -94,4 +116,272 @@ public static class HuntingSystem
             world.Despawn(id);
         }
     }
+
+    /// <summary>把已被采集空的活体动物按 0 肉量转成尸体，随后由尸体腐烂步骤移除。</summary>
+    public static void Slaughter(SimWorld world, long id) => TurnIntoCorpse(world, id, 0);
+}
+
+/// <summary>
+/// 野兽行为：驱赶羊群 / 诱捕野猪。村民下达驱赶指令后动物朝城镇中心（或指定点）移动，
+/// 羊鹿到点由村民自动采集；野猪被激怒后锁定最近敌对单位并追击，脱战则归巢冷静。
+/// 全部使用整数定点与实体 id 升序，状态落在组件列里，随校验和与存档同步。
+/// </summary>
+public static class BeastSystem
+{
+    /// <summary>野猪受击后自动索敌的半径（格）。</summary>
+    private const long ProvokeRadiusCells = 8;
+
+    /// <summary>归属列存「玩家 id + 1」；0 表示尚未被认领。</summary>
+    public const long OwnerNone = 0;
+
+    private readonly struct BeastLayout
+    {
+        public readonly 野兽列 野兽;
+        public readonly 战斗列 战斗;
+        public readonly 攻击目标列 攻击目标;
+        public readonly 位置列 位置;
+        public readonly 阵营列 阵营;
+        public readonly 移动列 移动;
+        public readonly 生命列 生命;
+        public readonly 猎物列 猎物;
+
+        public BeastLayout(SimWorld world)
+        {
+            野兽 = new 野兽列(world);
+            战斗 = new 战斗列(world);
+            攻击目标 = new 攻击目标列(world);
+            位置 = new 位置列(world);
+            阵营 = new 阵营列(world);
+            移动 = new 移动列(world);
+            生命 = new 生命列(world);
+            猎物 = new 猎物列(world);
+        }
+    }
+
+    /// <summary>
+    /// 驱赶指令：村民把动物赶往指定点（未指定则最近己方食物投放点）。
+    /// 羊鹿整体移动并由驱赶村民自动转入采集；野猪被激怒后反过来追击村民，用于把它引到城镇中心集火。
+    /// 首个对其下达指令的玩家取得归属，后续其他玩家指令被忽略。
+    /// </summary>
+    public static void IssueDrive(GameSim sim, long villager, long animal, long cellX, long cellY)
+    {
+        SimWorld world = sim.World;
+        if (!world.IsAlive(villager) || !world.IsAlive(animal))
+        {
+            return;
+        }
+        var l = new BeastLayout(world);
+        if (!l.猎物.组件.Has(animal) || !l.野兽.组件.Has(animal) || !队列可采集(world, villager))
+        {
+            return;
+        }
+        long player = l.阵营.组件.Get(villager, l.阵营.TeamId);
+        long owner = l.野兽.组件.Get(animal, l.野兽.HerdOwner);
+        if (owner != OwnerNone && owner != player + 1)
+        {
+            return;
+        }
+        l.野兽.组件.Set(animal, l.野兽.HerdOwner, player + 1);
+
+        long animalCellX = Fixed.ToInt(l.位置.组件.Get(animal, l.位置.X));
+        long animalCellY = Fixed.ToInt(l.位置.组件.Get(animal, l.位置.Y));
+        long drop = GatherSystem.NearestDropSite(
+            world, player, GameSim.ResourceFood, animalCellX, animalCellY);
+        long destX = cellX;
+        long destY = cellY;
+        if (!CellInside(sim, destX, destY))
+        {
+            if (drop >= 0)
+            {
+                destX = Fixed.ToInt(l.位置.组件.Get(drop, l.位置.X));
+                destY = Fixed.ToInt(l.位置.组件.Get(drop, l.位置.Y));
+            }
+            else
+            {
+                destX = animalCellX;
+                destY = animalCellY;
+            }
+        }
+
+        long species = l.猎物.组件.Get(animal, l.猎物.Species);
+        if (AnimalSpecies.IsAggressive(species))
+        {
+            // 野猪改为追击诱捕村民，村民同时跑向城镇中心，把它一路引过去。
+            Provoke(world, l, animal, -1, villager);
+            OrderSystem.IssueMove(world, villager, destX, destY);
+            return;
+        }
+        if (l.移动.组件.Has(animal))
+        {
+            l.移动.组件.Set(animal, l.移动.TargetX, destX);
+            l.移动.组件.Set(animal, l.移动.TargetY, destY);
+            l.移动.组件.Set(animal, l.移动.Active, 1);
+        }
+        GatherSystem.IssueGather(world, villager, animal, drop);
+    }
+
+    /// <summary>
+    /// 每 tick 维护野猪的激怒状态：受击后锁定最近敌对单位反击；目标失效则冷静并返回出生巢穴。
+    /// 放在 OrderSystem 之后、MovementSystem 之前，攻击目标由 CombatSystem 在后续步骤追击结算。
+    /// </summary>
+    public static void Step(SimWorld world, SpatialHash spatial)
+    {
+        var l = new BeastLayout(world);
+        if (l.野兽.组件.Store.Count == 0)
+        {
+            return;
+        }
+        foreach (long id in l.野兽.组件.Store.ActiveIds())
+        {
+            if (!world.IsAlive(id) || !l.猎物.组件.Has(id) || !l.战斗.组件.Has(id))
+            {
+                continue;
+            }
+            long species = l.猎物.组件.Get(id, l.猎物.Species);
+            if (!AnimalSpecies.IsAggressive(species))
+            {
+                continue;
+            }
+            long hp = l.生命.组件.Get(id, l.生命.Hp);
+            long maxHp = l.生命.组件.Get(id, l.生命.MaxHp);
+            long roused = l.野兽.组件.Get(id, l.野兽.BeastRoused);
+            if (roused == 0)
+            {
+                if (hp < maxHp)
+                {
+                    long target = NearestHostile(world, l, spatial, id);
+                    if (target >= 0)
+                    {
+                        long team = l.阵营.组件.Get(target, l.阵营.TeamId);
+                        if (l.野兽.组件.Get(id, l.野兽.HerdOwner) == OwnerNone)
+                        {
+                            l.野兽.组件.Set(id, l.野兽.HerdOwner, team + 1);
+                        }
+                        Provoke(world, l, id, target, -1);
+                    }
+                }
+                continue;
+            }
+            // 已有有效攻击目标时交给 CombatSystem 追击结算。
+            if (l.攻击目标.组件.Has(id))
+            {
+                continue;
+            }
+            long lure = l.野兽.组件.Get(id, l.野兽.BeastLure);
+            if (lure >= 0 && world.IsAlive(lure) && l.位置.组件.Has(lure))
+            {
+                ChaseEntity(world, l, id, lure);
+                continue;
+            }
+            long next = hp < maxHp ? NearestHostile(world, l, spatial, id) : -1;
+            if (next >= 0)
+            {
+                Provoke(world, l, id, next, -1);
+            }
+            else
+            {
+                Calm(world, l, id);
+            }
+        }
+    }
+
+    private static void Provoke(SimWorld world, in BeastLayout l, long animal, long target, long lure)
+    {
+        l.野兽.组件.Set(animal, l.野兽.BeastRoused, 1);
+        l.野兽.组件.Set(animal, l.野兽.BeastLure, lure);
+        l.战斗.组件.Set(animal, l.战斗.Stance, CombatStance.Aggressive);
+        if (target >= 0)
+        {
+            l.攻击目标.组件.Attach(animal);
+            l.攻击目标.组件.Set(animal, l.攻击目标.TargetEntity, target);
+        }
+    }
+
+    private static void ChaseEntity(SimWorld world, in BeastLayout l, long animal, long target)
+    {
+        if (!l.移动.组件.Has(animal))
+        {
+            return;
+        }
+        l.移动.组件.Set(animal, l.移动.TargetX, Fixed.ToInt(l.位置.组件.Get(target, l.位置.X)));
+        l.移动.组件.Set(animal, l.移动.TargetY, Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y)));
+        l.移动.组件.Set(animal, l.移动.Active, 1);
+    }
+
+    private static void Calm(SimWorld world, in BeastLayout l, long animal)
+    {
+        l.野兽.组件.Set(animal, l.野兽.BeastRoused, 0);
+        l.野兽.组件.Set(animal, l.野兽.BeastLure, -1);
+        if (l.战斗.组件.Has(animal))
+        {
+            l.战斗.组件.Set(animal, l.战斗.Stance, CombatStance.NoAttack);
+        }
+        long homeX = l.野兽.组件.Get(animal, l.野兽.BeastHomeX);
+        long homeY = l.野兽.组件.Get(animal, l.野兽.BeastHomeY);
+        long cellX = Fixed.ToInt(l.位置.组件.Get(animal, l.位置.X));
+        long cellY = Fixed.ToInt(l.位置.组件.Get(animal, l.位置.Y));
+        if (System.Math.Abs(cellX - homeX) > 2 || System.Math.Abs(cellY - homeY) > 2)
+        {
+            if (l.移动.组件.Has(animal))
+            {
+                l.移动.组件.Set(animal, l.移动.TargetX, homeX);
+                l.移动.组件.Set(animal, l.移动.TargetY, homeY);
+                l.移动.组件.Set(animal, l.移动.Active, 1);
+            }
+        }
+    }
+
+    private static long NearestHostile(
+        SimWorld world, in BeastLayout l, SpatialHash spatial, long animal)
+    {
+        long x = l.位置.组件.Get(animal, l.位置.X);
+        long y = l.位置.组件.Get(animal, l.位置.Y);
+        var candidates = new List<long>();
+        spatial.QueryRadius(x, y, Fixed.FromInt(ProvokeRadiusCells), candidates);
+        candidates.Sort();
+        long best = -1;
+        long bestDistanceSq = 0;
+        long team = l.阵营.组件.Get(animal, l.阵营.TeamId);
+        int animalX = (int)Fixed.ToInt(x);
+        int animalY = (int)Fixed.ToInt(y);
+        foreach (long candidate in candidates)
+        {
+            if (candidate == animal || !world.IsAlive(candidate))
+            {
+                continue;
+            }
+            if (!l.生命.组件.Has(candidate) || !l.位置.组件.Has(candidate) || !l.阵营.组件.Has(candidate))
+            {
+                continue;
+            }
+            long candidateTeam = l.阵营.组件.Get(candidate, l.阵营.TeamId);
+            if (candidateTeam == GameSim.GaiaTeam || world.Teams.SameTeam(team, candidateTeam))
+            {
+                continue;
+            }
+            int candidateX = (int)Fixed.ToInt(l.位置.组件.Get(candidate, l.位置.X));
+            int candidateY = (int)Fixed.ToInt(l.位置.组件.Get(candidate, l.位置.Y));
+            if (System.Math.Max(System.Math.Abs(candidateX - animalX), System.Math.Abs(candidateY - animalY))
+                > ProvokeRadiusCells)
+            {
+                continue;
+            }
+            long deltaX = Fixed.Sub(l.位置.组件.Get(candidate, l.位置.X), x);
+            long deltaY = Fixed.Sub(l.位置.组件.Get(candidate, l.位置.Y), y);
+            long distanceSq = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
+            if (best < 0 || distanceSq < bestDistanceSq)
+            {
+                best = candidate;
+                bestDistanceSq = distanceSq;
+            }
+        }
+        return best;
+    }
+
+    private static bool 队列可采集(SimWorld world, long id) =>
+        world.HasComponent(id, SimComponents.Gather);
+
+    private static bool CellInside(GameSim sim, long cellX, long cellY) =>
+        sim.Grid.Width > 0 && sim.Grid.Height > 0
+        && cellX >= 0 && cellY >= 0 && cellX < sim.Grid.Width && cellY < sim.Grid.Height;
 }

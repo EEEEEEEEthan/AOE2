@@ -35,6 +35,7 @@ public static class UnitCatalog
     public const long Warship = UnitDefs.Warship;
     public const long FireShip = UnitDefs.FireShip;
     public const long DemolitionShip = UnitDefs.DemolitionShip;
+    public const long Petard = UnitDefs.Petard;
     public const long TradeShip = UnitDefs.TradeShip;
 
     public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
@@ -88,10 +89,12 @@ public static class UnitCatalog
             BuildingTypes.SiegeWorkshop =>
                 unitType == UnitDefs.BatteringRam
                 || unitType == UnitDefs.Mangonel
-                || unitType == UnitDefs.Trebuchet
                 || unitType == UnitDefs.Scorpion
                 || unitType == UnitDefs.BombardCannon,
-            BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
+            BuildingTypes.Castle =>
+                unitType == UnitDefs.Trebuchet
+                || unitType == UnitDefs.Petard
+                || unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
     }
@@ -122,7 +125,7 @@ public static class UnitCatalog
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
         BuildingTypes.SiegeWorkshop => new[]
         {
-            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+            UnitDefs.BatteringRam, UnitDefs.Mangonel,
             UnitDefs.Scorpion, UnitDefs.BombardCannon,
         },
         BuildingTypes.Monastery => new[] { UnitDefs.Monk },
@@ -133,14 +136,17 @@ public static class UnitCatalog
             UnitDefs.DemolitionShip, UnitDefs.TransportShip, UnitDefs.TradeShip,
             UnitDefs.CannonGalleon,
         },
-        BuildingTypes.Castle => UniqueUnitList(civ),
+        BuildingTypes.Castle => CastleUnitList(civ),
         _ => System.Array.Empty<long>(),
     };
 
-    private static long[] UniqueUnitList(long civ)
+    /// <summary>城堡可训练列表：投石机、破坏者与独特单位并存；通用文明无独特单位时省略该项。</summary>
+    private static long[] CastleUnitList(long civ)
     {
         long unique = CivilizationCatalog.UniqueUnit(civ);
-        return unique >= 0 ? new[] { unique } : System.Array.Empty<long>();
+        return unique >= 0
+            ? new[] { unique, UnitDefs.Trebuchet, UnitDefs.Petard }
+            : new[] { UnitDefs.Trebuchet, UnitDefs.Petard };
     }
 
     public static long Ticks(long unitType) => unitType switch
@@ -154,12 +160,8 @@ public static class UnitCatalog
         UnitDefs.Skirmisher => 34,
         UnitDefs.Scout => 28,
         UnitDefs.Camel => 32,
-        UnitDefs.BatteringRam => 36,
-        UnitDefs.CappedRam => 36,
-        UnitDefs.SiegeRam => 36,
-        UnitDefs.Mangonel => 40,
-        UnitDefs.Onager => 40,
-        UnitDefs.SiegeOnager => 40,
+        UnitDefs.BatteringRam or UnitDefs.CappedRam or UnitDefs.SiegeRam => 36,
+        UnitDefs.Mangonel or UnitDefs.Onager or UnitDefs.SiegeOnager => 40,
         UnitDefs.Trebuchet => 50,
         UnitDefs.Scorpion => 32,
         UnitDefs.HeavyScorpion => 32,
@@ -175,6 +177,12 @@ public static class UnitCatalog
         UnitDefs.FireShip => 45,
         UnitDefs.DemolitionShip => 45,
         UnitDefs.TradeShip => 50,
+        UnitDefs.ThrowingAxeman => 36,
+        UnitDefs.Huskarl => 34,
+        UnitDefs.Mangudai => 38,
+        UnitDefs.TeutonicKnight => 42,
+        UnitDefs.Cataphract => 40,
+        UnitDefs.Petard => 40,
         _ => 35,
     };
 

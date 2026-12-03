@@ -44,7 +44,9 @@ DOTNET_HOST_PACKAGES = {
         "executable_name": "Godot_v{version}-{flavor}_mono_win64.exe",
     },
     "linux": {
-        "slug": "mono_linux.x86_64.zip",
+        # Godot 官方只给 linux 的 mono 包用下划线命名（标准包是点号），
+        # 用点号 slug 会 404；其余平台仍是点号。
+        "slug": "mono_linux_x86_64.zip",
         "download_platform": "linux.64",
         "executable_name": "Godot_v{version}-{flavor}_mono_linux.x86_64",
     },

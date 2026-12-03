@@ -24,8 +24,9 @@ public sealed partial class GameSim
             _spatialReady = true;
         }
         GatherSystem.Step(World, InventoryForTeam, Grid, Terrain, Match);
-        MonkSystem.Step(World);
+        MonkSystem.Step(this);
         OrderSystem.Step(World, Spatial);
+        BeastSystem.Step(World, Spatial);
         TrebuchetSystem.Step(World);
         BuildingSystem.Step(World, Grid, Terrain);
         GarrisonSystem.Step(World);
@@ -38,7 +39,7 @@ public sealed partial class GameSim
         _deathSet.Clear();
         _spentProjectiles.Clear();
         ProjectileSystem.Step(World, Spatial, _deaths, _deathSet, _spentProjectiles, _killEvents);
-        CombatSystem.Step(World, Spatial, _deaths, _deathSet, _killEvents);
+        CombatSystem.Step(World, Terrain, Spatial, _deaths, _deathSet, _killEvents);
         ResolveDeaths(_deaths);
         RecordKills(_killEvents);
         ProductionSystem.Step(World, this);
@@ -50,7 +51,7 @@ public sealed partial class GameSim
             MatchSystem.Step(World, Match);
             Tutorial?.Step(this);
         }
-        VisionSystem.Step(World, Vision, _sightRadius);
+        _visionSystem.Step(World, Vision, Match?.Config.Visibility ?? VisionMode.Normal);
         World.Tick += 1;
     }
 

@@ -37,6 +37,9 @@ public sealed class UnitDef
     public double MinRangeTiles { get; init; }
     public double MaxRangeTiles { get; init; }
     public double SpeedTilesPerTick { get; init; }
+
+    /// <summary>该兵种自身的视野半径（格）。默认 4 格，侦察骑兵等远视兵种在静态构造里按兵种覆盖。</summary>
+    public double SightTiles { get; set; } = 4.0;
     public long Cooldown { get; init; }
     public long ArmorMelee { get; init; }
     public long ArmorPierce { get; init; }
@@ -108,16 +111,26 @@ public static class UnitDefs
     public const long DemolitionShipUpgraded = 33;
     public const long HeavyDemolitionShip = 34;
 
-    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在海军升级档位之后。</summary>
-    public const long CappedRam = 35;
-    public const long SiegeRam = 36;
+    /// <summary>文明独特单位：法兰克掷斧兵、哥特近卫军、蒙古骑射手、条顿武士、拜占庭甲胄骑兵，编号接在海军升级线之后。</summary>
+    public const long ThrowingAxeman = 35;
+    public const long Huskarl = 36;
+    public const long Mangudai = 37;
+    public const long TeutonicKnight = 38;
+    public const long Cataphract = 39;
+
+    /// <summary>破坏者：城堡时代自杀式攻城步兵，近身引爆后只对敌方建筑造成一次性高额攻城伤害。</summary>
+    public const long Petard = 40;
+
+    /// <summary>冲车升级线：装甲冲车、攻城冲车，编号接在破坏者之后，避免打乱既有编号。</summary>
+    public const long CappedRam = 41;
+    public const long SiegeRam = 42;
 
     /// <summary>投石车升级线：中型投石车、重型投石车，编号接在冲车线之后。</summary>
-    public const long Onager = 37;
-    public const long SiegeOnager = 38;
+    public const long Onager = 43;
+    public const long SiegeOnager = 44;
 
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 39;
+    public const long Count = 45;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -341,6 +354,45 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
             ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
         },
+        // 文明独特单位
+        new UnitDef
+        {
+            MaxHp = 55, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 4.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 70, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.10, Cooldown = 6,
+            ArmorMelee = 1, ArmorPierce = 4, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 100, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 6,
+            ArmorMelee = 4, ArmorPierce = 2, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 110, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
+            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
+        },
+        // 破坏者：基础攻击偏低、对建筑由 BonusDamage 追加高额攻城加成，近身后自爆。
+        new UnitDef
+        {
+            MaxHp = 50, AttackDamage = 25, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        // 冲车升级线：装甲冲车、攻城冲车。
         new UnitDef
         {
             MaxHp = 200, AttackDamage = 10, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
@@ -353,6 +405,7 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
             ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 6,
         },
+        // 投石车升级线：中型投石车、重型投石车。
         new UnitDef
         {
             MaxHp = 60, AttackDamage = 30, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
@@ -389,6 +442,40 @@ public static class UnitDefs
         ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
     };
 
+    /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
+    public const double VillagerSightTiles = 4.0;
+    public const double MonkSightTiles = 6.0;
+
+    static UnitDefs()
+    {
+        for (long unitType = 0; unitType < Count; unitType++)
+        {
+            Table[(int)unitType].SightTiles = SightTilesFor(unitType);
+        }
+        WarshipDef.SightTiles = 5.0;
+        FireShipDef.SightTiles = 4.0;
+        DemolitionShipDef.SightTiles = 3.0;
+    }
+
+    /// <summary>
+    /// 按兵种设定视野半径（格）：侦察/轻骑兵最远，弓箭与骑射居中，步兵、攻城与爆破船较近。
+    /// 与原作一致，侦察骑兵明显大于村民，用于探图；数值只在这里维护，避免逐项漏填。
+    /// </summary>
+    private static double SightTilesFor(long unitType) => unitType switch
+    {
+        Archer or Crossbowman or Arbalest
+            or Skirmisher or EliteSkirmisher or Longbowman => 6.0,
+        Scout or LightCavalry => 7.0,
+        Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
+        ThrowingAxeman => 5.0,
+        Mangonel or Onager or SiegeOnager or Scorpion or HeavyScorpion or BombardCannon => 5.0,
+        Trebuchet or HandCannoneer or CannonGalleon
+            or CavalryArcher or HeavyCavalryArcher or Mangudai => 6.0,
+        WarGalley or Galleon => 5.0,
+        DemolitionShipUpgraded or HeavyDemolitionShip => 3.0,
+        _ => 4.0,
+    };
+
     public const long Villager = -1;
 
     /// <summary>运输船没有战斗组件，单独用一个负类型表记，生产入口按码头特判。</summary>
@@ -412,6 +499,12 @@ public static class UnitDefs
     /// <summary>爆破船自爆的溅射半径（格）。</summary>
     public const long DemolitionSplashRadiusCells = 2;
 
+    /// <summary>破坏者自爆的溅射半径（格）：只结算该范围内的敌方建筑。</summary>
+    public const long PetardSplashRadiusCells = 1;
+
+    /// <summary>破坏者：近身引爆后自毁，只对敌方建筑造成一次性高额攻城伤害。</summary>
+    public static bool IsPetard(long unitType) => unitType == Petard;
+
     public static UnitDef Get(long unitType) => unitType switch
     {
         Warship => WarshipDef,
@@ -424,8 +517,64 @@ public static class UnitDefs
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
+    /// <summary>
+    /// 是否为军事单位：村民、僧侣、贸易车/船、运输船、渔船属于非军事单位，
+    /// 征兵只缩短军事单位的生产耗时。
+    /// </summary>
+    public static bool IsMilitaryUnit(long unitType) =>
+        unitType != Villager
+        && unitType != Monk
+        && unitType != TradeCart
+        && unitType != TradeShip
+        && unitType != TransportShip
+        && unitType != FishingShip;
+
+    /// <summary>是否水面单位：包括渔船、运输船、贸易船与全部作战舰。</summary>
+    public static bool IsWaterUnit(long unitType) =>
+        unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == TradeShip
+        || unitType == CannonGalleon;
+
+    /// <summary>
+    /// 可被村民修理的单位：攻城器械与船只；普通步弓骑只由僧侣治疗。
+    /// 表现层与模拟层共用此判定，避免两边名单漂移。
+    /// </summary>
+    public static bool IsRepairableUnitType(long unitType) =>
+        unitType == BatteringRam
+        || unitType == CappedRam
+        || unitType == SiegeRam
+        || unitType == Mangonel
+        || unitType == Onager
+        || unitType == SiegeOnager
+        || unitType == Trebuchet
+        || unitType == BombardCannon
+        || unitType == Scorpion
+        || unitType == HeavyScorpion
+        || unitType == TransportShip
+        || unitType == FishingShip
+        || unitType == TradeShip
+        || unitType == Warship
+        || unitType == FireShip
+        || unitType == DemolitionShip
+        || unitType == CannonGalleon
+        || unitType == WarGalley
+        || unitType == Galleon
+        || unitType == FastFireShip
+        || unitType == DemolitionShipUpgraded
+        || unitType == HeavyDemolitionShip;
+
     /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
-    public static bool IsUnique(long unitType) => unitType == Longbowman;
+    public static bool IsUnique(long unitType) =>
+        unitType == Longbowman
+        || unitType == ThrowingAxeman
+        || unitType == Huskarl
+        || unitType == Mangudai
+        || unitType == TeutonicKnight
+        || unitType == Cataphract;
 
     public static string DisplayName(long unitType) => unitType switch
     {
@@ -473,6 +622,12 @@ public static class UnitDefs
         FastFireShip => "快速火船",
         DemolitionShipUpgraded => "爆破船",
         HeavyDemolitionShip => "重型爆破船",
+        ThrowingAxeman => "掷斧兵",
+        Huskarl => "近卫军",
+        Mangudai => "蒙古骑射手",
+        TeutonicKnight => "条顿武士",
+        Cataphract => "甲胄骑兵",
+        Petard => "破坏者",
         CappedRam => "装甲冲车",
         SiegeRam => "攻城冲车",
         Onager => "中型投石车",
@@ -517,6 +672,12 @@ public static class UnitDefs
         Scorpion or HeavyScorpion => new ResourceCost(wood: 75, food: 0, gold: 75, stone: 0),
         CavalryArcher or HeavyCavalryArcher =>
             new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
+        ThrowingAxeman => new ResourceCost(wood: 0, food: 55, gold: 30, stone: 0),
+        Huskarl => new ResourceCost(wood: 0, food: 80, gold: 40, stone: 0),
+        Mangudai => new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
+        TeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
+        Cataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
+        Petard => new ResourceCost(wood: 0, food: 60, gold: 20, stone: 0),
         _ => default,
     };
 
@@ -556,11 +717,48 @@ public static class UnitDefs
         {
             return 30 + UnitFamilies.LevelOf(attackerType) * 10;
         }
+        if (attackerType == BatteringRam && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 90;
+        }
+        if (attackerType == CappedRam && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 120;
+        }
+        if (attackerType == SiegeRam && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 150;
+        }
+        if (attackerType == Petard && targetArmorClass == UnitArmorClass.Building)
+        {
+            // 破坏者一次性自爆，对建筑追加远高于冲车的攻城伤害。
+            return 500;
+        }
+        if (attackerType == Mangonel && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 40;
+        }
+        if (attackerType == Onager && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 60;
+        }
+        if (attackerType == SiegeOnager && targetArmorClass == UnitArmorClass.Building)
+        {
+            return 80;
+        }
         if (attackerType == Trebuchet && targetArmorClass == UnitArmorClass.Building)
         {
             return 200;
         }
         if (attackerType == HandCannoneer && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 8;
+        }
+        if (attackerType == ThrowingAxeman && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 2;
+        }
+        if (attackerType == Cataphract && targetArmorClass == UnitArmorClass.Infantry)
         {
             return 8;
         }
@@ -574,14 +772,6 @@ public static class UnitDefs
         }
         long family = UnitFamilies.FamilyOf(attackerType);
         long level = UnitFamilies.LevelOf(attackerType);
-        if (family == UnitFamilies.Ram && targetArmorClass == UnitArmorClass.Building)
-        {
-            return 90 + level * 30;
-        }
-        if (family == UnitFamilies.Mangonel && targetArmorClass == UnitArmorClass.Building)
-        {
-            return 40 + level * 20;
-        }
         if (level < 0)
         {
             return 0;

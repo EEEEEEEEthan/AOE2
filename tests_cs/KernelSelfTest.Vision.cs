@@ -53,6 +53,94 @@ public static partial class KernelSelfTest
         Expect(failures, filtered.VisionStates.Length == 24 * 24, "snapshot carries vision bitmap");
 
         Expect(failures, VisionDeterminismChecksum() == VisionDeterminismChecksum(), "vision deterministic");
+
+        // 按兵种视距：侦察骑兵明显大于村民，同队仍共享揭示。
+        var sightSim = new GameSim(new NavGrid(24, 24), 306);
+        sightSim.SpawnUnit(5, 5, 0, UnitDefs.Scout);
+        sightSim.SpawnVillager(18, 5, 0, 0.5, 20, 0.5);
+        sightSim.SimulateTick();
+        VisionGrid sightGrid = sightSim.VisionFor(0)!;
+        Expect(failures, sightGrid.VisibleAt(5, 11), "scout cavalry sees farther than villagers");
+        Expect(failures, sightGrid.VisibleAt(18, 5), "villager keeps its own tile visible");
+        Expect(failures, !sightGrid.VisibleAt(18, 12), "villager sight stays short");
+        Expect(failures, !sightGrid.VisibleAt(5, 13), "scout sight still has a finite radius");
+        Expect(failures, VisionDeterminismChecksum() == VisionDeterminismChecksum(),
+            "per-unit sight keeps checksum stable");
+
+        // 「显示地图」档位：全图整张可见，已探索只补地形信息、不点亮敌方单位。
+        var fullSim = new GameSim(
+            new NavGrid(16, 16), 304, 2, 6, new MatchConfig { Visibility = VisionMode.Full });
+        fullSim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        fullSim.SpawnUnit(12, 12, 1, 40, 0, 0.0, 0.0, 0.0);
+        fullSim.SimulateTick();
+        VisionGrid fullGrid = fullSim.VisionFor(0)!;
+        Expect(failures, fullGrid.StateAt(15, 15) == VisionGrid.StateVisible,
+            "full map reveals the whole map");
+        Expect(failures, fullGrid.VisibleAt(12, 12), "full map keeps enemy tiles visible");
+
+        var exploredSim = new GameSim(
+            new NavGrid(16, 16), 305, 2, 6, new MatchConfig { Visibility = VisionMode.Explored });
+        exploredSim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        long exploredEnemy = exploredSim.SpawnUnit(12, 12, 1, 40, 0, 0.0, 0.0, 0.0);
+        exploredSim.SimulateTick();
+        VisionGrid exploredGrid = exploredSim.VisionFor(0)!;
+        Expect(failures, exploredGrid.StateAt(15, 15) == VisionGrid.StateExplored,
+            "explored map marks distant tiles explored");
+        Expect(failures, !exploredGrid.VisibleAt(15, 15),
+            "explored map does not keep distant tiles visible");
+        SnapshotFrame exploredView = SnapshotFrame.Build(
+            exploredSim.World, exploredSim.Lockstep.Turn, exploredSim.Match, exploredGrid, 0);
+        Expect(failures, !ContainsEntity(exploredView, exploredEnemy),
+            "explored map still hides unseen enemy units");
+    }
+
+    /// <summary>
+    /// 增量视野回归：预热后静止军团连续推进不应产生任何重新揭示；同等规模但每 tick 移动的军团
+    /// 每 tick 都应重新揭示，两者开销应拉开数量级差距。
+    /// </summary>
+    private static void CheckVisionIncremental(List<string> failures)
+    {
+        var still = new GameSim(new NavGrid(48, 48), 611);
+        for (int index = 0; index < 100; index++)
+        {
+            int cellX = 2 + (index % 10) * 3;
+            int cellY = 2 + (index / 10) * 3;
+            still.SpawnUnit(cellX, cellY, 0, 40, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        }
+        AdvanceTicks(still, 10);
+        long stillReveals = 0;
+        for (int tick = 0; tick < 20; tick++)
+        {
+            still.SimulateTick();
+            stillReveals += still.VisionRevealsThisTick;
+        }
+        Expect(failures, stillReveals == 0,
+            $"static army should reveal nothing after warmup (got {stillReveals})");
+
+        var moving = new GameSim(new NavGrid(64, 64), 612);
+        var movingIds = new long[100];
+        for (int index = 0; index < movingIds.Length; index++)
+        {
+            int cellX = 2 + (index % 10) * 3;
+            int cellY = 2 + (index / 10) * 3;
+            movingIds[index] = moving.SpawnUnit(
+                cellX, cellY, 0, 40, 0, 0.0, 0.0, 0.0, CombatStance.NoAttack);
+        }
+        AdvanceTicks(moving, 5);
+        long movingReveals = 0;
+        for (int tick = 0; tick < 20; tick++)
+        {
+            for (int index = 0; index < movingIds.Length; index++)
+            {
+                int cellX = 2 + (index % 10) * 3 + tick;
+                int cellY = 2 + (index / 10) * 3;
+                SetTile(moving, movingIds[index], cellX, cellY);
+            }
+            moving.SimulateTick();
+            movingReveals += moving.VisionRevealsThisTick;
+        }
+        Expect(failures, movingReveals > stillReveals * 10,
+            $"moving army should re-reveal far more than static ({movingReveals} vs {stillReveals})");
     }
 
     private static void SetTile(GameSim sim, long id, int cellX, int cellY)

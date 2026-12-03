@@ -456,6 +456,21 @@ layout_mode = 2
 text = "左键点选或拖拽框选己方单位
 右键下达移动、攻击或采集指令"
 
+[node name="SelectionIcons" type="ScrollContainer" parent="Hud/SelectionPanel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="SelectionIconFlow" type="HFlowContainer" parent="Hud/SelectionPanel/Margin/Content/SelectionIcons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
 [node name="ChatPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true
 visible = false
@@ -556,14 +571,17 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="UtilityTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "快捷"
 
 [node name="UtilityRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="IdleVillagerButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "闲置村民"
 
@@ -602,6 +620,7 @@ layout_mode = 2
 text = "侧翼"
 
 [node name="BuildTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "建造"
 
@@ -657,6 +676,11 @@ visible = false
 layout_mode = 2
 text = "捕鱼陷阱"
 metadata/building_type = 23
+
+[node name="哨站" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "哨站"
+metadata/building_type = 24
 
 [node name="LumberCamp" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
@@ -729,6 +753,7 @@ text = "奇观"
 metadata/building_type = 22
 
 [node name="TrainTitle" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "生产"
 
@@ -779,6 +804,27 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 text = "科技"
+
+[node name="ResearchProgressRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResearchProgressBar" type="ProgressBar" parent="Hud/CommandPanel/Margin/Scroll/Content/ResearchProgressRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+size_flags_vertical = 4
+max_value = 1.0
+value = 0.0
+show_percentage = false
+
+[node name="ResearchProgressLabel" type="Label" parent="Hud/CommandPanel/Margin/Scroll/Content/ResearchProgressRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = ""
 
 [node name="AgeRow" type="HBoxContainer" parent="Hud/CommandPanel/Margin/Scroll/Content"]
 unique_name_in_owner = true
@@ -833,6 +879,12 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "修理"
+
+[node name="AttackGroundButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "攻击地面"
 
 [node name="HealButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
@@ -910,6 +962,7 @@ text = "上锁"
 
 [node name="CancelPlacementButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 text = "取消放置"
 
@@ -1092,6 +1145,85 @@ step = 1.0
 value = 100.0
 
 [node name="MarketTributeButton" type="Button" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "进贡"
+
+[node name="DiplomacyPanel" type="PanelContainer" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchor_left = 1.0
+anchor_top = 0.75
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -636.0
+offset_top = 8.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_vertical = 2
+
+[node name="Margin" type="MarginContainer" parent="Hud/DiplomacyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="Scroll" type="ScrollContainer" parent="Hud/DiplomacyPanel/Margin"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Hud/DiplomacyPanel/Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="DiplomacyTitle" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+text = "外交关系"
+
+[node name="DiplomacyRelations" type="GridContainer" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 4
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
+
+[node name="TributeTitle" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+text = "进贡"
+
+[node name="TributeRow" type="HBoxContainer" parent="Hud/DiplomacyPanel/Margin/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TargetCaption" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+layout_mode = 2
+text = "目标"
+
+[node name="DiplomacyTargetOption" type="OptionButton" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ResourceCaption" type="Label" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+layout_mode = 2
+text = "资源"
+
+[node name="DiplomacyResourceOption" type="OptionButton" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DiplomacyTributeAmount" type="SpinBox" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 0)
+layout_mode = 2
+min_value = 1.0
+max_value = 10000.0
+step = 1.0
+value = 100.0
+
+[node name="DiplomacyTributeButton" type="Button" parent="Hud/DiplomacyPanel/Margin/Scroll/Content/TributeRow"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "进贡"
@@ -1383,6 +1515,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/SiegeWorkshop" to="Hud" method="_on_build_button_pressed" binds=[21]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/奇观" to="Hud" method="_on_build_button_pressed" binds=[22]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/FishTrap" to="Hud" method="_on_build_button_pressed" binds=[23]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/哨站" to="Hud" method="_on_build_button_pressed" binds=[24]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Feudal" to="Hud" method="_on_age_button_pressed" binds=[1]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Castle" to="Hud" method="_on_age_button_pressed" binds=[2]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/AgeRow/Imperial" to="Hud" method="_on_age_button_pressed" binds=[3]]
@@ -1390,6 +1523,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PatrolButton" to="Hud" method="_on_patrol_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GuardButton" to="Hud" method="_on_guard_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/RepairButton" to="Hud" method="_on_repair_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/AttackGroundButton" to="Hud" method="_on_attack_ground_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/HealButton" to="Hud" method="_on_heal_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/ConvertButton" to="Hud" method="_on_convert_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/PickupRelicButton" to="Hud" method="_on_pickup_relic_pressed"]

@@ -1,0 +1,108 @@
+name: 持续集成
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    # 每天一次全量档（c 档 --full），与 README「只给定时任务用」的约定一致。
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+
+# 同一分支只留一路：冷缓存时两路 b 档会同时写同一份 .godot，必须串行。
+concurrency:
+  group: 持续集成-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  GODOT_SILENCE_ROOT_WARNING: "1"
+  # 无 GPU 的 runner 用 Mesa lavapipe 软件光栅化，配合 Xvfb 提供窗口环境。
+  LIBGL_ALWAYS_SOFTWARE: "1"
+
+jobs:
+  build-and-test:
+    name: 构建与测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 准备 .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # 引擎版本不写死在本文件：从 project.godot 的 [engine_host] 读，缓存键随之变化。
+      - name: 读取引擎版本
+        id: engine
+        run: |
+          engine_version=$(sed -n 's/^version="\(.*\)"/\1/p' project.godot | head -n1)
+          engine_flavor=$(sed -n 's/^flavor="\(.*\)"/\1/p' project.godot | head -n1)
+          echo "key=godot-${engine_version}-${engine_flavor}-dotnet" >> "$GITHUB_OUTPUT"
+          echo "版本 ${engine_version}-${engine_flavor} (dotnet)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 缓存引擎
+        uses: actions/cache@v4
+        with:
+          path: ~/godots
+          key: ${{ runner.os }}-${{ steps.engine.outputs.key }}
+
+      - name: 缓存 NuGet 包
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/global.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: 缓存 Godot 导入产物
+        uses: actions/cache@v4
+        with:
+          path: .godot/imported
+          key: ${{ runner.os }}-${{ steps.engine.outputs.key }}-imported-${{ hashFiles('project.godot', 'assets/**', 'presentation/**') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ steps.engine.outputs.key }}-imported-
+
+      - name: 安装运行依赖（Xvfb + 软件 Vulkan）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
+            libxi6 libxcursor1 libxrandr2 libxinerama1 libxkbcommon0 \
+            libasound2t64 libpulse0 libfontconfig1 fonts-noto-cjk
+          # 优先锁定 Mesa lavapipe（软件 Vulkan）；不同发行版文件名不一，找不到就交给
+          # Vulkan loader 自行枚举。
+          echo "Vulkan ICD 目录："
+          ls -1 /usr/share/vulkan/icd.d || true
+          icd=$(find /usr/share/vulkan/icd.d -iname '*lvp*' | head -n1)
+          if [ -n "$icd" ]; then
+            echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
+          fi
+
+      - name: 编译纯内核（无 Godot）
+        run: dotnet build simulation_cs/AoeSim.Core.csproj -c Debug
+
+      - name: 运行内核自测（无 Godot）
+        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug
+
+      - name: 编译完整解决方案
+        run: dotnet build AOE2Framework.sln -c Debug
+
+      - name: 运行测试
+        run: |
+          # 定时任务跑 c 档全量，其余（PR / 推送 / 手动）跑 b 档 CI。
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            tier=--full
+          else
+            tier=--ci
+          fi
+          xvfb-run -a --server-args="-screen 0 1280x720x24" python .engine_test.py "$tier"

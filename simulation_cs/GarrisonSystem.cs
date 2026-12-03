@@ -57,7 +57,14 @@ public static class GarrisonSystem
     public const long HpPerTick = 1;
 
     /// <summary>完工时为可驻军建筑挂上攻击所需的 Combat 与驻军账本；重复调用只补齐缺失列。</summary>
-    public static void EnsureBuildingCombat(SimWorld world, long building)
+    public static void EnsureBuildingCombat(SimWorld world, long building) =>
+        ApplyBuildingCombat(world, building, false);
+
+    /// <summary>按建筑当前所属队伍的科技与文明重算攻击/射程/冷却/驻军容量，供建筑易主后刷新。</summary>
+    public static void RecalculateBuildingCombat(SimWorld world, long building) =>
+        ApplyBuildingCombat(world, building, true);
+
+    private static void ApplyBuildingCombat(SimWorld world, long building, bool overwriteExisting)
     {
         var l = new GarrisonLayout(world);
         if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
@@ -97,13 +104,15 @@ public static class GarrisonSystem
         long cooldown = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatCooldown,
             baseCooldown, TechCatalog.TargetBuilding);
+        // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
+        // 射击孔把最小射程降 1 格，从而能攻击贴边单位。距离口径见 CombatSystem.FootprintDistance。
+        long rangeMin = TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatMinRange,
+            2, TechCatalog.TargetBuilding);
+        rangeMin = System.Math.Max(0, rangeMin);
         if (!l.战斗.组件.Has(building))
         {
             l.战斗.组件.Attach(building);
-            l.战斗.组件.Set(building, l.战斗.Damage, damage);
-            l.战斗.组件.Set(building, l.战斗.RangeMin, 0);
-            l.战斗.组件.Set(building, l.战斗.RangeMax, rangeMax);
-            l.战斗.组件.Set(building, l.战斗.Cooldown, cooldown);
             l.战斗.组件.Set(building, l.战斗.CooldownLeft, 0);
             l.战斗.组件.Set(building, l.战斗.Stance, CombatStance.StandGround);
             l.战斗.组件.Set(building, l.战斗.UnitType, UnitDefs.Swordsman);
@@ -111,15 +120,23 @@ public static class GarrisonSystem
             l.战斗.组件.Set(building, l.战斗.ArmorClass, UnitArmorClass.Building);
             l.战斗.组件.Set(building, l.战斗.IsRanged, 1);
         }
+        else if (!overwriteExisting)
+        {
+            return;
+        }
+        l.战斗.组件.Set(building, l.战斗.Damage, damage);
+        l.战斗.组件.Set(building, l.战斗.RangeMin, rangeMin);
+        l.战斗.组件.Set(building, l.战斗.RangeMax, rangeMax);
+        l.战斗.组件.Set(building, l.战斗.Cooldown, cooldown);
         if (!l.驻军.组件.Has(building))
         {
             l.驻军.组件.Attach(building);
             l.驻军.组件.Set(building, l.驻军.Count, 0);
-            l.驻军.组件.Set(building, l.驻军.Capacity, baseCapacity);
-            l.驻军.组件.Set(building, l.驻军.BaseDamage, damage);
-            l.驻军.组件.Set(building, l.驻军.BaseCooldown, cooldown);
             l.驻军.组件.Set(building, l.驻军.BonusDamage, 0);
         }
+        l.驻军.组件.Set(building, l.驻军.Capacity, baseCapacity);
+        l.驻军.组件.Set(building, l.驻军.BaseDamage, damage);
+        l.驻军.组件.Set(building, l.驻军.BaseCooldown, cooldown);
     }
 
     public static long GarrisonCount(SimWorld world, long building)

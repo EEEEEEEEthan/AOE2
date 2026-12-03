@@ -27,12 +27,25 @@ public static class BuildingTypes
     public const long SiegeWorkshop = 21;
     public const long Wonder = 22;
     public const long FishTrap = 23;
+    public const long Outpost = 24;
 
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
-    public const long MaxKnown = FishTrap;
+    public const long MaxKnown = Outpost;
 
-    /// <summary>一块农田完工后挂载的食物节点总量，耗尽后需重播。</summary>
-    public const long FarmFoodAmount = 250;
+    /// <summary>
+    /// 一块农田的基础食物节点总量（未研究农田科技时），对齐原作约 175；耗尽后需重播。
+    /// 挽具/重犁/作物轮作在农田建成或重播时按科技叠加，见 <see cref="TechCatalog.StatFarmFoodAmount"/>。
+    /// </summary>
+    public const long FarmFoodAmount = 175;
+
+    /// <summary>挽具对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodHorseCollarBonus = 75;
+
+    /// <summary>重犁对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodHeavyPlowBonus = 125;
+
+    /// <summary>作物轮作对农田食物储量的加成，与其它农田科技叠加。</summary>
+    public const long FarmFoodCropRotationBonus = 175;
 
     /// <summary>一张捕鱼陷阱完工后挂载的食物节点总量，耗尽后需重新放置。</summary>
     public const long FishTrapFoodAmount = 250;
@@ -58,7 +71,7 @@ public static class BuildingTypes
         type == TownCenter || type == House || type == Market || type == Farm ||
         type == Dock || type == LumberCamp || type == Mill || type == MiningCamp ||
         type == Blacksmith || type == Monastery || type == University
-        || type == FishTrap;
+        || type == FishTrap || type == Outpost;
 
     /// <summary>建筑中文名，供科技树等只读界面展示分组；未知类型返回空串。</summary>
     public static string DisplayName(long type) => type switch
@@ -86,6 +99,7 @@ public static class BuildingTypes
         SiegeWorkshop => "攻城武器工厂",
         Wonder => "奇观",
         FishTrap => "捕鱼陷阱",
+        Outpost => "哨站",
         _ => "",
     };
 
@@ -100,9 +114,9 @@ public static class BuildingTypes
     {
         TownCenter => TechCatalog.AgeDark,
         House => TechCatalog.AgeDark,
-        Barracks => TechCatalog.AgeFeudal,
-        Wall => TechCatalog.AgeDark,
-        Tower => TechCatalog.AgeCastle,
+        Barracks => TechCatalog.AgeDark,
+        Wall => TechCatalog.AgeFeudal,
+        Tower => TechCatalog.AgeFeudal,
         Market => TechCatalog.AgeFeudal,
         Farm => TechCatalog.AgeDark,
         Dock => TechCatalog.AgeDark,
@@ -120,7 +134,8 @@ public static class BuildingTypes
         Castle => TechCatalog.AgeCastle,
         SiegeWorkshop => TechCatalog.AgeCastle,
         Wonder => TechCatalog.AgeCastle,
-        FishTrap => TechCatalog.AgeDark,
+        FishTrap => TechCatalog.AgeFeudal,
+        Outpost => TechCatalog.AgeDark,
         _ => TechCatalog.AgeDark,
     };
 
@@ -149,6 +164,7 @@ public static class BuildingTypes
         SiegeWorkshop => 3,
         Wonder => 5,
         FishTrap => 1,
+        Outpost => 1,
         _ => 0,
     };
 
@@ -177,6 +193,7 @@ public static class BuildingTypes
         SiegeWorkshop => 3,
         Wonder => 5,
         FishTrap => 1,
+        Outpost => 1,
         _ => 0,
     };
 
@@ -205,6 +222,7 @@ public static class BuildingTypes
         SiegeWorkshop => 1500,
         Wonder => 4800,
         FishTrap => 250,
+        Outpost => 500,
         _ => 0,
     };
 
@@ -233,6 +251,7 @@ public static class BuildingTypes
         SiegeWorkshop => 150,
         Wonder => 600,
         FishTrap => 60,
+        Outpost => 60,
         _ => 0,
     };
 
@@ -270,8 +289,16 @@ public static class BuildingTypes
         SiegeWorkshop => new ResourceCost(wood: 200, food: 0, gold: 0, stone: 0),
         Wonder => new ResourceCost(wood: 1000, food: 0, gold: 1000, stone: 1000),
         FishTrap => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
+        Outpost => new ResourceCost(wood: 25, food: 0, gold: 0, stone: 5),
         _ => default,
     };
+
+    /// <summary>
+    /// 建筑自身的基础视野半径（格）：哨站作为早期预警建筑显著高于普通建筑，
+    /// 其余建筑沿用 <see cref="GameSim.DefaultSightTiles"/>，科技加成在其上叠加。
+    /// </summary>
+    public static double SightTiles(long type) =>
+        type == Outpost ? 10.0 : GameSim.DefaultSightTiles;
 
     /// <summary>
     /// 完工后挂载的投放能力位掩码：城镇中心收全部资源，伐木场只收木材，磨坊只收食物，

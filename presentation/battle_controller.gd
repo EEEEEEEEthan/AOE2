@@ -117,6 +117,7 @@ func setup(value: GameBridge) -> void:
 	hud.patrol_requested.connect(_begin_patrol)
 	hud.guard_requested.connect(_begin_guard)
 	hud.repair_requested.connect(_begin_repair)
+	hud.attack_ground_requested.connect(_begin_attack_ground)
 	hud.heal_requested.connect(_begin_heal)
 	hud.convert_requested.connect(_begin_convert)
 	hud.pickup_relic_requested.connect(_begin_pickup_relic)
@@ -160,7 +161,7 @@ func refresh() -> void:
 	_player = _find_player()
 	hud.refresh(_player, _selected_entries(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments())
+	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
 	_resolve_pending_constructions()
 
 
@@ -353,10 +354,6 @@ func _on_key(event: InputEventKey) -> void:
 	if _handle_command_hotkey(event):
 		return
 	var key := event.keycode
-	if key == KEY_M and not event.ctrl_pressed and not event.alt_pressed:
-		_begin_attack_ground()
-		get_viewport().set_input_as_handled()
-		return
 	if key == KEY_ESCAPE:
 		if _pending_action != ACTION_NONE:
 			_cancel_pending_action()
@@ -469,8 +466,9 @@ static func 框选后选择(当前选择: Array, 框内: Array, 修饰: int) -> 
 
 func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 	var 修饰 := 修饰_剔除 if ctrl else (修饰_追加 if shift else 修饰_无)
-	var hit := _pick(position, true)
-	if hit.is_empty():
+	# 敌方/中立实体也允许进入「只读」选择集；框选与双击同类仍只对本方生效。
+	var hit := _pick(position, false)
+	if hit.is_empty() or not _is_selectable(hit):
 		if 修饰 != 修饰_无:
 			return
 		selection.clear()
@@ -479,7 +477,9 @@ func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 		return
 	var id: int = hit["id"]
 	var now := Time.get_ticks_msec()
-	var 双击 := id == _last_click_id and now - _last_click_msec <= DOUBLE_CLICK_MS
+	# 双击同类只在本方实体间生效，避免双击敌方时错选我方同类型单位。
+	var 双击 := int(hit["team"]) == _my_team and id == _last_click_id \
+			and now - _last_click_msec <= DOUBLE_CLICK_MS
 	_last_click_id = id
 	_last_click_msec = now
 	if 双击 and 修饰 == 修饰_追加:
@@ -557,6 +557,17 @@ func _issue_order(position: Vector2) -> void:
 				hud.set_notice("村民前往采集")
 			_move_ids(_without_ids(unit_ids, villagers), cell)
 			return
+		if kind == _kind_hunting_animal:
+			var drivers: Array = []
+			for id in unit_ids:
+				if _类别(id) == _kind_villager:
+					drivers.append(id)
+			if not drivers.is_empty():
+				# 目的地留空交由模拟层选最近城镇中心：羊鹿被赶回并自动采集，野猪被激怒后追来。
+				bridge.DriveUnits(drivers, int(target["id"]), -1, -1)
+				_flash(cell, Color(0.95, 0.8, 0.45))
+				hud.set_notice("村民前往驱赶动物")
+				return
 		if _is_trade_stop(target) and _all_trade_units(unit_ids):
 			for id in unit_ids:
 				bridge.TradeRouteToTarget(int(id), int(target["id"]))
@@ -704,12 +715,24 @@ func _single_selected_building() -> Dictionary:
 
 
 func _selected_unit_ids() -> Array:
-	var ids: Array = []
+	var 条目列表: Array = []
 	for id in selection.ids:
-		if not _实体.有编号(id):
+		if not _实体.有编号(int(id)):
 			continue
-		if _类别(id) != _kind_building:
-			ids.append(id)
+		条目列表.append(_实体.条目(_实体.编号下标(int(id))))
+	return 可指挥单位编号(条目列表, _my_team, _kind_building)
+
+
+## 指挥路径（右键、停止、返回工作、阵型等）只作用于非建筑的本方实体。
+## 敌方/中立实体进入选择集仅用于只读查看，绝不接收己方指令。
+static func 可指挥单位编号(选择条目: Array, 本方队伍: int, 建筑种类: int) -> Array:
+	var ids: Array = []
+	for 条目: Dictionary in 选择条目:
+		if int(条目.get("kind", -1)) == 建筑种类:
+			continue
+		if int(条目.get("team", -1)) != 本方队伍:
+			continue
+		ids.append(int(条目.get("id", -1)))
 	return ids
 
 
@@ -851,7 +874,7 @@ func _begin_guard() -> void:
 
 
 func _begin_repair() -> void:
-	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑，右键或 Esc 取消")
+	_begin_pending_action(ACTION_REPAIR, "修理：左键选择受损友方建筑或可修理单位，右键或 Esc 取消")
 
 
 func _begin_heal() -> void:
@@ -859,7 +882,10 @@ func _begin_heal() -> void:
 
 
 func _begin_convert() -> void:
-	_begin_pending_action(ACTION_CONVERT, "招降：左键选择敌方单位，右键或 Esc 取消")
+	var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
+	if bridge.CanConvertBuildings():
+		提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
+	_begin_pending_action(ACTION_CONVERT, 提示)
 
 
 func _begin_pickup_relic() -> void:
@@ -916,11 +942,15 @@ func _can_heal_target(entry: Dictionary) -> bool:
 func _can_convert_target(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry.get("kind", -1)) == _kind_building:
-		return false
 	if int(entry.get("team", -1)) == _my_team:
 		return false
-	return int(entry.get("max_hp", 0)) > 0
+	if int(entry.get("max_hp", 0)) <= 0:
+		return false
+	if int(entry.get("kind", -1)) == _kind_building:
+		if not bridge.CanConvertBuildings():
+			return false
+		return int(entry.get("building_state", -1)) == _state_complete
+	return true
 
 
 ## 修道院完工时自身挂载圣物槽，因此己方已完工修道院或独立圣物槽都可作为存放点。
@@ -976,7 +1006,7 @@ func _confirm_pending_action(position: Vector2) -> void:
 			hud.set_notice("已下达守卫指令")
 		ACTION_REPAIR:
 			if not _can_repair_target(target):
-				hud.set_notice("请选择受损的友方建筑")
+				hud.set_notice("请选择受损的友方建筑或可修理单位")
 				return
 			var villagers: Array = []
 			for id in ids:
@@ -999,7 +1029,7 @@ func _confirm_pending_action(position: Vector2) -> void:
 			hud.set_notice("已下达治疗指令")
 		ACTION_CONVERT:
 			if not _can_convert_target(target):
-				hud.set_notice("请选择可招降的敌方单位")
+				hud.set_notice("请选择可招降的敌方单位或已完工建筑")
 				return
 			var converters := _selected_monk_ids()
 			if converters.is_empty():
@@ -1043,11 +1073,13 @@ func _confirm_pending_action(position: Vector2) -> void:
 func _can_repair_target(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry["kind"]) != _kind_building or int(entry["team"]) != _my_team:
+	if int(entry["team"]) != _my_team:
 		return false
-	if int(entry["building_state"]) != _state_complete:
+	if int(entry["hp"]) >= int(entry["max_hp"]):
 		return false
-	return int(entry["hp"]) < int(entry["max_hp"])
+	if int(entry["kind"]) == _kind_building:
+		return int(entry["building_state"]) == _state_complete
+	return bridge.UnitRepairable(int(entry["unit_type"]))
 
 
 func _cancel_pending_action() -> void:
@@ -1315,7 +1347,7 @@ func _flash(cell: Vector2i, color: Color) -> void:
 func _push_hud() -> void:
 	_player = _find_player()
 	hud.refresh(_player, _selected_entries(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments())
+	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
 
 
 func _is_selectable(entry: Dictionary) -> bool:

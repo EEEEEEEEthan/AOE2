@@ -525,7 +525,7 @@ public static partial class KernelSelfTest
         AdvanceTicks(sim, 110);
         SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
         Expect(failures,
-            (frame.Players[0].Research & TechCatalog.ResearchBit(TechCatalog.TechArmoredInfantry)) != 0,
+            frame.Players[0].Research == TechCatalog.ResearchBit(TechCatalog.TechArmoredInfantry),
             "snapshot carries upgrade research bit");
 
         Expect(failures, UpgradeChecksum(true) == UpgradeChecksum(true), "upgrade run deterministic");

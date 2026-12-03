@@ -160,7 +160,7 @@ horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="LearnPage/Content"]
 layout_mode = 2
-text = "新手教程与文明科技树"
+text = "新手教程、科技树与文明百科"
 horizontal_alignment = 1
 
 [node name="Spacer" type="Control" parent="LearnPage/Content"]
@@ -178,6 +178,12 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
 text = "科技树"
+
+[node name="CivilopediaButton" type="Button" parent="LearnPage/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "历史 / 文明百科"
 
 [node name="LearnBackButton" type="Button" parent="LearnPage/Content"]
 unique_name_in_owner = true
@@ -227,5 +233,6 @@ filters = PackedStringArray("*.json ; 场景地图")
 [connection signal="pressed" from="SinglePlayerPage/Content/SinglePlayerBackButton" to="." method="_on_back_to_main_pressed"]
 [connection signal="pressed" from="LearnPage/Content/TutorialButton" to="." method="_on_tutorial_pressed"]
 [connection signal="pressed" from="LearnPage/Content/TechTreeButton" to="." method="_on_tech_tree_pressed"]
+[connection signal="pressed" from="LearnPage/Content/CivilopediaButton" to="." method="_on_civilopedia_pressed"]
 [connection signal="pressed" from="LearnPage/Content/LearnBackButton" to="." method="_on_back_to_main_pressed"]
 [connection signal="file_selected" from="CustomMapDialog" to="." method="_on_custom_map_selected"]

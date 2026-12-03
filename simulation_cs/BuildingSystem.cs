@@ -155,7 +155,7 @@ public static class BuildingSystem
             ? BuildingTypes.TowerMaxHp(towerLevel)
             : BuildingTypes.MaxHp(type);
         long maxHp = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.TargetBuilding);
+            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.BuildingEffectTarget(type));
         l.生命.组件.Set(id, l.生命.Hp, maxHp);
         l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
         l.阵营.组件.Set(id, l.阵营.TeamId, team);
@@ -457,7 +457,12 @@ public static class BuildingSystem
         long subtype;
         if (type == BuildingTypes.Farm)
         {
-            amount = BuildingTypes.FarmFoodAmount;
+            // 农田储量 = 基础 175 + 挽具/重犁/作物轮作加成；只在落成或重播时结算，
+            // 已建成农田不追溯，符合原作行为。
+            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+            amount = TechCatalog.TeamTechStat(
+                world, team, TechCatalog.StatFarmFoodAmount,
+                BuildingTypes.FarmFoodAmount, TechCatalog.TargetBuilding);
             subtype = ResourceSubtype.None;
         }
         else if (type == BuildingTypes.FishTrap)
@@ -537,7 +542,15 @@ public static class BuildingSystem
 
     private static void AdvanceProgress(SimWorld world, in BuildingLayout l, long workerId, long buildingId)
     {
-        long progress = l.建筑.组件.Get(buildingId, l.建筑.Progress) + 1;
+        // 建造速度科技（踏轮起重机）以定点比例叠加到每 tick 工作量；无科技时恰为 1 格/tick。
+        long team = l.阵营.组件.Has(buildingId)
+            ? l.阵营.组件.Get(buildingId, l.阵营.TeamId)
+            : -1;
+        long workPerTick = Fixed.Scale + TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatBuildSpeed, 0, TechCatalog.TargetBuilding);
+        long work = l.建筑.组件.Get(buildingId, l.建筑.BuildWorkRemainder) + workPerTick;
+        long progress = l.建筑.组件.Get(buildingId, l.建筑.Progress) + work / Fixed.Scale;
+        l.建筑.组件.Set(buildingId, l.建筑.BuildWorkRemainder, work % Fixed.Scale);
         long maxProgress = l.建筑.组件.Get(buildingId, l.建筑.MaxProgress);
         if (progress >= maxProgress)
         {
@@ -875,8 +888,8 @@ public static class BuildingSystem
         l.修理.组件.Detach(villager);
     }
 
-    /// <summary>村民修理受损友方建筑：校验归属与目标状态后挂载 Repair 组件。</summary>
-    public static bool IssueRepair(SimWorld world, long villager, long building, long player)
+    /// <summary>村民修理受损友方建筑或可修理单位：校验归属与目标状态后挂载 Repair 组件。</summary>
+    public static bool IssueRepair(SimWorld world, long villager, long target, long player)
     {
         var l = new BuildingLayout(world);
         if (!world.IsAlive(villager) || !l.采集.组件.Has(villager))
@@ -887,7 +900,7 @@ public static class BuildingSystem
         {
             return false;
         }
-        if (!RepairSystem.CanRepair(world, villager, building))
+        if (!RepairSystem.CanRepair(world, villager, target))
         {
             return false;
         }
@@ -896,7 +909,7 @@ public static class BuildingSystem
         l.采集.组件.Set(villager, l.采集.Progress, 0);
         l.施工.组件.Detach(villager);
         l.修理.组件.Attach(villager);
-        l.修理.组件.Set(villager, l.修理.TargetBase, building);
+        l.修理.组件.Set(villager, l.修理.TargetBase, target);
         l.修理.组件.Set(villager, l.修理.State, RepairSystem.StateActive);
         return true;
     }

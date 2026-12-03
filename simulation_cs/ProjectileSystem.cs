@@ -319,7 +319,9 @@ public static class ProjectileSystem
         {
             return false;
         }
-        long research = l.玩家进度.组件.Get(progress, l.玩家进度.Research);
+        var research = new 研究位图(
+            l.玩家进度.组件.Get(progress, l.玩家进度.Research),
+            l.玩家进度.组件.Get(progress, l.玩家进度.ResearchHigh));
         return TechCatalog.IsResearched(research, TechCatalog.TechBallistics);
     }
 

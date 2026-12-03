@@ -107,7 +107,7 @@ public static class ProductionSystem
         Pay(sim, team, unitType);
         if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
-            Start(world, l, building, unitType);
+            Start(world, l, building, unitType, sim.PlayerResearch(team));
         }
         else
         {
@@ -134,7 +134,7 @@ public static class ProductionSystem
                 return false;
             }
             Refund(sim, team, current);
-            PullFront(world, l, building);
+            PullFront(world, l, building, sim.PlayerResearch(team));
             return true;
         }
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
@@ -199,7 +199,7 @@ public static class ProductionSystem
         {
             if (l.生产.组件.Get(id, l.生产.ProdQueueCount) > 0)
             {
-                PullFront(world, l, id);
+                PullFront(world, l, id, sim.PlayerResearch(team));
                 return;
             }
             TryRepeat(world, l, sim, id, team);
@@ -288,8 +288,7 @@ public static class ProductionSystem
             return sim.SpawnCannonGalleon(cellX, cellY, team, popCost: pop);
         }
         // 队列里存家族基础兵，出生时按当前研究位图解析到最新等级。
-        long resolved = UnitFamilies.ResolveUnit(
-            sim.PlayerResearch(team), sim.PlayerResearchHigh(team), unitType);
+        long resolved = UnitFamilies.ResolveUnit(sim.PlayerResearch(team), unitType);
         return sim.SpawnUnit(cellX, cellY, team, resolved, CombatStance.Aggressive, pop);
     }
 
@@ -306,7 +305,7 @@ public static class ProductionSystem
             return;
         }
         Pay(sim, team, repeatType);
-        Start(world, l, id, repeatType);
+        Start(world, l, id, repeatType, sim.PlayerResearch(team));
     }
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
@@ -326,15 +325,41 @@ public static class ProductionSystem
         return count + (current != None ? 1 : 0);
     }
 
-    private static void Start(SimWorld world, in ProductionLayout l, long building, long unitType)
+    /// <summary>
+    /// 该兵种在当前研究位图下的实际生产耗时：征兵按定点比例缩短军事单位耗时，
+    /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
+    /// </summary>
+    public static long EffectiveTicks(研究位图 research, long unitType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
+        if (!UnitDefs.IsMilitaryUnit(unitType))
+        {
+            return ticks;
+        }
+        long speedBonus = TechCatalog.TechBonus(
+            research, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll);
+        if (speedBonus <= 0)
+        {
+            return ticks;
+        }
+        long remaining = Fixed.Scale - speedBonus;
+        if (remaining < 0)
+        {
+            remaining = 0;
+        }
+        return System.Math.Max(1, ticks * remaining / Fixed.Scale);
+    }
+
+    private static void Start(
+        SimWorld world, in ProductionLayout l, long building, long unitType, 研究位图 research)
+    {
+        long ticks = EffectiveTicks(research, unitType);
         l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
         l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
         l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);
     }
 
-    private static void PullFront(SimWorld world, in ProductionLayout l, long building)
+    private static void PullFront(SimWorld world, in ProductionLayout l, long building, 研究位图 research)
     {
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count <= 0)
@@ -351,7 +376,7 @@ public static class ProductionSystem
         }
         l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
         l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
-        Start(world, l, building, front);
+        Start(world, l, building, front, research);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)
@@ -367,9 +392,10 @@ public static class ProductionSystem
 
     private static bool CanAfford(GameSim sim, long team, long unitType)
     {
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            if (sim.Resource(team, kind) < UnitDefs.Cost(unitType).AmountOf(kind))
+            if (sim.Resource(team, kind) < TechCatalog.UnitCostAmount(unitType, kind, research))
             {
                 return false;
             }
@@ -379,9 +405,10 @@ public static class ProductionSystem
 
     private static void Pay(GameSim sim, long team, long unitType)
     {
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = UnitDefs.Cost(unitType).AmountOf(kind);
+            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, -cost);
@@ -395,9 +422,10 @@ public static class ProductionSystem
         {
             return;
         }
+        研究位图 research = sim.PlayerResearch(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = UnitDefs.Cost(unitType).AmountOf(kind);
+            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, cost);
@@ -412,7 +440,7 @@ public static class ProductionSystem
     {
         cellX = -1;
         cellY = -1;
-        long domain = IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
+        long domain = UnitDefs.IsWaterUnit(unitType) ? MovementDomain.Water : MovementDomain.Land;
         SimWorld world = sim.World;
         var l = new ProductionLayout(world);
         int originX = (int)Fixed.ToInt(l.位置.组件.Get(building, l.位置.X));
@@ -438,15 +466,6 @@ public static class ProductionSystem
         }
         return false;
     }
-
-    private static bool IsWaterUnit(long unitType) =>
-        unitType == UnitDefs.TransportShip
-        || unitType == UnitDefs.FishingShip
-        || unitType == UnitDefs.Warship
-        || unitType == UnitDefs.FireShip
-        || unitType == UnitDefs.DemolitionShip
-        || unitType == UnitDefs.TradeShip
-        || unitType == UnitDefs.CannonGalleon;
 
     private static bool Inside(
         int cellX, int cellY, int originX, int originY, int sizeWidth, int sizeHeight) =>

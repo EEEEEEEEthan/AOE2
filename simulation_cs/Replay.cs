@@ -12,7 +12,7 @@ namespace AoeSim;
 public sealed class ReplayData
 {
     public const string Magic = "AOE2REPLAY";
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
 
     public string Name = "对局录像";
     public long CreatedUnix;
@@ -27,6 +27,8 @@ public sealed class ReplayData
     /// <summary>本局起始时代；旧版录像缺省为黑暗时代。</summary>
     public int StartingAge = (int)TechCatalog.AgeDark;
     public int TicksPerTurn = 6;
+    /// <summary>本局显示地图档位；旧版录像缺省普通战争迷雾。</summary>
+    public VisionMode Visibility = VisionMode.Normal;
     public MatchConfig Config = MatchConfig.Standard;
     public string MapJson = "";
     public Dictionary<long, List<LockstepCommand>> Commands = new();
@@ -80,6 +82,7 @@ public sealed class ReplayData
         writer.Write(Config.WonderHoldTicks);
         writer.Write(Config.RelicHoldTicks);
         writer.Write(Config.ScoreTickLimit);
+        writer.Write((int)Config.Visibility);
         writer.Write(MapJson);
         var turns = new List<long>(Commands.Keys);
         turns.Sort();
@@ -176,12 +179,20 @@ public sealed class ReplayData
         long wonder = reader.ReadInt64();
         long relic = reader.ReadInt64();
         long score = reader.ReadInt64();
+        if (format >= 5)
+        {
+            var visibility = (VisionMode)reader.ReadInt32();
+            data.Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility)
+                ? visibility
+                : VisionMode.Normal;
+        }
         data.Config = new MatchConfig
         {
             Rules = rules,
             WonderHoldTicks = wonder,
             RelicHoldTicks = relic,
             ScoreTickLimit = score,
+            Visibility = data.Visibility,
         };
         data.MapJson = reader.ReadString();
         if (string.IsNullOrEmpty(data.MapJson))
@@ -359,19 +370,22 @@ public sealed class ReplaySession : ILocalSession
     {
     }
 
-    public long Step()
+    public void Step()
     {
         if (Finished)
         {
-            return Server.Checksum();
+            return;
         }
-        long checksum = Server.Step();
+        Server.Step();
         Client.ApplySnapshot(Server.Snapshot());
+        // 只有抵达录像终点时才需要一次校验和，用于对拍录制时的 FinalChecksum。
         if (Data.FinalTick >= 0 && Server.Sim.World.Tick >= Data.FinalTick
-            && checksum != Data.FinalChecksum)
+            && Server.Checksum() != Data.FinalChecksum)
         {
             ChecksumMismatch = true;
         }
-        return checksum;
     }
+
+    /// <summary>按需计算当前世界校验和。</summary>
+    public long Checksum() => Server.Checksum();
 }

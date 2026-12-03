@@ -12,14 +12,46 @@ public static class CivilizationSelfTest
 
     private static readonly long[] LongbowCivs = { CivilizationCatalog.Longbow, CivilizationCatalog.Longbow };
 
+    private static readonly long[] FranksCivs = { CivilizationCatalog.Franks, CivilizationCatalog.Franks };
+
+    private static readonly long[] GothsCivs = { CivilizationCatalog.Goths, CivilizationCatalog.Goths };
+
+    private static readonly long[] MongolsCivs = { CivilizationCatalog.Mongols, CivilizationCatalog.Mongols };
+
+    private static readonly long[] TeutonsCivs = { CivilizationCatalog.Teutons, CivilizationCatalog.Teutons };
+
+    private static readonly long[] ByzantinesCivs = { CivilizationCatalog.Byzantines, CivilizationCatalog.Byzantines };
+
+    /// <summary>本 issue 新增的五个经典文明及其独特单位，供目录、独特单位与加成断言遍历。</summary>
+    private static readonly (long Civ, long UniqueUnit, string Name)[] NewCivs =
+    {
+        (CivilizationCatalog.Franks, UnitDefs.ThrowingAxeman, "法兰克"),
+        (CivilizationCatalog.Goths, UnitDefs.Huskarl, "哥特"),
+        (CivilizationCatalog.Mongols, UnitDefs.Mangudai, "蒙古"),
+        (CivilizationCatalog.Teutons, UnitDefs.TeutonicKnight, "条顿"),
+        (CivilizationCatalog.Byzantines, UnitDefs.Cataphract, "拜占庭"),
+    };
+
+    /// <summary>五文明各一门城堡独特科技，用于归属、承载与对局研究断言。</summary>
+    private static readonly (long Civ, long Tech, string Name)[] NewCivUniqueTechs =
+    {
+        (CivilizationCatalog.Franks, TechCatalog.TechCivFranksBeardedAxe, "法兰克"),
+        (CivilizationCatalog.Goths, TechCatalog.TechCivGothsAnarchy, "哥特"),
+        (CivilizationCatalog.Mongols, TechCatalog.TechCivMongolsDrill, "蒙古"),
+        (CivilizationCatalog.Teutons, TechCatalog.TechCivTeutonsIronclad, "条顿"),
+        (CivilizationCatalog.Byzantines, TechCatalog.TechCivByzantinesLogistica, "拜占庭"),
+    };
+
     public static List<string> Run()
     {
         var failures = new List<string>();
         CheckCatalog(failures);
         CheckUniqueUnits(failures);
         CheckStatBonus(failures);
+        CheckNewCivBonuses(failures);
         CheckTechClipping(failures);
         CheckUniqueTechs(failures);
+        CheckNewCivUniqueTechs(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
         return failures;
@@ -61,6 +93,17 @@ public static class CivilizationSelfTest
             CivilizationCatalog.UniqueUnit(CivilizationCatalog.Longbow) == UnitDefs.Longbowman,
             "longbow maps its unique unit");
         Expect(failures, UnitDefs.BaseUnitCount == 4, "four baseline unit types");
+        Expect(failures, CivilizationCatalog.Count == 7, "seven civilizations in the roster");
+        Expect(failures, UnitDefs.Count == 45, "unit table grew with petard and siege upgrades");
+        foreach ((long civ, long uniqueUnit, string name) in NewCivs)
+        {
+            Expect(failures, CivilizationCatalog.IsValid(civ), $"{name} civ valid");
+            Expect(failures, CivilizationCatalog.Name(civ) == name, $"{name} keeps display name");
+            Expect(failures,
+                CivilizationCatalog.UniqueUnit(civ) == uniqueUnit,
+                $"{name} maps its unique unit");
+            Expect(failures, UnitDefs.DisplayName(uniqueUnit) != "单位", $"{name} unique unit has name");
+        }
     }
 
     private static void CheckUniqueUnits(List<string> failures)
@@ -76,6 +119,16 @@ public static class CivilizationSelfTest
             "generic can build baseline unit");
         Expect(failures, longbow.SpawnUnit(3, 2, 0, UnitDefs.Swordsman) >= 0,
             "civ can build baseline unit");
+
+        foreach ((long civ, long uniqueUnit, string name) in NewCivs)
+        {
+            long[] civs = { civ, civ };
+            GameSim sim = Build(611, civs);
+            Expect(failures, sim.SpawnUnit(2, 2, 0, uniqueUnit) >= 0,
+                $"{name} can build its unique unit");
+            Expect(failures, generic.SpawnUnit(2, 2, 0, uniqueUnit) == -1,
+                $"generic cannot build {name} unique unit");
+        }
     }
 
     private static void CheckStatBonus(List<string> failures)
@@ -99,6 +152,38 @@ public static class CivilizationSelfTest
             "unique unit spawns with civ-effective stats");
     }
 
+    /// <summary>五个新增文明的全局加成分别落在生命/攻击/攻击间隔/射程，按目录值作用于出生单位。</summary>
+    private static void CheckNewCivBonuses(List<string> failures)
+    {
+        GameSim generic = Build(617, GenericCivs);
+        long[] civs = { CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
+            CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines };
+        foreach (long civ in civs)
+        {
+            GameSim sim = Build(617, new[] { civ, civ });
+            long swordsman = sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+            long plain = generic.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+            long expectedHp = generic.World.GetValue(plain, SimComponents.Health, SimComponents.MaxHp)
+                + CivilizationCatalog.StatBonus(civ, TechCatalog.StatMaxHp);
+            long expectedDamage = generic.World.GetValue(plain, SimComponents.Combat, SimComponents.Damage)
+                + CivilizationCatalog.StatBonus(civ, TechCatalog.StatDamage);
+            Expect(failures,
+                sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.MaxHp) == expectedHp,
+                $"{CivilizationCatalog.Name(civ)} hp bonus applies");
+            Expect(failures,
+                sim.World.GetValue(swordsman, SimComponents.Combat, SimComponents.Damage) == expectedDamage,
+                $"{CivilizationCatalog.Name(civ)} damage bonus applies");
+        }
+
+        GameSim mongols = Build(617, MongolsCivs);
+        long horse = mongols.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long plainHorse = generic.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        Expect(failures,
+            mongols.World.GetValue(horse, SimComponents.Combat, SimComponents.Cooldown)
+                == generic.World.GetValue(plainHorse, SimComponents.Combat, SimComponents.Cooldown) - 1,
+            "mongols cooldown bonus speeds up attacks");
+    }
+
     private static void CheckTechClipping(List<string> failures)
     {
         Expect(failures,
@@ -110,6 +195,23 @@ public static class CivilizationSelfTest
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechForging),
             "longbow keeps forging");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Franks, TechCatalog.TechBracer)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Franks, TechCatalog.TechBodkinArrow),
+            "franks lack bracer but keep bodkin arrow");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Goths, TechCatalog.TechPlateArmor)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Goths, TechCatalog.TechMailArmor),
+            "goths lack plate armor but keep mail armor");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Mongols, TechCatalog.TechMasonry),
+            "mongols lack masonry");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Teutons, TechCatalog.TechBracer),
+            "teutons lack bracer");
+        Expect(failures,
+            !TechCatalog.IsAvailable(CivilizationCatalog.Byzantines, TechCatalog.TechBlastFurnace),
+            "byzantines lack blast furnace");
 
         GameSim generic = Build(613, GenericCivs);
         GameSim longbow = Build(613, LongbowCivs);
@@ -140,6 +242,17 @@ public static class CivilizationSelfTest
         }
 
         Expect(failures,
+            generic.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "generic starts its own unique tech");
+        Expect(failures,
+            !longbow.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "foreign civ cannot research generic unique tech");
+        AdvanceTicks(generic, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCivGenericMilitiaDrill) + 5);
+        Expect(failures,
+            generic.IsResearched(0, TechCatalog.TechCivGenericMilitiaDrill),
+            "generic unique tech completes");
+
+        Expect(failures,
             !generic.Research(0, TechCatalog.TechCivBritonsYeomen),
             "generic civ cannot research britons unique tech");
         long archer = longbow.SpawnUnit(3, 2, 0, UnitDefs.Archer);
@@ -157,13 +270,57 @@ public static class CivilizationSelfTest
             "longbow unique tech boosts archer range");
     }
 
+    /// <summary>新五文明城堡独特科技：各文明只能研究自己的那门，其他文明不可研究，且城堡承载。</summary>
+    private static void CheckNewCivUniqueTechs(List<string> failures)
+    {
+        foreach ((long civ, long tech, string name) in NewCivUniqueTechs)
+        {
+            Expect(failures,
+                TechCatalog.IsCivUnique(tech) && TechCatalog.RequiredCiv(tech) == civ,
+                $"{name} unique tech belongs to its civ");
+            Expect(failures,
+                TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle,
+                $"{name} unique tech is researched at the castle");
+            Expect(failures,
+                TechCatalog.IsAvailable(civ, tech),
+                $"{name} can research its own unique tech");
+
+            foreach ((long otherCiv, long _, string otherName) in NewCivUniqueTechs)
+            {
+                if (otherCiv == civ)
+                {
+                    continue;
+                }
+                Expect(failures,
+                    !TechCatalog.IsAvailable(otherCiv, tech),
+                    $"{otherName} cannot research {name} unique tech");
+            }
+
+            GameSim own = Build(618, new[] { civ, civ });
+            own.Progress(0).Age = TechCatalog.AgeCastle;
+            own.AddResource(0, GameSim.ResourceFood, 5000);
+            own.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(own, BuildingTypes.Castle, 8, 8, 0);
+            Expect(failures, own.Research(0, tech), $"{name} starts its unique tech in-game");
+
+            GameSim generic = Build(618, GenericCivs);
+            generic.Progress(0).Age = TechCatalog.AgeCastle;
+            generic.AddResource(0, GameSim.ResourceFood, 5000);
+            generic.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(generic, BuildingTypes.Castle, 8, 8, 0);
+            Expect(failures, !generic.Research(0, tech), $"generic cannot research {name} unique tech");
+        }
+    }
+
     private static void CheckChecksum(List<string> failures)
     {
         long first = RunChecksum(GenericCivs);
         long second = RunChecksum(GenericCivs);
         long other = RunChecksum(LongbowCivs);
+        long franks = RunChecksum(FranksCivs);
         Expect(failures, first == second, "same civ setup reproducible");
         Expect(failures, first != other, "different civ changes checksum");
+        Expect(failures, first != franks, "new civ changes checksum");
     }
 
     private static long RunChecksum(long[] civs)

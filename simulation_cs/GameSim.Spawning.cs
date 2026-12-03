@@ -148,7 +148,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp, maxHp, target);
@@ -213,7 +213,7 @@ public sealed partial class GameSim
     /// 当前血量按新旧上限同比缩放并封顶，避免升级直接回满。建筑、国王与不属于任何家族的
     /// 单位（渔船/运输船/贸易船等）不参与替换；作战舰船已纳入家族，随科技升级。
     /// </summary>
-    internal void ApplyUnitUpgrades(long team, long researchMask, long researchHigh)
+    internal void ApplyUnitUpgrades(long team, 研究位图 researchMask)
     {
         ComponentStore combatStore = World.Store(SimComponents.Combat);
         if (combatStore.Count == 0)
@@ -240,7 +240,7 @@ public sealed partial class GameSim
             {
                 continue;
             }
-            long newType = UnitFamilies.ResolveUnit(researchMask, researchHigh, currentType);
+            long newType = UnitFamilies.ResolveUnit(researchMask, currentType);
             if (newType != currentType)
             {
                 ReapplyUnitDef(id, newType, team);
@@ -252,7 +252,7 @@ public sealed partial class GameSim
     /// 塔升级完成后把本队全部已完工箭塔重写到新等级：等级列、血量（按上限同比缩放）、
     /// 攻击/射程/冷却与驻军容量一并更新，等级与属性列随快照与校验和同步。
     /// </summary>
-    internal void ApplyTowerUpgrades(long team, long researchMask)
+    internal void ApplyTowerUpgrades(long team, 研究位图 researchMask)
     {
         ComponentStore buildingStore = World.Store(SimComponents.Building);
         if (buildingStore.Count == 0)
@@ -287,7 +287,7 @@ public sealed partial class GameSim
     /// <summary>按塔等级与当前科技/文明加成重写单座箭塔；血量按新旧上限比例迁移并封顶。</summary>
     private void ReapplyTowerStats(long id, long team, long level)
     {
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
@@ -332,7 +332,7 @@ public sealed partial class GameSim
     private void ReapplyUnitDef(long id, long unitType, long team)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
@@ -391,7 +391,9 @@ public sealed partial class GameSim
                 id,
                 SimComponents.Move,
                 SimComponents.Speed,
-                Fixed.FromFloat(def.SpeedTilesPerTick));
+                Fixed.Add(
+                    Fixed.FromFloat(def.SpeedTilesPerTick),
+                    TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
         }
     }
 
@@ -410,8 +412,9 @@ public sealed partial class GameSim
     }
 
     /// <summary>
-    /// 生成一只中立（gaia）野生动物：带血量与位置，可被玩家显式攻击；不挂 Combat，因此不会反击，
-    /// 也不会进入自动索敌。死亡后由 <see cref="HuntingSystem"/> 转为食物尸体。
+    /// 生成一只中立（gaia）野生动物：带血量、位置与移动能力，可被玩家显式攻击或被村民驱赶。
+    /// 羊、鹿不挂 Combat 因此不会反击；野猪挂 Combat 但初始为禁止还击，受击激怒后才反击追击。
+    /// 死亡后由 <see cref="HuntingSystem"/> 转为食物尸体。
     /// </summary>
     public long SpawnHuntingAnimal(int cellX, int cellY, long species)
     {
@@ -422,19 +425,54 @@ public sealed partial class GameSim
         long hp = AnimalSpecies.MaxHp(species);
         long id = World.Spawn();
         World.Attach(id, SimComponents.Position);
+        World.Attach(id, SimComponents.Velocity);
+        World.Attach(id, SimComponents.Move);
         World.Attach(id, SimComponents.Health);
         World.Attach(id, SimComponents.Team);
         World.Attach(id, SimComponents.HuntingAnimal);
+        World.Attach(id, SimComponents.Beast);
         World.Attach(id, SimComponents.Footprint);
         World.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));
         World.SetValue(id, SimComponents.Position, SimComponents.Y, Fixed.Add(Fixed.FromInt(cellY), Fixed.Half));
+        World.SetValue(id, SimComponents.Velocity, SimComponents.X, 0);
+        World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
+        World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
+        World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
+        World.SetValue(
+            id,
+            SimComponents.Move,
+            SimComponents.Speed,
+            Fixed.FromFloat(AnimalSpecies.SpeedTilesPerTick(species)));
+        World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, hp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, hp);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, GaiaTeam);
         World.SetValue(id, SimComponents.HuntingAnimal, SimComponents.Species, species);
         World.SetValue(id, SimComponents.HuntingAnimal, SimComponents.Meat, AnimalSpecies.Meat(species));
+        World.SetValue(id, SimComponents.Beast, SimComponents.HerdOwner, 0);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastRoused, 0);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastLure, -1);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeX, cellX);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeY, cellY);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
+        if (AnimalSpecies.IsAggressive(species))
+        {
+            World.Attach(id, SimComponents.Combat);
+            World.SetValue(id, SimComponents.Combat, SimComponents.Damage, AnimalSpecies.AttackDamage(species));
+            World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, AnimalSpecies.AttackCooldown(species));
+            World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, 1);
+            World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, UnitAttackClass.Melee);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, 0);
+            World.SetValue(id, SimComponents.Combat, SimComponents.Stance, CombatStance.NoAttack);
+            World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
+        }
         return id;
     }
 
@@ -477,7 +515,15 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        World.SetValue(id, SimComponents.Move, SimComponents.Speed, Fixed.FromFloat(speedTilesPerTick));
+        World.SetValue(
+            id,
+            SimComponents.Move,
+            SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(speedTilesPerTick),
+                TechCatalog.EffectiveStat(
+                    Civ(team), PlayerResearch(team),
+                    TechCatalog.StatSpeed, 0, TechCatalog.TargetVillager)));
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
         World.SetValue(id, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateIdle);
@@ -494,7 +540,13 @@ public sealed partial class GameSim
                     TechCatalog.StatGatherRate, 0, TechCatalog.TargetVillager)));
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
-        World.SetValue(id, SimComponents.Gather, SimComponents.CarryCapacity, carryCapacity);
+        World.SetValue(
+            id,
+            SimComponents.Gather,
+            SimComponents.CarryCapacity,
+            carryCapacity + TechCatalog.EffectiveStat(
+                Civ(team), PlayerResearch(team),
+                TechCatalog.StatCarryCapacity, 0, TechCatalog.TargetVillager));
         World.SetValue(id, SimComponents.Gather, SimComponents.Progress, 0);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
@@ -523,6 +575,21 @@ public sealed partial class GameSim
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
+            // 渔船采集只吃刺网等渔船专属科技，不继承村民经济科技；移速仍吃船只通用科技。
+            研究位图 research = PlayerResearch(team);
+            long civ = Civ(team);
+            World.SetValue(
+                id, SimComponents.Gather, SimComponents.Rate,
+                Fixed.Add(
+                    Fixed.FromFloat(gatherRatePerTick),
+                    TechCatalog.EffectiveStat(
+                        civ, research, TechCatalog.StatGatherRate, 0, TechCatalog.TargetFishingShip)));
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(speedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        civ, research, TechCatalog.StatSpeed, 0, TechCatalog.TargetFishingShip)));
         }
         return id;
     }
@@ -545,7 +612,7 @@ public sealed partial class GameSim
             return -1;
         }
         AttachDomain(id, MovementDomain.Water);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, unitType);
         World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, def.AttackClass);
@@ -563,6 +630,11 @@ public sealed partial class GameSim
         World.SetValue(
             id, SimComponents.Combat, SimComponents.ArmorSiege,
             TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
+        World.SetValue(
+            id, SimComponents.Move, SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(def.SpeedTilesPerTick),
+                TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
         return id;
     }
 
@@ -571,21 +643,21 @@ public sealed partial class GameSim
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.Warship), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.Warship), popCost);
 
     /// <summary>火船：短射程、高近战伤害，借船体护甲类克制获得对舰附加伤害。</summary>
     public long SpawnFireShip(
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.FireShip), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.FireShip), popCost);
 
     /// <summary>爆破筏：近身接敌后自爆，对周边船只造成一次性范围伤害并自我销毁。</summary>
     public long SpawnDemolitionShip(
         int cellX, int cellY, long team, long popCost = 1) =>
         SpawnCombatShip(
             cellX, cellY, team,
-            UnitFamilies.ResolveUnit(PlayerResearch(team), PlayerResearchHigh(team), UnitDefs.DemolitionShip), popCost);
+            UnitFamilies.ResolveUnit(PlayerResearch(team), UnitDefs.DemolitionShip), popCost);
 
     /// <summary>炮船：水面炮击单位，复用战船的远程战斗体系，挂水面通行域。</summary>
     public long SpawnCannonGalleon(
@@ -597,6 +669,12 @@ public sealed partial class GameSim
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(UnitDefs.Get(UnitDefs.CannonGalleon).SpeedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         }
         return id;
     }
@@ -642,6 +720,12 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Transport, SimComponents.Count, 0);
         World.SetValue(id, SimComponents.Transport, SimComponents.Capacity, capacity);
         AttachDomain(id, MovementDomain.Water);
+        World.SetValue(
+            id, SimComponents.Move, SimComponents.Speed,
+            Fixed.Add(
+                Fixed.FromFloat(speedTilesPerTick),
+                TechCatalog.EffectiveStat(
+                    Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         AccountPopulation(id, team, popCost);
         return id;
     }
@@ -697,6 +781,12 @@ public sealed partial class GameSim
         if (domain == MovementDomain.Water)
         {
             AttachDomain(id, MovementDomain.Water);
+            World.SetValue(
+                id, SimComponents.Move, SimComponents.Speed,
+                Fixed.Add(
+                    Fixed.FromFloat(speedTilesPerTick),
+                    TechCatalog.EffectiveStat(
+                        Civ(team), PlayerResearch(team), TechCatalog.StatSpeed, 0, TechCatalog.TargetShip)));
         }
         AccountPopulation(id, team, popCost);
         return id;
@@ -804,7 +894,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Velocity, SimComponents.Y, 0);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetX, cellX);
         World.SetValue(id, SimComponents.Move, SimComponents.TargetY, cellY);
-        long research = PlayerResearch(team);
+        研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
         long effectiveMaxHp = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp, maxHp, TechCatalog.TargetMonk);

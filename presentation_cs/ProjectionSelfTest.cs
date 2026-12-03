@@ -1,0 +1,97 @@
+#if DEBUG
+using System.Collections.Generic;
+using AoeSim;
+
+namespace AOE2Framework;
+
+/// <summary>
+/// 表现层自测：快照投影把每建筑研究四字段带进单实体字典与批量列。
+/// 依赖 Godot 集合类型，故随表现层程序集编译，不进纯内核自测。
+/// </summary>
+public static class ProjectionSelfTest
+{
+    public static List<string> Run()
+    {
+        var failures = new List<string>();
+        CheckResearchProjection(failures);
+        return failures;
+    }
+
+    private static void CheckResearchProjection(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 712, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 2000);
+        long blacksmith = SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 6, 6, 0);
+        Expect(failures, sim.Research(0, TechCatalog.TechForging), "projection: research starts");
+        AdvanceTicks(sim, 7);
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+
+        var projector = new SnapshotProjector();
+        Godot.Collections.Dictionary batch = projector.ProjectBatch(frame);
+        long[] ids = batch["ids"].AsInt64Array();
+        long[] kinds = batch["research_kind"].AsInt64Array();
+        long[] targets = batch["research_target"].AsInt64Array();
+        long[] progress = batch["research_progress"].AsInt64Array();
+        long[] maxProgress = batch["research_max_progress"].AsInt64Array();
+        int index = System.Array.IndexOf(ids, blacksmith);
+        Expect(failures, index >= 0, "projection: building present in batch");
+        if (index >= 0)
+        {
+            Expect(failures,
+                kinds[index] == ResearchSystem.KindTech
+                && targets[index] == TechCatalog.TechForging
+                && progress[index] > 0
+                && maxProgress[index] >= progress[index],
+                "projection: batch carries in-progress research columns");
+        }
+
+        Godot.Collections.Array<Godot.Collections.Dictionary> entities = projector.Project(frame);
+        bool found = false;
+        foreach (Godot.Collections.Dictionary entity in entities)
+        {
+            if (entity["id"].AsInt64() != blacksmith)
+            {
+                continue;
+            }
+            found = true;
+            Expect(failures,
+                entity["research_kind"].AsInt64() == ResearchSystem.KindTech
+                && entity["research_target"].AsInt64() == TechCatalog.TechForging
+                && entity["research_progress"].AsInt64() > 0
+                && entity["research_max_progress"].AsInt64() > 0,
+                "projection: single entity carries in-progress research fields");
+        }
+        Expect(failures, found, "projection: building present in single pass");
+    }
+
+    private static void Expect(List<string> failures, bool condition, string message)
+    {
+        if (!condition)
+        {
+            failures.Add(message);
+        }
+    }
+
+    private static void AdvanceTicks(GameSim sim, int ticks)
+    {
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            sim.SimulateTick();
+        }
+    }
+
+    private static long SpawnCompleteBuilding(GameSim sim, long type, int cellX, int cellY, long team)
+    {
+        ResourceCost cost = BuildingTypes.Cost(type);
+        for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
+        {
+            sim.AddResource(team, resourceKind, cost.AmountOf(resourceKind));
+        }
+        long id = sim.IssuePlaceBuilding(type, cellX, cellY, team);
+        sim.World.SetValue(id, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(type));
+        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        return id;
+    }
+}
+#endif

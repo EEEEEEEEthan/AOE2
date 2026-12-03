@@ -117,18 +117,15 @@ public static class ResearchSystem
     {
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
-        long research = sim.PlayerResearch(team);
-        long researchHigh = sim.PlayerResearchHigh(team);
-        if (TechCatalog.IsResearched(research, researchHigh, techId)
+        if (TechCatalog.IsResearched(sim.PlayerResearch(team), techId)
             || !TechCatalog.IsAvailable(sim.Civ(team), techId)
             || sim.PlayerAge(team) < TechCatalog.RequiredAge(techId))
         {
             return false;
         }
-        // 塔升级与攻城升级逐级研究：缺少前置科技时拒绝，避免跳级直接吃到更高等级。
+        // 塔升级逐级研究：缺少前置科技时拒绝，避免跳级直接吃到更高等级。
         long prerequisite = TechCatalog.PrerequisiteTech(techId);
-        if (prerequisite >= 0
-            && !TechCatalog.IsResearched(research, researchHigh, prerequisite))
+        if (prerequisite >= 0 && !TechCatalog.IsResearched(sim.PlayerResearch(team), prerequisite))
         {
             return false;
         }
@@ -228,30 +225,23 @@ public static class ResearchSystem
         long team = TeamOf(world, l, carrier);
         long target = Read(world, l, carrier, l.研究槽.ResearchTarget);
         PlayerProgress progress = sim.Progress(team);
-        long oldResearch = progress.Research;
-        long oldResearchHigh = progress.ResearchHigh;
-        long newResearch = oldResearch;
-        long newResearchHigh = oldResearchHigh;
+        研究位图 oldResearch = progress.Research;
+        研究位图 newResearch = oldResearch;
         if (kind == KindAge)
         {
             progress.Age = target;
         }
-        else if (target < TechCatalog.ResearchWordBits)
-        {
-            newResearch = oldResearch | TechCatalog.ResearchBit(target);
-            progress.Research = newResearch;
-        }
         else
         {
-            newResearchHigh = oldResearchHigh | TechCatalog.ResearchBitHigh(target);
-            progress.ResearchHigh = newResearchHigh;
+            newResearch = oldResearch | 研究位图.位(target);
+            progress.Research = newResearch;
         }
         l.研究槽.组件.Detach(carrier);
-        sim.ApplyProgressDelta(team, oldResearch, newResearch, oldResearchHigh, newResearchHigh);
+        sim.ApplyProgressDelta(team, oldResearch, newResearch);
         if (kind == KindTech)
         {
             // 升级科技只做单位替换：把现存同家族单位原地升到新等级。
-            sim.ApplyUnitUpgrades(team, newResearch, newResearchHigh);
+            sim.ApplyUnitUpgrades(team, newResearch);
             // 塔升级同步重写现存箭塔的血量/攻击/射程与驻军容量。
             if (TechCatalog.IsTowerUpgrade(target))
             {

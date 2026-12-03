@@ -1,0 +1,93 @@
+class_name 文明百科
+extends CanvasLayer
+
+signal 已关闭
+
+var _桥接: GameBridge
+var _当前文明 := 0
+
+
+func _ready() -> void:
+	hide()
+
+
+func 打开(桥接: GameBridge) -> void:
+	_桥接 = 桥接
+	_填充文明()
+	_重建()
+	show()
+
+
+func _填充文明() -> void:
+	%CivSelect.clear()
+	for 条目: Dictionary in _桥接.Civilizations():
+		%CivSelect.add_item(str(条目["name"]), int(条目["id"]))
+	if %CivSelect.item_count > 0:
+		%CivSelect.select(0)
+		_当前文明 = %CivSelect.get_item_id(0)
+
+
+func _选择文明(序号: int) -> void:
+	_当前文明 = %CivSelect.get_item_id(序号)
+	_重建()
+
+
+func _关闭() -> void:
+	hide()
+	已关闭.emit()
+
+
+func _重建() -> void:
+	for 子节点 in %Body.get_children():
+		%Body.remove_child(子节点)
+		子节点.queue_free()
+	if _桥接 == null:
+		return
+	var 条目表 := _桥接.Civilizations()
+	if _当前文明 < 0 or _当前文明 >= 条目表.size():
+		return
+	var 文明: Dictionary = 条目表[_当前文明]
+	_加标题(str(文明["name"]))
+	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else "无")
+	_加小节("全局加成", _加成文本(文明["bonuses"]))
+	_加小节("独特科技", _列表文本(文明["unique_techs"]))
+	_加小节("禁用科技", _列表文本(文明["disabled_techs"]))
+	_加小节("历史背景", _历史文本())
+
+
+func _加标题(文本: String) -> void:
+	var 标签 := Label.new()
+	标签.text = 文本
+	标签.add_theme_font_size_override("font_size", 28)
+	%Body.add_child(标签)
+
+
+func _加小节(标题: String, 内容: String) -> void:
+	var 标签 := Label.new()
+	标签.text = "【%s】%s" % [标题, 内容]
+	标签.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	标签.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	%Body.add_child(标签)
+	%Body.add_child(HSeparator.new())
+
+
+func _加成文本(加成表: Array) -> String:
+	if 加成表.is_empty():
+		return "无"
+	var 片段: Array[String] = []
+	for 加成: Dictionary in 加成表:
+		片段.append("%s %+d" % [加成["name"], 加成["amount"]])
+	return "，".join(片段)
+
+
+func _列表文本(列表: Array) -> String:
+	if 列表.is_empty():
+		return "无"
+	var 片段: Array[String] = []
+	for 名称 in 列表:
+		片段.append(str(名称))
+	return "，".join(片段)
+
+
+func _历史文本() -> String:
+	return "本作暂未编入该文明的长篇历史资料，以上条目依据文明目录的组织数据整理；完整历史背景后续补充。"

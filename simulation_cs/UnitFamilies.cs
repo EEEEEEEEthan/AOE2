@@ -23,7 +23,7 @@ public static class UnitFamilies
     public const long Mangonel = 14;
     public const long Count = 15;
 
-    private const long MaxUnits = 39;
+    private const long MaxUnits = 45;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;
@@ -114,8 +114,8 @@ public static class UnitFamilies
             ? Members[family][level]
             : -1;
 
-    /// <summary>当前两组研究位图下该家族已达成的最高等级。</summary>
-    public static long CurrentLevel(long researchMask, long researchHigh, long family)
+    /// <summary>当前研究位图下该家族已达成的最高等级。</summary>
+    public static long CurrentLevel(研究位图 researchMask, long family)
     {
         if (family < 0 || family >= Count)
         {
@@ -125,7 +125,7 @@ public static class UnitFamilies
         long[] techs = UpgradeTechs[family];
         for (long index = 1; index < techs.Length; index++)
         {
-            if (TechCatalog.IsResearched(researchMask, researchHigh, techs[index]))
+            if (TechCatalog.IsResearched(researchMask, techs[index]))
             {
                 level = index;
             }
@@ -133,15 +133,15 @@ public static class UnitFamilies
         return level;
     }
 
-    /// <summary>把某家族任意等级的单位解析为当前两组研究位图下的最新等级。</summary>
-    public static long ResolveUnit(long researchMask, long researchHigh, long unitType)
+    /// <summary>把某家族任意等级的单位解析为当前研究位图下的最新等级。</summary>
+    public static long ResolveUnit(研究位图 researchMask, long unitType)
     {
         long family = FamilyOf(unitType);
         if (family < 0)
         {
             return unitType;
         }
-        long resolved = UnitAtLevel(family, CurrentLevel(researchMask, researchHigh, family));
+        long resolved = UnitAtLevel(family, CurrentLevel(researchMask, family));
         return resolved >= 0 ? resolved : unitType;
     }
 

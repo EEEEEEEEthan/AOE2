@@ -190,6 +190,10 @@ internal readonly struct 移动列
     public readonly ColumnSlot FormationAnchorY;
     public readonly ColumnSlot FormationSlotX;
     public readonly ColumnSlot FormationSlotY;
+    // 追击共享锚点列同样惰性建列：只有真正在追击移动目标的单位才写入，普通移动不建列。
+    public readonly ColumnSlot ChaseActive;
+    public readonly ColumnSlot ChaseAnchorX;
+    public readonly ColumnSlot ChaseAnchorY;
 
     public 移动列(SimWorld world, bool 立即建列 = false)
     {
@@ -203,6 +207,9 @@ internal readonly struct 移动列
         FormationAnchorY = 组件.Slot(SimComponents.FormationAnchorY);
         FormationSlotX = 组件.Slot(SimComponents.FormationSlotX);
         FormationSlotY = 组件.Slot(SimComponents.FormationSlotY);
+        ChaseActive = 组件.Slot(SimComponents.ChaseActive);
+        ChaseAnchorX = 组件.Slot(SimComponents.ChaseAnchorX);
+        ChaseAnchorY = 组件.Slot(SimComponents.ChaseAnchorY);
     }
 }
 
@@ -272,6 +279,7 @@ internal readonly struct 建筑列
 {
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot BuildingType;
+    public readonly ColumnSlot BuildWorkRemainder;
     public readonly ColumnSlot GateState;
     public readonly ColumnSlot MaxProgress;
     public readonly ColumnSlot Progress;
@@ -284,6 +292,7 @@ internal readonly struct 建筑列
     {
         组件 = world.Access(SimComponents.Building);
         BuildingType = 组件.Slot(SimComponents.BuildingType);
+        BuildWorkRemainder = 组件.Slot(SimComponents.BuildWorkRemainder);
         GateState = 组件.Slot(SimComponents.GateState);
         MaxProgress = 组件.Slot(SimComponents.MaxProgress);
         Progress = 组件.Slot(SimComponents.Progress);
@@ -523,6 +532,26 @@ internal readonly struct 猎物列
         组件 = world.Access(SimComponents.HuntingAnimal);
         Meat = 组件.Slot(SimComponents.Meat);
         Species = 组件.Slot(SimComponents.Species);
+    }
+}
+
+internal readonly struct 野兽列
+{
+    public readonly ComponentAccess 组件;
+    public readonly ColumnSlot BeastHomeX;
+    public readonly ColumnSlot BeastHomeY;
+    public readonly ColumnSlot BeastLure;
+    public readonly ColumnSlot BeastRoused;
+    public readonly ColumnSlot HerdOwner;
+
+    public 野兽列(SimWorld world)
+    {
+        组件 = world.Access(SimComponents.Beast);
+        BeastHomeX = 组件.Slot(SimComponents.BeastHomeX);
+        BeastHomeY = 组件.Slot(SimComponents.BeastHomeY);
+        BeastLure = 组件.Slot(SimComponents.BeastLure);
+        BeastRoused = 组件.Slot(SimComponents.BeastRoused);
+        HerdOwner = 组件.Slot(SimComponents.HerdOwner);
     }
 }
 

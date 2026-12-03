@@ -40,12 +40,13 @@ func _check_command_hotkeys(store: SettingsStore) -> void:
 	var commands := {}
 	for definition: Dictionary in command_actions:
 		commands[str(definition["action"])] = definition
-	for action: String in ["build_2", "train_1", "age_up_1", "research_0", "formation_4", "command_stop"]:
+	for action: String in ["build_2", "train_1", "age_up_1", "research_0", "formation_4", "command_stop", "command_attack_ground"]:
 		check_true(commands.has(action), "hotkey action %s is defined" % action)
 		check_true(InputMap.has_action(action), "InputMap registers %s" % action)
 		check_true(InputMap.action_get_events(action).size() > 0, "%s has a default binding" % action)
 	check_true(store.primary_binding_label("build_2") == "E", "house build hotkey defaults to E")
 	check_true(store.primary_binding_label("build_4") == "T", "stone wall hotkey defaults to T")
+	check_true(store.primary_binding_label("command_attack_ground") == "M", "attack ground hotkey defaults to M")
 
 
 func _check_conflict(store: SettingsStore) -> void:
@@ -86,6 +87,12 @@ func _check_persistence(store: SettingsStore) -> void:
 	check(not bool(store.value(SettingsStore.SECTION_GAME, "edge_scroll")),
 			"edge scroll toggle survives a save/reload")
 	store.set_value(SettingsStore.SECTION_GAME, "edge_scroll", true)
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", 150)
+	store.save()
+	store.reload()
+	check_eq(int(store.value(SettingsStore.SECTION_GAME, "scroll_speed")), 150,
+			"scroll speed survives a save/reload")
+	store.set_value(SettingsStore.SECTION_GAME, "scroll_speed", 100)
 
 
 func _check_default_difficulty(store: SettingsStore) -> void:

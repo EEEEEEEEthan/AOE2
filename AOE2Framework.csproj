@@ -3,13 +3,27 @@
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>AOE2Framework</RootNamespace>
+    <AssemblyName>AOE2Framework</AssemblyName>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 
-  <!-- 测试用的 *SelfTest 与 ProductionSelfTest 只在 Debug/ExportDebug 编入；
-       Godot.NET.Sdk 的出厂配置是 ExportRelease，发布包不得含自测代码。 -->
-  <ItemGroup Condition="'$(Configuration)' == 'ExportRelease' or '$(Configuration)' == 'Release'">
+  <!-- 纯内核（simulation_cs）与自测（tests_cs）各自独立成工程：
+       本 Godot 工程只收表现/胶水代码（presentation_cs），并单向引用内核工程。
+       默认通配会扫到这些目录，需显式排除，避免同一份源码被编进多个程序集。 -->
+  <ItemGroup>
+    <Compile Remove="simulation_cs/**/*.cs" />
     <Compile Remove="tests_cs/**/*.cs" />
+    <Compile Remove="kernel_tests/**/*.cs" />
+  </ItemGroup>
+
+  <!-- 内核自测只在 Debug/ExportDebug 编入；Godot.NET.Sdk 的出厂配置是 ExportRelease，
+       发布包不得含自测代码，因此 Release/ExportRelease 不引用自测工程。 -->
+  <ItemGroup Condition="'$(Configuration)' != 'ExportRelease' and '$(Configuration)' != 'Release'">
+    <ProjectReference Include="tests_cs/AoeSim.SelfTests.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="simulation_cs/AoeSim.Core.csproj" />
   </ItemGroup>
 </Project>
