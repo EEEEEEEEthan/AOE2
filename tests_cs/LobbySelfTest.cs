@@ -78,6 +78,7 @@ public static class LobbySelfTest
                 StartingStone = 400,
                 StartingAge = TechCatalog.AgeCastle,
                 Visibility = (long)VisionMode.Full,
+                游戏速度档位 = 3,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -94,8 +95,43 @@ public static class LobbySelfTest
                     && host.Room?.StartingWood == 1000 && host.Room?.StartingFood == 500
                     && host.Room?.StartingGold == 300 && host.Room?.StartingStone == 400
                     && host.Room?.StartingAge == TechCatalog.AgeCastle
-                    && host.Room?.Visibility == (long)VisionMode.Full,
-                "host-selected size, seed, resources, age and visibility reach the room state");
+                    && host.Room?.Visibility == (long)VisionMode.Full
+                    && host.Room?.游戏速度档位 == 3,
+                "host-selected size, seed, resources, age, visibility and speed reach the room state");
+
+            // 队伍先分配好再锁定，避免与上面的座位变更产生时序竞争。
+            host.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindRules,
+                MapType = (long)MapType.Islands,
+                RuleMask = (long)chosenRules,
+                StartingAge = TechCatalog.AgeCastle,
+                Visibility = (long)VisionMode.Full,
+                游戏速度档位 = 3,
+                锁定队伍 = 1,
+            });
+            Expect(failures, WaitUntil(pair, () => host.Room?.锁定队伍 == 1, 2000),
+                "host-selected team lock reaches the room state");
+
+            // 锁定队伍后非房主改队伍被拒，但仍可改自己的文明。
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeat,
+                Seat = 1,
+                Team = 1,
+                Civ = 1,
+            });
+            Expect(failures, WaitUntil(pair, () => RoomError(guest.Room).Length > 0, 2000),
+                "locked teams reject a non-host team change");
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeat,
+                Seat = 1,
+                Team = 0,
+                Civ = 2,
+            });
+            Expect(failures, WaitUntil(pair, () => SlotCiv(host.Room, 1) == 2, 2000),
+                "locked teams still allow a non-host to change their own civilization");
 
             // 非房主改规则应被拒绝。
             guest.SendLobby(new LobbyMessage
@@ -113,6 +149,10 @@ public static class LobbySelfTest
                 () => host.MatchStarted && guest.MatchStarted
                     && host.State.Latest != null && guest.State.Latest != null,
                 5000), "both clients receive the static map and snapshots after start");
+            Expect(failures, server.TicksPerSimulationSecond == 120,
+                "host-selected game speed scales the authoritative simulation rate");
+            Expect(failures, host.TicksPerSecond == 120 && guest.TicksPerSecond == 120,
+                "clients receive the host-selected simulation rate");
 
             long firstTick = host.State.Latest?.Tick ?? -1;
             Expect(failures, WaitUntil(
@@ -128,7 +168,7 @@ public static class LobbySelfTest
                 "host-selected starting age takes effect in the match");
             Expect(failures, server.MatchSim?.Teams.TeamOf(1) == 0,
                 "guest is allied with the host team in the match");
-            Expect(failures, server.MatchSim?.Civ(1) == 1,
+            Expect(failures, server.MatchSim?.Civ(1) == 2,
                 "guest civilization takes effect in the match");
             Expect(failures, server.MatchSim?.Match?.Config.Visibility == VisionMode.Full,
                 "host-selected visibility takes effect in the match");
