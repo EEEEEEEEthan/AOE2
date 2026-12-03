@@ -16,7 +16,47 @@ public static partial class KernelSelfTest
         CheckTeamWonderHold(failures);
         CheckTeamRelicHold(failures);
         CheckTeamProtocol(failures);
+        CheckPlayerRelationOverrides(failures);
         CheckTeamDeterminism(failures);
+    }
+
+    private static void CheckPlayerRelationOverrides(List<string> failures)
+    {
+        var friendly = new GameSim(
+            new NavGrid(16, 16), 720, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 1 });
+        long first = friendly.SpawnUnit(5, 5, 0, 40, 10, 1.0, 1.0, 0.0);
+        long second = friendly.SpawnUnit(6, 5, 1, 40, 10, 1.0, 1.0, 0.0);
+        Expect(failures, friendly.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Ally),
+            "diplomacy override changes the relation matrix");
+        for (int tick = 0; tick < 60; tick++)
+        {
+            friendly.SimulateTick();
+        }
+        Expect(failures, friendly.World.IsAlive(first) && friendly.World.IsAlive(second),
+            "allied cross-team players no longer auto-attack each other");
+
+        var vision = new GameSim(
+            new NavGrid(24, 24), 721, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 1 });
+        vision.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        vision.SpawnUnit(18, 18, 1, 40, 0, 0.0, 0.0, 0.0);
+        vision.SimulateTick();
+        Expect(failures, !vision.VisionFor(1)!.VisibleAt(5, 5),
+            "enemy players do not share vision");
+        vision.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Ally);
+        vision.SimulateTick();
+        Expect(failures, vision.VisionFor(1)!.VisibleAt(5, 5)
+            && vision.VisionFor(0)!.VisibleAt(18, 18),
+            "allied players share vision in both directions");
+        vision.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Neutral);
+        vision.SimulateTick();
+        Expect(failures, !vision.VisionFor(1)!.VisibleAt(5, 5),
+            "neutral players stop sharing vision");
+        vision.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Enemy);
+        Expect(failures, vision.World.Teams.AreHostile(0, 1)
+            && !vision.World.Teams.AreHostile(0, 0),
+            "enemy relation marks players hostile but not self");
     }
 
     private static void CheckTeamFriendlyFire(List<string> failures)
@@ -149,6 +189,14 @@ public static partial class KernelSelfTest
         SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
         Expect(failures, decoded.PlayerTeams.Length == 2 && decoded.PlayerTeams[0] == 0
             && decoded.PlayerTeams[1] == 0, "snapshot round-trips the player-to-team mapping");
+
+        sim.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Neutral);
+        SnapshotFrame relationFrame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        SnapshotFrame relationDecoded = SnapshotFrame.Decode(relationFrame.Encode());
+        Expect(failures, relationDecoded.PlayerRelations.Length == 4
+            && relationDecoded.PlayerRelations[1] == (long)PlayerRelation.Neutral
+            && relationDecoded.PlayerRelations[2] == (long)PlayerRelation.Neutral,
+            "snapshot round-trips the player relation matrix");
 
         var welcome = new WelcomeFrame { ViewerTeam = 1, PlayerTeams = new long[] { 0, 0 } };
         WelcomeFrame welcomeDecoded = WelcomeFrame.Decode(welcome.Encode());

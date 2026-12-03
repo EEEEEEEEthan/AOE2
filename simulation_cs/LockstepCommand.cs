@@ -46,6 +46,8 @@ public sealed class LockstepCommand
     public const long KindDrive = 40;
     /// <summary>设置玩家级自动重播开关：Aux = 1 开启 / 0 关闭。</summary>
     public const long KindSetAutoReseed = 41;
+    /// <summary>设置外交关系：TargetEntity = 目标玩家，Aux = 关系值（结盟/中立/敌对）。</summary>
+    public const long KindSetDiplomacy = 42;
 
     public const int FieldCount = 12;
 

@@ -70,6 +70,39 @@ public partial class GameBridge
         return result;
     }
 
+    /// <summary>玩家对玩家的外交关系矩阵（行优先），取自快照；无快照时返回空数组。</summary>
+    public Godot.Collections.Array<long> PlayerRelations()
+    {
+        var result = new Godot.Collections.Array<long>();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null)
+        {
+            return result;
+        }
+        foreach (long relation in frame.PlayerRelations)
+        {
+            result.Add(relation);
+        }
+        return result;
+    }
+
+    /// <summary>取两名玩家的外交关系值；快照缺失或越界返回 -1。</summary>
+    public long PlayerRelation(long first, long second)
+    {
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null || first < 0 || second < 0)
+        {
+            return -1;
+        }
+        long count = frame.PlayerTeams.Length;
+        long index = first * count + second;
+        if (index < 0 || index >= frame.PlayerRelations.Length)
+        {
+            return -1;
+        }
+        return frame.PlayerRelations[index];
+    }
+
     /// <summary>本局胜利规则与阈值，供目标面板展示胜利条件与实时进度。</summary>
     public Godot.Collections.Dictionary MatchRules() => GameQueries.MatchRules(ClientState?.Latest);
 

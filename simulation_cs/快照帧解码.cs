@@ -171,6 +171,17 @@ public sealed partial class SnapshotFrame
             playerTeams[index] = reader.ReadInt64();
         }
         frame.PlayerTeams = playerTeams;
+        int relationCount = reader.ReadInt32();
+        if (relationCount < 0)
+        {
+            throw new InvalidDataException("快照外交关系矩阵长度非法");
+        }
+        var playerRelations = new long[relationCount];
+        for (int index = 0; index < relationCount; index++)
+        {
+            playerRelations[index] = reader.ReadInt64();
+        }
+        frame.PlayerRelations = playerRelations;
         int count = reader.ReadInt32();
         var entities = new EntitySnapshot[count];
         for (int index = 0; index < count; index++)
@@ -259,6 +270,7 @@ public sealed partial class SnapshotFrame
             ScoreTickLimit = ScoreTickLimit,
             Players = Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
+            PlayerRelations = PlayerRelations.Length > 0 ? PlayerRelations : previous.PlayerRelations,
             HasHistory = HasHistory || previous.HasHistory,
             HistoryTicks = HasHistory ? HistoryTicks : previous.HistoryTicks,
             HistoryScores = HasHistory ? HistoryScores : previous.HistoryScores,

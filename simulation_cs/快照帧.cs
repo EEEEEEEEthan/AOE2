@@ -26,6 +26,9 @@ public sealed partial class SnapshotFrame
     /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍配色。</summary>
     public long[] PlayerTeams = System.Array.Empty<long>();
 
+    /// <summary>玩家对玩家的外交关系矩阵（行优先），供外交面板与关系判定读取。</summary>
+    public long[] PlayerRelations = System.Array.Empty<long>();
+
     public EntitySnapshot[] Entities = System.Array.Empty<EntitySnapshot>();
 
     /// <summary>为 true 时 Entities 只含新增/变化实体，RemovedEntities 含本帧消失的实体 id。</summary>
@@ -358,6 +361,7 @@ public sealed partial class SnapshotFrame
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
+        frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
         {
             frame.VisionWidth = vision.Width;
@@ -486,6 +490,7 @@ public sealed partial class SnapshotFrame
             ScoreTickLimit = full.ScoreTickLimit,
             Players = full.Players,
             PlayerTeams = full.PlayerTeams,
+            PlayerRelations = full.PlayerRelations,
             HasHistory = full.HasHistory,
             HistoryTicks = full.HistoryTicks,
             HistoryScores = full.HistoryScores,

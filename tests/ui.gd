@@ -428,12 +428,12 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_true(not panel.visible, "diplomacy panel starts hidden")
 	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
 	check_true(panel.visible, "diplomacy button opens the panel")
-	check_true(str(hud._diplomacy_relation(0, 0, 0, 0)["text"]) == "己方",
+	check_true(str(hud._diplomacy_relation(0, 0)["text"]) == "己方",
 		"own player is marked self")
-	check_true(str(hud._diplomacy_relation(1, 0, 0, 0)["text"]) == "盟友",
-		"same alliance is marked ally")
-	check_true(str(hud._diplomacy_relation(2, 1, 0, 0)["text"]) == "敌人",
-		"other alliance is marked enemy")
+	var initial_relation := int(bridge.PlayerRelation(0, 1))
+	var expected_text: String = {0: "盟友", 1: "中立", 2: "敌人"}.get(initial_relation, "未知")
+	check_true(str(hud._diplomacy_relation(1, 0)["text"]) == expected_text,
+		"other player is marked by the simulation relation")
 	var 玩家列表: Array = bridge.PlayerStates()
 	var 队伍表: Array = bridge.PlayerTeams()
 	check_eq(队伍表.size(), 玩家列表.size(), "bridge exposes player-to-team mapping")
@@ -463,6 +463,14 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_true(bridge.AcceptedCommands > accepted_before, "diplomacy tribute reaches the simulation")
 	check_eq(_player_resource(bridge, target, 0), before + 7,
 		"diplomacy tribute changes the target's snapshot resources after 30% fee")
+	# 放在进贡断言之后：结盟可能让两人对局直接判定结束，避免影响前面的资源断言。
+	var accepted_before_relation: int = bridge.AcceptedCommands
+	bridge.SetDiplomacyRelation(target, 0)
+	bridge.FastForward(12)
+	check_true(bridge.AcceptedCommands > accepted_before_relation,
+		"diplomacy relation change reaches the simulation")
+	check_eq(int(bridge.PlayerRelation(0, target)), 0,
+		"diplomacy relation change is reflected in the snapshot")
 	scene.queue_free()
 	bridge.queue_free()
 
