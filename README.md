@@ -4,13 +4,15 @@
 
 ## 模块
 
-| 模块 | 目录 | 职责 |
-| --- | --- | --- |
-| C# 模拟内核 | `simulation_cs/` | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
-| 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
-| 协议与网络 | `simulation_cs/协议基础帧.cs`、`实体快照.cs`、`玩家快照.cs`、`快照帧*.cs`、`视野压缩.cs`、`增量编码.cs`、`指令帧.cs`、`DedicatedServer.cs` | 快照/指令帧编解码、TCP dedicated server |
-| 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | 权威模拟出快照，瘦客户端只消费快照 |
-| 表现 | `presentation/` | 3D 等距相机、单位与地形渲染、经 `GameBridge` 消费快照 |
+| 模块 | 目录 | 工程 | 职责 |
+| --- | --- | --- | --- |
+| C# 模拟内核 | `simulation_cs/` | `AoeSim.Core.csproj`（`net10.0`，无 Godot） | 定点、随机、ECS、寻路/流场/移动、战斗、采集、对局胜负、锁步、`GameSim`，引擎无关 |
+| 战争迷雾 | `simulation_cs/VisionGrid.cs`、`VisionSystem.cs` | `AoeSim.Core.csproj` | 按玩家的可视性网格（未探索/已探索/可见），定点圆揭示，随快照下发 |
+| 协议与网络 | `simulation_cs/协议基础帧.cs`、`实体快照.cs`、`玩家快照.cs`、`快照帧*.cs`、`视野压缩.cs`、`增量编码.cs`、`指令帧.cs`、`DedicatedServer.cs` | `AoeSim.Core.csproj` | 快照/指令帧编解码、TCP dedicated server |
+| 服务器权威 | `SimulationServer` / `LocalSession` / `SimulationClient` | `AoeSim.Core.csproj` | 权威模拟出快照，瘦客户端只消费快照 |
+| 内核自测 | `tests_cs/` | `AoeSim.SelfTests.csproj`（无 Godot） | 各 `*SelfTest` 用例；`kernel_tests/` 控制台入口可脱离 Godot 直跑 |
+| 表现/胶水 | `presentation_cs/` | `AOE2Framework.csproj`（Godot） | `GameBridge*`、快照投影、会话与存读档/录像服务等引擎侧胶水 |
+| 表现 | `presentation/` | `AOE2Framework.csproj` | 3D 等距相机、单位与地形渲染、经 `GameBridge` 消费快照 |
 
 ## 确定性约定
 
@@ -60,7 +62,7 @@
 
 - 工具：抬升/降低/平滑顶点高度（按格同步四角、半径可调）、涂抹地形类型、标记悬崖、放置出生点/资源/建筑、标记/清除障碍。
 - 编辑结果实时生成高度场地形预览与放置标记；差分层面的撤销/重做（含地形格、顶点高度与放置项），支持 `Ctrl+Z` / `Ctrl+Y` / `Ctrl+S`。
-- 存读走 `simulation_cs/MapEditorBridge.cs`，与运行期共用同一 `MapData`：默认 `res://maps/editor_map.json`，格式含 `types` / `vertexHeights` / `blocked` / `placements`。
+- 存读走 `presentation_cs/MapEditorBridge.cs`，与运行期共用同一 `MapData`：默认 `res://maps/editor_map.json`，格式含 `types` / `vertexHeights` / `blocked` / `placements`。
 - 校验用 `TerrainGrid` + `NavGrid` + `FlowField`：出生点须彼此连通，资源点须能从出生点到达。
 
 ## 地图生成与起始资源
@@ -162,14 +164,22 @@
 - `GameBridge` 增加联机接管：地形取自静态地图、指令经 `RemoteClient` 提交，市场/训练等本地预判读快照，最终仍由服务器校验。
 - 连接失败、房间已满、未准备就开局等都有明确文案；`tests/lobby.gd` + `LobbySelfTest` 用回环地址覆盖建房、加入、准备、开始与满员拒绝。
 
-## 运行与测试
+## 工程拆分与依赖方向
 
+- 纯内核 `simulation_cs/AoeSim.Core.csproj`（`net10.0`，无任何 Godot 引用）只收模拟、协议、寻路与快照数据结构；仅装 .NET SDK 即可 `dotnet build`。
+- 内核自测 `tests_cs/AoeSim.SelfTests.csproj` 同样无 Godot 引用；`kernel_tests/AoeSim.KernelTests.csproj` 是控制台入口，`dotnet run` 即跑全部自测并以退出码报告。
+- 表现/胶水由 Godot 工程 `AOE2Framework.csproj` 承载：`GameBridge*`、`SnapshotProjector`、`SimulationBridge`、`MapEditorBridge`、`MultiplayerSession`、`联机会话`、`对局存档服务`、`录像服务` 等位于 `presentation_cs/`。
+- 依赖严格单向：Godot 表现工程引用内核工程与自测工程，内核不引用表现层；内核 `internal` 类型经 `InternalsVisibleTo` 只对表现与自测程序集开放。Release/ExportRelease 不引用自测工程，发布包不含自测代码。
+
+## 运行与测试
 ```text
 python .engine_test.py --ci           # CI 测试档：tests/ 一层全部条目、固定 4 线程，实测约 40s（目标 < 5 分钟）
 python .engine_test.py --id 模拟流程   # 只跑黄金校验和与对局流程回归
 python .engine_test.py --full         # 全量档（含 _ 开头条目），只给定时任务用
 python .engine.py --headless --path . -- --server --port=27015   # 本机 headless dedicated server
-dotnet build AOE2Framework.sln           # 单独编译 C# 内核
+dotnet build simulation_cs/AoeSim.Core.csproj                 # 只编纯内核（仅需 .NET SDK，无 Godot）
+dotnet run --project kernel_tests/AoeSim.KernelTests.csproj   # 脱离 Godot 直跑全部内核自测
+dotnet build AOE2Framework.sln                                # 编译含 Godot 表现层的完整解决方案
 ```
 
 引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `beta5` / `dotnet="true"`（自动取 mono 构建）。

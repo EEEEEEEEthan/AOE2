@@ -150,18 +150,18 @@ public partial class GameBridge
     public bool UnitRepairable(long unitType) => AoeSim.UnitDefs.IsRepairableUnitType(unitType);
 
     /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
-    public string KindModelPath(long kind) => AoeSim.PresentationCatalog.KindModelPath(kind);
+    public string KindModelPath(long kind) => PresentationCatalog.KindModelPath(kind);
 
     /// <summary>城门打开时的专属模型。</summary>
-    public string GateOpenModelPath => AoeSim.PresentationCatalog.GateOpenModelPath;
+    public string GateOpenModelPath => PresentationCatalog.GateOpenModelPath;
 
     /// <summary>建筑类型对应的完工模型路径；未建模返回空串，由表现层走带建筑名的统一占位。</summary>
     public string BuildingModelPath(long buildingType) =>
-        AoeSim.PresentationCatalog.BuildingModelPath(buildingType);
+        PresentationCatalog.BuildingModelPath(buildingType);
 
     /// <summary>建筑是否有专属模型；无模型时表现层用带类型名的占位块，而不是灰方块。</summary>
     public bool HasBuildingModel(long buildingType) =>
-        AoeSim.PresentationCatalog.HasBuildingModel(buildingType);
+        PresentationCatalog.HasBuildingModel(buildingType);
 
     /// <summary>已知建筑类型上界，供表现层遍历校验占位覆盖。</summary>
     public long BuildingTypeMaxKnown => AoeSim.BuildingTypes.MaxKnown;
@@ -195,10 +195,10 @@ public partial class GameBridge
     public long UnitTypeCount => AoeSim.UnitDefs.Count;
 
     /// <summary>兵种对应的专属模型路径；具体定义见 PresentationCatalog。</summary>
-    public string UnitModelPath(long unitType) => AoeSim.PresentationCatalog.UnitModelPath(unitType);
+    public string UnitModelPath(long unitType) => PresentationCatalog.UnitModelPath(unitType);
 
     /// <summary>兵种是否有专属模型，供表现层回退判断与测试遍历。</summary>
-    public bool HasUnitModel(long unitType) => AoeSim.PresentationCatalog.HasUnitModel(unitType);
+    public bool HasUnitModel(long unitType) => PresentationCatalog.HasUnitModel(unitType);
 
     /// <summary>该兵种在当前本地席位是否已解锁（火药兵种需研发化学）。</summary>
     public bool UnitUnlocked(long unitType) =>
