@@ -132,8 +132,16 @@ public static class UnitDefs
     /// <summary>侦察骑兵线最终阶：翼骑兵，帝王时代由马厩研究解锁，编号接在投石车线之后。</summary>
     public const long Hussar = 45;
 
+    /// <summary>文明独特单位的精锐形态：与基础形态同属一个家族，由城堡精锐升级解锁。</summary>
+    public const long EliteLongbowman = 46;
+    public const long EliteThrowingAxeman = 47;
+    public const long EliteHuskarl = 48;
+    public const long EliteMangudai = 49;
+    public const long EliteTeutonicKnight = 50;
+    public const long EliteCataphract = 51;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 46;
+    public const long Count = 52;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -428,6 +436,43 @@ public static class UnitDefs
             IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.15, Cooldown = 6,
             ArmorMelee = 1, ArmorPierce = 1, ArmorSiege = 0,
         },
+        // 精锐独特单位：在基础独特单位之上提升生命、攻击与射程/护甲。
+        new UnitDef
+        {
+            MaxHp = 50, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Archer,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 65, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 80, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.10, Cooldown = 6,
+            ArmorMelee = 1, ArmorPierce = 6, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 70, AttackDamage = 9, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
+            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
+            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 120, AttackDamage = 14, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 6,
+            ArmorMelee = 5, ArmorPierce = 3, ArmorSiege = 0,
+        },
+        new UnitDef
+        {
+            MaxHp = 150, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
+            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
+            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
+        },
     };
 
     /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
@@ -474,13 +519,13 @@ public static class UnitDefs
     private static double SightTilesFor(long unitType) => unitType switch
     {
         Archer or Crossbowman or Arbalest
-            or Skirmisher or EliteSkirmisher or Longbowman => 6.0,
+            or Skirmisher or EliteSkirmisher or Longbowman or EliteLongbowman => 6.0,
         Scout or LightCavalry or Hussar => 7.0,
-        Knight or Cavalier or Paladin or Camel or Cataphract => 5.0,
-        ThrowingAxeman => 5.0,
+        Knight or Cavalier or Paladin or Camel or Cataphract or EliteCataphract => 5.0,
+        ThrowingAxeman or EliteThrowingAxeman => 5.0,
         Mangonel or Onager or SiegeOnager or Scorpion or HeavyScorpion or BombardCannon => 5.0,
         Trebuchet or HandCannoneer or CannonGalleon
-            or CavalryArcher or HeavyCavalryArcher or Mangudai => 6.0,
+            or CavalryArcher or HeavyCavalryArcher or Mangudai or EliteMangudai => 6.0,
         WarGalley or Galleon => 5.0,
         DemolitionShipUpgraded or HeavyDemolitionShip => 3.0,
         _ => 4.0,
@@ -577,14 +622,20 @@ public static class UnitDefs
         || unitType == DemolitionShipUpgraded
         || unitType == HeavyDemolitionShip;
 
-    /// <summary>独特单位不属于通用家族，只有其所属文明可造。</summary>
+    /// <summary>独特单位及其精锐形态不属于通用兵种线，只有其所属文明可用。</summary>
     public static bool IsUnique(long unitType) =>
         unitType == Longbowman
         || unitType == ThrowingAxeman
         || unitType == Huskarl
         || unitType == Mangudai
         || unitType == TeutonicKnight
-        || unitType == Cataphract;
+        || unitType == Cataphract
+        || unitType == EliteLongbowman
+        || unitType == EliteThrowingAxeman
+        || unitType == EliteHuskarl
+        || unitType == EliteMangudai
+        || unitType == EliteTeutonicKnight
+        || unitType == EliteCataphract;
 
     public static string DisplayName(long unitType) => unitType switch
     {
@@ -638,6 +689,12 @@ public static class UnitDefs
         Mangudai => "蒙古骑射手",
         TeutonicKnight => "条顿武士",
         Cataphract => "甲胄骑兵",
+        EliteLongbowman => "精锐长弓兵",
+        EliteThrowingAxeman => "精锐掷斧兵",
+        EliteHuskarl => "精锐近卫军",
+        EliteMangudai => "精锐蒙古骑射手",
+        EliteTeutonicKnight => "精锐条顿武士",
+        EliteCataphract => "精锐甲胄骑兵",
         Petard => "破坏者",
         CappedRam => "装甲冲车",
         SiegeRam => "攻城冲车",
@@ -671,7 +728,7 @@ public static class UnitDefs
         Scout or LightCavalry or Hussar =>
             new ResourceCost(wood: 0, food: 80, gold: 0, stone: 0),
         Camel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
-        Longbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
+        Longbowman or EliteLongbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
         BatteringRam or CappedRam or SiegeRam =>
             new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
         Mangonel or Onager or SiegeOnager =>
@@ -683,11 +740,11 @@ public static class UnitDefs
         Scorpion or HeavyScorpion => new ResourceCost(wood: 75, food: 0, gold: 75, stone: 0),
         CavalryArcher or HeavyCavalryArcher =>
             new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
-        ThrowingAxeman => new ResourceCost(wood: 0, food: 55, gold: 30, stone: 0),
-        Huskarl => new ResourceCost(wood: 0, food: 80, gold: 40, stone: 0),
-        Mangudai => new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
-        TeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
-        Cataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
+        ThrowingAxeman or EliteThrowingAxeman => new ResourceCost(wood: 0, food: 55, gold: 30, stone: 0),
+        Huskarl or EliteHuskarl => new ResourceCost(wood: 0, food: 80, gold: 40, stone: 0),
+        Mangudai or EliteMangudai => new ResourceCost(wood: 40, food: 0, gold: 60, stone: 0),
+        TeutonicKnight or EliteTeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
+        Cataphract or EliteCataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
         Petard => new ResourceCost(wood: 0, food: 60, gold: 20, stone: 0),
         _ => default,
     };
@@ -706,14 +763,20 @@ public static class UnitDefs
             ? 1
             : 0;
 
-    /// <summary>通用与升级兵种所有文明可用；独特单位只有其所属文明可造。</summary>
+    /// <summary>通用与升级兵种所有文明可用；独特单位及其精锐形态只有其所属文明可用。</summary>
     public static bool IsUnitAvailable(long civ, long unitType)
     {
         if (unitType < 0 || unitType >= Table.Length)
         {
             return false;
         }
-        return !IsUnique(unitType) || CivilizationCatalog.UniqueUnit(civ) == unitType;
+        if (!IsUnique(unitType))
+        {
+            return true;
+        }
+        long civUnique = CivilizationCatalog.UniqueUnit(civ);
+        return civUnique >= 0
+            && UnitFamilies.FamilyOf(civUnique) == UnitFamilies.FamilyOf(unitType);
     }
 
     /// <summary>
@@ -769,9 +832,17 @@ public static class UnitDefs
         {
             return 2;
         }
+        if (attackerType == EliteThrowingAxeman && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 3;
+        }
         if (attackerType == Cataphract && targetArmorClass == UnitArmorClass.Infantry)
         {
             return 8;
+        }
+        if (attackerType == EliteCataphract && targetArmorClass == UnitArmorClass.Infantry)
+        {
+            return 12;
         }
         if (attackerType == BombardCannon && targetArmorClass == UnitArmorClass.Building)
         {

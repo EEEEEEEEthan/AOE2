@@ -13,6 +13,7 @@ public static class UnitFamilies
     public const long Scout = 4;
     public const long Cavalry = 5;
     public const long Camel = 6;
+    /// <summary>长弓兵家族：沿用原 Unique 编号，改为不列颠独特单位的专属家族。</summary>
     public const long Unique = 7;
     public const long Scorpion = 8;
     public const long CavalryArcher = 9;
@@ -21,9 +22,14 @@ public static class UnitFamilies
     public const long ShipDemolition = 12;
     public const long Ram = 13;
     public const long Mangonel = 14;
-    public const long Count = 15;
+    public const long UniqueThrowingAxeman = 15;
+    public const long UniqueHuskarl = 16;
+    public const long UniqueMangudai = 17;
+    public const long UniqueTeutonicKnight = 18;
+    public const long UniqueCataphract = 19;
+    public const long Count = 20;
 
-    private const long MaxUnits = 46;
+    private const long MaxUnits = 52;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;
@@ -44,7 +50,7 @@ public static class UnitFamilies
         new long[] { UnitDefs.Scout, UnitDefs.LightCavalry, UnitDefs.Hussar },
         new long[] { UnitDefs.Knight, UnitDefs.Cavalier, UnitDefs.Paladin },
         new long[] { UnitDefs.Camel },
-        new long[] { UnitDefs.Longbowman },
+        new long[] { UnitDefs.Longbowman, UnitDefs.EliteLongbowman },
         new long[] { UnitDefs.Scorpion, UnitDefs.HeavyScorpion },
         new long[] { UnitDefs.CavalryArcher, UnitDefs.HeavyCavalryArcher },
         new long[] { UnitDefs.Warship, UnitDefs.WarGalley, UnitDefs.Galleon },
@@ -52,6 +58,11 @@ public static class UnitFamilies
         new long[] { UnitDefs.DemolitionShip, UnitDefs.DemolitionShipUpgraded, UnitDefs.HeavyDemolitionShip },
         new long[] { UnitDefs.BatteringRam, UnitDefs.CappedRam, UnitDefs.SiegeRam },
         new long[] { UnitDefs.Mangonel, UnitDefs.Onager, UnitDefs.SiegeOnager },
+        new long[] { UnitDefs.ThrowingAxeman, UnitDefs.EliteThrowingAxeman },
+        new long[] { UnitDefs.Huskarl, UnitDefs.EliteHuskarl },
+        new long[] { UnitDefs.Mangudai, UnitDefs.EliteMangudai },
+        new long[] { UnitDefs.TeutonicKnight, UnitDefs.EliteTeutonicKnight },
+        new long[] { UnitDefs.Cataphract, UnitDefs.EliteCataphract },
     };
 
     /// <summary>到达某等级所需的升级科技；等级 0 无科技，记 -1。</summary>
@@ -68,7 +79,7 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechLightCavalry, TechCatalog.TechHussar },
         new long[] { -1, TechCatalog.TechCavalier, TechCatalog.TechPaladin },
         new long[] { -1 },
-        new long[] { -1 },
+        new long[] { -1, TechCatalog.TechEliteLongbowman },
         new long[] { -1, TechCatalog.TechHeavyScorpion },
         new long[] { -1, TechCatalog.TechHeavyCavalryArcher },
         new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
@@ -76,6 +87,11 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechNavalHullUpgrade1, TechCatalog.TechNavalHullUpgrade2 },
         new long[] { -1, TechCatalog.TechCappedRam, TechCatalog.TechSiegeRam },
         new long[] { -1, TechCatalog.TechOnager, TechCatalog.TechSiegeOnager },
+        new long[] { -1, TechCatalog.TechEliteThrowingAxeman },
+        new long[] { -1, TechCatalog.TechEliteHuskarl },
+        new long[] { -1, TechCatalog.TechEliteMangudai },
+        new long[] { -1, TechCatalog.TechEliteTeutonicKnight },
+        new long[] { -1, TechCatalog.TechEliteCataphract },
     };
 
     private static readonly long[] FamilyIndex = BuildFamilyIndex();

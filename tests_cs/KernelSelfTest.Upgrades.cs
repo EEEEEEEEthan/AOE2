@@ -20,7 +20,111 @@ public static partial class KernelSelfTest
         CheckCavalryArcherLine(failures);
         CheckRamLine(failures);
         CheckMangonelLine(failures);
+        CheckUniqueEliteUpgrades(failures);
         CheckUpgradeSnapshotAndChecksum(failures);
+    }
+
+    private static readonly (long Civ, long Base, long Elite, long Tech, string Name)[] UniqueEliteUpgrades =
+    {
+        (CivilizationCatalog.Longbow, UnitDefs.Longbowman, UnitDefs.EliteLongbowman,
+            TechCatalog.TechEliteLongbowman, "不列颠"),
+        (CivilizationCatalog.Franks, UnitDefs.ThrowingAxeman, UnitDefs.EliteThrowingAxeman,
+            TechCatalog.TechEliteThrowingAxeman, "法兰克"),
+        (CivilizationCatalog.Goths, UnitDefs.Huskarl, UnitDefs.EliteHuskarl,
+            TechCatalog.TechEliteHuskarl, "哥特"),
+        (CivilizationCatalog.Mongols, UnitDefs.Mangudai, UnitDefs.EliteMangudai,
+            TechCatalog.TechEliteMangudai, "蒙古"),
+        (CivilizationCatalog.Teutons, UnitDefs.TeutonicKnight, UnitDefs.EliteTeutonicKnight,
+            TechCatalog.TechEliteTeutonicKnight, "条顿"),
+        (CivilizationCatalog.Byzantines, UnitDefs.Cataphract, UnitDefs.EliteCataphract,
+            TechCatalog.TechEliteCataphract, "拜占庭"),
+    };
+
+    private static void CheckUniqueEliteUpgrades(List<string> failures)
+    {
+        foreach ((long civ, long baseUnit, long eliteUnit, long tech, string name) in UniqueEliteUpgrades)
+        {
+            Expect(failures, TechCatalog.RequiredCiv(tech) == civ,
+                $"{name} elite unique tech belongs to its civ");
+            Expect(failures, TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle,
+                $"{name} elite unique tech is researched at the castle");
+            Expect(failures, TechCatalog.RequiredAge(tech) == TechCatalog.AgeCastle,
+                $"{name} elite unique tech is a castle age tech");
+            Expect(failures, TechCatalog.IsAvailable(civ, tech),
+                $"{name} can research its elite unique tech");
+            Expect(failures, !TechCatalog.IsAvailable(CivilizationCatalog.Generic, tech),
+                $"generic cannot research {name} elite unique tech");
+            Expect(failures,
+                UnitFamilies.FamilyOf(baseUnit) == UnitFamilies.FamilyOf(eliteUnit),
+                $"{name} base and elite unique unit share a family");
+            Expect(failures,
+                UnitFamilies.LevelOf(baseUnit) == 0 && UnitFamilies.LevelOf(eliteUnit) == 1,
+                $"{name} elite unique unit is the second family level");
+            Expect(failures,
+                UnitDefs.Get(eliteUnit).MaxHp > UnitDefs.Get(baseUnit).MaxHp
+                && UnitDefs.Get(eliteUnit).AttackDamage > UnitDefs.Get(baseUnit).AttackDamage,
+                $"{name} elite unique unit out-stats its base form");
+
+            var sim = NewCivUpgradeSim(720 + civ, civ);
+            long castle = SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 2, 0);
+            Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, baseUnit),
+                $"{name} castle trains base unique unit");
+            Expect(failures, !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, eliteUnit),
+                $"{name} elite unique unit is not directly trainable");
+
+            long existing = sim.SpawnUnit(2, 2, 0, baseUnit);
+            Expect(failures, existing >= 0, $"{name} spawns base unique unit");
+            Expect(failures, sim.Research(0, tech),
+                $"{name} elite unique upgrade starts");
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 1);
+            Expect(failures, sim.IsResearched(0, tech),
+                $"{name} elite unique upgrade completes");
+            Expect(failures,
+                existing >= 0
+                    && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.UnitType) == eliteUnit,
+                $"{name} existing unique unit upgrades in place");
+
+            long eliteBefore = CountUnitType(sim, 0, eliteUnit);
+            Expect(failures, sim.Train(castle, baseUnit),
+                $"{name} castle still queues base unique unit");
+            AdvanceTicks(sim, (int)UnitCatalog.Ticks(baseUnit) + 1);
+            Expect(failures, CountUnitType(sim, 0, eliteUnit) == eliteBefore + 1,
+                $"{name} trained unique unit spawns at elite level");
+            Expect(failures, CountUnitType(sim, 0, baseUnit) == 0,
+                $"{name} no base unique unit remains after upgrade");
+
+            Expect(failures, EliteChecksum(civ, baseUnit, tech) == EliteChecksum(civ, baseUnit, tech),
+                $"{name} elite unique upgrade run deterministic");
+        }
+
+        var generic = NewCivUpgradeSim(739, CivilizationCatalog.Generic);
+        Expect(failures, generic.SpawnUnit(2, 2, 0, UnitDefs.EliteLongbowman) == -1,
+            "generic cannot spawn a foreign elite unique unit");
+    }
+
+    private static GameSim NewCivUpgradeSim(long seed, long civ)
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24), seed, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, new[] { civ, civ });
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        sim.AddResource(0, GameSim.ResourceGold, 5000);
+        sim.AddResource(0, GameSim.ResourceWood, 5000);
+        sim.AddResource(0, GameSim.ResourceStone, 5000);
+        sim.AddPopulationCap(0, 50);
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        return sim;
+    }
+
+    private static long EliteChecksum(long civ, long baseUnit, long tech)
+    {
+        var sim = NewCivUpgradeSim(750 + civ, civ);
+        SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 2, 0);
+        sim.SpawnUnit(2, 2, 0, baseUnit);
+        sim.Research(0, tech);
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 1);
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
     }
 
     private static void CheckRamLine(List<string> failures)

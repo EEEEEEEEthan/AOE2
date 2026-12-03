@@ -372,6 +372,10 @@ public partial class MapEditorBridge : Node
 
     private static string UnitCategory(long unitType)
     {
+        if (AoeSim.UnitDefs.IsUnique(unitType))
+        {
+            return "独特单位";
+        }
         long family = AoeSim.UnitFamilies.FamilyOf(unitType);
         return family switch
         {
