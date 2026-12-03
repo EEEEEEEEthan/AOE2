@@ -36,8 +36,8 @@ func _capture() -> void:
 
 	var camera_script := load("res://presentation/iso_camera.gd") as GDScript
 	var camera := camera_script.new() as Camera3D
-	camera.set("focus", Vector3(12.5, 0.0, 11.5))
-	camera.set("ortho_size", 10.5)
+	camera.set("focus", Vector3(15.0, 0.0, 13.0))
+	camera.set("ortho_size", 8.5)
 	root.add_child(camera)
 
 	var bridge := GameBridge.new()
@@ -54,7 +54,7 @@ func _capture() -> void:
 		bridge.Step(TICK_SECONDS)
 		view.call("refresh", bridge)
 		await get_tree().process_frame
-	await _save("animal_control.png")
+	await _save("animal_species_showcase.png")
 	get_tree().quit(0)
 
 

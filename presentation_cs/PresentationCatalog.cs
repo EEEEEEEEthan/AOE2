@@ -8,7 +8,7 @@ namespace AOE2Framework;
 /// </summary>
 public static class PresentationCatalog
 {
-    /// <summary>实体种类默认模型：单位/村民/资源点/投放点与各特殊兵种各一件，其余种类回退到单位模型。</summary>
+    /// <summary>实体种类默认模型：单位/村民/资源点/投放点/野生动物与各特殊兵种各一件，其余种类回退到单位模型。</summary>
     public static string KindModelPath(long kind) => kind switch
     {
         EntityKind.Unit => "res://assets/vox/士兵.vox",
@@ -16,6 +16,7 @@ public static class PresentationCatalog
         EntityKind.ResourceNode => "res://assets/vox/树.vox",
         EntityKind.DropSite => "res://assets/vox/城镇中心投放.vox",
         EntityKind.Monk => "res://assets/vox/僧侣.vox",
+        EntityKind.HuntingAnimal => "res://assets/vox/羊.vox",
         EntityKind.TradeCart => "res://assets/vox/贸易车.vox",
         EntityKind.TransportShip => "res://assets/vox/运输船.vox",
         EntityKind.TradeShip => "res://assets/vox/贸易船.vox",
@@ -85,6 +86,24 @@ public static class PresentationCatalog
 
     /// <summary>已知兵种编号上界，供表现层遍历校验模型覆盖。</summary>
     public static long UnitTypeMaxKnown => UnitDefs.Count - 1;
+
+    /// <summary>
+    /// 野生动物按物种取专属模型。羊/鹿/野猪外观差异明显，表现层用 node_subtype 选择；
+    /// 未登记物种回退羊模型，避免落到士兵/长枪兵。
+    /// </summary>
+    public static string AnimalModelPath(long species) => species switch
+    {
+        AnimalSpecies.Sheep => "res://assets/vox/羊.vox",
+        AnimalSpecies.Deer => "res://assets/vox/鹿.vox",
+        AnimalSpecies.Boar => "res://assets/vox/野猪.vox",
+        _ => "res://assets/vox/羊.vox",
+    };
+
+    /// <summary>已知野生物种编号上界，供表现层遍历校验模型覆盖。</summary>
+    public static long AnimalSpeciesMaxKnown => AnimalSpecies.Boar;
+
+    /// <summary>物种是否有专属模型，供表现层回退判断与测试遍历。</summary>
+    public static bool HasAnimalModel(long species) => AnimalModelPath(species).Length > 0;
 
     /// <summary>城门打开时的专属模型。</summary>
     public const string GateOpenModelPath = "res://assets/vox/城门开启.vox";
