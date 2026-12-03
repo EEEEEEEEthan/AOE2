@@ -160,9 +160,11 @@ public static class TechCatalog
     public const long StatTrainingSpeed = 17;
     // 对建筑附加伤害（整数），纵火作用于步兵、工兵作用于村民。
     public const long StatBonusVsBuilding = 18;
+    // 农田食物储量加成（整份食物），挽具/重犁/作物轮作在农田落成或重播时结算。
+    public const long StatFarmFoodAmount = 19;
     // 村民携带量增量（整数），手推车、大粮车按此提高单趟携带上限。
-    public const long StatCarryCapacity = 19;
-    public const long StatCount = 20;
+    public const long StatCarryCapacity = 20;
+    public const long StatCount = 21;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -286,7 +288,7 @@ public static class TechCatalog
         StatNone,
         // 经济
         StatGatherRate, StatGatherRate, StatGatherRate,
-        StatGatherRate, StatGatherRate, StatGatherRate,
+        StatFarmFoodAmount, StatFarmFoodAmount, StatFarmFoodAmount,
         StatSpeed, StatSpeed,
         StatGatherRate, StatGatherRate, StatGatherRate, StatGatherRate,
         // 铁匠铺
@@ -330,7 +332,7 @@ public static class TechCatalog
         TargetAll,
         // 经济
         TargetVillager, TargetVillager, TargetVillager,
-        TargetVillager, TargetVillager, TargetVillager,
+        TargetBuilding, TargetBuilding, TargetBuilding,
         TargetVillager, TargetVillager,
         TargetVillager, TargetVillager, TargetVillager, TargetVillager,
         // 铁匠铺
@@ -374,7 +376,9 @@ public static class TechCatalog
         0,
         // 经济
         Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
-        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
+        BuildingTypes.FarmFoodHorseCollarBonus,
+        BuildingTypes.FarmFoodHeavyPlowBonus,
+        BuildingTypes.FarmFoodCropRotationBonus,
         Fixed.FromFloat(0.10), Fixed.FromFloat(0.10),
         Fixed.FromFloat(0.05), Fixed.FromFloat(0.06), Fixed.FromFloat(0.05), Fixed.FromFloat(0.06),
         // 铁匠铺
@@ -624,9 +628,9 @@ public static class TechCatalog
         "村民木材采集速度提升。",
         "村民木材采集速度进一步提升。",
         "村民木材采集速度大幅提升。",
-        "村民食物采集速度提升。",
-        "村民食物采集速度进一步提升。",
-        "村民食物采集速度大幅提升。",
+        "农田食物储量 +75。",
+        "农田食物储量 +125。",
+        "农田食物储量 +175。",
         "手推车：村民移动速度提升、携带量 +3。",
         "大粮车：村民移动速度进一步提升、携带量 +4。",
         "村民金矿采集速度提升。",
