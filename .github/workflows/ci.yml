@@ -23,7 +23,8 @@ env:
   LIBGL_ALWAYS_SOFTWARE: "1"
 
 jobs:
-  构建与测试:
+  build-and-test:
+    name: 构建与测试
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
