@@ -25,6 +25,7 @@ public static class HuntingSelfTest
         CheckDriveOwnership(failures);
         CheckLureBoar(failures);
         CheckBoarRetaliates(failures);
+        CheckCorpseStopsMoving(failures);
         CheckDriveDeterminism(failures);
         CheckDeterminism(failures);
         return failures;
@@ -185,6 +186,38 @@ public static class HuntingSelfTest
         long hp = sim.World.GetValue(hunter, SimComponents.Health, SimComponents.Hp);
         Expect(failures, hp < 200, "provoked boar fights back");
     }
+
+    private static void CheckCorpseStopsMoving(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long boar = sim.SpawnHuntingAnimal(24, 12, AnimalSpecies.Boar);
+        sim.IssueDrive(villager, boar, -1, -1);
+        Run(sim, 5);
+        int cellX = (int)Fixed.ToInt(WorldX(sim, boar));
+        int cellY = (int)Fixed.ToInt(WorldY(sim, boar));
+        long killer = sim.SpawnUnit(cellX, cellY + 1, 0, 500, 500, 1.0, 1.0, 0.2);
+        sim.IssueAttack(killer, boar);
+        Run(sim, 8);
+        Expect(
+            failures,
+            sim.World.HasComponent(boar, SimComponents.Corpse),
+            "lured boar killed mid-chase leaves a corpse");
+        long corpseX = WorldX(sim, boar);
+        long corpseY = WorldY(sim, boar);
+        Run(sim, 30);
+        Expect(
+            failures,
+            WorldX(sim, boar) == corpseX && WorldY(sim, boar) == corpseY,
+            "corpse does not keep moving after animal dies mid-drive");
+    }
+
+    private static long WorldX(GameSim sim, long id) =>
+        sim.World.GetValue(id, SimComponents.Position, SimComponents.X);
+
+    private static long WorldY(GameSim sim, long id) =>
+        sim.World.GetValue(id, SimComponents.Position, SimComponents.Y);
 
     private static void CheckDriveDeterminism(List<string> failures)
     {

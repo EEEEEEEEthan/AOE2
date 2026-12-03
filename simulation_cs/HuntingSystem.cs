@@ -17,6 +17,8 @@ public static class HuntingSystem
         public readonly 猎物列 猎物;
         public readonly 资源节点列 资源节点;
         public readonly 阵营列 阵营;
+        public readonly 移动列 移动;
+        public readonly 速度列 速度;
 
         public HuntingLayout(SimWorld world)
         {
@@ -26,6 +28,8 @@ public static class HuntingSystem
             猎物 = new 猎物列(world);
             资源节点 = new 资源节点列(world);
             阵营 = new 阵营列(world);
+            移动 = new 移动列(world);
+            速度 = new 速度列(world);
         }
     }
 
@@ -48,6 +52,18 @@ public static class HuntingSystem
             meat = AnimalSpecies.Meat(species);
         }
         l.猎物.组件.Detach(id);
+        // 动物在驱赶/追击途中被击杀时，必须停住并摘掉移动能力，否则尸体会继续滑行。
+        if (l.移动.组件.Has(id))
+        {
+            l.移动.组件.Set(id, l.移动.Active, 0);
+            l.移动.组件.Detach(id);
+        }
+        if (l.速度.组件.Has(id))
+        {
+            l.速度.组件.Set(id, l.速度.X, 0);
+            l.速度.组件.Set(id, l.速度.Y, 0);
+            l.速度.组件.Detach(id);
+        }
         if (l.战斗.组件.Has(id))
         {
             l.战斗.组件.Detach(id);
