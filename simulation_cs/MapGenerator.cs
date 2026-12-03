@@ -51,6 +51,12 @@ public sealed class ArabiaMapGenerator : IMapGenerator
     private const int TownCenterSize = 4;
     private const int StartPadRadius = 3;
     private const int PlacementAttempts = 320;
+    /// <summary>标准地图最小边长：只有足够开阔的地图才成对投放敌对狼群，避免小图出生点被狼群堵死。</summary>
+    private const int WolfPackMinMapSize = 48;
+    private const int WolfPackCount = 2;
+    private const int WolfMinRadius = 12;
+    private const int WolfMaxRadius = 18;
+    private const long WolfSeedSalt = 0x7F4A7C15L;
 
     private static readonly (long Subtype, long Type, int Count, long Amount, int MinR, int MaxR)[] Clusters =
     {
@@ -122,8 +128,63 @@ public sealed class ArabiaMapGenerator : IMapGenerator
         }
 
         SyncNavWithTerrain(terrain, nav);
+        if (_width >= WolfPackMinMapSize && _height >= WolfPackMinMapSize)
+        {
+            AddWolfPacks(animals, occupied, terrain, nav, seed, starts);
+        }
         return new MapData(
             "arabia", seed, terrain, nav, resources: resources, starts: starts, animals: animals);
+    }
+
+    /// <summary>
+    /// 标准地图成对投放敌对狼群：独立随机流在远离出生点的环形区域取点，
+    /// 同时占用其镜像格，保证双方狼群沿中轴严格镜像、同种子可复现。
+    /// </summary>
+    private void AddWolfPacks(
+        List<AnimalSpawn> animals,
+        HashSet<long> occupied,
+        TerrainGrid terrain,
+        NavGrid nav,
+        long seed,
+        List<PlayerStart> starts)
+    {
+        var rng = new SimRng(MixSeed(seed) ^ WolfSeedSalt);
+        for (int index = 0; index < starts.Count; index++)
+        {
+            if (IsMirrorTarget(index))
+            {
+                continue;
+            }
+            int centerX = starts[index].X + TownCenterSize / 2;
+            int centerY = starts[index].Y + TownCenterSize / 2;
+            int placed = 0;
+            for (int attempt = 0; attempt < PlacementAttempts && placed < WolfPackCount; attempt++)
+            {
+                int dx = (int)rng.NextIntRange(-WolfMaxRadius, WolfMaxRadius);
+                int dy = (int)rng.NextIntRange(-WolfMaxRadius, WolfMaxRadius);
+                int distance = Math.Max(Math.Abs(dx), Math.Abs(dy));
+                if (distance < WolfMinRadius)
+                {
+                    continue;
+                }
+                int candidateX = centerX + dx;
+                int candidateY = centerY + dy;
+                int mirrorX = _width - 1 - candidateX;
+                if (!IsFreeSpot(occupied, terrain, nav, candidateX, candidateY)
+                    || !IsFreeSpot(occupied, terrain, nav, mirrorX, candidateY))
+                {
+                    continue;
+                }
+                occupied.Add(CellKey(candidateX, candidateY));
+                animals.Add(new AnimalSpawn(AnimalSpecies.Wolf, candidateX, candidateY));
+                if (mirrorX != candidateX)
+                {
+                    occupied.Add(CellKey(mirrorX, candidateY));
+                    animals.Add(new AnimalSpawn(AnimalSpecies.Wolf, mirrorX, candidateY));
+                }
+                placed++;
+            }
+        }
     }
 
     private static long MixSeed(long seed) => seed ^ 0x5DEECE66DL;

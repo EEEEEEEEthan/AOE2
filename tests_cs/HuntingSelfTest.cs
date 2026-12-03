@@ -25,6 +25,10 @@ public static class HuntingSelfTest
         CheckDriveOwnership(failures);
         CheckLureBoar(failures);
         CheckBoarRetaliates(failures);
+        CheckWolfActivelyAttacks(failures);
+        CheckWolfIgnoresBuildings(failures);
+        CheckWolfKillBecomesCorpse(failures);
+        CheckWolfMapSymmetry(failures);
         CheckCorpseStopsMoving(failures);
         CheckDriveDeterminism(failures);
         CheckDeterminism(failures);
@@ -33,7 +37,7 @@ public static class HuntingSelfTest
 
     private static void CheckMapSubtypes(List<string> failures)
     {
-        MapData map = new ArabiaMapGenerator(32, 32).Generate(Seed, 2);
+        MapData map = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
         var subtypes = new HashSet<long>();
         foreach (ResourcePoint point in map.Resources)
         {
@@ -50,6 +54,7 @@ public static class HuntingSelfTest
             species.Add(animal.Species);
         }
         Expect(failures, species.Contains(AnimalSpecies.Sheep), "map has sheep herds");
+        Expect(failures, species.Contains(AnimalSpecies.Wolf), "map has hostile wolf packs");
         Expect(failures, map.Animals.Count > 0, "map places hunting animals");
     }
 
@@ -185,6 +190,86 @@ public static class HuntingSelfTest
         Run(sim, 20);
         long hp = sim.World.GetValue(hunter, SimComponents.Health, SimComponents.Hp);
         Expect(failures, hp < 200, "provoked boar fights back");
+    }
+
+    private static void CheckWolfActivelyAttacks(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 20), Seed, 2);
+        long wolf = sim.SpawnHuntingAnimal(10, 10, AnimalSpecies.Wolf);
+        long target = sim.SpawnUnit(13, 10, 0, 100, 0, 1.0, 1.0, 0.2);
+        long startHp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        Run(sim, 40);
+        long hp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, hp < startHp, "wolf attacks a nearby unit without being provoked");
+        Expect(
+            failures,
+            sim.World.GetValue(wolf, SimComponents.Beast, SimComponents.BeastRoused) == 1,
+            "wolf becomes roused on its own");
+    }
+
+    private static void CheckWolfIgnoresBuildings(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 20), Seed, 2);
+        sim.SpawnCompletedBuilding(10, 9, 0, BuildingTypes.House);
+        long wolf = sim.SpawnHuntingAnimal(12, 10, AnimalSpecies.Wolf);
+        long hpBefore = sim.World.GetValue(wolf, SimComponents.Health, SimComponents.Hp);
+        Run(sim, 40);
+        Expect(
+            failures,
+            !sim.World.HasComponent(wolf, SimComponents.AttackTarget)
+            && sim.World.GetValue(wolf, SimComponents.Health, SimComponents.Hp) == hpBefore,
+            "wolf does not wander off to chew on buildings");
+    }
+
+    private static void CheckWolfKillBecomesCorpse(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 20), Seed, 2);
+        long wolf = sim.SpawnHuntingAnimal(10, 10, AnimalSpecies.Wolf);
+        long hunter = sim.SpawnUnit(9, 10, 0, 500, 500, 1.0, 1.0, 0.2);
+        sim.IssueAttack(hunter, wolf);
+        Run(sim, 20);
+        Expect(failures, sim.World.IsAlive(wolf), "slain wolf leaves a corpse entity");
+        Expect(
+            failures,
+            sim.World.GetValue(wolf, SimComponents.ResourceNode, SimComponents.Subtype) == ResourceSubtype.Corpse,
+            "wolf corpse is gather-able food");
+        Expect(
+            failures,
+            sim.World.GetValue(wolf, SimComponents.ResourceNode, SimComponents.Remaining) == AnimalSpecies.Meat(AnimalSpecies.Wolf),
+            "wolf corpse carries wolf meat");
+    }
+
+    private static void CheckWolfMapSymmetry(List<string> failures)
+    {
+        MapData map = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
+        var wolves = new List<AnimalSpawn>();
+        foreach (AnimalSpawn animal in map.Animals)
+        {
+            if (animal.Species == AnimalSpecies.Wolf)
+            {
+                wolves.Add(animal);
+            }
+        }
+        Expect(failures, wolves.Count >= 2, "standard map places a wolf pack");
+        Expect(failures, wolves.Count % 2 == 0, "wolf pack is mirrored per player");
+        int mirroredPairs = 0;
+        foreach (AnimalSpawn wolf in wolves)
+        {
+            int mirrorX = map.Width - 1 - wolf.X;
+            foreach (AnimalSpawn other in wolves)
+            {
+                if (other != wolf && other.X == mirrorX && other.Y == wolf.Y)
+                {
+                    mirroredPairs++;
+                    break;
+                }
+            }
+        }
+        Expect(failures, mirroredPairs == wolves.Count, "each wolf has a mirrored counterpart");
+
+        MapData first = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
+        MapData second = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
+        Expect(failures, first.Checksum() == second.Checksum(), "wolf map is deterministic");
     }
 
     private static void CheckCorpseStopsMoving(List<string> failures)

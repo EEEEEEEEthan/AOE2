@@ -42,14 +42,16 @@ public static class AnimalSpecies
     public const long Sheep = 1;
     public const long Deer = 2;
     public const long Boar = 3;
+    public const long Wolf = 4;
 
-    public static bool IsValid(long species) => species >= Sheep && species <= Boar;
+    public static bool IsValid(long species) => species >= Sheep && species <= Wolf;
 
     public static long MaxHp(long species) => species switch
     {
         Sheep => 20,
         Deer => 30,
         Boar => 60,
+        Wolf => 45,
         _ => 0,
     };
 
@@ -59,6 +61,7 @@ public static class AnimalSpecies
         Sheep => 100,
         Deer => 140,
         Boar => 200,
+        Wolf => 120,
         _ => 0,
     };
 
@@ -68,23 +71,46 @@ public static class AnimalSpecies
         Sheep => 2400,
         Deer => 1800,
         Boar => 2400,
+        Wolf => 2000,
         _ => 0,
     };
 
-    /// <summary>被驱赶/逃逸时的移动速度（格 / tick）；羊最慢、鹿最快，野猪居中偏慢。</summary>
+    /// <summary>被驱赶/追猎时的移动速度（格 / tick）；羊最慢、鹿最快，狼比野猪快。</summary>
     public static double SpeedTilesPerTick(long species) => species switch
     {
         Sheep => 0.28,
         Deer => 0.4,
         Boar => 0.24,
+        Wolf => 0.36,
         _ => 0.0,
     };
 
-    /// <summary>只有野猪带反击能力；羊、鹿保持中立不还手。</summary>
-    public static bool IsAggressive(long species) => species == Boar;
+    /// <summary>带战斗能力的野兽：野猪受击才反击，狼会主动索敌。</summary>
+    public static bool IsAggressive(long species) => species == Boar || species == Wolf;
 
-    /// <summary>野猪伤害与攻击间隔；羊鹿不用。</summary>
-    public static long AttackDamage(long species) => species == Boar ? 5 : 0;
+    /// <summary>无需受击就主动袭击附近单位；区别于野猪的「受击才激怒」。</summary>
+    public static bool ActivelyHostile(long species) => species == Wolf;
 
-    public static long AttackCooldown(long species) => species == Boar ? 20 : 0;
+    /// <summary>触发主动/反击的索敌半径（格）。</summary>
+    public static long SeekRadiusCells(long species) => species switch
+    {
+        Boar => 8,
+        Wolf => 10,
+        _ => 0,
+    };
+
+    /// <summary>野兽伤害；羊鹿不用。</summary>
+    public static long AttackDamage(long species) => species switch
+    {
+        Boar => 5,
+        Wolf => 8,
+        _ => 0,
+    };
+
+    public static long AttackCooldown(long species) => species switch
+    {
+        Boar => 20,
+        Wolf => 18,
+        _ => 0,
+    };
 }

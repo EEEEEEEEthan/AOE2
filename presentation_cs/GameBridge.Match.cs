@@ -508,6 +508,39 @@ public partial class GameBridge
     }
 
     /// <summary>
+    /// 狼群演示局：一小片城镇中心旁，狼群主动扑向采集中的村民，供截图验收敌对野兽的主动袭击。
+    /// 演示村民补上生命值，让狼群能真正造成伤害并显示血条。
+    /// </summary>
+    public void StartWolfPackShowcase()
+    {
+        StopPlayback();
+        _map = null;
+        var grid = new AoeSim.NavGrid(30, 20);
+        var terrain = AoeSim.TerrainGrid.Flat(30, 20);
+        var sim = new AoeSim.GameSim(
+            grid, 20261205, 2, 6, AoeSim.MatchConfig.Standard, terrain);
+        _grid = grid;
+        _terrain = terrain;
+        sim.AddPopulationCap(0, 20);
+        sim.SpawnCompletedBuilding(6, 8, 0, AoeSim.BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(16, 10, 0, 0.3, 10, 1.0);
+        sim.World.Attach(villager, AoeSim.SimComponents.Health);
+        sim.World.SetValue(villager, AoeSim.SimComponents.Health, AoeSim.SimComponents.Hp, 25);
+        sim.World.SetValue(villager, AoeSim.SimComponents.Health, AoeSim.SimComponents.MaxHp, 25);
+        sim.SpawnHuntingAnimal(21, 10, AoeSim.AnimalSpecies.Wolf);
+        sim.SpawnHuntingAnimal(22, 12, AoeSim.AnimalSpecies.Wolf);
+        sim.SpawnHuntingAnimal(20, 14, AoeSim.AnimalSpecies.Wolf);
+        for (int tick = 0; tick < 34; tick++)
+        {
+            sim.SimulateTick();
+        }
+        _session = new AoeSim.LocalSession(sim);
+        _accumulator = 0.0;
+        ResetBatchCache();
+        _session.Step();
+    }
+
+    /// <summary>
     /// 海战演示局：一侧完工码头，水面摆开战舰 / 喷火船 / 爆破船三系舰种与敌方舰队，
     /// 供截图验收多舰种与海战克制。
     /// </summary>
