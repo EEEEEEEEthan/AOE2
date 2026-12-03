@@ -84,10 +84,11 @@ public static class UnitCatalog
             BuildingTypes.SiegeWorkshop =>
                 unitType == UnitDefs.BatteringRam
                 || unitType == UnitDefs.Mangonel
-                || unitType == UnitDefs.Trebuchet
                 || unitType == UnitDefs.Scorpion
                 || unitType == UnitDefs.BombardCannon,
-            BuildingTypes.Castle => unitType == CivilizationCatalog.UniqueUnit(civ),
+            BuildingTypes.Castle =>
+                unitType == UnitDefs.Trebuchet
+                || unitType == CivilizationCatalog.UniqueUnit(civ),
             _ => false,
         };
     }
@@ -118,7 +119,7 @@ public static class UnitCatalog
         BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
         BuildingTypes.SiegeWorkshop => new[]
         {
-            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Trebuchet,
+            UnitDefs.BatteringRam, UnitDefs.Mangonel,
             UnitDefs.Scorpion, UnitDefs.BombardCannon,
         },
         BuildingTypes.Monastery => new[] { UnitDefs.Monk },
@@ -129,14 +130,17 @@ public static class UnitCatalog
             UnitDefs.DemolitionShip, UnitDefs.TransportShip, UnitDefs.TradeShip,
             UnitDefs.CannonGalleon,
         },
-        BuildingTypes.Castle => UniqueUnitList(civ),
+        BuildingTypes.Castle => CastleUnitList(civ),
         _ => System.Array.Empty<long>(),
     };
 
-    private static long[] UniqueUnitList(long civ)
+    /// <summary>城堡可训练列表：投石机与独特单位并存；通用文明无独特单位时仅有投石机。</summary>
+    private static long[] CastleUnitList(long civ)
     {
         long unique = CivilizationCatalog.UniqueUnit(civ);
-        return unique >= 0 ? new[] { unique } : System.Array.Empty<long>();
+        return unique >= 0
+            ? new[] { unique, UnitDefs.Trebuchet }
+            : new[] { UnitDefs.Trebuchet };
     }
 
     public static long Ticks(long unitType) => unitType switch
