@@ -112,7 +112,13 @@ public static class TechCatalog
     public const long TechDockDryDock = 66;
     public const long TechDockShipwright = 67;
 
-    public const long TechCount = 68;
+    // 大学补充科技（AOE-237）：城镇巡逻为城镇瞭望的续阶，射击孔解除可驻军建筑的贴身盲区，
+    // 踏轮起重机加快施工。追加在末尾，不插队、不改旧 id。
+    public const long TechTownPatrol = 68;
+    public const long TechMurderHoles = 69;
+    public const long TechTreadmillCrane = 70;
+
+    public const long TechCount = 71;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -132,7 +138,11 @@ public static class TechCatalog
     public const long StatSightRange = 13;
     // 建筑对船只目标的额外伤害，仅在命中水面单位时生效。
     public const long StatDamageVsShip = 14;
-    public const long StatCount = 15;
+    // 施工速度加成（定点比例），供踏轮起重机使用。
+    public const long StatBuildSpeed = 15;
+    // 建筑最小射程修正（格），射击孔以 -1 把可驻军建筑的贴身盲区清零。
+    public const long StatMinRange = 16;
+    public const long StatCount = 17;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -184,6 +194,8 @@ public static class TechCatalog
         AgeCastle, AgeImperial,
         // 码头经济科技（预留）
         AgeCastle, AgeCastle, AgeImperial, AgeImperial,
+        // 大学补充科技
+        AgeCastle, AgeCastle, AgeCastle,
     };
 
     /// <summary>
@@ -225,6 +237,8 @@ public static class TechCatalog
         -1, -1,
         // 码头经济科技（预留）
         -1, -1, -1, -1,
+        // 大学补充科技
+        -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -263,6 +277,8 @@ public static class TechCatalog
         StatNone, StatNone,
         // 码头经济科技（预留）
         StatNone, StatNone, StatNone, StatNone,
+        // 大学补充科技
+        StatSightRange, StatMinRange, StatBuildSpeed,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -301,6 +317,8 @@ public static class TechCatalog
         TargetAll, TargetAll,
         // 码头经济科技（预留）
         TargetShip, TargetShip, TargetShip, TargetShip,
+        // 大学补充科技
+        TargetBuilding, TargetBuilding, TargetBuilding,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -338,6 +356,8 @@ public static class TechCatalog
         0, 0,
         // 码头经济科技（预留）
         0, 0, 0, 0,
+        // 大学补充科技
+        Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
     };
 
     /// <summary>
@@ -403,6 +423,8 @@ public static class TechCatalog
         250, 400,
         // 码头经济科技（预留）
         250, 350, 300, 400,
+        // 大学补充科技
+        300, 200, 300,
     };
 
     private static readonly long[] TechGoldCost =
@@ -438,6 +460,8 @@ public static class TechCatalog
         150, 300,
         // 码头经济科技（预留）
         150, 200, 250, 300,
+        // 大学补充科技
+        100, 100, 200,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -473,6 +497,8 @@ public static class TechCatalog
         150, 200,
         // 码头经济科技（预留）
         120, 150, 160, 180,
+        // 大学补充科技
+        100, 60, 100,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -509,6 +535,8 @@ public static class TechCatalog
         "船体加固", "龙骨强化",
         // 码头经济科技（预留）
         "刺网", "倾覆维修", "干船坞", "造船匠",
+        // 大学补充科技
+        "城镇巡逻", "射击孔", "踏轮起重机",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -591,6 +619,10 @@ public static class TechCatalog
         "暂不可研究：码头经济科技待接入舰船护甲效果。",
         "暂不可研究：码头经济科技待接入舰船移速效果。",
         "暂不可研究：码头经济科技待接入舰船造价效果。",
+        // 大学补充科技
+        "建筑视野 +4。",
+        "箭塔与城堡可攻击贴身单位。",
+        "村民建造速度 +20%。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -643,6 +675,8 @@ public static class TechCatalog
         BuildingTypes.Dock, BuildingTypes.Dock,
         // 码头经济科技（预留）：码头承载。
         BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
+        // 大学补充科技：大学承载。
+        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -693,6 +727,7 @@ public static class TechCatalog
     {
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
+        TechTownPatrol => TechTownWatch,
         TechNavalHullUpgrade2 => TechNavalHullUpgrade1,
         _ => -1,
     };

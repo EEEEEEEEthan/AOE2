@@ -537,7 +537,15 @@ public static class BuildingSystem
 
     private static void AdvanceProgress(SimWorld world, in BuildingLayout l, long workerId, long buildingId)
     {
-        long progress = l.建筑.组件.Get(buildingId, l.建筑.Progress) + 1;
+        // 建造速度科技（踏轮起重机）以定点比例叠加到每 tick 工作量；无科技时恰为 1 格/tick。
+        long team = l.阵营.组件.Has(buildingId)
+            ? l.阵营.组件.Get(buildingId, l.阵营.TeamId)
+            : -1;
+        long workPerTick = Fixed.Scale + TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatBuildSpeed, 0, TechCatalog.TargetBuilding);
+        long work = l.建筑.组件.Get(buildingId, l.建筑.BuildWorkRemainder) + workPerTick;
+        long progress = l.建筑.组件.Get(buildingId, l.建筑.Progress) + work / Fixed.Scale;
+        l.建筑.组件.Set(buildingId, l.建筑.BuildWorkRemainder, work % Fixed.Scale);
         long maxProgress = l.建筑.组件.Get(buildingId, l.建筑.MaxProgress);
         if (progress >= maxProgress)
         {
