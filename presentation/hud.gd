@@ -11,6 +11,7 @@ signal attack_move_requested
 signal patrol_requested
 signal guard_requested
 signal repair_requested
+signal attack_ground_requested
 signal heal_requested
 signal convert_requested
 signal pickup_relic_requested
@@ -49,6 +50,7 @@ var _building_gate := 0
 var _building_town_center := 0
 var _building_monastery := 0
 var _building_fish_trap := 0
+var _unit_mangonel := 0
 var _unit_trebuchet := 0
 var _unit_fishing_ship := 0
 var _gate_state_closed := 0
@@ -173,6 +175,7 @@ func setup(bridge: GameBridge) -> void:
 	_building_town_center = bridge.BuildingTypeTownCenter
 	_building_monastery = bridge.BuildingTypeMonastery
 	_building_fish_trap = bridge.BuildingTypeFishTrap
+	_unit_mangonel = bridge.UnitTypeMangonel
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_unit_fishing_ship = bridge.UnitTypeFishingShip
 	_gate_state_closed = bridge.GateStateClosed
@@ -213,6 +216,7 @@ func _map_hotkey_buttons() -> void:
 	_bind_hotkey(%PatrolButton, "command_patrol")
 	_bind_hotkey(%GuardButton, "command_guard")
 	_bind_hotkey(%RepairButton, "command_repair")
+	_bind_hotkey(%AttackGroundButton, "command_attack_ground")
 	_bind_hotkey(%StopButton, "command_stop")
 	_bind_hotkey(%ReturnWorkButton, "command_return_work")
 	_bind_hotkey(%DeleteButton, "command_delete")
@@ -265,6 +269,7 @@ func _装饰命令卡() -> void:
 	_装饰带文字按钮(%PatrolButton, 实体图标.图标种类.指令, 实体图标.指令.巡逻)
 	_装饰带文字按钮(%GuardButton, 实体图标.图标种类.指令, 实体图标.指令.守卫)
 	_装饰带文字按钮(%RepairButton, 实体图标.图标种类.指令, 实体图标.指令.修理)
+	_装饰带文字按钮(%AttackGroundButton, 实体图标.图标种类.指令, 实体图标.指令.攻击地面)
 	_装饰带文字按钮(%StopButton, 实体图标.图标种类.指令, 实体图标.指令.停止)
 	_装饰带文字按钮(%ReturnWorkButton, 实体图标.图标种类.指令, 实体图标.指令.返回工作)
 	_装饰带文字按钮(%DeleteButton, 实体图标.图标种类.指令, 实体图标.指令.删除)
@@ -757,6 +762,7 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 	var has_deletable := false
 	var has_monk := false
 	var monk_carrying := false
+	var has_siege := false
 	for entry: Dictionary in selection:
 		if int(entry["team"]) != my_team:
 			continue
@@ -773,10 +779,14 @@ func _update_action_buttons(selection: Array, my_team: int) -> void:
 				monk_carrying = true
 		elif int(entry["kind"]) == _kind_unit:
 			has_combat = true
+			var unit_type := int(entry.get("unit_type", -1))
+			if unit_type == _unit_mangonel or unit_type == _unit_trebuchet:
+				has_siege = true
 	%AttackMoveButton.visible = has_combat
 	%PatrolButton.visible = has_combat
 	%GuardButton.visible = has_combat
 	%RepairButton.visible = has_villager
+	%AttackGroundButton.visible = has_siege
 	%HealButton.visible = has_monk
 	%ConvertButton.visible = has_monk
 	%PickupRelicButton.visible = has_monk
@@ -1795,6 +1805,10 @@ func _on_guard_pressed() -> void:
 
 func _on_repair_pressed() -> void:
 	repair_requested.emit()
+
+
+func _on_attack_ground_pressed() -> void:
+	attack_ground_requested.emit()
 
 
 func _on_heal_pressed() -> void:
