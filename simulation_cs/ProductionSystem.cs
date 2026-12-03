@@ -107,7 +107,7 @@ public static class ProductionSystem
         Pay(sim, team, unitType);
         if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
-            Start(world, l, building, unitType);
+            Start(world, l, building, unitType, sim.PlayerResearch(team));
         }
         else
         {
@@ -134,7 +134,7 @@ public static class ProductionSystem
                 return false;
             }
             Refund(sim, team, current);
-            PullFront(world, l, building);
+            PullFront(world, l, building, sim.PlayerResearch(team));
             return true;
         }
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
@@ -199,7 +199,7 @@ public static class ProductionSystem
         {
             if (l.生产.组件.Get(id, l.生产.ProdQueueCount) > 0)
             {
-                PullFront(world, l, id);
+                PullFront(world, l, id, sim.PlayerResearch(team));
                 return;
             }
             TryRepeat(world, l, sim, id, team);
@@ -305,7 +305,7 @@ public static class ProductionSystem
             return;
         }
         Pay(sim, team, repeatType);
-        Start(world, l, id, repeatType);
+        Start(world, l, id, repeatType, sim.PlayerResearch(team));
     }
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
@@ -325,15 +325,41 @@ public static class ProductionSystem
         return count + (current != None ? 1 : 0);
     }
 
-    private static void Start(SimWorld world, in ProductionLayout l, long building, long unitType)
+    /// <summary>
+    /// 该兵种在当前研究位图下的实际生产耗时：征兵按定点比例缩短军事单位耗时，
+    /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
+    /// </summary>
+    public static long EffectiveTicks(研究位图 research, long unitType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
+        if (!UnitDefs.IsMilitaryUnit(unitType))
+        {
+            return ticks;
+        }
+        long speedBonus = TechCatalog.TechBonus(
+            research, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll);
+        if (speedBonus <= 0)
+        {
+            return ticks;
+        }
+        long remaining = Fixed.Scale - speedBonus;
+        if (remaining < 0)
+        {
+            remaining = 0;
+        }
+        return System.Math.Max(1, ticks * remaining / Fixed.Scale);
+    }
+
+    private static void Start(
+        SimWorld world, in ProductionLayout l, long building, long unitType, 研究位图 research)
+    {
+        long ticks = EffectiveTicks(research, unitType);
         l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
         l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
         l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);
     }
 
-    private static void PullFront(SimWorld world, in ProductionLayout l, long building)
+    private static void PullFront(SimWorld world, in ProductionLayout l, long building, 研究位图 research)
     {
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count <= 0)
@@ -350,7 +376,7 @@ public static class ProductionSystem
         }
         l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
         l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
-        Start(world, l, building, front);
+        Start(world, l, building, front, research);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)

@@ -628,8 +628,34 @@ public static class CombatSystem
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
         damage += ShipDamageBonus(world, layout, attacker, target);
+        damage += BuildingDamageTechBonus(world, layout, attacker, target);
         damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
+    }
+
+    /// <summary>
+    /// 对建筑附加伤害科技：目标为建筑时，按攻击者归类（步兵/村民）叠加纵火与工兵。
+    /// 村民走独立目标，避免与步兵科技互相误伤；无对应科技时返回 0。
+    /// </summary>
+    private static long BuildingDamageTechBonus(
+        SimWorld world, in CombatLayout layout, long attacker, long target)
+    {
+        if (!layout.建筑.组件.Has(target))
+        {
+            return 0;
+        }
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        if (team < 0)
+        {
+            return 0;
+        }
+        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
+        long attackerTarget = attackerType == UnitDefs.Villager
+            ? TechCatalog.TargetVillager
+            : TechCatalog.TargetOfUnit(
+                attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
+        return TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatBonusVsBuilding, 0, attackerTarget);
     }
 
     /// <summary>
