@@ -42,6 +42,10 @@ func _capture() -> void:
 	lobby._age_option.item_selected.emit(1)
 	lobby._visibility_option.select(2)
 	lobby._visibility_option.item_selected.emit(2)
+	# 演示房主游戏速度与锁定队伍：2× 速度、锁定后非房主不能改队伍。
+	lobby._speed_option.select(3)
+	lobby._speed_option.item_selected.emit(3)
+	lobby._lock_teams_check.set_pressed_no_signal(true)
 	lobby._seed_edit.text = "20261203"
 	lobby._push_rules()
 	for frame in 40:
