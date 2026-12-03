@@ -36,6 +36,9 @@ func _科技树桥接() -> void:
 			check_true(not str(entry["required_building_name"]).is_empty(), "tech building name present")
 			check_true(int(entry["research_ticks"]) > 0, "tech research ticks positive")
 			check_true(int(entry["food"]) >= 0 and int(entry["gold"]) >= 0, "tech cost non-negative")
+			check_true(int(entry["prerequisite_tech"]) >= -1, "tech prerequisite id present")
+			if int(entry["prerequisite_tech"]) >= 0:
+				check_true(not str(entry["prerequisite_tech_name"]).is_empty(), "prerequisite tech named")
 			if entry["available"]:
 				available += 1
 		if available < tree.size():

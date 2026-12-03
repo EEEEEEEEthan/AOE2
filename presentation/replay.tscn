@@ -139,6 +139,22 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "无回放"
 
+[node name="观察标签" type="Label" parent="Hud/BottomBar/Margin/Content/Row"]
+layout_mode = 2
+text = "观察"
+
+[node name="观察玩家下拉" type="OptionButton" parent="Hud/BottomBar/Margin/Content/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+item_count = 1
+popup/item_0/text = "观战全图"
+popup/item_0/id = 0
+
+[node name="显示迷雾开关" type="CheckBox" parent="Hud/BottomBar/Margin/Content/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "显示战争迷雾"
+
 [node name="Progress" type="HSlider" parent="Hud/BottomBar/Margin/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 24)

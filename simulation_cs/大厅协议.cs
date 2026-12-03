@@ -32,6 +32,22 @@ public sealed class LobbyRules
     /// <summary>本局「显示地图」档位，房主可在大厅调整，开局时同步给全房间。</summary>
     public VisionMode Visibility = VisionMode.Normal;
 
+    /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
+    public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
+
+    /// <summary>默认游戏速度档位，取 1×。</summary>
+    public const int 默认游戏速度档位 = 1;
+
+    /// <summary>本局游戏速度档位，开局时按倍率换算权威模拟频率。</summary>
+    public int 游戏速度档位 = 默认游戏速度档位;
+
+    /// <summary>锁定队伍后，非房主只能改自己的文明，不能改队伍。</summary>
+    public bool 锁定队伍;
+
+    /// <summary>档位对应的模拟速度倍率；越界时回退 1×。</summary>
+    public static double 游戏速度倍率(int 档位) =>
+        档位 >= 0 && 档位 < 游戏速度倍率档位.Length ? 游戏速度倍率档位[档位] : 1.0;
+
     /// <summary>地图类型的中文显示名。</summary>
     public static string MapNameOf(MapType type) => type switch
     {
@@ -124,6 +140,12 @@ public sealed class LobbyMessage
     /// <summary>KindRules 的显示地图档位（AoeSim.VisionMode 整数值），KindRoom 一并回显。</summary>
     public long Visibility;
 
+    /// <summary>KindRules 的游戏速度档位；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long 游戏速度档位 = -1;
+
+    /// <summary>KindRules 的锁定队伍开关；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long 锁定队伍 = -1;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -161,6 +183,8 @@ public sealed class LobbyMessage
                 writer.Write(slot.Team);
                 writer.Write(slot.Civ);
             }
+            writer.Write(游戏速度档位);
+            writer.Write(锁定队伍);
         }
         return stream.ToArray();
     }
@@ -203,6 +227,11 @@ public sealed class LobbyMessage
                 reader.ReadInt64(), reader.ReadInt64());
         }
         message.Slots = slots;
+        if (stream.Position < stream.Length)
+        {
+            message.游戏速度档位 = reader.ReadInt64();
+            message.锁定队伍 = reader.ReadInt64();
+        }
         return message;
     }
 }

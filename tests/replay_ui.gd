@@ -33,6 +33,12 @@ func _record_and_replay() -> void:
 	check_true(bridge.IsReplay, "bridge is in replay mode")
 	var total: int = int(bridge.ReplayTotalTicks)
 	check_true(total > 1, "replay knows its total tick count")
+	check_true(int(bridge.ReplayPlayerCount) > 0, "replay knows its player count")
+	bridge.SetReplayViewer(0, true)
+	check_true(bridge.VisionStates().size() > 0, "watching a player with fog yields vision data")
+	bridge.SetReplayViewer(0, false)
+	check_true(bridge.VisionStates().size() == 0, "turning fog off reveals the whole map")
+	bridge.SetReplayViewer(-1, false)
 	bridge.SetReplayPaused(false)
 	bridge.SetReplaySpeed(4.0)
 	for step in 500:
@@ -85,6 +91,8 @@ func _scene_entries() -> void:
 	check(root.get_node("%PlayButton") is Button, "replay scene offers playback control")
 	check(root.get_node("%Progress") is HSlider, "replay scene offers a progress bar")
 	check(root.get_node("%SpeedOption") is OptionButton, "replay scene offers speed control")
+	check(root.get_node("%观察玩家下拉") is OptionButton, "replay scene offers viewer selector")
+	check(root.get_node("%显示迷雾开关") is CheckBox, "replay scene offers fog toggle")
 	root.queue_free()
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture))
