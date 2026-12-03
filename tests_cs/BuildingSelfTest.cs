@@ -13,6 +13,7 @@ public static class BuildingSelfTest
         var failures = new List<string>();
         CheckPlacementBlocking(failures);
         CheckIllegalPlacement(failures);
+        CheckEnemyExclusionZone(failures);
         CheckTerrainPlacement(failures);
         CheckConstruction(failures);
         CheckCommandDrivenConstruction(failures);
@@ -87,6 +88,63 @@ public static class BuildingSelfTest
         Expect(failures, sim.IssuePlaceBuilding(BuildingTypes.None, 8, 8, 0) == -1, "unknown type rejected");
         Expect(failures, sim.IssuePlaceBuilding(BuildingTypes.House, 8, 8, 0) >= 0, "free spot accepted");
         Expect(failures, sim.IssuePlaceBuilding(BuildingTypes.House, 9, 9, 0) == -1, "overlapping building rejected");
+    }
+
+    private static void CheckEnemyExclusionZone(List<string> failures)
+    {
+        var grid = new NavGrid(40, 40);
+        var sim = new GameSim(grid, 601);
+        sim.AddResource(0, GameSim.ResourceWood, 1000);
+        sim.AddResource(0, GameSim.ResourceStone, 1000);
+        long enemyCenter = sim.SpawnCompletedBuilding(10, 10, 1, BuildingTypes.TownCenter);
+        Expect(failures, enemyCenter >= 0, "enemy town center spawned for exclusion test");
+        long enemyCastle = sim.SpawnCompletedBuilding(25, 10, 1, BuildingTypes.Castle);
+        Expect(failures, enemyCastle >= 0, "enemy castle spawned for exclusion test");
+        long ownCenter = sim.SpawnCompletedBuilding(2, 32, 0, BuildingTypes.TownCenter);
+        Expect(failures, ownCenter >= 0, "own town center spawned for exclusion test");
+
+        int boundaryGap = BuildingTypes.SizeHeight(BuildingTypes.TownCenter)
+            + BuildingTypes.EnemyExclusionRadius;
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 10, 10 + boundaryGap, 0) == -1,
+            "house on enemy exclusion boundary rejected");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 10, 10 + boundaryGap + 1, 0) >= 0,
+            "house beyond enemy exclusion radius allowed");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.Tower, 15, 10, 0) == -1,
+            "tower near enemy town center rejected");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 25, 16, 0) == -1,
+            "house near enemy castle rejected");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 2, 36, 0) >= 0,
+            "house near own town center allowed");
+        Expect(failures,
+            sim.IssuePlaceWallSegment(BuildingTypes.PalisadeWall, 10, 15, 10, 16, 0).Length == 0,
+            "wall segment near enemy town center rejected");
+        Expect(failures,
+            sim.IssuePlaceWallSegment(BuildingTypes.PalisadeWall, 30, 30, 30, 31, 0).Length == 2,
+            "wall segment far from enemy core allowed");
+
+        var allySim = new GameSim(new NavGrid(40, 40), 602, playerTeams: new long[] { 0, 0 });
+        allySim.AddResource(0, GameSim.ResourceWood, 100);
+        allySim.SpawnCompletedBuilding(10, 10, 1, BuildingTypes.TownCenter);
+        Expect(failures,
+            allySim.IssuePlaceBuilding(BuildingTypes.House, 10, 15, 0) >= 0,
+            "house near allied town center allowed");
+
+        Expect(failures,
+            TryPlaceNearEnemy(603) == TryPlaceNearEnemy(603),
+            "enemy exclusion decision is deterministic");
+    }
+
+    private static bool TryPlaceNearEnemy(long seed)
+    {
+        var sim = new GameSim(new NavGrid(40, 40), seed);
+        sim.AddResource(0, GameSim.ResourceWood, 100);
+        sim.SpawnCompletedBuilding(10, 10, 1, BuildingTypes.TownCenter);
+        return sim.IssuePlaceBuilding(BuildingTypes.House, 10, 15, 0) >= 0;
     }
 
     private static void CheckTerrainPlacement(List<string> failures)

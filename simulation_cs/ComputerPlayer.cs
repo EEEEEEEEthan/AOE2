@@ -330,7 +330,7 @@ public sealed class ComputerPlayer
                     }
                     int candidateX = centerX + offsetX;
                     int candidateY = centerY + offsetY;
-                    if (BuildingSystem.CanPlace(Sim.Grid, Sim.Terrain, type, candidateX, candidateY)
+                    if (BuildingSystem.CanPlace(Sim.World, Sim.Grid, Sim.Terrain, type, candidateX, candidateY, Team)
                         && !FootprintHasUnit(type, candidateX, candidateY))
                     {
                         cellX = candidateX;
