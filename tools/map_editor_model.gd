@@ -342,7 +342,7 @@ func placement_at(cell_x: int, cell_y: int) -> Dictionary:
 
 
 func _reset_players(count: int) -> void:
-	player_count = clampi(count, 1, 4)
+	player_count = clampi(count, 1, 8)
 	player_settings = []
 	for index in player_count:
 		player_settings.append(_default_player(index))
@@ -363,7 +363,7 @@ func _load_players(data: Dictionary) -> void:
 	player_settings = []
 	for entry: Variant in data.get("players", []):
 		player_settings.append((entry as Dictionary).duplicate(true))
-	player_count = clampi(int(data.get("player_count", player_settings.size())), 1, 4)
+	player_count = clampi(int(data.get("player_count", player_settings.size())), 1, 8)
 	while player_settings.size() < player_count:
 		player_settings.append(_default_player(player_settings.size()))
 

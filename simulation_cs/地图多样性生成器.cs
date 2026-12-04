@@ -41,9 +41,9 @@ public abstract class 镜像陆地地图生成基类 : IMapGenerator
 
     public MapData Generate(long seed, int playerCount)
     {
-        if (playerCount < 1 || playerCount > 4)
+        if (playerCount < 1 || playerCount > MapGenerator.MaxPlayers)
         {
-            throw new ArgumentException("玩家数须在 1 到 4 之间");
+            throw new ArgumentException($"玩家数须在 1 到 {MapGenerator.MaxPlayers} 之间");
         }
         var 随机 = new SimRng(混合种子(seed));
         var 地形 = new TerrainGrid(宽, 高);
@@ -91,31 +91,8 @@ public abstract class 镜像陆地地图生成基类 : IMapGenerator
     {
     }
 
-    private List<PlayerStart> 计算出生点(int 玩家数)
-    {
-        int 半 = 城镇中心边长 / 2;
-        int 左X = Math.Max(3, 宽 / 4) - 半;
-        int 右X = (宽 - 1 - (宽 / 4)) - 半;
-        int 中X = (宽 / 2) - 半;
-        int 中Y = (高 / 2) - 半;
-        var 出生点 = new List<PlayerStart>(玩家数)
-        {
-            new(0, 左X, 中Y),
-        };
-        if (玩家数 >= 2)
-        {
-            出生点.Add(new PlayerStart(1, 右X, 中Y));
-        }
-        if (玩家数 >= 3)
-        {
-            出生点.Add(new PlayerStart(2, 中X, Math.Max(3, 高 / 4) - 半));
-        }
-        if (玩家数 >= 4)
-        {
-            出生点.Add(new PlayerStart(3, 中X, (高 - 1 - (高 / 4)) - 半));
-        }
-        return 出生点;
-    }
+    private List<PlayerStart> 计算出生点(int 玩家数) =>
+        MapStarts.Compute(宽, 高, 玩家数);
 
     private static bool 是否为镜像目标(int 序号) => 序号 == 1;
 

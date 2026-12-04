@@ -25,7 +25,53 @@ public static class MapSelfTest
         CheckPlayerSettings(failures);
         CheckConfigurableMatch(failures);
         CheckAdditionalMapVariants(failures);
+        CheckEightPlayerSupport(failures);
         return failures;
+    }
+
+    /// <summary>8 人标准局：四种地图都能生成 8 个出生点并建起可运行的 8 人对局。</summary>
+    private static void CheckEightPlayerSupport(List<string> failures)
+    {
+        const int 大图 = 64;
+        foreach (MapType 类型 in new[]
+        {
+            MapType.Arabia, MapType.Islands, MapType.黑森林, MapType.竞技场,
+        })
+        {
+            MapData 地图 = MapGenerator.For(类型, 大图, 大图).Generate(Seed, MapGenerator.MaxPlayers);
+            Expect(failures, 地图.Starts.Count == MapGenerator.MaxPlayers,
+                $"{类型} 生成 8 名玩家出生点");
+            bool 均可建 = true;
+            foreach (PlayerStart 起点 in 地图.Starts)
+            {
+                均可建 &= BuildingSystem.CanPlace(
+                    地图.Nav, 地图.Terrain, BuildingTypes.TownCenter, 起点.X, 起点.Y);
+            }
+            Expect(failures, 均可建, $"{类型} 8 个出生点均可建城镇中心");
+
+            var 队伍 = new long[MapGenerator.MaxPlayers];
+            for (int index = 0; index < 队伍.Length; index++)
+            {
+                队伍[index] = index;
+            }
+            GameSim 对局 = MapSetup.BuildGeneratedMatch(
+                地图, Seed, MapGenerator.MaxPlayers, 6, MatchConfig.Standard, null, 队伍);
+            Expect(failures, 对局.Lockstep.PlayerCount == MapGenerator.MaxPlayers,
+                $"{类型} 8 人对局按 8 名玩家创建锁步");
+            int 城镇中心 = 0;
+            foreach (long id in 对局.World.Entities())
+            {
+                if (对局.World.IsAlive(id)
+                    && 对局.World.HasComponent(id, SimComponents.Building)
+                    && 对局.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType)
+                        == BuildingTypes.TownCenter)
+                {
+                    城镇中心++;
+                }
+            }
+            Expect(failures, 城镇中心 == MapGenerator.MaxPlayers,
+                $"{类型} 8 人对局为每名玩家放置城镇中心");
+        }
     }
 
     /// <summary>黑森林与竞技场：枚举编号、生成器分发、确定性、对称性、资源合法性、JSON 往返与 1~4 人开局。</summary>
@@ -99,7 +145,7 @@ public static class MapSelfTest
         MapData 还原 = MapData.FromJson(第一份.ToJson());
         Expect(failures, 还原.Checksum() == 第一份.Checksum(), $"{类型} JSON 往返校验和不变");
 
-        for (int 玩家数 = 1; 玩家数 <= 4; 玩家数++)
+        for (int 玩家数 = 1; 玩家数 <= MapGenerator.MaxPlayers; 玩家数++)
         {
             MapData 多人 = MapGenerator.For(类型, Size, Size).Generate(Seed, 玩家数);
             Expect(failures, 多人.Starts.Count == 玩家数, $"{类型} 支持 {玩家数} 名玩家");

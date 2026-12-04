@@ -7,7 +7,7 @@ extends Control
 signal confirmed
 signal cancelled
 
-const PLAYER_CHOICES := [2, 3, 4]
+const PLAYER_CHOICES := [2, 3, 4, 5, 6, 7, 8]
 const MAP_TYPES := [
 	MatchSetup.ARABIA_MAP_TYPE,
 	MatchSetup.ISLANDS_MAP_TYPE,
@@ -27,8 +27,8 @@ const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
 
 var _civ_names: PackedStringArray = PackedStringArray()
 var _victory_rules: Array[int] = []
-var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
-var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3])
+var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
 var _player_count: OptionButton
 var _map_type: OptionButton
 var _map_size: OptionButton
