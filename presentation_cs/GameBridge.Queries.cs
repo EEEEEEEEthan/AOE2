@@ -49,7 +49,7 @@ public partial class GameBridge
         GameQueries.Civilizations();
 
     public Godot.Collections.Array<Godot.Collections.Dictionary> PlayerStates() =>
-        GameQueries.PlayerStates(ClientState?.Latest);
+        GameQueries.PlayerStates(ClientState?.Latest, 展示用玩家名(), 展示用玩家文明());
 
     /// <summary>
     /// 玩家到联盟队伍的只读映射：下标为玩家 id，值为队伍 id，取自模拟层 TeamAlliance。

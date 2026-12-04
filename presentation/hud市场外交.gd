@@ -89,10 +89,12 @@ func _selected_market(selection: Array, my_team: int) -> Dictionary:
 
 func _ensure_market_targets(my_team: int) -> void:
 	var teams: Array = []
+	var names: Dictionary = {}
 	for player: Dictionary in _hud._bridge.PlayerStates():
 		var team = int(player["team"])
 		if team != my_team:
 			teams.append(team)
+			names[team] = str(player.get("name", PlayerColors.name_of(team)))
 	var signature = str(teams)
 	if signature == _market_targets_signature:
 		return
@@ -100,7 +102,7 @@ func _ensure_market_targets(my_team: int) -> void:
 	var target = _hud.get_node("%MarketTargetOption") as OptionButton
 	target.clear()
 	for team: int in teams:
-		target.add_item(PlayerColors.name_of(team), team)
+		target.add_item(str(names.get(team, PlayerColors.name_of(team))), team)
 	if target.item_count > 0:
 		target.select(0)
 
@@ -127,11 +129,12 @@ func _update_tribute_button() -> void:
 	var amount = _trade_amount(_hud.get_node("%MarketTributeAmount"))
 	var fee = int(_hud._bridge.TributeFeePercent())
 	var received = amount * (100 - fee) / 100
+	var target_name: String = target_option.get_item_text(target_index)
 	hint.text = tr("%s：手续费 %d%%，实收 %d") % [tr(RESOURCE_NAMES[resource]), fee, received]
 	button.disabled = not _hud._bridge.CanTribute(target, resource, amount)
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
-		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
-			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
+		else tr("向 %s 进贡 %d %s（手续费 %d%%，实收 %d）") % [
+			target_name, amount, tr(RESOURCE_NAMES[resource]), fee, received,
 		]
 
 
@@ -169,11 +172,13 @@ func _refresh_diplomacy() -> void:
 func _diplomacy_signature(players: Array, player_teams: Array, player_relations: Array) -> String:
 	var parts: PackedStringArray = []
 	for player: Dictionary in players:
-		parts.append("%d:%d:%d:%d" % [
+		parts.append("%d:%d:%d:%d:%s:%d" % [
 			int(player.get("team", -1)),
 			int(player.get("defeated", 0)),
 			int(player.get("winner", 0)),
 			int(player.get("age", 0)),
+			str(player.get("name", "")),
+			int(player.get("civ", -1)),
 		])
 	return "%s|%s|%s" % [str(player_teams), str(player_relations), ",".join(parts)]
 
@@ -182,13 +187,14 @@ func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: 
 	var grid: GridContainer = _hud.get_node("%DiplomacyRelations")
 	for child in grid.get_children():
 		child.free()
-	for text: String in ["玩家", "队伍", "关系", "状态"]:
+	for text: String in ["玩家", "文明", "队伍", "关系", "状态"]:
 		grid.add_child(_diplomacy_cell(text, HORIZONTAL_ALIGNMENT_CENTER, Color(0.85, 0.88, 0.95)))
 	for player: Dictionary in players:
 		var player_id = int(player.get("team", -1))
 		var alliance = _alliance_of(player_teams, player_id)
-		var 名称 = PlayerColors.name_of(player_id) + ("（你）" if player_id == my_team else "")
+		var 名称 = str(player.get("name", PlayerColors.name_of(player_id))) + ("（你）" if player_id == my_team else "")
 		grid.add_child(_diplomacy_cell(名称, HORIZONTAL_ALIGNMENT_LEFT, PlayerColors.color_of(player_id)))
+		grid.add_child(_diplomacy_cell(str(player.get("civ_name", "通用")), HORIZONTAL_ALIGNMENT_LEFT, Color(0.8, 0.83, 0.9)))
 		var 队伍文本 = "中立" if alliance < 0 else "队伍 %d" % (alliance + 1)
 		grid.add_child(_diplomacy_cell(队伍文本, HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
 		if player_id == my_team:
@@ -251,10 +257,12 @@ func _diplomacy_relation(player_id: int, my_team: int) -> Dictionary:
 
 func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:
 	var teams: Array = []
+	var names: Dictionary = {}
 	for player: Dictionary in players:
 		var team = int(player["team"])
 		if team != my_team:
 			teams.append(team)
+			names[team] = str(player.get("name", PlayerColors.name_of(team)))
 	var signature = str(teams)
 	if signature == _diplomacy_targets_signature:
 		return
@@ -262,7 +270,7 @@ func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:
 	var target = _hud.get_node("%DiplomacyTargetOption") as OptionButton
 	target.clear()
 	for team: int in teams:
-		target.add_item(PlayerColors.name_of(team), team)
+		target.add_item(str(names.get(team, PlayerColors.name_of(team))), team)
 	if target.item_count > 0:
 		target.select(0)
 
@@ -289,11 +297,12 @@ func _update_diplomacy_tribute_button() -> void:
 	var amount = _trade_amount(_hud.get_node("%DiplomacyTributeAmount"))
 	var fee = int(_hud._bridge.TributeFeePercent())
 	var received = amount * (100 - fee) / 100
+	var target_name: String = target_option.get_item_text(target_index)
 	hint.text = tr("%s：手续费 %d%%，实收 %d") % [tr(RESOURCE_NAMES[resource]), fee, received]
 	button.disabled = not _hud._bridge.CanTribute(target, resource, amount)
 	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
-		else tr("向玩家 %d 进贡 %d %s（手续费 %d%%，实收 %d）") % [
-			target + 1, amount, tr(RESOURCE_NAMES[resource]), fee, received,
+		else tr("向 %s 进贡 %d %s（手续费 %d%%，实收 %d）") % [
+			target_name, amount, tr(RESOURCE_NAMES[resource]), fee, received,
 		]
 
 

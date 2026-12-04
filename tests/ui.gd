@@ -228,8 +228,10 @@ func _hud_player_list_shows_all_players() -> void:
 	check_true("总分" in 文本, "玩家列表显示总分列")
 	check_true("军事" in 文本 and "科技" in 文本, "玩家列表显示军事与科技分")
 	check_true("时代" in 文本 and "存活" in 文本, "玩家列表显示时代与存活状态")
+	check_true("文明" in 文本, "玩家列表显示文明列")
 	var 玩家列表: Array = bridge.PlayerStates()
-	check_eq(单元格列表.size(), 玩家列表.size() * 10 + 10, "表头与每个玩家各占一行单元格")
+	var 列数 := 11
+	check_eq(单元格列表.size(), 玩家列表.size() * 列数 + 列数, "表头与每个玩家各占一行单元格")
 	var 排序后: Array = hud._排序后的玩家列表()
 	check_eq(排序后.size(), 玩家列表.size(), "玩家列表覆盖全部玩家")
 	var 降序 := true
@@ -482,7 +484,7 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	var 队伍表: Array = bridge.PlayerTeams()
 	check_eq(队伍表.size(), 玩家列表.size(), "bridge exposes player-to-team mapping")
 	var relations: GridContainer = scene.get_node("%DiplomacyRelations")
-	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 4,
+	check_eq(relations.get_child_count(), (玩家列表.size() + 1) * 5,
 		"diplomacy lists every player with a header")
 	var relation_options: Array = []
 	for cell in relations.get_children():

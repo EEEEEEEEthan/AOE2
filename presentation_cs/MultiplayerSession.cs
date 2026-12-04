@@ -233,6 +233,48 @@ public partial class MultiplayerSession : Node
         }
     }
 
+    /// <summary>按席位索引的玩家名，供对局内 HUD 展示；房间缺失时返回空数组。</summary>
+    public string[] PlayerNamesBySeat()
+    {
+        AoeSim.LobbyMessage? room = _client?.Room;
+        if (room == null)
+        {
+            return System.Array.Empty<string>();
+        }
+        var names = new string[SeatCount(room)];
+        foreach (AoeSim.LobbySlot slot in room.Slots)
+        {
+            names[slot.Seat] = slot.Name ?? "";
+        }
+        return names;
+    }
+
+    /// <summary>按席位索引的玩家文明 id，供对局内 HUD 展示；房间缺失时返回空数组。</summary>
+    public long[] PlayerCivsBySeat()
+    {
+        AoeSim.LobbyMessage? room = _client?.Room;
+        if (room == null)
+        {
+            return System.Array.Empty<long>();
+        }
+        var civs = new long[SeatCount(room)];
+        foreach (AoeSim.LobbySlot slot in room.Slots)
+        {
+            civs[slot.Seat] = slot.Civ;
+        }
+        return civs;
+    }
+
+    private static int SeatCount(AoeSim.LobbyMessage room)
+    {
+        int count = 0;
+        foreach (AoeSim.LobbySlot slot in room.Slots)
+        {
+            count = System.Math.Max(count, (int)slot.Seat + 1);
+        }
+        return count;
+    }
+
     /// <summary>给 GDScript 的房间快照：连接状态、错误、槽位与房主/自己座位。</summary>
     public Godot.Collections.Dictionary Snapshot()
     {
