@@ -17,6 +17,14 @@ public static partial class KernelSelfTest
     private const int MovingCombatAllocationTicks = 120;
     private const long MovingCombatTickAllocationBudget = 1150;
 
+    private const int 大单位每方数量 = 400;
+    private const int 大单位预热Tick数 = 80;
+    private const int 大单位测量轮数 = 5;
+    private const int 大单位每轮Tick数 = 60;
+    // 预算按开发机 Release/Debug 实测（见 PR 说明）留出 CI 慢机余量，避免抖动假红，
+    // 同时数量级 CPU 退化（O(n²) 索敌、每实体全量扫表、重复全图寻路）仍会越界。
+    private const double 大单位每Tick耗时预算微秒 = 80_000.0;
+
     /// <summary>
     /// 无战斗场景连续推进时，每 tick 托管分配应稳定在固定预算内：
     /// 模拟内核复用死亡/击杀/弹道缓冲后不再逐 tick 新建容器，超预算即说明热路径又热分配了。
@@ -105,6 +113,55 @@ public static partial class KernelSelfTest
             sim.SimulateTick();
         }
         Expect(failures, !sim.World.IsAlive(target), "chaser catches and kills the moving target");
+    }
+
+    /// <summary>
+    /// 大单位规模的整 tick CPU 时间预算：双方各 400 单位（共 800）成阵向中线进攻、交战，
+    /// 地图「显示全图」视野档位全开。先预热后分多轮计时取中位数，打印实际每 tick 微秒数并断言宽松上界。
+    /// 分配量断言只守托管堆，算法级 CPU 退化（每实体全量扫科技表、O(n²) 索敌、重复全图寻路）不增分配却拖慢 tick，
+    /// 由本用例兜住。阈值取宽松绝对上界以避免 CI 机器抖动假红，顺序数量级的退化仍会越界。
+    /// </summary>
+    private static void 检查大单位规模Tick耗时(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(120, 120),
+            2026,
+            playerCount: 2,
+            matchConfig: new MatchConfig { Visibility = VisionMode.Full });
+        const int 每排列数 = 25;
+        for (int index = 0; index < 大单位每方数量; index++)
+        {
+            int column = index % 每排列数;
+            int row = index / 每排列数;
+            long 蓝方 = sim.SpawnUnit(28 + column, 22 + row, 0, 1_000_000, 1, 0.0, 1.0, 0.5);
+            long 红方 = sim.SpawnUnit(70 + column, 22 + row, 1, 1_000_000, 1, 0.0, 1.0, 0.5);
+            sim.IssueAttackMove(蓝方, 95, 30);
+            sim.IssueAttackMove(红方, 25, 30);
+        }
+
+        AdvanceTicks(sim, 大单位预热Tick数);
+
+        double[] 各轮微秒 = new double[大单位测量轮数];
+        for (int round = 0; round < 大单位测量轮数; round++)
+        {
+            var watch = Stopwatch.StartNew();
+            AdvanceTicks(sim, 大单位每轮Tick数);
+            watch.Stop();
+            各轮微秒[round] = watch.Elapsed.TotalMilliseconds * 1000.0 / 大单位每轮Tick数;
+        }
+
+        Array.Sort(各轮微秒);
+        double 中位微秒 = 各轮微秒[大单位测量轮数 / 2];
+        System.Console.WriteLine(
+            $"[REPORT] {大单位每方数量 * 2}-unit full-vision tick: median {中位微秒:F0} us/tick "
+            + $"(min {各轮微秒[0]:F0}, max {各轮微秒[大单位测量轮数 - 1]:F0})");
+
+        Expect(failures,
+            sim.Match == null || !sim.Match.Ended,
+            "800-unit benchmark match stays running so every tick is actually simulated");
+        Expect(failures,
+            中位微秒 <= 大单位每Tick耗时预算微秒,
+            $"800-unit tick median {中位微秒:F0} us exceeds {大单位每Tick耗时预算微秒:F0} us budget");
     }
 
     private static void CheckColumnBinding(List<string> failures)
