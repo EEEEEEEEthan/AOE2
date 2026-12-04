@@ -132,57 +132,95 @@ public static class CivilizationSelfTest
         }
     }
 
+    /// <summary>文明加成按目标分类生效：不列颠只加弓兵射程，不再给全民发攻击加成。</summary>
     private static void CheckStatBonus(List<string> failures)
     {
         GameSim generic = Build(612, GenericCivs);
         GameSim longbow = Build(612, LongbowCivs);
         long plain = generic.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
         long boosted = longbow.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
-        long plainDamage = generic.World.GetValue(plain, SimComponents.Combat, SimComponents.Damage);
-        long boostedDamage = longbow.World.GetValue(boosted, SimComponents.Combat, SimComponents.Damage);
-        Expect(failures, boostedDamage == plainDamage + 1, "civ bonus raises same unit damage");
+        Expect(failures,
+            generic.World.GetValue(plain, SimComponents.Combat, SimComponents.Damage)
+                == longbow.World.GetValue(boosted, SimComponents.Combat, SimComponents.Damage),
+            "britons damage no longer leaks onto infantry");
         Expect(failures,
             generic.World.GetValue(plain, SimComponents.Health, SimComponents.MaxHp)
                 == longbow.World.GetValue(boosted, SimComponents.Health, SimComponents.MaxHp),
-            "civ bonus leaves untouched stat at base");
+            "britons leave infantry hp at base");
+
+        long plainArcher = generic.SpawnUnit(4, 2, 0, UnitDefs.Archer);
+        long boostedArcher = longbow.SpawnUnit(4, 2, 0, UnitDefs.Archer);
+        long rangeDelta = longbow.World.GetValue(boostedArcher, SimComponents.Combat, SimComponents.RangeMax)
+            - generic.World.GetValue(plainArcher, SimComponents.Combat, SimComponents.RangeMax);
+        Expect(failures, rangeDelta == 1, "britons archer range +1 only");
+
         long unique = longbow.SpawnUnit(3, 2, 0, UnitDefs.Longbowman);
-        long expected = TechCatalog.EffectiveStat(
-            CivilizationCatalog.Longbow, 0, TechCatalog.StatDamage, 7);
+        long uniqueBaseRange = (long)System.Math.Round(
+            UnitDefs.Get(UnitDefs.Longbowman).MaxRangeTiles, System.MidpointRounding.AwayFromZero);
         Expect(failures,
-            longbow.World.GetValue(unique, SimComponents.Combat, SimComponents.Damage) == expected,
+            longbow.World.GetValue(unique, SimComponents.Combat, SimComponents.RangeMax)
+                == uniqueBaseRange + 1,
             "unique unit spawns with civ-effective stats");
     }
 
-    /// <summary>五个新增文明的全局加成分别落在生命/攻击/攻击间隔/射程，按目录值作用于出生单位。</summary>
+    /// <summary>五个新增文明的定向加成分别落在骑兵生命、步兵造价/训练、骑射手射速、步兵护甲、建筑生命。</summary>
     private static void CheckNewCivBonuses(List<string> failures)
     {
         GameSim generic = Build(617, GenericCivs);
-        long[] civs = { CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
-            CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines };
-        foreach (long civ in civs)
-        {
-            GameSim sim = Build(617, new[] { civ, civ });
-            long swordsman = sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
-            long plain = generic.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
-            long expectedHp = generic.World.GetValue(plain, SimComponents.Health, SimComponents.MaxHp)
-                + CivilizationCatalog.StatBonus(civ, TechCatalog.StatMaxHp);
-            long expectedDamage = generic.World.GetValue(plain, SimComponents.Combat, SimComponents.Damage)
-                + CivilizationCatalog.StatBonus(civ, TechCatalog.StatDamage);
-            Expect(failures,
-                sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.MaxHp) == expectedHp,
-                $"{CivilizationCatalog.Name(civ)} hp bonus applies");
-            Expect(failures,
-                sim.World.GetValue(swordsman, SimComponents.Combat, SimComponents.Damage) == expectedDamage,
-                $"{CivilizationCatalog.Name(civ)} damage bonus applies");
-        }
+
+        GameSim franks = Build(617, FranksCivs);
+        long frankKnight = franks.SpawnUnit(2, 2, 0, UnitDefs.Knight);
+        long plainKnight = generic.SpawnUnit(2, 2, 0, UnitDefs.Knight);
+        Expect(failures,
+            franks.World.GetValue(frankKnight, SimComponents.Health, SimComponents.MaxHp)
+                == generic.World.GetValue(plainKnight, SimComponents.Health, SimComponents.MaxHp) + 20,
+            "franks cavalry hp +20");
+        long frankSword = franks.SpawnUnit(3, 2, 0, UnitDefs.Swordsman);
+        long plainSword = generic.SpawnUnit(3, 2, 0, UnitDefs.Swordsman);
+        Expect(failures,
+            franks.World.GetValue(frankSword, SimComponents.Health, SimComponents.MaxHp)
+                == generic.World.GetValue(plainSword, SimComponents.Health, SimComponents.MaxHp),
+            "franks hp bonus skips infantry");
+
+        GameSim goths = Build(617, GothsCivs);
+        Expect(failures,
+            TechCatalog.UnitCostAmount(CivilizationCatalog.Goths, UnitDefs.Swordsman,
+                GameSim.ResourceFood, AoeSim.研究位图.空)
+                == TechCatalog.UnitCostAmount(UnitDefs.Swordsman, GameSim.ResourceFood, AoeSim.研究位图.空) * 65 / 100,
+            "goths infantry costs 35% less");
+        Expect(failures,
+            ProductionSystem.EffectiveTicks(CivilizationCatalog.Goths, AoeSim.研究位图.空, UnitDefs.Swordsman)
+                < ProductionSystem.EffectiveTicks(AoeSim.研究位图.空, UnitDefs.Swordsman),
+            "goths infantry trains faster");
 
         GameSim mongols = Build(617, MongolsCivs);
-        long horse = mongols.SpawnUnit(3, 2, 0, UnitDefs.Knight);
-        long plainHorse = generic.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long horseArcher = mongols.SpawnUnit(3, 2, 0, UnitDefs.CavalryArcher);
+        long plainHorseArcher = generic.SpawnUnit(3, 2, 0, UnitDefs.CavalryArcher);
         Expect(failures,
-            mongols.World.GetValue(horse, SimComponents.Combat, SimComponents.Cooldown)
-                == generic.World.GetValue(plainHorse, SimComponents.Combat, SimComponents.Cooldown) - 1,
-            "mongols cooldown bonus speeds up attacks");
+            mongols.World.GetValue(horseArcher, SimComponents.Combat, SimComponents.Cooldown)
+                == generic.World.GetValue(plainHorseArcher, SimComponents.Combat, SimComponents.Cooldown) - 1,
+            "mongols cavalry archer cooldown speeds up attacks");
+
+        GameSim teutons = Build(617, TeutonsCivs);
+        long teutonSword = teutons.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        long plainMelee = generic.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        Expect(failures,
+            teutons.World.GetValue(teutonSword, SimComponents.Combat, SimComponents.ArmorMelee)
+                == generic.World.GetValue(plainMelee, SimComponents.Combat, SimComponents.ArmorMelee) + 2,
+            "teutons infantry melee armor +2");
+
+        GameSim byz = Build(617, ByzantinesCivs);
+        long byzHouse = SpawnCompleteBuilding(byz, BuildingTypes.House, 8, 8, 0);
+        long plainHouse = SpawnCompleteBuilding(generic, BuildingTypes.House, 8, 8, 0);
+        Expect(failures,
+            byz.World.GetValue(byzHouse, SimComponents.Health, SimComponents.MaxHp)
+                == generic.World.GetValue(plainHouse, SimComponents.Health, SimComponents.MaxHp) + 200,
+            "byzantines building hp +200");
+        Expect(failures,
+            TechCatalog.UnitCostAmount(CivilizationCatalog.Byzantines, UnitDefs.Skirmisher,
+                GameSim.ResourceFood, AoeSim.研究位图.空)
+                == TechCatalog.UnitCostAmount(UnitDefs.Skirmisher, GameSim.ResourceFood, AoeSim.研究位图.空) * 75 / 100,
+            "byzantines skirmisher costs 25% less");
     }
 
     private static void CheckTechClipping(List<string> failures)

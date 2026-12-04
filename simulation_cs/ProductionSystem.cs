@@ -107,7 +107,7 @@ public static class ProductionSystem
         Pay(sim, team, unitType);
         if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
-            Start(world, l, building, unitType, sim.PlayerResearch(team));
+            Start(world, l, building, unitType, sim.Civ(team), sim.PlayerResearch(team));
         }
         else
         {
@@ -134,7 +134,7 @@ public static class ProductionSystem
                 return false;
             }
             Refund(sim, team, current);
-            PullFront(world, l, building, sim.PlayerResearch(team));
+            PullFront(world, l, building, sim.Civ(team), sim.PlayerResearch(team));
             return true;
         }
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
@@ -199,7 +199,7 @@ public static class ProductionSystem
         {
             if (l.生产.组件.Get(id, l.生产.ProdQueueCount) > 0)
             {
-                PullFront(world, l, id, sim.PlayerResearch(team));
+                PullFront(world, l, id, sim.Civ(team), sim.PlayerResearch(team));
                 return;
             }
             TryRepeat(world, l, sim, id, team);
@@ -305,7 +305,7 @@ public static class ProductionSystem
             return;
         }
         Pay(sim, team, repeatType);
-        Start(world, l, id, repeatType, sim.PlayerResearch(team));
+        Start(world, l, id, repeatType, sim.Civ(team), sim.PlayerResearch(team));
     }
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
@@ -329,15 +329,24 @@ public static class ProductionSystem
     /// 该兵种在当前研究位图下的实际生产耗时：征兵按定点比例缩短军事单位耗时，
     /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
     /// </summary>
-    public static long EffectiveTicks(研究位图 research, long unitType)
+    public static long EffectiveTicks(研究位图 research, long unitType) =>
+        EffectiveTicks(CivilizationCatalog.Generic, research, unitType);
+
+    /// <summary>
+    /// 该兵种在当前研究位图与文明加成下的实际生产耗时：征兵按比例缩短军事单位耗时，
+    /// 文明训练速度加成只作用于匹配的兵种。生产队列与界面读同一个口径。
+    /// </summary>
+    public static long EffectiveTicks(long civ, 研究位图 research, long unitType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
         if (!UnitDefs.IsMilitaryUnit(unitType))
         {
             return ticks;
         }
+        long target = TechCatalog.TargetOfUnit(unitType, UnitDefs.Get(unitType).ArmorClass);
         long speedBonus = TechCatalog.TechBonus(
-            research, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll);
+            research, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll)
+            + CivilizationCatalog.StatBonus(civ, TechCatalog.StatTrainingSpeed, target);
         if (speedBonus <= 0)
         {
             return ticks;
@@ -351,15 +360,17 @@ public static class ProductionSystem
     }
 
     private static void Start(
-        SimWorld world, in ProductionLayout l, long building, long unitType, 研究位图 research)
+        SimWorld world, in ProductionLayout l, long building, long unitType,
+        long civ, 研究位图 research)
     {
-        long ticks = EffectiveTicks(research, unitType);
+        long ticks = EffectiveTicks(civ, research, unitType);
         l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
         l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
         l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);
     }
 
-    private static void PullFront(SimWorld world, in ProductionLayout l, long building, 研究位图 research)
+    private static void PullFront(
+        SimWorld world, in ProductionLayout l, long building, long civ, 研究位图 research)
     {
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count <= 0)
@@ -376,7 +387,7 @@ public static class ProductionSystem
         }
         l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
         l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
-        Start(world, l, building, front, research);
+        Start(world, l, building, front, civ, research);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)
@@ -393,9 +404,10 @@ public static class ProductionSystem
     private static bool CanAfford(GameSim sim, long team, long unitType)
     {
         研究位图 research = sim.PlayerResearch(team);
+        long civ = sim.Civ(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            if (sim.Resource(team, kind) < TechCatalog.UnitCostAmount(unitType, kind, research))
+            if (sim.Resource(team, kind) < TechCatalog.UnitCostAmount(civ, unitType, kind, research))
             {
                 return false;
             }
@@ -406,9 +418,10 @@ public static class ProductionSystem
     private static void Pay(GameSim sim, long team, long unitType)
     {
         研究位图 research = sim.PlayerResearch(team);
+        long civ = sim.Civ(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
+            long cost = TechCatalog.UnitCostAmount(civ, unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, -cost);
@@ -423,9 +436,10 @@ public static class ProductionSystem
             return;
         }
         研究位图 research = sim.PlayerResearch(team);
+        long civ = sim.Civ(team);
         for (long kind = 0; kind < 4; kind++)
         {
-            long cost = TechCatalog.UnitCostAmount(unitType, kind, research);
+            long cost = TechCatalog.UnitCostAmount(civ, unitType, kind, research);
             if (cost != 0)
             {
                 sim.AddResource(team, kind, cost);

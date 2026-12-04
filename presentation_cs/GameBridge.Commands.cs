@@ -264,7 +264,7 @@ public partial class GameBridge
             string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
             long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
             long ticks = AoeSim.ProductionSystem.EffectiveTicks(
-                _session.Server.Sim.PlayerResearch(MyTeam), unitType);
+                _session.Server.Sim.Civ(MyTeam), _session.Server.Sim.PlayerResearch(MyTeam), unitType);
             result.Add(new Godot.Collections.Dictionary
             {
                 { "slot", index + 1 },
