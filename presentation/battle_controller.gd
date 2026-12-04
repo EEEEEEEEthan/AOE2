@@ -178,6 +178,7 @@ func setup(value: GameBridge) -> void:
 	minimap.set_map_size(map_width, map_height)
 	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(_jump_to)
+	minimap.order_requested.connect(_小地图下达指令)
 	_绑定小地图按钮()
 	refresh()
 	_focus_on_start()
@@ -738,10 +739,61 @@ func _select_same_type(entry: Dictionary, 追加: bool) -> void:
 
 
 func _issue_order(position: Vector2) -> void:
+	_下达指令(_cell_at(position), _pick(position, false))
+
+
+## 小地图右键：把点击格当作世界指令目标，语义与世界视图右键一致。
+## 放置/待定动作时与主视图右键一样先取消，不误下指令。
+func _小地图下达指令(world_position: Vector2) -> void:
+	if _pending_action != ACTION_NONE:
+		_cancel_pending_action()
+		return
+	if _placing_type >= 0:
+		_cancel_placement()
+		return
+	var cell := Vector2i(
+		clampi(floori(world_position.x), 0, maxi(0, _地图宽() - 1)),
+		clampi(floori(world_position.y), 0, maxi(0, _地图高() - 1)))
+	_下达指令(cell, _拾取格目标(cell))
+
+
+func _地图宽() -> int:
+	return bridge.TerrainWidth if bridge.TerrainWidth > 0 else bridge.GridWidth
+
+
+func _地图高() -> int:
+	return bridge.TerrainHeight if bridge.TerrainHeight > 0 else bridge.GridHeight
+
+
+## 世界格拾取：建筑按占地范围判定，其余按中心距离，取离点击格最近的目标。
+func _拾取格目标(cell: Vector2i) -> Dictionary:
+	var 中心 := Vector2(cell.x + 0.5, cell.y + 0.5)
+	var 最佳 := -1
+	var 最佳距离 := 1.5
+	for 下标 in _候选下标(中心.x, 中心.y, 1.5):
+		var 距离 := _到格距离(下标, 中心)
+		if 距离 <= 最佳距离:
+			最佳距离 = 距离
+			最佳 = 下标
+	if 最佳 < 0:
+		return {}
+	return _实体.条目(最佳)
+
+
+func _到格距离(下标: int, 中心: Vector2) -> float:
+	if _实体.类别(下标) == _kind_building:
+		var 最小 := Vector2(_实体.横坐标(下标) - 0.5, _实体.纵坐标(下标) - 0.5)
+		var 最大 := 最小 + Vector2(
+			float(maxi(1, _实体.占地宽(下标))), float(maxi(1, _实体.占地高(下标))))
+		var 最近 := Vector2(
+			clampf(中心.x, 最小.x, 最大.x), clampf(中心.y, 最小.y, 最大.y))
+		return 中心.distance_to(最近)
+	return 中心.distance_to(Vector2(_实体.横坐标(下标), _实体.纵坐标(下标)))
+
+
+func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 	if selection.ids.is_empty():
 		return
-	var cell := _cell_at(position)
-	var target := _pick(position, false)
 	var selected_building := _single_selected_building()
 	if not selected_building.is_empty():
 		_set_rally(selected_building, cell, target)

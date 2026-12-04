@@ -2,6 +2,8 @@ class_name Minimap
 extends Control
 
 signal jump_requested(world_position: Vector2)
+## 右键派发：携带点击处的世界格坐标，由控制器解析为移动或攻击。
+signal order_requested(world_position: Vector2)
 
 enum 地图模式 { 地形, 外交, 经济 }
 
@@ -369,16 +371,27 @@ func _layout() -> Dictionary:
 	}
 
 
+## 局部像素换算成世界格坐标，并夹到地图范围内，供镜头跳转与指令派发共用。
+func _局部转格子(局部位置: Vector2) -> Vector2:
+	var layout := _layout()
+	var cell_size: float = layout["cell_size"]
+	var origin: Vector2 = layout["origin"]
+	var world := (局部位置 - origin) / maxf(0.001, cell_size)
+	return Vector2(
+		clampf(world.x, 0.0, float(_width)),
+		clampf(world.y, 0.0, float(_height)))
+
+
 func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton:
 		return
 	var mouse_button := event as InputEventMouseButton
-	if not mouse_button.pressed or mouse_button.button_index != MOUSE_BUTTON_LEFT:
+	if not mouse_button.pressed:
 		return
-	var layout := _layout()
-	var cell_size: float = layout["cell_size"]
-	var origin: Vector2 = layout["origin"]
-	var world := (mouse_button.position - origin) / maxf(0.001, cell_size)
-	jump_requested.emit(world)
-	accept_event()
+	if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+		jump_requested.emit(_局部转格子(mouse_button.position))
+		accept_event()
+	elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
+		order_requested.emit(_局部转格子(mouse_button.position))
+		accept_event()
 
