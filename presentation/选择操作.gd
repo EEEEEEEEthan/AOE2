@@ -58,11 +58,11 @@ func _recall_group(number: int) -> void:
 		return
 	控制器.selection.set_ids(group)
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
+	控制器.刷新界面()
 	var now := Time.get_ticks_msec()
-	var center = 控制器._selection_center()
+	var center = 控制器.选择中心()
 	if int(_group_last_press.get(number, 0)) + 控制器.DOUBLE_CLICK_MS > now:
-		控制器._jump_to(Vector2(center.x, center.y))
+		控制器.跳转镜头(Vector2(center.x, center.y))
 	_group_last_press[number] = now
 
 
@@ -79,12 +79,12 @@ func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 			return
 		控制器.selection.clear()
 		控制器.world_view.set_selection(控制器.selection.ids)
-		控制器._push_hud()
+		控制器.刷新界面()
 		return
 	var id: int = hit["id"]
 	var now := Time.get_ticks_msec()
 	# 双击同类只在本方实体间生效，避免双击敌方时错选我方同类型单位。
-	var 双击: bool = int(hit["team"]) == 控制器._my_team and id == _last_click_id \
+	var 双击: bool = int(hit["team"]) == 控制器.本方队伍 and id == _last_click_id \
 			and now - _last_click_msec <= 控制器.DOUBLE_CLICK_MS
 	_last_click_id = id
 	_last_click_msec = now
@@ -95,40 +95,40 @@ func _click_select(position: Vector2, shift: bool, ctrl: bool) -> void:
 	else:
 		控制器.selection.set_ids(战斗判定.点击后选择(控制器.selection.ids, id, 修饰))
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
+	控制器.刷新界面()
 
 
 func _box_select(rect: Rect2, shift: bool, ctrl: bool) -> void:
 	var ids: Array = []
-	for 下标 in 控制器._实体.数量():
-		if not (控制器._实体.类别(下标) in 控制器._selectable_kinds) or 控制器._实体.阵营(下标) != 控制器._my_team:
+	for 下标 in 控制器.实体.数量():
+		if not (控制器.实体.类别(下标) in 控制器.可选种类) or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
 		if rect.has_point(控制器.光标.实体屏幕位置(下标)):
-			ids.append(控制器._实体.编号(下标))
+			ids.append(控制器.实体.编号(下标))
 	var 修饰 = 控制器.修饰_剔除 if ctrl else (控制器.修饰_追加 if shift else 控制器.修饰_无)
 	控制器.selection.set_ids(战斗判定.框选后选择(控制器.selection.ids, ids, 修饰))
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
+	控制器.刷新界面()
 
 
 func _select_same_type(entry: Dictionary, 追加: bool) -> void:
 	var ids: Array = []
 	var viewport_rect = 控制器.get_viewport().get_visible_rect()
 	var 点击类别 := int(entry["kind"])
-	for 下标 in 控制器._实体.数量():
-		if not (控制器._实体.类别(下标) in 控制器._selectable_kinds) or 控制器._实体.阵营(下标) != 控制器._my_team:
+	for 下标 in 控制器.实体.数量():
+		if not (控制器.实体.类别(下标) in 控制器.可选种类) or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
-		if 控制器._实体.类别(下标) != 点击类别:
+		if 控制器.实体.类别(下标) != 点击类别:
 			continue
-		if 点击类别 != 控制器._kind_building and 控制器._实体.兵种(下标) != int(entry["unit_type"]):
+		if 点击类别 != 控制器.建筑种类 and 控制器.实体.兵种(下标) != int(entry["unit_type"]):
 			continue
-		if 点击类别 == 控制器._kind_building and 控制器._实体.建筑类型(下标) != int(entry["building_type"]):
+		if 点击类别 == 控制器.建筑种类 and 控制器.实体.建筑类型(下标) != int(entry["building_type"]):
 			continue
 		if viewport_rect.has_point(控制器.光标.实体屏幕位置(下标)):
-			ids.append(控制器._实体.编号(下标))
+			ids.append(控制器.实体.编号(下标))
 	if 追加:
 		控制器.selection.set_ids(战斗判定.框选后选择(控制器.selection.ids, ids, 控制器.修饰_追加))
 	else:
 		控制器.selection.set_ids(ids)
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
+	控制器.刷新界面()

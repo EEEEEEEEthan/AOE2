@@ -75,12 +75,12 @@ func _capture() -> void:
 
 func _聚焦(controller: Variant, camera: Variant, entity: Dictionary) -> void:
 	var 中心 := Vector2(float(entity["x"]) + 0.5, float(entity["y"]) + 0.5)
-	var 实体列: Variant = controller.get("_实体")
+	var 实体列: Variant = controller.get("实体")
 	if 实体列 != null:
 		var 下标: int = 实体列.call("编号下标", int(entity["id"]))
 		if 下标 >= 0:
 			if int(实体列.call("类别", 下标)) == 8:
-				中心 = controller.call("_建筑中心", 下标)
+				中心 = controller.社交.建筑中心( 下标)
 			else:
 				中心 = Vector2(
 						float(实体列.call("横坐标", 下标)),

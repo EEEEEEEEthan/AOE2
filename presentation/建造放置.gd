@@ -43,7 +43,7 @@ func _start_placement(building_type: int) -> void:
 func _confirm_placement() -> void:
 	var cell = 控制器.光标.格坐标(控制器.get_viewport().get_mouse_position())
 	if 控制器.bridge.CanPlaceBuilding(_placing_type, cell.x, cell.y):
-		var villagers = 控制器._selected_villager_ids()
+		var villagers = 控制器.选中村民编号()
 		if villagers.is_empty():
 			var nearest = 控制器.bridge.NearestAvailableVillager(cell.x, cell.y)
 			if nearest >= 0:
@@ -56,13 +56,13 @@ func _confirm_placement() -> void:
 			"deadline": Time.get_ticks_msec() + 5000,
 		})
 		控制器.hud.set_notice("已下达建造指令")
-		控制器._flash(cell, Color(0.5, 0.8, 1.0))
+		控制器.闪烁标记(cell, Color(0.5, 0.8, 1.0))
 	else:
 		控制器.hud.set_notice("该位置无法建造")
-	_cancel_placement()
+	取消放置()
 
 
-func _cancel_placement() -> void:
+func 取消放置() -> void:
 	_placing_type = -1
 	控制器.world_view.hide_placement()
 	控制器.hud.clear_placement_hint()
@@ -104,14 +104,14 @@ func _resolve_pending_constructions() -> void:
 func _find_pending_foundation(pending: Dictionary) -> Dictionary:
 	var cell: Vector2i = pending["cell"]
 	var building_type: int = pending["building_type"]
-	for 下标 in 控制器._实体.数量():
-		if 控制器._实体.类别(下标) != 控制器._kind_building or 控制器._实体.阵营(下标) != 控制器._my_team:
+	for 下标 in 控制器.实体.数量():
+		if 控制器.实体.类别(下标) != 控制器.建筑种类 or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
-		if 控制器._实体.建筑类型(下标) != building_type:
+		if 控制器.实体.建筑类型(下标) != building_type:
 			continue
-		if 控制器._实体.建筑状态(下标) != 控制器._state_foundation:
+		if 控制器.实体.建筑状态(下标) != 控制器.地基状态:
 			continue
-		if int(控制器._实体.横坐标(下标)) != cell.x or int(控制器._实体.纵坐标(下标)) != cell.y:
+		if int(控制器.实体.横坐标(下标)) != cell.x or int(控制器.实体.纵坐标(下标)) != cell.y:
 			continue
-		return 控制器._实体.条目(下标)
+		return 控制器.实体.条目(下标)
 	return {}

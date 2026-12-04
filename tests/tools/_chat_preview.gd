@@ -39,8 +39,8 @@ func _capture() -> void:
 	hud.push_chat_line("[蓝方][队伍] 我去侦查北面。")
 	hud.push_chat_line("[你][队伍] 收到，跟我走。")
 	hud.push_notification("已发送地图信号")
-	controller.call("_显示地图信号", camera.focus.x + 4.0, camera.focus.z + 2.0, PlayerColors.color_of(bridge.MyTeam))
-	controller.call("_显示地图信号", camera.focus.x - 5.0, camera.focus.z - 3.0, Color(0.95, 0.35, 0.25))
+	controller.社交.显示地图信号( camera.focus.x + 4.0, camera.focus.z + 2.0, PlayerColors.color_of(bridge.MyTeam))
+	controller.社交.显示地图信号( camera.focus.x - 5.0, camera.focus.z - 3.0, Color(0.95, 0.35, 0.25))
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("chat_signal.png")

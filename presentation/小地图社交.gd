@@ -44,20 +44,20 @@ func _设置小地图模式(模式: int) -> void:
 
 func _定位城镇中心() -> void:
 	var 列表: Array = []
-	for 下标 in 控制器._实体.数量():
-		if 控制器._实体.类别(下标) != 控制器._kind_building or 控制器._实体.阵营(下标) != 控制器._my_team:
+	for 下标 in 控制器.实体.数量():
+		if 控制器.实体.类别(下标) != 控制器.建筑种类 or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
-		if 控制器._实体.建筑类型(下标) == int(控制器.bridge.BuildingTypeTownCenter):
+		if 控制器.实体.建筑类型(下标) == int(控制器.bridge.BuildingTypeTownCenter):
 			列表.append(下标)
 	_循环定位建筑(列表, "城镇中心")
 
 
 func _定位军事建筑() -> void:
 	var 列表: Array = []
-	for 下标 in 控制器._实体.数量():
-		if 控制器._实体.类别(下标) != 控制器._kind_building or 控制器._实体.阵营(下标) != 控制器._my_team:
+	for 下标 in 控制器.实体.数量():
+		if 控制器.实体.类别(下标) != 控制器.建筑种类 or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
-		if 控制器.bridge.BuildingIsMilitary(控制器._实体.建筑类型(下标)):
+		if 控制器.bridge.BuildingIsMilitary(控制器.实体.建筑类型(下标)):
 			列表.append(下标)
 	_循环定位建筑(列表, "军事建筑")
 
@@ -67,20 +67,20 @@ func _循环定位建筑(列表: Array, 名称: String) -> void:
 		_定位游标.erase(名称)
 		控制器.hud.set_notice("未找到%s" % 名称)
 		return
-	列表.sort_custom(func(a, b): return 控制器._实体.编号(a) < 控制器._实体.编号(b))
+	列表.sort_custom(func(a, b): return 控制器.实体.编号(a) < 控制器.实体.编号(b))
 	var 游标 := int(_定位游标.get(名称, 0))
 	if 游标 >= 列表.size():
 		游标 = 0
 	var 下标: int = 列表[游标]
 	_定位游标[名称] = 游标 + 1
-	控制器._jump_to(_建筑中心(下标))
+	控制器.跳转镜头(建筑中心(下标))
 	控制器.hud.set_notice("已定位%s（%d / %d）" % [名称, 游标 + 1, 列表.size()])
 
 
-func _建筑中心(下标: int) -> Vector2:
+func 建筑中心(下标: int) -> Vector2:
 	return Vector2(
-		控制器._实体.横坐标(下标) + float(控制器._实体.占地宽(下标)) * 0.5,
-		控制器._实体.纵坐标(下标) + float(控制器._实体.占地高(下标)) * 0.5)
+		控制器.实体.横坐标(下标) + float(控制器.实体.占地宽(下标)) * 0.5,
+		控制器.实体.纵坐标(下标) + float(控制器.实体.占地高(下标)) * 0.5)
 
 
 ## 事件循环按受袭时间排序：方向 +1 下一个、-1 上一个，越界时环绕。
@@ -97,7 +97,7 @@ func _定位受袭事件(方向: int) -> void:
 		游标 = (游标 - 1) if 游标 > 0 else 记录.size() - 1
 	_定位游标["受袭事件"] = 游标
 	var 事件: Dictionary = 记录[游标]
-	控制器._jump_to(Vector2(float(事件["x"]), float(事件["y"])))
+	控制器.跳转镜头(Vector2(float(事件["x"]), float(事件["y"])))
 	控制器.hud.set_notice("受袭事件（%d / %d）" % [游标 + 1, 记录.size()])
 
 
@@ -113,9 +113,9 @@ func _select_next_idle_villager() -> void:
 	_idle_cursor += 1
 	控制器.selection.set_ids([id])
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
-	if 控制器._实体.有编号(id):
-		控制器._jump_to(控制器._坐标(id))
+	控制器.刷新界面()
+	if 控制器.实体.有编号(id):
+		控制器.跳转镜头(控制器.编号坐标(id))
 	控制器.hud.set_notice("已定位闲置村民（%d / %d）" % [_idle_cursor, ids.size()])
 
 
@@ -131,9 +131,9 @@ func _select_next_idle_military() -> void:
 	_idle_military_cursor += 1
 	控制器.selection.set_ids([id])
 	控制器.world_view.set_selection(控制器.selection.ids)
-	控制器._push_hud()
-	if 控制器._实体.有编号(id):
-		控制器._jump_to(控制器._坐标(id))
+	控制器.刷新界面()
+	if 控制器.实体.有编号(id):
+		控制器.跳转镜头(控制器.编号坐标(id))
 	控制器.hud.set_notice("已定位闲置军事单位（%d / %d）" % [_idle_military_cursor, ids.size()])
 
 
@@ -153,7 +153,7 @@ func _发送地图信号() -> void:
 	if cell.x < 0:
 		cell = Vector2i(floori(控制器.camera.focus.x), floori(控制器.camera.focus.z))
 	控制器.bridge.SendMapSignal(cell.x, cell.y)
-	_显示地图信号(cell.x + 0.5, cell.y + 0.5, PlayerColors.color_of(控制器._my_team))
+	显示地图信号(cell.x + 0.5, cell.y + 0.5, PlayerColors.color_of(控制器.本方队伍))
 	控制器.hud.set_notice("已发送地图信号")
 
 
@@ -162,9 +162,9 @@ func _同步社交消息() -> void:
 		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
 		控制器.hud.push_chat_line("[%s][%s] %s" % [消息["sender_name"], 频道, 消息["text"]])
 	for 信号 in 控制器.bridge.DrainMapSignals():
-		_显示地图信号(float(信号["x"]) + 0.5, float(信号["y"]) + 0.5, PlayerColors.color_of(int(信号["sender"])))
+		显示地图信号(float(信号["x"]) + 0.5, float(信号["y"]) + 0.5, PlayerColors.color_of(int(信号["sender"])))
 
 
-func _显示地图信号(world_x: float, world_y: float, color: Color) -> void:
+func 显示地图信号(world_x: float, world_y: float, color: Color) -> void:
 	控制器.overlay.显示地图信号(world_x, world_y, color)
 	控制器.minimap.show_signal(world_x, world_y, color)

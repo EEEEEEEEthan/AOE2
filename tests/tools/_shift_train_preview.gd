@@ -42,7 +42,7 @@ func _capture() -> void:
 	if not hud._训练按钮.is_empty():
 		单位类型 = int(hud._训练按钮[0].get_meta("unit_type", -1))
 
-	controller._train_unit(单位类型, 5)
+	controller.经济.训练单位(单位类型, 5)
 	bridge.FastForward(3)
 	controller.refresh()
 	for _帧 in 8:
