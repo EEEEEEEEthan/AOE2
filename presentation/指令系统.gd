@@ -46,7 +46,7 @@ func 小地图下达指令(world_position: Vector2) -> void:
 		取消待命动作()
 		return
 	if 控制器.建造.正在放置():
-		控制器.建造._cancel_placement()
+		控制器.建造.取消放置()
 		return
 	var cell := Vector2i(
 		clampi(floori(world_position.x), 0, maxi(0, _地图宽() - 1)),
@@ -57,11 +57,11 @@ func 小地图下达指令(world_position: Vector2) -> void:
 func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 	if 控制器.selection.ids.is_empty():
 		return
-	var selected_building = 控制器._single_selected_building()
+	var selected_building = 控制器.单选建筑()
 	if not selected_building.is_empty():
 		_set_rally(selected_building, cell, target)
 		return
-	var unit_ids = 控制器._selected_unit_ids()
+	var unit_ids = 控制器.选中可指挥单位编号()
 	if unit_ids.is_empty():
 		return
 	if not target.is_empty() and _is_foundation_target(target):
@@ -70,43 +70,43 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 		return
 	if not target.is_empty():
 		var kind: int = target["kind"]
-		if kind == 控制器._kind_resource_node:
+		if kind == 控制器.资源种类:
 			var villagers: Array = []
 			for id in unit_ids:
-				if 控制器._类别(id) == 控制器._kind_villager:
+				if 控制器.编号种类(id) == 控制器.村民种类:
 					villagers.append(id)
 			if not villagers.is_empty():
 				控制器.bridge.GatherUnits(villagers, int(target["id"]))
-				控制器._flash(cell, Color(1.0, 0.85, 0.3))
+				控制器.闪烁标记(cell, Color(1.0, 0.85, 0.3))
 				控制器.hud.set_notice("村民前往采集")
 			_move_ids(_without_ids(unit_ids, villagers), cell)
 			return
-		if kind == 控制器._kind_hunting_animal:
+		if kind == 控制器.猎动物种类:
 			var drivers: Array = []
 			for id in unit_ids:
-				if 控制器._类别(id) == 控制器._kind_villager:
+				if 控制器.编号种类(id) == 控制器.村民种类:
 					drivers.append(id)
 			if not drivers.is_empty():
 				# 目的地留空交由模拟层选最近城镇中心：羊鹿被赶回并自动采集，野猪被激怒后追来。
 				控制器.bridge.DriveUnits(drivers, int(target["id"]), -1, -1)
-				控制器._flash(cell, Color(0.95, 0.8, 0.45))
+				控制器.闪烁标记(cell, Color(0.95, 0.8, 0.45))
 				控制器.hud.set_notice("村民前往驱赶动物")
 				return
 		if _is_trade_stop(target) and _all_trade_units(unit_ids):
 			for id in unit_ids:
 				控制器.bridge.TradeRouteToTarget(int(id), int(target["id"]))
-			控制器._flash(cell, Color(1.0, 0.9, 0.4))
+			控制器.闪烁标记(cell, Color(1.0, 0.9, 0.4))
 			控制器.hud.set_notice("已下达贸易路线，商队将在本队码头/市场与目标之间往返产金")
 			return
-		if int(target["team"]) != 控制器._my_team:
+		if int(target["team"]) != 控制器.本方队伍:
 			控制器.bridge.AttackUnits(unit_ids, int(target["id"]))
-			控制器._flash(cell, Color(1.0, 0.35, 0.3))
+			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
 			控制器.hud.set_notice("已下达攻击指令")
 			return
-		if kind == 控制器._kind_building and int(target["garrison_capacity"]) > 0:
+		if kind == 控制器.建筑种类 and int(target["garrison_capacity"]) > 0:
 			if _garrison_into_building(unit_ids, int(target["id"]), cell):
 				return
-		if kind == 控制器._kind_transport_ship and _load_onto_transport(unit_ids, int(target["id"]), cell):
+		if kind == 控制器.运输船种类 and _load_onto_transport(unit_ids, int(target["id"]), cell):
 			return
 	_move_ids(unit_ids, cell)
 
@@ -114,7 +114,7 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) -> bool:
 	var garrisoners: Array = []
 	for id in unit_ids:
-		if 控制器._类别(id) == 控制器._kind_transport_ship:
+		if 控制器.编号种类(id) == 控制器.运输船种类:
 			continue
 		if 控制器.bridge.CanGarrisonUnit(int(id), building_id):
 			garrisoners.append(id)
@@ -122,7 +122,7 @@ func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) 
 		控制器.hud.set_notice("无法驻军：建筑已满或单位不可驻军")
 		return true
 	控制器.bridge.GarrisonUnits(PackedInt64Array(garrisoners), building_id)
-	控制器._flash(cell, Color(0.85, 0.75, 0.35))
+	控制器.闪烁标记(cell, Color(0.85, 0.75, 0.35))
 	控制器.hud.set_notice("已下达驻军指令")
 	return true
 
@@ -144,7 +144,7 @@ func _set_gate_state(gate_id: int, state: int) -> void:
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:
 	var loaders: Array = []
 	for id in unit_ids:
-		if 控制器._类别(id) == 控制器._kind_transport_ship:
+		if 控制器.编号种类(id) == 控制器.运输船种类:
 			continue
 		if 控制器.bridge.CanTransportLoad(int(id), ship_id):
 			loaders.append(id)
@@ -157,7 +157,7 @@ func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool
 		if not tracked.has(id):
 			tracked.append(id)
 	_loaded_by_ship[ship_id] = tracked
-	控制器._flash(cell, Color(0.45, 0.85, 1.0))
+	控制器.闪烁标记(cell, Color(0.45, 0.85, 1.0))
 	控制器.hud.set_notice("已下达登船指令")
 	return true
 
@@ -175,7 +175,7 @@ func 恢复待恢复选择() -> void:
 		return
 	var remaining: Array = []
 	for id in _restore_selection:
-		if 控制器._实体.有编号(int(id)):
+		if 控制器.实体.有编号(int(id)):
 			控制器.selection.add_id(int(id))
 		else:
 			remaining.append(id)
@@ -185,7 +185,7 @@ func 恢复待恢复选择() -> void:
 func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> void:
 	var target_id := int(target["id"]) if not target.is_empty() else -1
 	控制器.bridge.SetRally(int(building["id"]), cell.x, cell.y, target_id)
-	控制器._flash(cell, Color(0.4, 1.0, 0.5))
+	控制器.闪烁标记(cell, Color(0.4, 1.0, 0.5))
 	控制器.hud.set_notice("已设置集结点")
 
 
@@ -195,7 +195,7 @@ func _move_ids(ids: Array, cell: Vector2i) -> void:
 	var 全军事 := ids.size() >= 2
 	if 全军事:
 		for id in ids:
-			if 控制器._类别(id) != 控制器._kind_unit or 控制器._阵营(id) != 控制器._my_team:
+			if 控制器.编号种类(id) != 控制器.单位种类 or 控制器.编号队伍(id) != 控制器.本方队伍:
 				全军事 = false
 				break
 	if 全军事:
@@ -203,7 +203,7 @@ func _move_ids(ids: Array, cell: Vector2i) -> void:
 	else:
 		for id in ids:
 			控制器.bridge.MoveUnits(PackedInt64Array([id]), cell.x, cell.y)
-	控制器._flash(cell, Color(0.4, 1.0, 0.5))
+	控制器.闪烁标记(cell, Color(0.4, 1.0, 0.5))
 	控制器.hud.set_notice("已下达移动指令")
 
 
@@ -216,40 +216,40 @@ func _without_ids(ids: Array, removed: Array) -> Array:
 
 
 func _is_trade_kind(kind: int) -> bool:
-	return kind == 控制器._kind_trade_cart or kind == 控制器._kind_trade_ship
+	return kind == 控制器.贸易车种类 or kind == 控制器.贸易船种类
 
 
 func _all_trade_units(unit_ids: Array) -> bool:
 	if unit_ids.is_empty():
 		return false
 	for id in unit_ids:
-		if not _is_trade_kind(控制器._类别(id)):
+		if not _is_trade_kind(控制器.编号种类(id)):
 			return false
 	return true
 
 
 ## 可作贸易终点的完工市场或码头；起点与域由模拟层按商队类型自动判定。
 func _is_trade_stop(entry: Dictionary) -> bool:
-	if int(entry["kind"]) != 控制器._kind_building:
+	if int(entry["kind"]) != 控制器.建筑种类:
 		return false
-	if int(entry["building_state"]) != 控制器._state_complete:
+	if int(entry["building_state"]) != 控制器.完工状态:
 		return false
 	var building_type := int(entry["building_type"])
-	return building_type == 控制器._building_market or building_type == 控制器._building_dock
+	return building_type == 控制器.市场建筑 or building_type == 控制器.码头建筑
 
 
 func _is_foundation_target(entry: Dictionary) -> bool:
-	if int(entry["kind"]) != 控制器._kind_building:
+	if int(entry["kind"]) != 控制器.建筑种类:
 		return false
-	if int(entry["team"]) != 控制器._my_team:
+	if int(entry["team"]) != 控制器.本方队伍:
 		return false
-	return int(entry["building_state"]) == 控制器._state_foundation
+	return int(entry["building_state"]) == 控制器.地基状态
 
 
 func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
 	var villagers: Array = []
 	for id in unit_ids:
-		if 控制器._类别(id) == 控制器._kind_villager:
+		if 控制器.编号种类(id) == 控制器.村民种类:
 			villagers.append(id)
 	if villagers.is_empty():
 		var nearest = 控制器.bridge.NearestAvailableVillager(cell.x, cell.y)
@@ -308,17 +308,17 @@ func _begin_attack_ground() -> void:
 
 func _selected_siege_ids() -> Array:
 	var result: Array = []
-	for id in 控制器._selected_unit_ids():
-		var 兵种类 = 控制器._兵种(id)
-		if 兵种类 == 控制器._unit_mangonel or 兵种类 == 控制器._unit_trebuchet:
+	for id in 控制器.选中可指挥单位编号():
+		var 兵种类 = 控制器.编号兵种(id)
+		if 兵种类 == 控制器.投石车兵种 or 兵种类 == 控制器.投石机兵种:
 			result.append(id)
 	return result
 
 
 func _selected_monk_ids() -> Array:
 	var result: Array = []
-	for id in 控制器._selected_unit_ids():
-		if 控制器._类别(id) == 控制器._kind_monk:
+	for id in 控制器.选中可指挥单位编号():
+		if 控制器.编号种类(id) == 控制器.僧侣种类:
 			result.append(id)
 	return result
 
@@ -334,7 +334,7 @@ func _selected_relic_carrier_ids() -> Array:
 func 可治疗(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry.get("team", -1)) != 控制器._my_team:
+	if int(entry.get("team", -1)) != 控制器.本方队伍:
 		return false
 	var max_hp := int(entry.get("max_hp", 0))
 	if max_hp <= 0:
@@ -345,14 +345,14 @@ func 可治疗(entry: Dictionary) -> bool:
 func 可招降(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry.get("team", -1)) == 控制器._my_team:
+	if int(entry.get("team", -1)) == 控制器.本方队伍:
 		return false
 	if int(entry.get("max_hp", 0)) <= 0:
 		return false
-	if int(entry.get("kind", -1)) == 控制器._kind_building:
+	if int(entry.get("kind", -1)) == 控制器.建筑种类:
 		if not 控制器.bridge.CanConvertBuildings():
 			return false
-		return int(entry.get("building_state", -1)) == 控制器._state_complete
+		return int(entry.get("building_state", -1)) == 控制器.完工状态
 	return true
 
 
@@ -360,31 +360,31 @@ func 可招降(entry: Dictionary) -> bool:
 func 可存放圣物(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry.get("kind", -1)) == 控制器._kind_relic_slot:
-		return int(entry.get("team", -1)) == 控制器._my_team
-	if int(entry.get("kind", -1)) != 控制器._kind_building:
+	if int(entry.get("kind", -1)) == 控制器.圣物槽种类:
+		return int(entry.get("team", -1)) == 控制器.本方队伍
+	if int(entry.get("kind", -1)) != 控制器.建筑种类:
 		return false
-	if int(entry.get("team", -1)) != 控制器._my_team:
+	if int(entry.get("team", -1)) != 控制器.本方队伍:
 		return false
-	if int(entry.get("building_type", -1)) != 控制器._building_monastery:
+	if int(entry.get("building_type", -1)) != 控制器.修道院建筑:
 		return false
-	return int(entry.get("building_state", -1)) == 控制器._state_complete
+	return int(entry.get("building_state", -1)) == 控制器.完工状态
 
 
 func 可修理(entry: Dictionary) -> bool:
 	if entry.is_empty():
 		return false
-	if int(entry["team"]) != 控制器._my_team:
+	if int(entry["team"]) != 控制器.本方队伍:
 		return false
 	if int(entry["hp"]) >= int(entry["max_hp"]):
 		return false
-	if int(entry["kind"]) == 控制器._kind_building:
-		return int(entry["building_state"]) == 控制器._state_complete
+	if int(entry["kind"]) == 控制器.建筑种类:
+		return int(entry["building_state"]) == 控制器.完工状态
 	return 控制器.bridge.UnitRepairable(int(entry["unit_type"]))
 
 
 func _begin_pending_action(action: int, hint: String) -> void:
-	if 控制器._selected_unit_ids().is_empty():
+	if 控制器.选中可指挥单位编号().is_empty():
 		return
 	_pending_action = action
 	控制器.hud.set_command_hint(hint)
@@ -392,7 +392,7 @@ func _begin_pending_action(action: int, hint: String) -> void:
 
 
 func 确认待命动作(position: Vector2) -> void:
-	var ids = 控制器._selected_unit_ids()
+	var ids = 控制器.选中可指挥单位编号()
 	if ids.is_empty():
 		取消待命动作()
 		return
@@ -403,15 +403,15 @@ func 确认待命动作(position: Vector2) -> void:
 			if cell.x < 0:
 				return
 			控制器.bridge.AttackMoveUnits(PackedInt64Array(ids), cell.x, cell.y)
-			控制器._flash(cell, Color(1.0, 0.35, 0.3))
+			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
 			控制器.hud.set_notice("已下达攻击移动指令")
 		战斗判定.ACTION_PATROL:
 			if cell.x < 0:
 				return
-			var center = 控制器._selection_center()
+			var center = 控制器.选择中心()
 			控制器.bridge.PatrolUnits(
 				PackedInt64Array(ids), floori(center.x), floori(center.z), cell.x, cell.y)
-			控制器._flash(cell, Color(0.45, 0.85, 1.0))
+			控制器.闪烁标记(cell, Color(0.45, 0.85, 1.0))
 			控制器.hud.set_notice("已下达巡逻指令")
 		战斗判定.ACTION_GUARD:
 			if target.is_empty():
@@ -425,7 +425,7 @@ func 确认待命动作(position: Vector2) -> void:
 				return
 			var villagers: Array = []
 			for id in ids:
-				if 控制器._类别(id) == 控制器._kind_villager:
+				if 控制器.编号种类(id) == 控制器.村民种类:
 					villagers.append(id)
 			if villagers.is_empty():
 				控制器.hud.set_notice("只有村民可以修理")
@@ -453,7 +453,7 @@ func 确认待命动作(position: Vector2) -> void:
 			控制器.bridge.ConvertUnits(PackedInt64Array(converters), int(target["id"]))
 			控制器.hud.set_notice("已下达招降指令")
 		战斗判定.ACTION_PICKUP_RELIC:
-			if target.is_empty() or int(target["kind"]) != 控制器._kind_relic:
+			if target.is_empty() or int(target["kind"]) != 控制器.圣物种类:
 				控制器.hud.set_notice("请选择地面上的圣物")
 				return
 			var pickers := _selected_monk_ids()
@@ -480,7 +480,7 @@ func 确认待命动作(position: Vector2) -> void:
 				控制器.hud.set_notice("攻击地面只能由投石车或投石机执行")
 				return
 			控制器.bridge.AttackGroundUnits(PackedInt64Array(siege_ids), cell.x, cell.y)
-			控制器._flash(cell, Color(1.0, 0.55, 0.2))
+			控制器.闪烁标记(cell, Color(1.0, 0.55, 0.2))
 			控制器.hud.set_notice("已下达攻击地面指令")
 	取消待命动作()
 
@@ -492,7 +492,7 @@ func 取消待命动作() -> void:
 
 
 func _stop_units() -> void:
-	var ids = 控制器._selected_unit_ids()
+	var ids = 控制器.选中可指挥单位编号()
 	if ids.is_empty():
 		return
 	控制器.bridge.StopUnits(PackedInt64Array(ids))
@@ -500,7 +500,7 @@ func _stop_units() -> void:
 
 
 func _return_to_work() -> void:
-	var ids = 控制器._selected_unit_ids()
+	var ids = 控制器.选中可指挥单位编号()
 	if ids.is_empty():
 		return
 	控制器.bridge.StopUnits(PackedInt64Array(ids))
@@ -524,14 +524,14 @@ func _应用阵型(formation: int) -> void:
 		return
 	var 中心格 := _单位中心格(军事单位)
 	阵型.下达移动(控制器.bridge, _阵型, 军事单位, 中心格, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
-	控制器._flash(中心格, Color(0.4, 0.8, 1.0))
+	控制器.闪烁标记(中心格, Color(0.4, 0.8, 1.0))
 	控制器.hud.set_notice("阵型：%s（%d 个单位已重新排列）" % [names[formation], 军事单位.size()])
 
 
 func _选择军事单位() -> Array:
 	var ids: Array = []
 	for id in 控制器.selection.ids:
-		if 控制器._类别(id) == 控制器._kind_unit and 控制器._阵营(id) == 控制器._my_team:
+		if 控制器.编号种类(id) == 控制器.单位种类 and 控制器.编号队伍(id) == 控制器.本方队伍:
 			ids.append(id)
 	return ids
 
@@ -539,7 +539,7 @@ func _选择军事单位() -> Array:
 func _单位中心格(ids: Array) -> Vector2i:
 	var 累计 := Vector2.ZERO
 	for id in ids:
-		累计 += 控制器._坐标(id)
+		累计 += 控制器.编号坐标(id)
 	var 中心 := 累计 / float(ids.size())
 	return Vector2i(roundi(中心.x), roundi(中心.y))
 
@@ -552,10 +552,10 @@ func 删除选择() -> void:
 	var unit_ids: Array = []
 	var building_ids: Array = []
 	for id in 控制器.selection.ids:
-		var 下标 = 控制器._实体.编号下标(id)
-		if 下标 < 0 or 控制器._实体.阵营(下标) != 控制器._my_team:
+		var 下标 = 控制器.实体.编号下标(id)
+		if 下标 < 0 or 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
-		if 控制器._实体.类别(下标) == 控制器._kind_building:
+		if 控制器.实体.类别(下标) == 控制器.建筑种类:
 			building_ids.append(id)
 		else:
 			unit_ids.append(id)

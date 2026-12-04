@@ -10,8 +10,8 @@ func 初始化(控制节点) -> void:
 	控制器 = 控制节点
 
 
-func _train_unit(unit_type: int, 数量: int = 1) -> void:
-	var building = 控制器._single_selected_building()
+func 训练单位(unit_type: int, 数量: int = 1) -> void:
+	var building = 控制器.单选建筑()
 	if building.is_empty():
 		return
 	var building_id := int(building["id"])
@@ -34,7 +34,7 @@ func _train_unit(unit_type: int, 数量: int = 1) -> void:
 func _cancel_training(building_id: int, slot: int) -> void:
 	控制器.bridge.CancelTraining(building_id, slot)
 	控制器.hud.set_notice("已取消训练，资源已退还")
-	控制器._push_hud()
+	控制器.刷新界面()
 
 
 func _research_tech(tech_id: int) -> void:

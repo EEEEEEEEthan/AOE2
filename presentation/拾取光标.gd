@@ -64,11 +64,11 @@ func 处理悬停(mouse_position: Vector2) -> void:
 			控制器.hud.hide_unit_tooltip()
 		else:
 			控制器.hud.show_unit_tooltip(hovered, mouse_position)
-	应用光标(战斗判定.计算光标(控制器._selected_entries(), hovered, _光标上下文(hovered)))
+	应用光标(战斗判定.计算光标(控制器.选中条目(), hovered, _光标上下文(hovered)))
 
 
 func 可选中(entry: Dictionary) -> bool:
-	return int(entry["kind"]) in 控制器._selectable_kinds
+	return int(entry["kind"]) in 控制器.可选种类
 
 
 func 拾取(screen_position: Vector2, own_only: bool) -> Dictionary:
@@ -76,7 +76,7 @@ func 拾取(screen_position: Vector2, own_only: bool) -> Dictionary:
 	var 最佳 := -1
 	var best_distance := CLICK_RADIUS
 	for 下标 in _候选下标(world.x, world.z, _世界拾取半径()):
-		if own_only and 控制器._实体.阵营(下标) != 控制器._my_team:
+		if own_only and 控制器.实体.阵营(下标) != 控制器.本方队伍:
 			continue
 		var distance := screen_position.distance_to(实体屏幕位置(下标))
 		if distance <= best_distance:
@@ -84,7 +84,7 @@ func 拾取(screen_position: Vector2, own_only: bool) -> Dictionary:
 			最佳 = 下标
 	if 最佳 < 0:
 		return {}
-	return 控制器._实体.条目(最佳)
+	return 控制器.实体.条目(最佳)
 
 
 ## 世界格拾取：建筑按占地范围判定，其余按中心距离，取离点击格最近的目标。
@@ -99,7 +99,7 @@ func 拾取格目标(cell: Vector2i) -> Dictionary:
 			最佳 = 下标
 	if 最佳 < 0:
 		return {}
-	return 控制器._实体.条目(最佳)
+	return 控制器.实体.条目(最佳)
 
 
 func 格坐标(screen_position: Vector2) -> Vector2i:
@@ -112,11 +112,11 @@ func 格坐标(screen_position: Vector2) -> Vector2i:
 
 
 func 实体屏幕位置(下标: int) -> Vector2:
-	var center_x = 控制器._实体.横坐标(下标)
-	var center_y = 控制器._实体.纵坐标(下标)
-	if 控制器._实体.类别(下标) == 控制器._kind_building:
-		center_x = center_x - 0.5 + float(控制器._实体.占地宽(下标)) * 0.5
-		center_y = center_y - 0.5 + float(控制器._实体.占地高(下标)) * 0.5
+	var center_x = 控制器.实体.横坐标(下标)
+	var center_y = 控制器.实体.纵坐标(下标)
+	if 控制器.实体.类别(下标) == 控制器.建筑种类:
+		center_x = center_x - 0.5 + float(控制器.实体.占地宽(下标)) * 0.5
+		center_y = center_y - 0.5 + float(控制器.实体.占地高(下标)) * 0.5
 	var ground = 控制器.world_view.ground_level_at(center_x, center_y)
 	return 控制器.camera.unproject_position(Vector3(center_x, ground + 0.4, center_y))
 
@@ -169,19 +169,19 @@ func _光标贴图(光标: int) -> Texture2D:
 
 func _光标上下文(悬停条目: Dictionary) -> Dictionary:
 	return {
-		"本方队伍": 控制器._my_team,
-		"村民种类": 控制器._kind_villager,
-		"僧侣种类": 控制器._kind_monk,
-		"士兵种类": 控制器._kind_unit,
-		"建筑种类": 控制器._kind_building,
-		"资源种类": 控制器._kind_resource_node,
-		"猎动物种类": 控制器._kind_hunting_animal,
-		"运输船种类": 控制器._kind_transport_ship,
-		"贸易种类": [控制器._kind_trade_cart, 控制器._kind_trade_ship],
-		"圣物种类": 控制器._kind_relic,
-		"地基状态": 控制器._state_foundation,
-		"完工状态": 控制器._state_complete,
-		"贸易建筑": [控制器._building_market, 控制器._building_dock],
+		"本方队伍": 控制器.本方队伍,
+		"村民种类": 控制器.村民种类,
+		"僧侣种类": 控制器.僧侣种类,
+		"士兵种类": 控制器.单位种类,
+		"建筑种类": 控制器.建筑种类,
+		"资源种类": 控制器.资源种类,
+		"猎动物种类": 控制器.猎动物种类,
+		"运输船种类": 控制器.运输船种类,
+		"贸易种类": [控制器.贸易车种类, 控制器.贸易船种类],
+		"圣物种类": 控制器.圣物种类,
+		"地基状态": 控制器.地基状态,
+		"完工状态": 控制器.完工状态,
+		"贸易建筑": [控制器.市场建筑, 控制器.码头建筑],
 		"待命动作": 控制器.指令.待命动作(),
 		"放置中": 控制器.建造.正在放置(),
 		"可修理": 控制器.指令.可修理(悬停条目),
@@ -193,7 +193,7 @@ func _光标上下文(悬停条目: Dictionary) -> Dictionary:
 
 func _候选下标(横: float, 纵: float, 半径: float) -> Array:
 	if _拾取索引脏:
-		_拾取索引.重建(控制器._实体, 控制器._targetable_kinds, 控制器._kind_building)
+		_拾取索引.重建(控制器.实体, 控制器.可目标种类, 控制器.建筑种类)
 		_拾取索引脏 = false
 	return _拾取索引.候选(横, 纵, 半径)
 
@@ -222,11 +222,11 @@ func _世界拾取半径() -> float:
 
 
 func _到格距离(下标: int, 中心: Vector2) -> float:
-	if 控制器._实体.类别(下标) == 控制器._kind_building:
-		var 最小 := Vector2(控制器._实体.横坐标(下标) - 0.5, 控制器._实体.纵坐标(下标) - 0.5)
+	if 控制器.实体.类别(下标) == 控制器.建筑种类:
+		var 最小 := Vector2(控制器.实体.横坐标(下标) - 0.5, 控制器.实体.纵坐标(下标) - 0.5)
 		var 最大 := 最小 + Vector2(
-			float(maxi(1, 控制器._实体.占地宽(下标))), float(maxi(1, 控制器._实体.占地高(下标))))
+			float(maxi(1, 控制器.实体.占地宽(下标))), float(maxi(1, 控制器.实体.占地高(下标))))
 		var 最近 := Vector2(
 			clampf(中心.x, 最小.x, 最大.x), clampf(中心.y, 最小.y, 最大.y))
 		return 中心.distance_to(最近)
-	return 中心.distance_to(Vector2(控制器._实体.横坐标(下标), 控制器._实体.纵坐标(下标)))
+	return 中心.distance_to(Vector2(控制器.实体.横坐标(下标), 控制器.实体.纵坐标(下标)))

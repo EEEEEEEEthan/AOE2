@@ -64,9 +64,74 @@ var overlay: UnitOverlay
 var selection := SelectionModel.new()
 var _settings: SettingsStore
 
-var _实体 := 实体列.new()
+var 实体 := 实体列.new()
 var _player: Dictionary = {}
 var _my_team := 0
+
+# —— 对外公开只读查询：协作脚本只依赖以下接口，不直接访问私有成员 ——
+var 本方队伍: int:
+	get:
+		return _my_team
+var 单位种类: int:
+	get:
+		return _kind_unit
+var 村民种类: int:
+	get:
+		return _kind_villager
+var 资源种类: int:
+	get:
+		return _kind_resource_node
+var 僧侣种类: int:
+	get:
+		return _kind_monk
+var 圣物种类: int:
+	get:
+		return _kind_relic
+var 圣物槽种类: int:
+	get:
+		return _kind_relic_slot
+var 建筑种类: int:
+	get:
+		return _kind_building
+var 贸易车种类: int:
+	get:
+		return _kind_trade_cart
+var 猎动物种类: int:
+	get:
+		return _kind_hunting_animal
+var 运输船种类: int:
+	get:
+		return _kind_transport_ship
+var 贸易船种类: int:
+	get:
+		return _kind_trade_ship
+var 市场建筑: int:
+	get:
+		return _building_market
+var 码头建筑: int:
+	get:
+		return _building_dock
+var 修道院建筑: int:
+	get:
+		return _building_monastery
+var 地基状态: int:
+	get:
+		return _state_foundation
+var 完工状态: int:
+	get:
+		return _state_complete
+var 投石车兵种: int:
+	get:
+		return _unit_mangonel
+var 投石机兵种: int:
+	get:
+		return _unit_trebuchet
+var 可选种类: Array:
+	get:
+		return _selectable_kinds
+var 可目标种类: Array:
+	get:
+		return _targetable_kinds
 
 var 选择: 选择操作
 var 指令: 指令系统
@@ -111,7 +176,7 @@ func setup(value: GameBridge) -> void:
 	overlay = %UnitOverlay
 	overlay.configure(camera, world_view, bridge)
 	_my_team = bridge.MyTeam
-	_实体.设置桥接(bridge)
+	实体.设置桥接(bridge)
 	hud.setup(bridge)
 	_创建协作脚本()
 	_连接界面信号()
@@ -123,7 +188,7 @@ func setup(value: GameBridge) -> void:
 		map_height = bridge.GridHeight
 	minimap.set_map_size(map_width, map_height)
 	minimap.set_terrain(bridge.TerrainTypes())
-	minimap.jump_requested.connect(_jump_to)
+	minimap.jump_requested.connect(跳转镜头)
 	minimap.order_requested.connect(指令.小地图下达指令)
 	社交._绑定小地图按钮()
 	refresh()
@@ -147,7 +212,7 @@ func _创建协作脚本() -> void:
 
 func _连接界面信号() -> void:
 	hud.build_requested.connect(建造._start_placement)
-	hud.train_requested.connect(经济._train_unit)
+	hud.train_requested.connect(经济.训练单位)
 	hud.production_cancel_requested.connect(经济._cancel_training)
 	hud.research_requested.connect(经济._research_tech)
 	hud.age_up_requested.connect(经济._age_up)
@@ -163,7 +228,7 @@ func _连接界面信号() -> void:
 	hud.deposit_relic_requested.connect(指令._begin_deposit_relic)
 	hud.delete_requested.connect(指令.删除选择)
 	hud.return_to_work_requested.connect(指令._return_to_work)
-	hud.placement_cancelled.connect(建造._cancel_placement)
+	hud.placement_cancelled.connect(建造.取消放置)
 	hud.market_buy_requested.connect(经济._market_buy)
 	hud.market_sell_requested.connect(经济._market_sell)
 	hud.tribute_requested.connect(经济._tribute)
@@ -183,25 +248,25 @@ func refresh() -> void:
 	var batch: Dictionary = bridge.SnapshotBatch()
 	if batch.is_empty():
 		return
-	_实体.设置批次(batch)
+	实体.设置批次(batch)
 	光标.标记脏()
-	selection.剔除不存在的(_实体.有编号)
+	selection.剔除不存在的(实体.有编号)
 	指令.恢复待恢复选择()
 	world_view.set_selection(selection.ids)
 	_player = _find_player()
-	hud.refresh(_player, _selected_entries(), _my_team)
+	hud.refresh(_player, 选中条目(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
+	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
 	建造._resolve_pending_constructions()
 
 
 func _focus_on_start() -> void:
 	var total := Vector3.ZERO
 	var count := 0
-	for 下标 in _实体.数量():
-		if not (_实体.类别(下标) in _selectable_kinds) or _实体.阵营(下标) != _my_team:
+	for 下标 in 实体.数量():
+		if not (实体.类别(下标) in _selectable_kinds) or 实体.阵营(下标) != _my_team:
 			continue
-		total += Vector3(_实体.横坐标(下标), 0.0, _实体.纵坐标(下标))
+		total += Vector3(实体.横坐标(下标), 0.0, 实体.纵坐标(下标))
 		count += 1
 	if count == 0:
 		return
@@ -252,7 +317,7 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if 建造.正在放置():
-			建造._cancel_placement()
+			建造.取消放置()
 			get_viewport().set_input_as_handled()
 			return
 		指令.下达右键指令(event.position)
@@ -268,7 +333,7 @@ func _on_key(event: InputEventKey) -> void:
 		if 指令.有待命动作():
 			指令.取消待命动作()
 		elif 建造.正在放置():
-			建造._cancel_placement()
+			建造.取消放置()
 		else:
 			hud.open_pause_menu()
 		get_viewport().set_input_as_handled()
@@ -307,111 +372,97 @@ func _find_player() -> Dictionary:
 	return {}
 
 
-func _selected_entries() -> Array:
+func 选中条目() -> Array:
 	var result: Array = []
 	for id in selection.ids:
-		var 下标 := _实体.编号下标(id)
+		var 下标 := 实体.编号下标(id)
 		if 下标 >= 0:
-			result.append(_实体.条目(下标))
+			result.append(实体.条目(下标))
 	return result
 
 
-func _类别(实体编号: int) -> int:
-	var 下标 := _实体.编号下标(实体编号)
-	return _实体.类别(下标) if 下标 >= 0 else -1
+func 编号种类(实体编号: int) -> int:
+	var 下标 := 实体.编号下标(实体编号)
+	return 实体.类别(下标) if 下标 >= 0 else -1
 
 
-func _阵营(实体编号: int) -> int:
-	var 下标 := _实体.编号下标(实体编号)
-	return _实体.阵营(下标) if 下标 >= 0 else -1
+func 编号队伍(实体编号: int) -> int:
+	var 下标 := 实体.编号下标(实体编号)
+	return 实体.阵营(下标) if 下标 >= 0 else -1
 
 
-func _兵种(实体编号: int) -> int:
-	var 下标 := _实体.编号下标(实体编号)
-	return _实体.兵种(下标) if 下标 >= 0 else -1
+func 编号兵种(实体编号: int) -> int:
+	var 下标 := 实体.编号下标(实体编号)
+	return 实体.兵种(下标) if 下标 >= 0 else -1
 
 
 func _建筑类型(实体编号: int) -> int:
-	var 下标 := _实体.编号下标(实体编号)
-	return _实体.建筑类型(下标) if 下标 >= 0 else -1
+	var 下标 := 实体.编号下标(实体编号)
+	return 实体.建筑类型(下标) if 下标 >= 0 else -1
 
 
-func _坐标(实体编号: int) -> Vector2:
-	var 下标 := _实体.编号下标(实体编号)
+func 编号坐标(实体编号: int) -> Vector2:
+	var 下标 := 实体.编号下标(实体编号)
 	if 下标 < 0:
 		return Vector2.ZERO
-	return Vector2(_实体.横坐标(下标), _实体.纵坐标(下标))
+	return Vector2(实体.横坐标(下标), 实体.纵坐标(下标))
 
 
-func _selection_center() -> Vector3:
+func 选择中心() -> Vector3:
 	var total := Vector3.ZERO
 	var count := 0
 	for id in selection.ids:
-		var 下标 := _实体.编号下标(id)
+		var 下标 := 实体.编号下标(id)
 		if 下标 < 0:
 			continue
-		total += Vector3(_实体.横坐标(下标), 0.0, _实体.纵坐标(下标))
+		total += Vector3(实体.横坐标(下标), 0.0, 实体.纵坐标(下标))
 		count += 1
 	if count == 0:
 		return Vector3(camera.focus.x, 0.0, camera.focus.z)
 	return total / float(count)
 
 
-func _single_selected_building() -> Dictionary:
+func 单选建筑() -> Dictionary:
 	if selection.ids.size() != 1:
 		return {}
-	var 下标 := _实体.编号下标(selection.ids[0])
-	if 下标 < 0 or _实体.类别(下标) != _kind_building:
+	var 下标 := 实体.编号下标(selection.ids[0])
+	if 下标 < 0 or 实体.类别(下标) != _kind_building:
 		return {}
-	if _实体.阵营(下标) != _my_team:
+	if 实体.阵营(下标) != _my_team:
 		return {}
-	return _实体.条目(下标)
+	return 实体.条目(下标)
 
 
-func _selected_unit_ids() -> Array:
+func 选中可指挥单位编号() -> Array:
 	var 条目列表: Array = []
 	for id in selection.ids:
-		if not _实体.有编号(int(id)):
+		if not 实体.有编号(int(id)):
 			continue
-		条目列表.append(_实体.条目(_实体.编号下标(int(id))))
+		条目列表.append(实体.条目(实体.编号下标(int(id))))
 	return 战斗判定.可指挥单位编号(条目列表, _my_team, _kind_building)
 
 
-func _selected_villager_ids() -> Array:
+func 选中村民编号() -> Array:
 	var ids: Array = []
 	for id in selection.ids:
-		if _实体.有编号(id) and _类别(id) == _kind_villager:
+		if 实体.有编号(id) and 编号种类(id) == _kind_villager:
 			ids.append(id)
 	return ids
 
 
-func _push_hud() -> void:
+func 刷新界面() -> void:
 	_player = _find_player()
-	hud.refresh(_player, _selected_entries(), _my_team)
-	overlay.update(_实体, selection.ids, selection.group_assignments(), _my_team)
+	hud.refresh(_player, 选中条目(), _my_team)
+	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
 
 
-func _flash(cell: Vector2i, color: Color) -> void:
+func 闪烁标记(cell: Vector2i, color: Color) -> void:
 	overlay.show_flag(cell.x + 0.5, cell.y + 0.5, color)
 
 
-func _jump_to(world_position: Vector2) -> void:
+func 跳转镜头(world_position: Vector2) -> void:
 	camera.focus = Vector3(world_position.x, 0.0, world_position.y)
 	camera.refresh_view()
-
-
-# —— 兼容预览脚本的转发入口 ——
-
-func _train_unit(unit_type: int, 数量: int = 1) -> void:
-	经济._train_unit(unit_type, 数量)
-
-
-func _建筑中心(下标: int) -> Vector2:
-	return 社交._建筑中心(下标)
-
-
-func _显示地图信号(world_x: float, world_y: float, color: Color) -> void:
-	社交._显示地图信号(world_x, world_y, color)
 
 
 # —— 纯判定静态入口（供测试与外部复用，实现见 战斗判定.gd） ——
@@ -428,12 +479,12 @@ static func 框选后选择(当前选择: Array, 框内: Array, 修饰: int) -> 
 	return 战斗判定.框选后选择(当前选择, 框内, 修饰)
 
 
-static func 应套用阵型(单位信息列表: Array, 本方队伍: int, 单位种类: int) -> bool:
-	return 战斗判定.应套用阵型(单位信息列表, 本方队伍, 单位种类)
+static func 应套用阵型(单位信息列表: Array, 本方队伍编号: int, 单位种类编号: int) -> bool:
+	return 战斗判定.应套用阵型(单位信息列表, 本方队伍编号, 单位种类编号)
 
 
-static func 可指挥单位编号(选择条目: Array, 本方队伍: int, 建筑种类: int) -> Array:
-	return 战斗判定.可指挥单位编号(选择条目, 本方队伍, 建筑种类)
+static func 可指挥单位编号(选择条目: Array, 本方队伍编号: int, 建筑种类编号: int) -> Array:
+	return 战斗判定.可指挥单位编号(选择条目, 本方队伍编号, 建筑种类编号)
 
 
 static func 训练批量(请求数量: int, 已在队: int, 队列上限: int) -> int:
