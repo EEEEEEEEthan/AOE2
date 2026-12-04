@@ -7,6 +7,62 @@ func run() -> void:
 	_右键派发格坐标()
 	_左键仍跳转镜头()
 	_边缘越界被夹住()
+	_地形纹理缓存按需重建()
+	_地图模式切换使缓存失效()
+	_迷雾变化使缓存失效()
+
+
+func _构造批次() -> Dictionary:
+	return {
+		"ids": PackedInt64Array([1]),
+		"x": PackedFloat32Array([2.0]),
+		"y": PackedFloat32Array([2.0]),
+		"team": PackedInt32Array([0]),
+		"kind": PackedInt32Array([0]),
+		"count": 1,
+	}
+
+
+func _地形纹理缓存按需重建() -> void:
+	var 小地图 := _新建地图()
+	var 地形 := PackedInt32Array()
+	地形.resize(200)
+	地形[3] = 2
+	小地图.set_terrain(地形)
+	check_true(小地图._地形纹理脏, "设置地形后地形缓存失效")
+	小地图._重建地形纹理()
+	check_true(小地图._地形纹理 != null, "地形纹理已生成")
+	check_eq(小地图._地形纹理.get_width(), 20, "地形纹理宽度等于地图宽")
+	check_true(not 小地图._地形纹理脏, "重建后地形缓存脏标记清除")
+	小地图.queue_free()
+
+
+func _地图模式切换使缓存失效() -> void:
+	var 小地图 := _新建地图()
+	小地图._重建地形纹理()
+	小地图._重建实体纹理()
+	check_true(not 小地图._地形纹理脏 and not 小地图._实体纹理脏, "重建后两类缓存都干净")
+	小地图.设置地图模式(Minimap.地图模式.外交)
+	check_true(小地图._地形纹理脏 and 小地图._实体纹理脏, "切换地图模式使两类缓存失效")
+	小地图.queue_free()
+
+
+func _迷雾变化使缓存失效() -> void:
+	var 小地图 := _新建地图()
+	var 批次 := _构造批次()
+	var 视野 := PackedByteArray()
+	视野.resize(200)
+	小地图.update_snapshot(批次, 视野, 0)
+	check_true(小地图._地形纹理脏, "首个非空迷雾使地形缓存失效")
+	小地图._重建地形纹理()
+	check_true(not 小地图._地形纹理脏, "重建后地形缓存脏标记清除")
+	小地图.update_snapshot(批次, 视野, 0)
+	check_true(not 小地图._地形纹理脏, "迷雾未变不重建地形缓存")
+	var 新视野 := 视野.duplicate()
+	新视野[5] = 1
+	小地图.update_snapshot(批次, 新视野, 0)
+	check_true(小地图._地形纹理脏, "迷雾变化使地形缓存失效")
+	小地图.queue_free()
 
 
 func _新建地图() -> Minimap:

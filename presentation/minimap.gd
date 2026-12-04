@@ -62,6 +62,24 @@ var _受袭历史: Array = []
 var _signals: Array = []
 var _地图模式: int = 地图模式.地形
 
+# 地形与迷雾烘焙成一张每格一像素的纹理，仅在地形/迷雾/地图模式变化时重建。
+var _地形纹理: ImageTexture
+var _地形纹理脏 := true
+# 实体按当前控件像素尺寸烘焙成透明底纹理，快照或地图模式变化时重建。
+var _实体图像: Image
+var _实体图像尺寸 := Vector2i.ZERO
+var _实体纹理: ImageTexture
+var _实体纹理脏 := true
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_实体纹理脏 = true
+
 
 func setup(camera: IsoCamera, bridge: GameBridge) -> void:
 	_camera = camera
@@ -86,14 +104,19 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	_kinds = batch["kind"]
 	_count = int(batch["count"])
 	_building_types = batch.get("building_type", PackedInt32Array())
-	_fog = fog
+	if fog != _fog:
+		_fog = fog
+		_地形纹理脏 = true
 	_my_team = my_team
 	_detect_damage(batch)
+	_实体纹理脏 = true
 	queue_redraw()
 
 
 func 设置地图模式(mode: int) -> void:
 	_地图模式 = clampi(mode, 地图模式.地形, 地图模式.经济)
+	_地形纹理脏 = true
+	_实体纹理脏 = true
 	queue_redraw()
 
 
@@ -174,11 +197,14 @@ func _prune_alerts(now: int) -> void:
 func set_map_size(width: int, height: int) -> void:
 	_width = width
 	_height = height
+	_地形纹理脏 = true
+	_实体纹理脏 = true
 	queue_redraw()
 
 
 func set_terrain(types) -> void:
 	_terrain = PackedInt32Array(types)
+	_地形纹理脏 = true
 	queue_redraw()
 
 
@@ -239,29 +265,102 @@ func _draw() -> void:
 	var layout := _layout()
 	var cell_size: float = layout["cell_size"]
 	var origin: Vector2 = layout["origin"]
-	var cells := _width * _height
-	var has_terrain := _terrain.size() >= cells
-	var has_fog := _fog.size() >= cells
-	for tile_y in _height:
-		for tile_x in _width:
-			var index := tile_y * _width + tile_x
-			var tile_rect := Rect2(
-				origin + Vector2(tile_x, tile_y) * cell_size, Vector2(cell_size, cell_size))
-			var base := TERRAIN_GRASS_COLOR
-			if has_terrain:
-				base = terrain_color(_terrain[index])
-			base = _地图底色(base)
-			draw_rect(tile_rect, base)
-			if has_fog:
-				var overlay := fog_overlay(_fog[index])
-				if overlay.a > 0.0:
-					draw_rect(tile_rect, overlay)
-	for index in _count:
-		_绘制实体(index, origin, cell_size)
+	if _地形纹理脏:
+		_重建地形纹理()
+	if _地形纹理 != null:
+		draw_texture_rect(_地形纹理, Rect2(origin, Vector2(_width, _height) * cell_size), false)
+	if _实体纹理脏:
+		_重建实体纹理()
+	if _实体纹理 != null:
+		draw_texture_rect(_实体纹理, Rect2(Vector2.ZERO, Vector2(_实体图像尺寸)), false)
 	draw_rect(Rect2(origin, Vector2(_width, _height) * cell_size), Color(0.35, 0.4, 0.46, 0.8), false, 1.0)
 	_draw_camera(origin, cell_size)
 	_draw_alerts(origin, cell_size)
 	_draw_signals(origin, cell_size)
+
+
+## 地形底色与迷雾逐格合成为一张每格一像素的纹理，绘制时只需一次贴图。
+func _重建地形纹理() -> void:
+	_地形纹理脏 = false
+	if _width <= 0 or _height <= 0:
+		return
+	var cells := _width * _height
+	var has_terrain := _terrain.size() >= cells
+	var has_fog := _fog.size() >= cells
+	var image := Image.create(_width, _height, false, Image.FORMAT_RGBA8)
+	for tile_y in _height:
+		for tile_x in _width:
+			var index := tile_y * _width + tile_x
+			var base := TERRAIN_GRASS_COLOR
+			if has_terrain:
+				base = terrain_color(_terrain[index])
+			base = _地图底色(base)
+			if has_fog:
+				var overlay := fog_overlay(_fog[index])
+				if overlay.a > 0.0:
+					var 余量 := 1.0 - overlay.a
+					base = Color(
+						base.r * 余量 + overlay.r * overlay.a,
+						base.g * 余量 + overlay.g * overlay.a,
+						base.b * 余量 + overlay.b * overlay.a,
+						1.0)
+			image.set_pixel(tile_x, tile_y, base)
+	if _地形纹理 == null or _地形纹理.get_width() != _width or _地形纹理.get_height() != _height:
+		_地形纹理 = ImageTexture.create_from_image(image)
+	else:
+		_地形纹理.update(image)
+
+
+## 实体烘焙到控件像素尺寸的透明底纹理，颜色/尺寸与原逐实体绘制保持一致。
+func _重建实体纹理() -> void:
+	_实体纹理脏 = false
+	var 画布尺寸 := Vector2i(ceili(size.x), ceili(size.y))
+	if 画布尺寸.x <= 0 or 画布尺寸.y <= 0:
+		return
+	if _实体图像 == null or _实体图像尺寸 != 画布尺寸:
+		_实体图像 = Image.create(画布尺寸.x, 画布尺寸.y, false, Image.FORMAT_RGBA8)
+		_实体图像尺寸 = 画布尺寸
+	else:
+		_实体图像.fill(Color(0.0, 0.0, 0.0, 0.0))
+	var layout := _layout()
+	var cell_size: float = layout["cell_size"]
+	var origin: Vector2 = layout["origin"]
+	for index in _count:
+		_绘制实体到图像(index, origin, cell_size)
+	if _实体纹理 == null or _实体纹理.get_width() != 画布尺寸.x or _实体纹理.get_height() != 画布尺寸.y:
+		_实体纹理 = ImageTexture.create_from_image(_实体图像)
+	else:
+		_实体纹理.update(_实体图像)
+
+
+func _绘制实体到图像(index: int, origin: Vector2, cell_size: float) -> void:
+	var kind: int = _kinds[index]
+	var point := origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size
+	if kind == _kind_resource_node:
+		if _地图模式 == 地图模式.经济:
+			var 经济边长 := maxf(1.5, cell_size * 0.8)
+			_填充实体方块(point + Vector2.ONE * 经济边长 * 0.5, 经济边长, 经济资源色)
+		else:
+			var 资源边长 := maxf(1.0, cell_size * 0.5)
+			_填充实体方块(point + Vector2.ONE * 资源边长 * 0.5, 资源边长, RESOURCE_COLOR)
+		return
+	if kind != _kind_unit and kind != _kind_villager and kind != _kind_building and kind != _kind_trade_cart and kind != _kind_trade_ship and kind != _kind_hunting_animal and kind != _kind_transport_ship:
+		return
+	var team: int = _teams[index]
+	var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
+	var color := _实体颜色(index, kind, team)
+	if color.a <= 0.0:
+		return
+	_填充实体方块(point, extent, color)
+
+
+func _填充实体方块(center: Vector2, extent: float, color: Color) -> void:
+	var 边长 := maxi(1, roundi(extent))
+	var 起点 := Vector2i(floori(center.x - extent * 0.5), floori(center.y - extent * 0.5))
+	var 区域 := Rect2i(起点, Vector2i(边长, 边长)).intersection(
+		Rect2i(Vector2i.ZERO, _实体图像尺寸))
+	if 区域.size.x > 0 and 区域.size.y > 0:
+		_实体图像.fill_rect(区域, color)
 
 
 ## 外交视图压暗地形、经济视图换成暗底，让关系色与资源高亮更醒目。
@@ -271,25 +370,6 @@ func _地图底色(base: Color) -> Color:
 	if _地图模式 == 地图模式.经济:
 		return 经济地形底色
 	return base
-
-
-func _绘制实体(index: int, origin: Vector2, cell_size: float) -> void:
-	var kind: int = _kinds[index]
-	var point := origin + Vector2(_positions_x[index], _positions_y[index]) * cell_size
-	if kind == _kind_resource_node:
-		if _地图模式 == 地图模式.经济:
-			draw_rect(Rect2(point, Vector2.ONE * maxf(1.5, cell_size * 0.8)), 经济资源色)
-		else:
-			draw_rect(Rect2(point, Vector2.ONE * maxf(1.0, cell_size * 0.5)), RESOURCE_COLOR)
-		return
-	if kind != _kind_unit and kind != _kind_villager and kind != _kind_building and kind != _kind_trade_cart and kind != _kind_trade_ship and kind != _kind_hunting_animal and kind != _kind_transport_ship:
-		return
-	var team: int = _teams[index]
-	var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
-	var color := _实体颜色(index, kind, team)
-	if color.a <= 0.0:
-		return
-	draw_rect(Rect2(point - Vector2.ONE * extent * 0.5, Vector2.ONE * extent), color)
 
 
 func _实体颜色(index: int, kind: int, team: int) -> Color:
