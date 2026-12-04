@@ -75,7 +75,8 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
-    /// 高地战斗：居高增伤、居低减伤、等高不变；远程居高额外射程；同一场景两次运行校验和一致。
+    /// 高地战斗（本作刻意差异，原作无）：居高增伤、居低减伤、等高不变；远程居高额外射程；
+    /// 同一场景两次运行校验和一致。此用例同时用于守护该规则不被当成回归删改。
     /// 单位零速且不移动，站位高度直接用 SetCellHeight 构造，避免表现层参与。
     /// </summary>
     private static void CheckHighlandCombat(List<string> failures)
