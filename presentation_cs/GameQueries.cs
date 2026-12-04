@@ -131,7 +131,7 @@ internal static class GameQueries
     };
 
     public static Godot.Collections.Array<Godot.Collections.Dictionary> PlayerStates(
-        AoeSim.SnapshotFrame? frame)
+        AoeSim.SnapshotFrame? frame, string[]? 玩家名称, long[]? 玩家文明)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (frame == null)
@@ -140,9 +140,21 @@ internal static class GameQueries
         }
         foreach (AoeSim.PlayerSnapshot player in frame.Players)
         {
+            long 玩家编号 = player.Team;
+            string 名称 = 玩家名称 != null
+                && 玩家编号 >= 0 && 玩家编号 < 玩家名称.Length
+                && !string.IsNullOrEmpty(玩家名称[玩家编号])
+                ? 玩家名称[玩家编号]
+                : $"玩家 {玩家编号 + 1}";
+            long 文明 = 玩家文明 != null && 玩家编号 >= 0 && 玩家编号 < 玩家文明.Length
+                ? 玩家文明[玩家编号]
+                : AoeSim.CivilizationCatalog.Generic;
             result.Add(new Godot.Collections.Dictionary
             {
                 { "team", player.Team },
+                { "name", 名称 },
+                { "civ", 文明 },
+                { "civ_name", AoeSim.CivilizationCatalog.Name(文明) },
                 { "defeated", player.Defeated },
                 { "winner", player.Winner },
                 { "score", player.Score },

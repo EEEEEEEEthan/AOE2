@@ -41,5 +41,5 @@ static func set_color(team: int, color: Color) -> void:
 	_custom_colors[team] = color
 
 
-static func set_name(team: int, display_name: String) -> void:
+static func 设置名称(team: int, display_name: String) -> void:
 	_custom_names[team] = display_name

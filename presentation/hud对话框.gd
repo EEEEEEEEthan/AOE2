@@ -3,7 +3,7 @@ extends RefCounted
 ## 两个对话框都只在可见时刷新，避免常驻开销。
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
-const 玩家列表列名 := ["玩家", "总分", "军事", "经济", "科技", "时代", "击杀", "损失", "采集", "状态"]
+const 玩家列表列名 := ["玩家", "文明", "总分", "军事", "经济", "科技", "时代", "击杀", "损失", "采集", "状态"]
 
 var _hud
 var _objectives_dialog: AcceptDialog
@@ -62,7 +62,7 @@ func 刷新目标() -> void:
 func 打开玩家列表() -> void:
 	确保玩家列表对话框()
 	刷新玩家列表()
-	玩家列表对话框.popup_centered(Vector2i(820, 420))
+	玩家列表对话框.popup_centered(Vector2i(980, 420))
 
 
 ## 玩家列表：懒创建一次，仅在可见时按 tick 刷新，复用 GameBridge.PlayerStates() 的实时数据。
@@ -71,7 +71,7 @@ func 确保玩家列表对话框() -> void:
 		return
 	玩家列表对话框 = AcceptDialog.new()
 	玩家列表对话框.title = "玩家列表"
-	玩家列表对话框.min_size = Vector2i(820, 420)
+	玩家列表对话框.min_size = Vector2i(980, 420)
 	var 外边距 = MarginContainer.new()
 	外边距.add_theme_constant_override("margin_left", 16)
 	外边距.add_theme_constant_override("margin_top", 12)
@@ -122,7 +122,7 @@ func _新建玩家列表单元格(列号: int, 是表头: bool) -> Label:
 		单元格.add_theme_font_size_override("font_size", 15)
 		单元格.add_theme_color_override("font_color", Color(0.85, 0.88, 0.95))
 		return 单元格
-	if 列号 == 0 or 列号 == 5 or 列号 == 玩家列表列名.size() - 1:
+	if 列号 == 0 or 列号 == 1 or 列号 == 6 or 列号 == 玩家列表列名.size() - 1:
 		单元格.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return 单元格
 
@@ -133,11 +133,13 @@ func 填充玩家列表表格(列表: Array) -> void:
 		var 玩家: Dictionary = 列表[行号]
 		var 队伍 = int(玩家.get("team", -1))
 		var 是己方 = 队伍 == 我的队伍
-		var 名称 = PlayerColors.name_of(队伍) + ("（你）" if 是己方 else "")
+		var 名称 = str(玩家.get("name", PlayerColors.name_of(队伍))) + ("（你）" if 是己方 else "")
+		var 文明名称 = str(玩家.get("civ_name", "通用"))
 		var 时代编号 = int(玩家.get("age", 0))
 		var 时代文本: String = AGE_NAMES[时代编号] if 时代编号 >= 0 and 时代编号 < AGE_NAMES.size() else "未知时代"
 		var 单元格文本 = [
 			名称,
+			文明名称,
 			str(int(玩家.get("score", 0))),
 			str(int(玩家.get("score_military", 0))),
 			str(int(玩家.get("score_economy", 0))),

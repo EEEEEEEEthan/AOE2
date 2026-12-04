@@ -40,6 +40,9 @@ public partial class GameBridge : Node, 对局服务上下文
     };
     private int _startingAge = (int)AoeSim.TechCatalog.AgeDark;
     private string _tutorialId = "";
+    // 玩家名与文明仅供展示：不进入快照/校验和，避免影响确定性。
+    private string[] _playerNames = System.Array.Empty<string>();
+    private long[] _playerCivs = System.Array.Empty<long>();
     private readonly SnapshotProjector _snapshotProjector = new();
 
     public GameBridge()
@@ -50,6 +53,48 @@ public partial class GameBridge : Node, 对局服务上下文
     }
 
     public bool HasSession => _session != null || _联机会话.已连接;
+
+    /// <summary>
+    /// 设置本局玩家名与文明，按玩家编号索引；仅供 HUD 展示，不写入快照与校验和。
+    /// 联机时取大厅席位资料，本地局留空则由模拟层文明与默认名补齐。
+    /// </summary>
+    public void 设置玩家资料(string[] names, long[] civs)
+    {
+        _playerNames = names ?? System.Array.Empty<string>();
+        _playerCivs = civs ?? System.Array.Empty<long>();
+    }
+
+    /// <summary>展示用玩家名：优先取已设置的资料，缺项回退「玩家 N」。</summary>
+    private string[] 展示用玩家名()
+    {
+        if (_playerNames.Length > 0)
+        {
+            return _playerNames;
+        }
+        int count = ClientState?.Latest?.Players.Length ?? 0;
+        var names = new string[count];
+        for (int index = 0; index < count; index++)
+        {
+            names[index] = $"玩家 {index + 1}";
+        }
+        return names;
+    }
+
+    /// <summary>展示用玩家文明：优先取已设置的资料，否则读本地模拟的文明。</summary>
+    private long[] 展示用玩家文明()
+    {
+        if (_playerCivs.Length > 0)
+        {
+            return _playerCivs;
+        }
+        int count = ClientState?.Latest?.Players.Length ?? 0;
+        var civs = new long[count];
+        for (int index = 0; index < count; index++)
+        {
+            civs[index] = _session?.Server.Sim.Civ(index) ?? AoeSim.CivilizationCatalog.Generic;
+        }
+        return civs;
+    }
 
     /// <summary>后端「标准」胜利条件位掩码，供表现层显示默认选项，避免两端默认值漂移。</summary>
     public int StandardVictoryRules => (int)AoeSim.MatchConfig.Standard.Rules;

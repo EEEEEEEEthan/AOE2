@@ -21,5 +21,9 @@ public partial class GameBridge
     public void StartDedicatedServer(int port) => _联机会话.启动专用服务器(port);
 
     /// <summary>接管大厅里已经连上的客户端：对局状态只来自服务器快照，本机不再跑模拟。</summary>
-    public void AdoptMultiplayer(MultiplayerSession session) => _联机会话.接管联机(this, session);
+    public void AdoptMultiplayer(MultiplayerSession session)
+    {
+        _联机会话.接管联机(this, session);
+        设置玩家资料(session.PlayerNamesBySeat(), session.PlayerCivsBySeat());
+    }
 }

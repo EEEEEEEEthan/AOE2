@@ -4,7 +4,7 @@ const DEDICATED_FEATURE := "dedicated_server"
 const SERVER_ARGUMENT := "--server"
 const LOADING_SCENE := "res://presentation/loading.tscn"
 const DEFAULT_PORT := 27015
-const SCORE_TABLE_HEADERS := ["阵营", "总分", "军事", "经济", "科技", "击杀", "损失", "采集", "存活", "状态"]
+const SCORE_TABLE_HEADERS := ["玩家", "文明", "总分", "军事", "经济", "科技", "击杀", "损失", "采集", "存活", "状态"]
 const REASON_NAMES := {
 	-1: "无",
 	0: "征服",
@@ -84,6 +84,7 @@ func _adopt_prepared_match() -> void:
 
 
 func _finish_setup() -> void:
+	_apply_player_profiles()
 	_apply_default_speed()
 	%WorldView.refresh(bridge)
 	%BattleController.setup(bridge)
@@ -91,6 +92,16 @@ func _finish_setup() -> void:
 	_last_tick = bridge.ClientTick()
 	if bridge.HasTutorial:
 		(get_node("Hud") as GameHud).open_objectives()
+
+
+## 把本局玩家名同步到全局配色表，让依赖 PlayerColors.name_of 的各地（目标面板、
+## 胜利横幅等）与玩家列表共用同一套名称；颜色仍由队伍决定。
+func _apply_player_profiles() -> void:
+	for player: Dictionary in bridge.PlayerStates():
+		var team := int(player.get("team", -1))
+		var player_name := str(player.get("name", ""))
+		if team >= 0 and not player_name.is_empty():
+			PlayerColors.设置名称(team, player_name)
 
 
 ## 本地对局采用选项里的“默认游戏速度”；联机对局速度由房主决定并落在权威服务器，
@@ -213,7 +224,8 @@ func _build_score_table() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team: int = player["team"]
 		var cells := [
-			PlayerColors.name_of(team),
+			str(player.get("name", PlayerColors.name_of(team))),
+			str(player.get("civ_name", "通用")),
 			str(player["score"]),
 			str(player["score_military"]),
 			str(player["score_economy"]),
