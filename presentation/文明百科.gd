@@ -49,7 +49,7 @@ func _重建() -> void:
 	var 文明: Dictionary = 条目表[_当前文明]
 	_加标题(str(文明["name"]))
 	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else "无")
-	_加小节("全局加成", _加成文本(文明["bonuses"]))
+	_加小节("文明加成", _加成文本(文明["bonuses"]))
 	_加小节("队伍加成", _队伍加成文本(文明["team_bonus"], bool(文明.get("team_bonus_implemented", false))))
 	_加小节("独特科技", _列表文本(文明["unique_techs"]))
 	_加小节("禁用科技", _列表文本(文明["disabled_techs"]))
@@ -77,7 +77,16 @@ func _加成文本(加成表: Array) -> String:
 		return "无"
 	var 片段: Array[String] = []
 	for 加成: Dictionary in 加成表:
-		片段.append("%s %+d" % [加成["name"], 加成["amount"]])
+		var 名称 := str(加成["name"])
+		var 目标 := str(加成.get("target_name", ""))
+		var 数值 := "%+d" % 加成["amount"]
+		if 名称.ends_with("(%)"):
+			名称 = 名称.trim_suffix("(%)")
+			数值 += "%"
+		if 目标.is_empty() or 目标 == "全体":
+			片段.append("%s%s" % [名称, 数值])
+		else:
+			片段.append("%s（%s）%s" % [名称, 目标, 数值])
 	return "，".join(片段)
 
 
