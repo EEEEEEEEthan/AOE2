@@ -1330,4 +1330,209 @@ public static partial class KernelSelfTest
         }
         return sim.World.Checksum();
     }
+
+    /// <summary>
+    /// 核心军事科技（AOE-277）：血统/育种/步兵操练/拇指环/帕提亚战术/攻城工程师/追踪。
+    /// 校验承载建筑、时代、效果目标与数值，并验证研究完成后对现存与新造单位的实时影响。
+    /// </summary>
+    private static void CheckCoreMilitaryTechs(List<string> failures)
+    {
+        Expect(failures, TechCatalog.TechCount == 105, "core military techs extend catalog to 105");
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechBloodlines) == BuildingTypes.Stable
+            && TechCatalog.RequiredBuilding(TechCatalog.TechHusbandry) == BuildingTypes.Stable
+            && TechCatalog.RequiredBuilding(TechCatalog.TechSquires) == BuildingTypes.Barracks
+            && TechCatalog.RequiredBuilding(TechCatalog.TechTracking) == BuildingTypes.Barracks
+            && TechCatalog.RequiredBuilding(TechCatalog.TechThumbRing) == BuildingTypes.ArcheryRange
+            && TechCatalog.RequiredBuilding(TechCatalog.TechParthianTactics) == BuildingTypes.ArcheryRange
+            && TechCatalog.RequiredBuilding(TechCatalog.TechSiegeEngineers) == BuildingTypes.University,
+            "core military techs carry their original buildings");
+        Expect(failures,
+            TechCatalog.RequiredAge(TechCatalog.TechBloodlines) == TechCatalog.AgeFeudal
+            && TechCatalog.RequiredAge(TechCatalog.TechThumbRing) == TechCatalog.AgeCastle
+            && TechCatalog.RequiredAge(TechCatalog.TechSiegeEngineers) == TechCatalog.AgeImperial,
+            "core military techs carry their original ages");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechBloodlines) == TechCatalog.StatMaxHp
+            && TechCatalog.EffectTargetOf(TechCatalog.TechBloodlines) == TechCatalog.TargetCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechBloodlines) == 20,
+            "bloodlines adds 20 max hp to cavalry");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechHusbandry) == TechCatalog.StatSpeedPercent
+            && TechCatalog.EffectTargetOf(TechCatalog.TechHusbandry) == TechCatalog.TargetCavalry
+            && TechCatalog.EffectStatOf(TechCatalog.TechSquires) == TechCatalog.StatSpeedPercent
+            && TechCatalog.EffectTargetOf(TechCatalog.TechSquires) == TechCatalog.TargetInfantry,
+            "husbandry and squires use proportional speed");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechThumbRing) == TechCatalog.StatCooldown
+            && TechCatalog.EffectTargetOf(TechCatalog.TechThumbRing) == TechCatalog.TargetArcher
+            && TechCatalog.EffectCountOf(TechCatalog.TechThumbRing) == 2,
+            "thumb ring speeds up archers and cavalry archers");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechParthianTactics) == TechCatalog.StatArmorMelee
+            && TechCatalog.EffectTargetOf(TechCatalog.TechParthianTactics)
+                == TechCatalog.TargetCavalryArcher
+            && TechCatalog.EffectCountOf(TechCatalog.TechParthianTactics) == 3,
+            "parthian tactics carries armor and anti-spear effects");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechSiegeEngineers) == TechCatalog.StatRangeMax
+            && TechCatalog.EffectTargetOf(TechCatalog.TechSiegeEngineers) == TechCatalog.TargetSiege
+            && TechCatalog.EffectCountOf(TechCatalog.TechSiegeEngineers) == 2,
+            "siege engineers carries range and anti-building effects");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechTracking) == TechCatalog.StatSightRange
+            && TechCatalog.EffectTargetOf(TechCatalog.TechTracking)
+                == TechCatalog.TargetInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechTracking) == Fixed.FromFloat(2),
+            "tracking adds two sight to infantry and cavalry");
+
+        var sim = new GameSim(new NavGrid(30, 30), 9101, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 50000);
+        }
+        SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 10, 6, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 14, 6, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.University, 18, 6, 0);
+
+        long knight = sim.SpawnUnit(2, 2, 0, UnitDefs.Knight);
+        long swordsman = sim.SpawnUnit(2, 4, 0, UnitDefs.Swordsman);
+        long archer = sim.SpawnUnit(2, 6, 0, UnitDefs.Archer);
+        long cavalryArcher = sim.SpawnUnit(2, 8, 0, UnitDefs.CavalryArcher);
+        long ram = sim.SpawnUnit(2, 10, 0, UnitDefs.BatteringRam);
+
+        long knightMaxHp = sim.World.GetValue(knight, SimComponents.Health, SimComponents.MaxHp);
+        long swordsmanMaxHp = sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.MaxHp);
+        ResearchTech(sim, TechCatalog.TechBloodlines);
+        Expect(failures,
+            sim.World.GetValue(knight, SimComponents.Health, SimComponents.MaxHp) == knightMaxHp + 20
+            && sim.World.GetValue(cavalryArcher, SimComponents.Health, SimComponents.MaxHp)
+                == UnitDefs.Get(UnitDefs.CavalryArcher).MaxHp + 20
+            && sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.MaxHp)
+                == swordsmanMaxHp,
+            "bloodlines raises existing cavalry hp and leaves infantry unchanged");
+
+        long knightSpeed = sim.World.GetValue(knight, SimComponents.Move, SimComponents.Speed);
+        long knightBaseSpeed = Fixed.FromFloat(UnitDefs.Get(UnitDefs.Knight).SpeedTilesPerTick);
+        ResearchTech(sim, TechCatalog.TechHusbandry);
+        long expectedKnightSpeed = knightBaseSpeed
+            + Fixed.Mul(knightBaseSpeed, TechCatalog.EffectAmountOf(TechCatalog.TechHusbandry));
+        Expect(failures,
+            sim.World.GetValue(knight, SimComponents.Move, SimComponents.Speed) == expectedKnightSpeed
+            && sim.World.GetValue(knight, SimComponents.Move, SimComponents.Speed) > knightSpeed,
+            "husbandry scales cavalry speed by base move speed");
+        long freshKnight = sim.SpawnUnit(4, 2, 0, UnitDefs.Knight);
+        Expect(failures,
+            sim.World.GetValue(freshKnight, SimComponents.Move, SimComponents.Speed)
+                == expectedKnightSpeed,
+            "husbandry applies to newly spawned cavalry");
+
+        long swordsmanSpeed = sim.World.GetValue(
+            swordsman, SimComponents.Move, SimComponents.Speed);
+        long swordsmanBaseSpeed = Fixed.FromFloat(
+            UnitDefs.Get(UnitDefs.Swordsman).SpeedTilesPerTick);
+        ResearchTech(sim, TechCatalog.TechSquires);
+        long expectedSwordsmanSpeed = swordsmanBaseSpeed
+            + Fixed.Mul(swordsmanBaseSpeed, TechCatalog.EffectAmountOf(TechCatalog.TechSquires));
+        Expect(failures,
+            sim.World.GetValue(swordsman, SimComponents.Move, SimComponents.Speed)
+                == expectedSwordsmanSpeed
+            && sim.World.GetValue(knight, SimComponents.Move, SimComponents.Speed)
+                == expectedKnightSpeed,
+            "squires scales infantry speed and leaves cavalry unchanged");
+
+        long archerCooldown = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Cooldown);
+        long cavalryArcherCooldown = sim.World.GetValue(
+            cavalryArcher, SimComponents.Combat, SimComponents.Cooldown);
+        ResearchTech(sim, TechCatalog.TechThumbRing);
+        Expect(failures,
+            sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Cooldown)
+                == archerCooldown - 1
+            && sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Cooldown)
+                == cavalryArcherCooldown - 1,
+            "thumb ring shortens archer and cavalry archer cooldown");
+
+        long cavalryArcherMelee = sim.World.GetValue(
+            cavalryArcher, SimComponents.Combat, SimComponents.ArmorMelee);
+        long cavalryArcherPierce = sim.World.GetValue(
+            cavalryArcher, SimComponents.Combat, SimComponents.ArmorPierce);
+        ResearchTech(sim, TechCatalog.TechParthianTactics);
+        Expect(failures,
+            sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.ArmorMelee)
+                == cavalryArcherMelee + 1
+            && sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.ArmorPierce)
+                == cavalryArcherPierce + 2,
+            "parthian tactics raises cavalry archer armor");
+        Expect(failures,
+            TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatBonusVsSpear,
+                TechCatalog.TargetCavalryArcher) == 2
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatBonusVsSpear,
+                TechCatalog.TargetInfantry) == 0,
+            "parthian tactics adds anti-spear damage only to cavalry archers");
+
+        long ramRange = sim.World.GetValue(ram, SimComponents.Combat, SimComponents.RangeMax);
+        ResearchTech(sim, TechCatalog.TechSiegeEngineers);
+        Expect(failures,
+            sim.World.GetValue(ram, SimComponents.Combat, SimComponents.RangeMax) == ramRange + 1,
+            "siege engineers adds a range cell to existing siege");
+        Expect(failures,
+            TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatBonusVsBuilding,
+                TechCatalog.TargetSiege) == 20,
+            "siege engineers adds anti-building damage to siege");
+
+        ResearchTech(sim, TechCatalog.TechTracking);
+        Expect(failures,
+            TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatSightRange,
+                TechCatalog.TargetInfantry) == Fixed.FromFloat(2)
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatSightRange,
+                TechCatalog.TargetCavalry) == Fixed.FromFloat(2)
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatSightRange,
+                TechCatalog.TargetArcher) == 0
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatSightRange,
+                TechCatalog.TargetBuilding) == 0,
+            "tracking adds unit sight without leaking into archers or buildings");
+
+        Expect(failures,
+            CoreMilitaryTechChecksum(true) == CoreMilitaryTechChecksum(true)
+            && CoreMilitaryTechChecksum(true) != CoreMilitaryTechChecksum(false),
+            "core military techs participate in the checksum deterministically");
+    }
+
+    private static void ResearchTech(GameSim sim, long tech)
+    {
+        sim.Research(0, tech);
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+    }
+
+    private static long CoreMilitaryTechChecksum(bool withTechs)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 9110, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        if (withTechs)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBloodlines)
+                | TechCatalog.ResearchBit(TechCatalog.TechHusbandry)
+                | TechCatalog.ResearchBit(TechCatalog.TechSquires)
+                | TechCatalog.ResearchBit(TechCatalog.TechThumbRing)
+                | TechCatalog.ResearchBit(TechCatalog.TechParthianTactics)
+                | TechCatalog.ResearchBit(TechCatalog.TechSiegeEngineers)
+                | TechCatalog.ResearchBit(TechCatalog.TechTracking);
+        }
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Knight);
+        sim.SpawnUnit(3, 2, 0, UnitDefs.CavalryArcher);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
 }

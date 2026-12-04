@@ -68,6 +68,7 @@ public sealed partial class GameSim
             World.SetValue(id, SimComponents.Trebuchet, SimComponents.State, TrebuchetSystem.StatePacked);
             World.SetValue(id, SimComponents.Trebuchet, SimComponents.SetupTicksLeft, 0);
         }
+        World.SetValue(id, SimComponents.Move, SimComponents.Speed, UnitMoveSpeed(team, def, target));
         return id;
     }
 
@@ -207,6 +208,21 @@ public sealed partial class GameSim
 
     private static long ToRangeCells(double tiles) =>
         (long)System.Math.Round(tiles, System.MidpointRounding.AwayFromZero);
+
+    /// <summary>
+    /// 按基础移速结算单位速度：绝对增量（StatSpeed）直接相加，比例增量（StatSpeedPercent）
+    /// 以兵种基础移速为基准缩放，育种/步兵操练的「+10%」因此对快慢骑兵、轻重步兵都保真。
+    /// </summary>
+    private long UnitMoveSpeed(long team, UnitDef def, long target)
+    {
+        long civ = Civ(team);
+        研究位图 research = PlayerResearch(team);
+        long baseSpeed = Fixed.FromFloat(def.SpeedTilesPerTick);
+        long absolute = TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target);
+        long percent = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatSpeedPercent, 0, target);
+        return baseSpeed + absolute + Fixed.Mul(baseSpeed, percent);
+    }
 
     /// <summary>
     /// 升级科技完成后，把玩家现存该家族单位原地替换到最新等级：同步 UnitType 与 Combat 各列，
@@ -387,13 +403,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, newHp);
         if (World.HasComponent(id, SimComponents.Move))
         {
-            World.SetValue(
-                id,
-                SimComponents.Move,
-                SimComponents.Speed,
-                Fixed.Add(
-                    Fixed.FromFloat(def.SpeedTilesPerTick),
-                    TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
+            World.SetValue(id, SimComponents.Move, SimComponents.Speed, UnitMoveSpeed(team, def, target));
         }
     }
 
@@ -632,9 +642,7 @@ public sealed partial class GameSim
             TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, def.ArmorSiege, target));
         World.SetValue(
             id, SimComponents.Move, SimComponents.Speed,
-            Fixed.Add(
-                Fixed.FromFloat(def.SpeedTilesPerTick),
-                TechCatalog.EffectiveStat(civ, research, TechCatalog.StatSpeed, 0, target)));
+            UnitMoveSpeed(team, def, target));
         return id;
     }
 

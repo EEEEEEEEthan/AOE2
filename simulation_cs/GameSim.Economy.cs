@@ -254,6 +254,15 @@ public sealed partial class GameSim
                     World.SetValue(id, SimComponents.Move, SimComponents.Speed, System.Math.Max(0, speed));
                 }
                 break;
+            case TechCatalog.StatSpeedPercent:
+                if (World.HasComponent(id, SimComponents.Move))
+                {
+                    long baseSpeed = BaseMoveSpeedOf(id);
+                    long added = Fixed.Mul(baseSpeed, delta);
+                    long speed = World.GetValue(id, SimComponents.Move, SimComponents.Speed) + added;
+                    World.SetValue(id, SimComponents.Move, SimComponents.Speed, System.Math.Max(0, speed));
+                }
+                break;
             case TechCatalog.StatConvertRate:
                 ApplyMonkColumn(id, SimComponents.ConvertRate, delta);
                 break;
@@ -266,6 +275,17 @@ public sealed partial class GameSim
             default:
                 break;
         }
+    }
+
+    /// <summary>作战单位的基础移速（定点）：比例移速科技以它为基准缩放，避免把百分比当固定增量。</summary>
+    private long BaseMoveSpeedOf(long id)
+    {
+        if (World.HasComponent(id, SimComponents.Combat))
+        {
+            long unitType = World.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+            return Fixed.FromFloat(UnitDefs.Get(unitType).SpeedTilesPerTick);
+        }
+        return World.GetValue(id, SimComponents.Move, SimComponents.Speed);
     }
 
     private void ApplyCombatColumn(long id, string column, long delta)

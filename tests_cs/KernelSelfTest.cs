@@ -58,6 +58,7 @@ public static partial class KernelSelfTest
         CheckUniversityTechs(failures);
         CheckNewUniversityTechs(failures);
         CheckCastleTechs(failures);
+        CheckCoreMilitaryTechs(failures);
         CheckTowerUpgrades(failures);
         CheckUnitUpgrades(failures);
         CheckTerrain(failures);
