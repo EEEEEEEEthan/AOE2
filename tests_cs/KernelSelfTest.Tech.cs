@@ -1520,6 +1520,50 @@ public static partial class KernelSelfTest
         AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
     }
 
+    /// <summary>
+    /// 索引化后的 TechBonus 必须与逐项全表扫描逐值相等：覆盖多种研究位图与全部 stat/target 组合。
+    /// </summary>
+    private static void CheckTechBonus索引对拍(List<string> failures)
+    {
+        var masks = new List<研究位图> { 研究位图.空 };
+        研究位图 全量 = 研究位图.空;
+        for (long 编号 = 0; 编号 < TechCatalog.TechCount; 编号++)
+        {
+            全量 = 全量 | TechCatalog.ResearchBit(编号);
+        }
+        masks.Add(全量);
+        var 随机 = new System.Random(12345);
+        for (int 组 = 0; 组 < 8; 组++)
+        {
+            研究位图 位图 = 研究位图.空;
+            for (long 编号 = 0; 编号 < TechCatalog.TechCount; 编号++)
+            {
+                if (随机.Next(3) == 0)
+                {
+                    位图 = 位图 | TechCatalog.ResearchBit(编号);
+                }
+            }
+            masks.Add(位图);
+        }
+        bool 全相等 = true;
+        foreach (研究位图 位图 in masks)
+        {
+            for (long 属性 = 0; 属性 < TechCatalog.StatCount; 属性++)
+            {
+                for (long 目标 = 0; 目标 <= TechCatalog.TargetCastle; 目标++)
+                {
+                    if (TechCatalog.TechBonus(位图, 属性, 目标)
+                        != TechCatalog.逐项累计科技加成(位图, 属性, 目标))
+                    {
+                        全相等 = false;
+                    }
+                }
+            }
+        }
+        Expect(failures, 全相等,
+            "indexed TechBonus equals the linear full-table scan for every stat/target/mask");
+    }
+
     private static long CoreMilitaryTechChecksum(bool withTechs)
     {
         var sim = new GameSim(new NavGrid(16, 16), 9110, 2, 6);
