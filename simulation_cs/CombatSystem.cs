@@ -61,7 +61,9 @@ public static class CombatSystem
         }
     }
 
-    /// <summary>高地战斗：高度以 1/16 格层数计，每档 4 层（约一个可通行坡度单位）折算一档优势。</summary>
+    // 高地战斗是本作刻意的额外规则：原作 2D 无高低差、高差只影响伤害且不改射程，
+    // 本作让高差同时影响伤害与远程射程，详见 AGENTS.md「地形约定」，勿当回归 bug 删除。
+    /// <summary>高度以层计，每档若干层（约一个可通行坡度单位）折算一档优势。</summary>
     private const int 高地每档层数 = 4;
     /// <summary>每档优势带来的伤害修正，居高为正、居低为负，最终伤害仍保底 1。</summary>
     private const int 高地每档伤害修正 = 1;
