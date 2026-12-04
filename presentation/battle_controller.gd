@@ -190,7 +190,7 @@ func setup(value: GameBridge) -> void:
 	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(跳转镜头)
 	minimap.order_requested.connect(指令.小地图下达指令)
-	社交._绑定小地图按钮()
+	社交.绑定小地图按钮()
 	refresh()
 	_focus_on_start()
 
@@ -211,37 +211,37 @@ func _创建协作脚本() -> void:
 
 
 func _连接界面信号() -> void:
-	hud.build_requested.connect(建造._start_placement)
+	hud.build_requested.connect(建造.开始放置)
 	hud.train_requested.connect(经济.训练单位)
-	hud.production_cancel_requested.connect(经济._cancel_training)
-	hud.research_requested.connect(经济._research_tech)
-	hud.age_up_requested.connect(经济._age_up)
-	hud.stop_requested.connect(指令._stop_units)
-	hud.attack_move_requested.connect(指令._begin_attack_move)
-	hud.patrol_requested.connect(指令._begin_patrol)
-	hud.guard_requested.connect(指令._begin_guard)
-	hud.repair_requested.connect(指令._begin_repair)
-	hud.attack_ground_requested.connect(指令._begin_attack_ground)
-	hud.heal_requested.connect(指令._begin_heal)
-	hud.convert_requested.connect(指令._begin_convert)
-	hud.pickup_relic_requested.connect(指令._begin_pickup_relic)
-	hud.deposit_relic_requested.connect(指令._begin_deposit_relic)
+	hud.production_cancel_requested.connect(经济.取消训练)
+	hud.research_requested.connect(经济.研究科技)
+	hud.age_up_requested.connect(经济.提升时代)
+	hud.stop_requested.connect(指令.停止单位)
+	hud.attack_move_requested.connect(指令.开始待命动作.bind(ACTION_ATTACK_MOVE))
+	hud.patrol_requested.connect(指令.开始待命动作.bind(ACTION_PATROL))
+	hud.guard_requested.connect(指令.开始待命动作.bind(ACTION_GUARD))
+	hud.repair_requested.connect(指令.开始待命动作.bind(ACTION_REPAIR))
+	hud.attack_ground_requested.connect(指令.开始待命动作.bind(ACTION_ATTACK_GROUND))
+	hud.heal_requested.connect(指令.开始待命动作.bind(ACTION_HEAL))
+	hud.convert_requested.connect(指令.开始待命动作.bind(ACTION_CONVERT))
+	hud.pickup_relic_requested.connect(指令.开始待命动作.bind(ACTION_PICKUP_RELIC))
+	hud.deposit_relic_requested.connect(指令.开始待命动作.bind(ACTION_DEPOSIT_RELIC))
 	hud.delete_requested.connect(指令.删除选择)
-	hud.return_to_work_requested.connect(指令._return_to_work)
+	hud.return_to_work_requested.connect(指令.返回工作)
 	hud.placement_cancelled.connect(建造.取消放置)
-	hud.market_buy_requested.connect(经济._market_buy)
-	hud.market_sell_requested.connect(经济._market_sell)
-	hud.tribute_requested.connect(经济._tribute)
-	hud.diplomacy_relation_requested.connect(经济._set_diplomacy_relation)
-	hud.transport_unload_requested.connect(指令._unload_transport)
-	hud.idle_villager_requested.connect(社交._select_next_idle_villager)
-	hud.town_bell_toggled.connect(社交._toggle_town_bell)
-	hud.auto_reseed_toggled.connect(经济._set_auto_reseed)
-	hud.garrison_release_requested.connect(指令._release_garrison)
-	hud.gate_state_requested.connect(指令._set_gate_state)
-	hud.formation_requested.connect(指令._应用阵型)
-	hud.chat_submitted.connect(社交._发送聊天)
-	hud.map_signal_requested.connect(社交._发送地图信号)
+	hud.market_buy_requested.connect(经济.市场购买)
+	hud.market_sell_requested.connect(经济.市场出售)
+	hud.tribute_requested.connect(经济.进贡)
+	hud.diplomacy_relation_requested.connect(经济.设置外交关系)
+	hud.transport_unload_requested.connect(指令.卸下运输船)
+	hud.idle_villager_requested.connect(社交.选择下一个闲置村民)
+	hud.town_bell_toggled.connect(社交.切换城镇钟)
+	hud.auto_reseed_toggled.connect(经济.设置自动补种)
+	hud.garrison_release_requested.connect(指令.释放驻军)
+	hud.gate_state_requested.connect(指令.设置城门状态)
+	hud.formation_requested.connect(指令.应用阵型)
+	hud.chat_submitted.connect(社交.发送聊天)
+	hud.map_signal_requested.connect(社交.发送地图信号)
 
 
 func refresh() -> void:
@@ -257,7 +257,7 @@ func refresh() -> void:
 	hud.refresh(_player, 选中条目(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
-	建造._resolve_pending_constructions()
+	建造.结算待建造()
 
 
 func _focus_on_start() -> void:
@@ -278,7 +278,7 @@ func _focus_on_start() -> void:
 func _process(_delta: float) -> void:
 	if bridge == null:
 		return
-	社交._同步社交消息()
+	社交.同步社交消息()
 	var mouse_position := get_viewport().get_mouse_position()
 	if 建造.处理放置预览(mouse_position):
 		return
@@ -307,7 +307,7 @@ func _on_mouse_button(event: InputEventMouseButton) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if 建造.正在放置():
-			建造._confirm_placement()
+			建造.确认放置()
 			get_viewport().set_input_as_handled()
 			return
 		选择.处理左键按下(event.position)
@@ -394,11 +394,6 @@ func 编号队伍(实体编号: int) -> int:
 func 编号兵种(实体编号: int) -> int:
 	var 下标 := 实体.编号下标(实体编号)
 	return 实体.兵种(下标) if 下标 >= 0 else -1
-
-
-func _建筑类型(实体编号: int) -> int:
-	var 下标 := 实体.编号下标(实体编号)
-	return 实体.建筑类型(下标) if 下标 >= 0 else -1
 
 
 func 编号坐标(实体编号: int) -> Vector2:

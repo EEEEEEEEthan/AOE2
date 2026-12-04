@@ -1,4 +1,4 @@
-﻿class_name 指令系统
+class_name 指令系统
 extends RefCounted
 
 ## 指令职责：右键目标判定与各类指令下发（攻击/移动/采集/驱赶/贸易/驻军/运输/集结点/施工）、
@@ -127,13 +127,13 @@ func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) 
 	return true
 
 
-func _release_garrison(building_id: int) -> void:
+func 释放驻军(building_id: int) -> void:
 	控制器.bridge.UngarrisonBuilding(building_id)
 	控制器.hud.set_notice("已下达放出驻军指令")
 
 
 ## 城门三态走已有 IssueToggleGate 链路：0 关 / 1 开 / 2 锁，按钮高亮由下次快照刷新。
-func _set_gate_state(gate_id: int, state: int) -> void:
+func 设置城门状态(gate_id: int, state: int) -> void:
 	var 名称 := ["关闭", "开启", "上锁"]
 	if state < 0 or state >= 名称.size():
 		return
@@ -162,7 +162,7 @@ func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool
 	return true
 
 
-func _unload_transport(ship_id: int) -> void:
+func 卸下运输船(ship_id: int) -> void:
 	控制器.bridge.UnloadTransport(ship_id)
 	for id in _loaded_by_ship.get(ship_id, []):
 		if not _restore_selection.has(id):
@@ -264,46 +264,32 @@ func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i) -> void:
 
 # —— 待命动作 ——
 
-func _begin_attack_move() -> void:
-	_begin_pending_action(战斗判定.ACTION_ATTACK_MOVE, "攻击移动：左键选择目标点，右键或 Esc 取消")
-
-
-func _begin_patrol() -> void:
-	_begin_pending_action(战斗判定.ACTION_PATROL, "巡逻：左键选择目标点，右键或 Esc 取消")
-
-
-func _begin_guard() -> void:
-	_begin_pending_action(战斗判定.ACTION_GUARD, "守卫：左键选择守卫目标，右键或 Esc 取消")
-
-
-func _begin_repair() -> void:
-	_begin_pending_action(战斗判定.ACTION_REPAIR, "修理：左键选择受损友方建筑或可修理单位，右键或 Esc 取消")
-
-
-func _begin_heal() -> void:
-	_begin_pending_action(战斗判定.ACTION_HEAL, "治疗：左键选择受损友军或建筑，右键或 Esc 取消")
-
-
-func _begin_convert() -> void:
-	var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
-	if 控制器.bridge.CanConvertBuildings():
-		提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
-	_begin_pending_action(战斗判定.ACTION_CONVERT, 提示)
-
-
-func _begin_pickup_relic() -> void:
-	_begin_pending_action(战斗判定.ACTION_PICKUP_RELIC, "拾取圣物：左键选择地面圣物，右键或 Esc 取消")
-
-
-func _begin_deposit_relic() -> void:
-	_begin_pending_action(战斗判定.ACTION_DEPOSIT_RELIC, "存放圣物：左键选择己方修道院，右键或 Esc 取消")
-
-
-func _begin_attack_ground() -> void:
-	if _selected_siege_ids().is_empty():
-		控制器.hud.set_notice("攻击地面只能由投石车或投石机执行")
-		return
-	_begin_pending_action(战斗判定.ACTION_ATTACK_GROUND, "攻击地面：左键选择落点，右键或 Esc 取消")
+func 开始待命动作(action: int) -> void:
+	match action:
+		战斗判定.ACTION_ATTACK_MOVE:
+			_begin_pending_action(action, "攻击移动：左键选择目标点，右键或 Esc 取消")
+		战斗判定.ACTION_PATROL:
+			_begin_pending_action(action, "巡逻：左键选择目标点，右键或 Esc 取消")
+		战斗判定.ACTION_GUARD:
+			_begin_pending_action(action, "守卫：左键选择守卫目标，右键或 Esc 取消")
+		战斗判定.ACTION_REPAIR:
+			_begin_pending_action(action, "修理：左键选择受损友方建筑或可修理单位，右键或 Esc 取消")
+		战斗判定.ACTION_HEAL:
+			_begin_pending_action(action, "治疗：左键选择受损友军或建筑，右键或 Esc 取消")
+		战斗判定.ACTION_CONVERT:
+			var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
+			if 控制器.bridge.CanConvertBuildings():
+				提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
+			_begin_pending_action(action, 提示)
+		战斗判定.ACTION_PICKUP_RELIC:
+			_begin_pending_action(action, "拾取圣物：左键选择地面圣物，右键或 Esc 取消")
+		战斗判定.ACTION_DEPOSIT_RELIC:
+			_begin_pending_action(action, "存放圣物：左键选择己方修道院，右键或 Esc 取消")
+		战斗判定.ACTION_ATTACK_GROUND:
+			if _selected_siege_ids().is_empty():
+				控制器.hud.set_notice("攻击地面只能由投石车或投石机执行")
+				return
+			_begin_pending_action(action, "攻击地面：左键选择落点，右键或 Esc 取消")
 
 
 func _selected_siege_ids() -> Array:
@@ -491,7 +477,7 @@ func 取消待命动作() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
-func _stop_units() -> void:
+func 停止单位() -> void:
 	var ids = 控制器.选中可指挥单位编号()
 	if ids.is_empty():
 		return
@@ -499,7 +485,7 @@ func _stop_units() -> void:
 	控制器.hud.set_notice("已下达停止指令")
 
 
-func _return_to_work() -> void:
+func 返回工作() -> void:
 	var ids = 控制器.选中可指挥单位编号()
 	if ids.is_empty():
 		return
@@ -510,7 +496,7 @@ func _return_to_work() -> void:
 
 # —— 阵型 ——
 
-func _应用阵型(formation: int) -> void:
+func 应用阵型(formation: int) -> void:
 	var names: Array = GameHud.FORMATION_NAMES
 	if formation < 0 or formation >= names.size():
 		return

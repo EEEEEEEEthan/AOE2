@@ -1,4 +1,4 @@
-﻿class_name 建造放置
+class_name 建造放置
 extends RefCounted
 
 ## 建造与放置职责：放置预览、确认/取消、地基与施工村民关联。
@@ -31,7 +31,7 @@ func 处理放置预览(mouse_position: Vector2) -> bool:
 	return true
 
 
-func _start_placement(building_type: int) -> void:
+func 开始放置(building_type: int) -> void:
 	_placing_type = building_type
 	控制器.hud.set_placement_hint(控制器.bridge.BuildingName(building_type))
 	Input.set_default_cursor_shape(Input.CURSOR_CROSS)
@@ -40,7 +40,7 @@ func _start_placement(building_type: int) -> void:
 	控制器.world_view.show_placement(building_type, _hover_cell.x, _hover_cell.y, false)
 
 
-func _confirm_placement() -> void:
+func 确认放置() -> void:
 	var cell = 控制器.光标.格坐标(控制器.get_viewport().get_mouse_position())
 	if 控制器.bridge.CanPlaceBuilding(_placing_type, cell.x, cell.y):
 		var villagers = 控制器.选中村民编号()
@@ -69,7 +69,7 @@ func 取消放置() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
-func _resolve_pending_constructions() -> void:
+func 结算待建造() -> void:
 	if _pending_constructions.is_empty():
 		return
 	var now := Time.get_ticks_msec()

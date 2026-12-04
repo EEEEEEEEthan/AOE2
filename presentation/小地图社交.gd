@@ -1,4 +1,4 @@
-﻿class_name 小地图社交
+class_name 小地图社交
 extends RefCounted
 
 ## 小地图与社交职责：地图模式按钮、定位循环（城镇中心/军事/受袭事件/闲置单位）、
@@ -14,12 +14,12 @@ func 初始化(控制节点) -> void:
 	控制器 = 控制节点
 
 
-func _绑定小地图按钮() -> void:
+func 绑定小地图按钮() -> void:
 	_连接按钮("MapModeTerrainButton", _设置小地图模式.bind(Minimap.地图模式.地形))
 	_连接按钮("MapModeDiplomacyButton", _设置小地图模式.bind(Minimap.地图模式.外交))
 	_连接按钮("MapModeEconomyButton", _设置小地图模式.bind(Minimap.地图模式.经济))
 	_连接按钮("LocateTownCenterButton", _定位城镇中心)
-	_连接按钮("LocateIdleVillagerButton", _select_next_idle_villager)
+	_连接按钮("LocateIdleVillagerButton", 选择下一个闲置村民)
 	_连接按钮("定位闲置军事", _select_next_idle_military)
 	_连接按钮("LocateMilitaryButton", _定位军事建筑)
 	_连接按钮("LocatePrevEventButton", _定位受袭事件.bind(-1))
@@ -101,7 +101,7 @@ func _定位受袭事件(方向: int) -> void:
 	控制器.hud.set_notice("受袭事件（%d / %d）" % [游标 + 1, 记录.size()])
 
 
-func _select_next_idle_villager() -> void:
+func 选择下一个闲置村民() -> void:
 	var ids: Array = 控制器.bridge.IdleVillagerIds()
 	if ids.is_empty():
 		_idle_cursor = 0
@@ -137,18 +137,18 @@ func _select_next_idle_military() -> void:
 	控制器.hud.set_notice("已定位闲置军事单位（%d / %d）" % [_idle_military_cursor, ids.size()])
 
 
-func _toggle_town_bell(enabled: bool) -> void:
+func 切换城镇钟(enabled: bool) -> void:
 	控制器.bridge.TownBell(not enabled)
 	控制器.hud.set_notice("城镇警钟：%s" % ("召集村民进城镇中心" if enabled else "解除并恢复工作"))
 
 
-func _发送聊天(channel: int, text: String) -> void:
+func 发送聊天(channel: int, text: String) -> void:
 	控制器.bridge.SendChat(channel, text)
 	var 频道 := "队伍" if channel == 1 else "全体"
 	控制器.hud.push_chat_line("[你][%s] %s" % [频道, text])
 
 
-func _发送地图信号() -> void:
+func 发送地图信号() -> void:
 	var cell = 控制器.光标.格坐标(控制器.get_viewport().get_mouse_position())
 	if cell.x < 0:
 		cell = Vector2i(floori(控制器.camera.focus.x), floori(控制器.camera.focus.z))
@@ -157,7 +157,7 @@ func _发送地图信号() -> void:
 	控制器.hud.set_notice("已发送地图信号")
 
 
-func _同步社交消息() -> void:
+func 同步社交消息() -> void:
 	for 消息 in 控制器.bridge.DrainChat():
 		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
 		控制器.hud.push_chat_line("[%s][%s] %s" % [消息["sender_name"], 频道, 消息["text"]])
