@@ -48,6 +48,7 @@ internal sealed class SnapshotProjector
     private int[] _最大射程 = System.Array.Empty<int>();
     private int[] _冷却 = System.Array.Empty<int>();
     private float[] _移速 = System.Array.Empty<float>();
+    private float[] _视距 = System.Array.Empty<float>();
     private int[] _移动中 = System.Array.Empty<int>();
     private int[] _施工中 = System.Array.Empty<int>();
     private long[] _研究类别 = System.Array.Empty<long>();
@@ -129,6 +130,7 @@ internal sealed class SnapshotProjector
                 { "range_max", entity.RangeMax },
                 { "cooldown", entity.Cooldown },
                 { "speed", AoeSim.Fixed.ToFloat(entity.Speed) },
+                { "sight", AoeSim.Fixed.ToFloat(entity.Sight) },
                 { "moving", entity.Moving },
                 { "constructing", entity.Constructing },
                 { "research_kind", entity.ResearchKind },
@@ -203,6 +205,7 @@ internal sealed class SnapshotProjector
             _最大射程 = new int[容量];
             _冷却 = new int[容量];
             _移速 = new float[容量];
+            _视距 = new float[容量];
             _移动中 = new int[容量];
             _施工中 = new int[容量];
             _研究类别 = new long[容量];
@@ -254,6 +257,7 @@ internal sealed class SnapshotProjector
         bool 最大射程脏 = _全部转换;
         bool 冷却脏 = _全部转换;
         bool 移速脏 = _全部转换;
+        bool 视距脏 = _全部转换;
         bool 移动中脏 = _全部转换;
         bool 施工中脏 = _全部转换;
         bool 研究类别脏 = _全部转换;
@@ -424,6 +428,10 @@ internal sealed class SnapshotProjector
             移速脏 |= _移速[下标] != 移速;
             _移速[下标] = 移速;
 
+            float 视距 = (float)AoeSim.Fixed.ToFloat(项.Sight);
+            视距脏 |= _视距[下标] != 视距;
+            _视距[下标] = 视距;
+
             int 移动中 = (int)项.Moving;
             移动中脏 |= _移动中[下标] != 移动中;
             _移动中[下标] = 移动中;
@@ -502,6 +510,7 @@ internal sealed class SnapshotProjector
         if (最大射程脏) { _batch["range_max"] = _最大射程; 列转换次数++; }
         if (冷却脏) { _batch["cooldown"] = _冷却; 列转换次数++; }
         if (移速脏) { _batch["speed"] = _移速; 列转换次数++; }
+        if (视距脏) { _batch["sight"] = _视距; 列转换次数++; }
         if (移动中脏) { _batch["moving"] = _移动中; 列转换次数++; }
         if (施工中脏) { _batch["constructing"] = _施工中; 列转换次数++; }
         if (研究类别脏) { _batch["research_kind"] = _研究类别; 列转换次数++; }

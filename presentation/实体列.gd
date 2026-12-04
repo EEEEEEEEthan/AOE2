@@ -42,6 +42,7 @@ var _最小射程列 := PackedInt32Array()
 var _最大射程列 := PackedInt32Array()
 var _冷却列 := PackedInt32Array()
 var _移速列 := PackedFloat32Array()
+var _视距列 := PackedFloat32Array()
 var _研究类别列 := PackedInt64Array()
 var _研究目标列 := PackedInt64Array()
 var _研究进度列 := PackedInt64Array()
@@ -116,6 +117,7 @@ func 设置批次(批次: Dictionary) -> void:
 	_最大射程列 = 批次.get("range_max", PackedInt32Array())
 	_冷却列 = 批次.get("cooldown", PackedInt32Array())
 	_移速列 = 批次.get("speed", PackedFloat32Array())
+	_视距列 = 批次.get("sight", PackedFloat32Array())
 	_研究类别列 = 批次.get("research_kind", PackedInt64Array())
 	_研究目标列 = 批次.get("research_target", PackedInt64Array())
 	_研究进度列 = 批次.get("research_progress", PackedInt64Array())
@@ -282,6 +284,10 @@ func 移速(下标: int) -> float:
 	return _移速列[下标]
 
 
+func 视距(下标: int) -> float:
+	return _视距列[下标] if 下标 < _视距列.size() else 0.0
+
+
 func 研究类别(下标: int) -> int:
 	return int(_研究类别列[下标]) if 下标 < _研究类别列.size() else 0
 
@@ -356,6 +362,7 @@ func 条目(下标: int) -> Dictionary:
 		"range_max": _最大射程列[下标],
 		"cooldown": _冷却列[下标],
 		"speed": _移速列[下标],
+		"sight": 视距(下标),
 		"research_kind": 研究类别(下标),
 		"research_target": 研究目标(下标),
 		"research_progress": 研究进度(下标),
