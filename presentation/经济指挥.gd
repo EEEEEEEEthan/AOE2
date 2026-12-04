@@ -1,4 +1,4 @@
-﻿class_name 经济指挥
+class_name 经济指挥
 extends RefCounted
 
 ## 生产与经济职责：训练、取消训练、研究、升时代、市场买卖、进贡、外交与自动重播。
@@ -31,43 +31,43 @@ func 训练单位(unit_type: int, 数量: int = 1) -> void:
 		控制器.hud.set_notice("已下达训练指令")
 
 
-func _cancel_training(building_id: int, slot: int) -> void:
+func 取消训练(building_id: int, slot: int) -> void:
 	控制器.bridge.CancelTraining(building_id, slot)
 	控制器.hud.set_notice("已取消训练，资源已退还")
 	控制器.刷新界面()
 
 
-func _research_tech(tech_id: int) -> void:
+func 研究科技(tech_id: int) -> void:
 	控制器.bridge.ResearchTech(tech_id)
 	控制器.hud.set_notice("已下达研究指令")
 
 
-func _age_up(target_age: int) -> void:
+func 提升时代(target_age: int) -> void:
 	控制器.bridge.AgeUp(target_age)
 	控制器.hud.set_notice("已下达升级时代指令")
 
 
-func _market_buy(resource: int, amount: int) -> void:
+func 市场购买(resource: int, amount: int) -> void:
 	控制器.bridge.MarketBuy(resource, amount)
 	控制器.hud.set_notice("已下达买入指令")
 
 
-func _market_sell(resource: int, amount: int) -> void:
+func 市场出售(resource: int, amount: int) -> void:
 	控制器.bridge.MarketSell(resource, amount)
 	控制器.hud.set_notice("已下达卖出指令")
 
 
-func _tribute(target: int, resource: int, amount: int) -> void:
+func 进贡(target: int, resource: int, amount: int) -> void:
 	控制器.bridge.Tribute(target, resource, amount)
 	控制器.hud.set_notice("已下达进贡指令")
 
 
-func _set_diplomacy_relation(target: int, relation: int) -> void:
+func 设置外交关系(target: int, relation: int) -> void:
 	控制器.bridge.SetDiplomacyRelation(target, relation)
 	控制器.hud.set_notice("已更新与玩家 %d 的外交关系" % (target + 1))
 
 
 ## 自动重播开关：开启后己方空田在木材足够时自动续种，关闭后恢复手动。
-func _set_auto_reseed(enabled: bool) -> void:
+func 设置自动补种(enabled: bool) -> void:
 	控制器.bridge.SetAutoReseed(enabled)
 	控制器.hud.set_notice("自动重播：%s" % ("已开启，空田将自动续种" if enabled else "已关闭，恢复手动重播"))
