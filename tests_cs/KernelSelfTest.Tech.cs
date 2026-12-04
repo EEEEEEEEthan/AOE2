@@ -1385,6 +1385,10 @@ public static partial class KernelSelfTest
                 == TechCatalog.TargetInfantryCavalry
             && TechCatalog.EffectAmountOf(TechCatalog.TechTracking) == Fixed.FromFloat(2),
             "tracking adds two sight to infantry and cavalry");
+        Expect(failures,
+            TechCatalog.PrerequisiteTech(TechCatalog.TechParthianTactics)
+                == TechCatalog.TechThumbRing,
+            "parthian tactics is gated behind thumb ring");
 
         var sim = new GameSim(new NavGrid(30, 30), 9101, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeImperial;
@@ -1446,6 +1450,9 @@ public static partial class KernelSelfTest
         long archerCooldown = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Cooldown);
         long cavalryArcherCooldown = sim.World.GetValue(
             cavalryArcher, SimComponents.Combat, SimComponents.Cooldown);
+        Expect(failures,
+            !sim.Research(0, TechCatalog.TechParthianTactics),
+            "parthian tactics cannot start before thumb ring");
         ResearchTech(sim, TechCatalog.TechThumbRing);
         Expect(failures,
             sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Cooldown)

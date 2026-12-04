@@ -1034,7 +1034,7 @@ public static class TechCatalog
     public static long BuildingEffectTarget(long buildingType) =>
         buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
-    /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技与护甲三阶必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技、护甲三阶与帕提亚战术必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
@@ -1049,6 +1049,7 @@ public static class TechCatalog
         TechRingArcherArmor => TechLeatherArcherArmor,
         TechChainBardingArmor => TechScaleBardingArmor,
         TechPlateBardingArmor => TechChainBardingArmor,
+        TechParthianTactics => TechThumbRing,
         _ => -1,
     };
 
