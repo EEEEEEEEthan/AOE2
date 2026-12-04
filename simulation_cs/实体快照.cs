@@ -58,6 +58,9 @@ public readonly struct EntitySnapshot
     /// <summary>军事单位是否闲置：含战斗组件且无指令、无攻击/交战目标、未移动、未施工。非战斗实体恒为 0。</summary>
     public readonly long Idle;
 
+    /// <summary>实体当前最终视野半径（Fixed 定点，含科技加成）；无队伍实体（资源/弹道/尸体等）为 0。</summary>
+    public readonly long Sight;
+
     public EntitySnapshot(
         long id,
         long x,
@@ -110,7 +113,8 @@ public readonly struct EntitySnapshot
         long rallyX,
         long rallyY,
         long rallyTarget,
-        long idle)
+        long idle,
+        long sight)
     {
         Id = id;
         X = x;
@@ -164,6 +168,7 @@ public readonly struct EntitySnapshot
         RallyY = rallyY;
         RallyTarget = rallyTarget;
         Idle = idle;
+        Sight = sight;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -219,5 +224,6 @@ public readonly struct EntitySnapshot
         && RallyX == other.RallyX
         && RallyY == other.RallyY
         && RallyTarget == other.RallyTarget
-        && Idle == other.Idle;
+        && Idle == other.Idle
+        && Sight == other.Sight;
 }

@@ -7,7 +7,6 @@ const SELECTION_ICON_SIZE := 28.0
 const SELECTION_PANEL_HEIGHT_SINGLE := -140.0
 const SELECTION_PANEL_HEIGHT_MULTI := -180.0
 const TICKS_PER_SECOND := 30.0
-const VISION_TILES := 4.0
 const TREBUCHET_STATE_UNPACKING := 1
 const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
@@ -176,8 +175,9 @@ func _属性文本(entry: Dictionary) -> PackedStringArray:
 	var speed = float(entry.get("speed", 0.0)) * TICKS_PER_SECOND
 	if speed > 0.0:
 		lines.append("移速 %.2f 格/秒" % speed)
-	if not lines.is_empty():
-		lines.append("视野 %.0f 格" % VISION_TILES)
+	var sight = float(entry.get("sight", 0.0))
+	if sight > 0.0:
+		lines.append("视野 %.0f 格" % sight)
 	return lines
 
 

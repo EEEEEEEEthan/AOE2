@@ -59,6 +59,7 @@ public sealed partial class SnapshotFrame
         long rallyY = baseline.RallyY;
         long rallyTarget = baseline.RallyTarget;
         long idle = baseline.Idle;
+        long sight = baseline.Sight;
         if ((mask & 1ul) != 0) x = reader.ReadInt64();
         if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
         if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
@@ -110,6 +111,7 @@ public sealed partial class SnapshotFrame
         if ((mask & (1ul << 48)) != 0) rallyY = reader.ReadInt64();
         if ((mask & (1ul << 49)) != 0) rallyTarget = reader.ReadInt64();
         if ((mask & (1ul << 50)) != 0) idle = reader.ReadInt64();
+        if ((mask & (1ul << 51)) != 0) sight = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
             gatherState, carryType, carryAmount, buildingType, width, height,
@@ -119,7 +121,7 @@ public sealed partial class SnapshotFrame
             transportCount, transportCapacity, trebuchetState, damage, armorMelee,
             armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed,
             researchKind, researchTarget, researchProgress, researchMaxProgress, towerLevel,
-            moving, constructing, rallyX, rallyY, rallyTarget, idle);
+            moving, constructing, rallyX, rallyY, rallyTarget, idle, sight);
     }
 
     /// <summary>

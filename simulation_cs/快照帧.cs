@@ -305,6 +305,19 @@ public sealed partial class SnapshotFrame
                 transportCount = layout.运输.组件.Get(id, layout.运输.Count);
                 transportCapacity = layout.运输.组件.Get(id, layout.运输.Capacity);
             }
+            // 最终视野半径与 VisionSystem 共用同源计算，含科技加成；无队伍实体（资源/弹道/尸体等）不下发。
+            long sight = 0;
+            if (layout.阵营.组件.Has(id))
+            {
+                bool isBuildingEntity = layout.建筑.组件.Has(id);
+                bool isCombatEntity = layout.战斗.组件.Has(id);
+                bool isMonkEntity = layout.僧侣.组件.Has(id);
+                long armorClass = isCombatEntity
+                    ? layout.战斗.组件.Get(id, layout.战斗.ArmorClass)
+                    : UnitArmorClass.Infantry;
+                sight = VisionSystem.SightRadius(
+                    world, team, isBuildingEntity, buildingType, isCombatEntity, unitType, armorClass, isMonkEntity);
+            }
             entities.Add(new EntitySnapshot(
                 id,
                 layout.位置.组件.Get(id, layout.位置.X),
@@ -357,7 +370,8 @@ public sealed partial class SnapshotFrame
                 rallyX,
                 rallyY,
                 rallyTarget,
-                idle));
+                idle,
+                sight));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();

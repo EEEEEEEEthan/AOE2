@@ -44,6 +44,41 @@ public sealed class VisionSystem
     /// <summary>最近一次 <see cref="Step"/> 中实际重新揭示的实体数，供增量维护的回归测试断言。</summary>
     public int LastRevealedEntities { get; private set; }
 
+    /// <summary>
+    /// 实体的最终视野半径（Fixed 定点，含科技加成）。建筑按类型取基础视野（哨站远高于普通建筑）
+    /// 再叠加建筑视野科技；作战单位取兵种视野并叠加对应对象的追踪类科技；僧侣、村民/贸易/运输取固定基础值。
+    /// <see cref="Step"/> 与快照构建共用此方法，保证选择面板显示与真实揭示半径同源、不漂移。
+    /// </summary>
+    public static long SightRadius(
+        SimWorld world,
+        long entityTeam,
+        bool isBuilding,
+        long buildingType,
+        bool isCombat,
+        long unitType,
+        long armorClass,
+        bool isMonk)
+    {
+        if (isBuilding)
+        {
+            long baseRadius = Fixed.FromFloat(BuildingTypes.SightTiles(buildingType));
+            return TechCatalog.TeamTechStat(
+                world, entityTeam, TechCatalog.StatSightRange, baseRadius, TechCatalog.TargetBuilding);
+        }
+        if (isCombat)
+        {
+            long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
+            return TechCatalog.TeamTechStat(
+                world, entityTeam, TechCatalog.StatSightRange, baseRadius,
+                TechCatalog.TargetOfUnit(unitType, armorClass));
+        }
+        if (isMonk)
+        {
+            return Fixed.FromFloat(UnitDefs.MonkSightTiles);
+        }
+        return Fixed.FromFloat(UnitDefs.VillagerSightTiles);
+    }
+
     public void Step(
         SimWorld world, IReadOnlyList<VisionGrid> grids,
         VisionMode visibility = VisionMode.Normal)
@@ -79,8 +114,6 @@ public sealed class VisionSystem
             buildingTypeColumn = buildingAccess.Column(SimComponents.BuildingType);
         }
         bool hasMonk = world.ComponentId(SimComponents.Monk) >= 0;
-        long villagerRadius = Fixed.FromFloat(UnitDefs.VillagerSightTiles);
-        long monkRadius = Fixed.FromFloat(UnitDefs.MonkSightTiles);
 
         TeamAlliance teams = world.Teams;
         if (_gridTeams.Length != grids.Count)
@@ -121,37 +154,18 @@ public sealed class VisionSystem
             }
             long positionX = positionAccess.Get(id, xColumn);
             long positionY = positionAccess.Get(id, yColumn);
-            long entityRadius;
-            if (world.HasComponent(id, SimComponents.Building))
-            {
-                // 建筑按类型取基础视野（哨站远高于普通建筑），再叠加科技视野加成。
-                long buildingType = buildingTypeColumn >= 0
-                    ? buildingAccess.Get(id, buildingTypeColumn)
-                    : BuildingTypes.None;
-                long baseRadius = Fixed.FromFloat(BuildingTypes.SightTiles(buildingType));
-                entityRadius = TechCatalog.TeamTechStat(
-                    world, entityTeam, TechCatalog.StatSightRange, baseRadius, TechCatalog.TargetBuilding);
-            }
-            else if (combatComponentId >= 0 && combatAccess.Has(id))
-            {
-                long unitType = combatAccess.Get(id, unitTypeColumn);
-                long armorClass = armorClassColumn >= 0
-                    ? combatAccess.Get(id, armorClassColumn)
-                    : UnitArmorClass.Infantry;
-                long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
-                // 追踪等视野科技按单位作用对象叠加，与建筑视野共用 StatSightRange 但不互相扩散。
-                entityRadius = TechCatalog.TeamTechStat(
-                    world, entityTeam, TechCatalog.StatSightRange, baseRadius,
-                    TechCatalog.TargetOfUnit(unitType, armorClass));
-            }
-            else if (hasMonk && world.HasComponent(id, SimComponents.Monk))
-            {
-                entityRadius = monkRadius;
-            }
-            else
-            {
-                entityRadius = villagerRadius;
-            }
+            bool isBuilding = world.HasComponent(id, SimComponents.Building);
+            bool isCombat = combatComponentId >= 0 && combatAccess.Has(id);
+            bool isMonk = hasMonk && world.HasComponent(id, SimComponents.Monk);
+            long buildingType = isBuilding && buildingTypeColumn >= 0
+                ? buildingAccess.Get(id, buildingTypeColumn)
+                : BuildingTypes.None;
+            long unitType = isCombat ? combatAccess.Get(id, unitTypeColumn) : 0;
+            long armorClass = isCombat && armorClassColumn >= 0
+                ? combatAccess.Get(id, armorClassColumn)
+                : UnitArmorClass.Infantry;
+            long entityRadius = SightRadius(
+                world, entityTeam, isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
 
             long spyMask = EntitySpyMask(world, spyTeamMask, entityTeam);
             int spyCell = -1;

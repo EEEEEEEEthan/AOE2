@@ -143,6 +143,68 @@ public static partial class KernelSelfTest
             $"moving army should re-reveal far more than static ({movingReveals} vs {stillReveals})");
     }
 
+    /// <summary>
+    /// 快照视距回归：选择面板读取的 sight 字段须与模拟层真实视距同源——按兵种/建筑区分基础值、
+    /// 叠加对应科技后随快照/编解码一致下发，无队伍实体（资源）不带视野。
+    /// </summary>
+    private static void CheckSnapshotSight(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 307);
+        long scout = sim.SpawnUnit(4, 4, 0, UnitDefs.Scout);
+        long villager = sim.SpawnVillager(8, 4, 0, 0.5, 20, 0.5);
+        long monk = sim.SpawnMonk(12, 4, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
+        long outpost = sim.SpawnBuilding(16, 4, 0, 100);
+        sim.World.SetValue(outpost, SimComponents.Building, SimComponents.BuildingType, BuildingTypes.Outpost);
+        long wood = sim.SpawnResourceNode(20, 4, GameSim.ResourceWood, 100);
+        sim.SimulateTick();
+
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        double scoutSight = AoeSim.Fixed.ToFloat(快照实体(frame, scout).Sight);
+        double villagerSight = AoeSim.Fixed.ToFloat(快照实体(frame, villager).Sight);
+        double monkSight = AoeSim.Fixed.ToFloat(快照实体(frame, monk).Sight);
+        double outpostSight = AoeSim.Fixed.ToFloat(快照实体(frame, outpost).Sight);
+        Expect(failures, 约等于(scoutSight, UnitDefs.Get(UnitDefs.Scout).SightTiles),
+            $"scout sight follows its unit def ({scoutSight})");
+        Expect(failures, 约等于(villagerSight, UnitDefs.VillagerSightTiles),
+            $"villager sight follows villager base ({villagerSight})");
+        Expect(failures, 约等于(monkSight, UnitDefs.MonkSightTiles),
+            $"monk sight follows monk base ({monkSight})");
+        Expect(failures, 约等于(outpostSight, BuildingTypes.SightTiles(BuildingTypes.Outpost)),
+            $"outpost sight follows building type ({outpostSight})");
+        Expect(failures, 快照实体(frame, wood).Sight == 0, "resource node carries no sight");
+
+        // 建筑视野科技（城镇瞭望）只加建筑、不加作战单位，快照值应与之一致。
+        sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        sim.SimulateTick();
+        SnapshotFrame teched = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        double outpostTeched = AoeSim.Fixed.ToFloat(快照实体(teched, outpost).Sight);
+        double scoutTeched = AoeSim.Fixed.ToFloat(快照实体(teched, scout).Sight);
+        Expect(failures, 约等于(outpostTeched, BuildingTypes.SightTiles(BuildingTypes.Outpost) + 4.0),
+            $"building sight includes town watch bonus ({outpostTeched})");
+        Expect(failures, 约等于(scoutTeched, UnitDefs.Get(UnitDefs.Scout).SightTiles),
+            "town watch does not leak into unit sight");
+
+        // 编解码往返保留视距，联机与本地显示一致。
+        SnapshotFrame decoded = SnapshotFrame.Decode(teched.Encode());
+        Expect(failures, 约等于(AoeSim.Fixed.ToFloat(快照实体(decoded, outpost).Sight), outpostTeched),
+            "sight survives snapshot encode/decode");
+    }
+
+    private static EntitySnapshot 快照实体(SnapshotFrame frame, long id)
+    {
+        foreach (EntitySnapshot entity in frame.Entities)
+        {
+            if (entity.Id == id)
+            {
+                return entity;
+            }
+        }
+        return default;
+    }
+
+    private static bool 约等于(double left, double right) =>
+        System.Math.Abs(left - right) < 0.01;
+
     private static void SetTile(GameSim sim, long id, int cellX, int cellY)
     {
         sim.World.SetValue(id, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(cellX), Fixed.Half));

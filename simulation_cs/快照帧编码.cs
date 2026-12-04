@@ -139,5 +139,6 @@ public sealed partial class SnapshotFrame
         if ((mask & (1ul << 48)) != 0) writer.Write(entity.RallyY);
         if ((mask & (1ul << 49)) != 0) writer.Write(entity.RallyTarget);
         if ((mask & (1ul << 50)) != 0) writer.Write(entity.Idle);
+        if ((mask & (1ul << 51)) != 0) writer.Write(entity.Sight);
     }
 }
