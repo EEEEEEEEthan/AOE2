@@ -116,32 +116,20 @@ internal sealed class 录像服务
                 continue;
             }
             string fullPath = directory.PathJoin(file);
-            try
+            AoeSim.ReplayInfo info = AoeSim.ReplayData.LoadInfo(fullPath);
+            long ticks = info.FinalTick < 0 ? 0 : info.FinalTick;
+            entries.Add((info.CreatedUnix, new Godot.Collections.Dictionary
             {
-                AoeSim.ReplayData data = AoeSim.ReplayData.Load(fullPath);
-                entries.Add((data.CreatedUnix, new Godot.Collections.Dictionary
-                {
-                    { "path", fullPath },
-                    { "name", data.Name },
-                    { "ticks", data.FinalTick },
-                    { "commands", data.TotalCommands() },
-                    { "created", data.CreatedUnix },
-                    { "ok", true },
-                }));
-            }
-            catch (System.Exception error)
-            {
-                entries.Add((0, new Godot.Collections.Dictionary
-                {
-                    { "path", fullPath },
-                    { "name", file },
-                    { "ticks", 0L },
-                    { "commands", 0L },
-                    { "created", 0L },
-                    { "ok", false },
-                    { "error", error.Message },
-                }));
-            }
+                { "path", fullPath },
+                { "name", info.Name },
+                { "map", info.MapName },
+                { "civs", info.CivNames },
+                { "ticks", ticks },
+                { "seconds", ticks / 30 },
+                { "created", info.CreatedUnix },
+                { "ok", info.Ok },
+                { "error", info.Error },
+            }));
         }
         entries.Sort((left, right) => right.created.CompareTo(left.created));
         foreach (var entry in entries)

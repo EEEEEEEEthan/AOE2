@@ -108,6 +108,39 @@ public sealed class ReplayData
     {
         using FileStream file = File.OpenRead(path);
         using var reader = new BinaryReader(file, System.Text.Encoding.UTF8);
+        ReplayData data = ReadHeader(reader);
+        int turnCount = reader.ReadInt32();
+        if (turnCount < 0)
+        {
+            throw new InvalidDataException("录像回合数量非法");
+        }
+        for (int turn = 0; turn < turnCount; turn++)
+        {
+            long turnNumber = reader.ReadInt64();
+            int commandCount = reader.ReadInt32();
+            if (commandCount < 0)
+            {
+                throw new InvalidDataException("录像指令数量非法");
+            }
+            var commands = new List<LockstepCommand>(commandCount);
+            for (int index = 0; index < commandCount; index++)
+            {
+                if (!data.Commands.TryGetValue(turnNumber, out List<LockstepCommand>? bucket))
+                {
+                    bucket = new List<LockstepCommand>();
+                    data.Commands[turnNumber] = bucket;
+                }
+                bucket.Add(LockstepCommand.FromArray(ReadFields(reader)));
+            }
+        }
+        data.FinalTick = reader.ReadInt64();
+        data.FinalChecksum = reader.ReadInt64();
+        return data;
+    }
+
+    /// <summary>只解录像头部（含初始地图与文明），不解指令序列；Load 与 LoadInfo 共用。</summary>
+    private static ReplayData ReadHeader(BinaryReader reader)
+    {
         string magic = reader.ReadString();
         if (magic != Magic)
         {
@@ -203,33 +236,55 @@ public sealed class ReplayData
         {
             throw new InvalidDataException("录像玩家数量非法");
         }
-        int turnCount = reader.ReadInt32();
-        if (turnCount < 0)
-        {
-            throw new InvalidDataException("录像回合数量非法");
-        }
-        for (int turn = 0; turn < turnCount; turn++)
-        {
-            long turnNumber = reader.ReadInt64();
-            int commandCount = reader.ReadInt32();
-            if (commandCount < 0)
-            {
-                throw new InvalidDataException("录像指令数量非法");
-            }
-            var commands = new List<LockstepCommand>(commandCount);
-            for (int index = 0; index < commandCount; index++)
-            {
-                if (!data.Commands.TryGetValue(turnNumber, out List<LockstepCommand>? bucket))
-                {
-                    bucket = new List<LockstepCommand>();
-                    data.Commands[turnNumber] = bucket;
-                }
-                bucket.Add(LockstepCommand.FromArray(ReadFields(reader)));
-            }
-        }
-        data.FinalTick = reader.ReadInt64();
-        data.FinalChecksum = reader.ReadInt64();
         return data;
+    }
+
+    /// <summary>只解录像列表所需元信息（地图、文明、录制时间、最终 tick），并做损坏降级。</summary>
+    public static ReplayInfo LoadInfo(string path)
+    {
+        var info = new ReplayInfo { Path = path };
+        try
+        {
+            using FileStream file = File.OpenRead(path);
+            using var reader = new BinaryReader(file, System.Text.Encoding.UTF8);
+            ReplayData data = ReadHeader(reader);
+            info.Name = data.Name;
+            info.CreatedUnix = data.CreatedUnix;
+            info.MapName = MapData.FromJson(data.MapJson).Name;
+            info.CivNames = CivNamesOf(data.CivIds);
+            if (file.Length < 16)
+            {
+                throw new InvalidDataException("录像文件缺少结尾信息");
+            }
+            file.Seek(-16, SeekOrigin.End);
+            info.FinalTick = reader.ReadInt64();
+        }
+        catch (Exception error)
+        {
+            info.Ok = false;
+            info.Error = error.Message;
+            info.Name = System.IO.Path.GetFileName(path);
+            info.MapName = "";
+            info.CivNames = "";
+            info.FinalTick = 0;
+            info.CreatedUnix = 0;
+        }
+        return info;
+    }
+
+    /// <summary>文明名按「、」拼接；旧版录像没有文明列时统一降级为「通用」。</summary>
+    private static string CivNamesOf(int[] civIds)
+    {
+        if (civIds.Length == 0)
+        {
+            return "通用";
+        }
+        var names = new List<string>(civIds.Length);
+        foreach (int civId in civIds)
+        {
+            names.Add(CivilizationCatalog.Name(civId));
+        }
+        return string.Join("、", names);
     }
 
     private static long[] ReadFields(BinaryReader reader)
@@ -241,6 +296,19 @@ public sealed class ReplayData
         }
         return fields;
     }
+}
+
+/// <summary>录像列表项：只解头部元信息与文件尾最终 tick，不解指令序列，供回放列表快速展示与损坏检测。</summary>
+public sealed class ReplayInfo
+{
+    public string Path = "";
+    public string Name = "";
+    public string MapName = "";
+    public string CivNames = "";
+    public long FinalTick;
+    public long CreatedUnix;
+    public bool Ok = true;
+    public string Error = "";
 }
 
 /// <summary>录制器：挂在服务器上只接收通过校验的指令，并记录每步落定后的 tick。最终校验和在保存时一次计算。</summary>
