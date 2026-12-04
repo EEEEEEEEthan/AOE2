@@ -8,7 +8,7 @@ namespace AoeSim;
 /// </summary>
 public sealed class LobbyRules
 {
-    public int MaxPlayers = 4;
+    public int MaxPlayers = 8;
     public MapType Map = MapType.Arabia;
     public string MapName = "阿拉伯";
     public long Seed = 20261127;

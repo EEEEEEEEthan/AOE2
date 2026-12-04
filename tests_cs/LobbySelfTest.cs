@@ -15,6 +15,8 @@ public static class LobbySelfTest
     public static List<string> Run()
     {
         var failures = new List<string>();
+        Expect(failures, new LobbyRules().MaxPlayers == MapGenerator.MaxPlayers,
+            "lobby defaults to the standard eight seats");
         var rules = new LobbyRules { MaxPlayers = 2, MapName = "阿拉伯" };
         var server = new DedicatedServer(0, rules, 60);
         var host = new RemoteClient();

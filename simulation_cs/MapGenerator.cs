@@ -21,6 +21,9 @@ public interface IMapGenerator
 
 public static class MapGenerator
 {
+    /// <summary>标准局可容纳的最大玩家数，与大厅人数上限、单人设置人数档位一致。</summary>
+    public const int MaxPlayers = 8;
+
     public static IMapGenerator For(
         MapType type,
         int width = ArabiaMapGenerator.DefaultWidth,
@@ -35,6 +38,47 @@ public static class MapGenerator
 
     public static MapData Generate(MapType type, long seed, int playerCount) =>
         For(type).Generate(seed, playerCount);
+}
+
+/// <summary>
+/// 出生点布局的唯一来源：2~4 人沿用左右/上下中位，5~8 人补到四角，
+/// 让标准局最多 8 名玩家沿地图四周均匀落位。各生成器共用，避免多份坐标漂移。
+/// </summary>
+internal static class MapStarts
+{
+    public const int TownCenterSize = 4;
+
+    private static readonly (int X, int Y)[] Anchors =
+    {
+        (0, 1), // 左中：与右中沿中轴镜像
+        (2, 1), // 右中
+        (1, 0), // 上中
+        (1, 2), // 下中
+        (0, 0), // 左上
+        (2, 2), // 右下
+        (0, 2), // 左下
+        (2, 0), // 右上
+    };
+
+    public static List<PlayerStart> Compute(int width, int height, int playerCount)
+    {
+        int half = TownCenterSize / 2;
+        int leftX = Math.Max(3, width / 4) - half;
+        int rightX = (width - 1 - (width / 4)) - half;
+        int midX = (width / 2) - half;
+        int topY = Math.Max(3, height / 4) - half;
+        int bottomY = (height - 1 - (height / 4)) - half;
+        int middleY = (height / 2) - half;
+        int[] xs = { leftX, midX, rightX };
+        int[] ys = { topY, middleY, bottomY };
+        var starts = new List<PlayerStart>(playerCount);
+        for (int index = 0; index < playerCount && index < Anchors.Length; index++)
+        {
+            (int x, int y) = Anchors[index];
+            starts.Add(new PlayerStart(index, xs[x], ys[y]));
+        }
+        return starts;
+    }
 }
 
 /// <summary>
@@ -91,9 +135,9 @@ public sealed class ArabiaMapGenerator : IMapGenerator
 
     public MapData Generate(long seed, int playerCount)
     {
-        if (playerCount < 1 || playerCount > 4)
+        if (playerCount < 1 || playerCount > MapGenerator.MaxPlayers)
         {
-            throw new ArgumentException("playerCount must be between 1 and 4");
+            throw new ArgumentException($"playerCount must be between 1 and {MapGenerator.MaxPlayers}");
         }
         var rng = new SimRng(MixSeed(seed));
         var terrain = new TerrainGrid(_width, _height);
@@ -189,33 +233,8 @@ public sealed class ArabiaMapGenerator : IMapGenerator
 
     private static long MixSeed(long seed) => seed ^ 0x5DEECE66DL;
 
-    private List<PlayerStart> BuildStarts(int playerCount)
-    {
-        int half = TownCenterSize / 2;
-        int leftX = Math.Max(3, _width / 4) - half;
-        int rightX = (_width - 1 - (_width / 4)) - half;
-        int midX = (_width / 2) - half;
-        int middleY = (_height / 2) - half;
-        var starts = new List<PlayerStart>(playerCount)
-        {
-            new(0, leftX, middleY),
-        };
-        if (playerCount >= 2)
-        {
-            starts.Add(new PlayerStart(1, rightX, middleY));
-        }
-        if (playerCount >= 3)
-        {
-            int topY = Math.Max(3, _height / 4) - half;
-            starts.Add(new PlayerStart(2, midX, topY));
-        }
-        if (playerCount >= 4)
-        {
-            int bottomY = (_height - 1 - (_height / 4)) - half;
-            starts.Add(new PlayerStart(3, midX, bottomY));
-        }
-        return starts;
-    }
+    private List<PlayerStart> BuildStarts(int playerCount) =>
+        MapStarts.Compute(_width, _height, playerCount);
 
     private static bool IsMirrorTarget(int index) => index == 1;
 
@@ -516,9 +535,9 @@ public sealed class IslandsMapGenerator : IMapGenerator
 
     public MapData Generate(long seed, int playerCount)
     {
-        if (playerCount < 1 || playerCount > 4)
+        if (playerCount < 1 || playerCount > MapGenerator.MaxPlayers)
         {
-            throw new ArgumentException("playerCount must be between 1 and 4");
+            throw new ArgumentException($"playerCount must be between 1 and {MapGenerator.MaxPlayers}");
         }
         var rng = new SimRng(MixSeed(seed));
         var terrain = new TerrainGrid(_width, _height);
@@ -555,33 +574,8 @@ public sealed class IslandsMapGenerator : IMapGenerator
 
     private static long MixSeed(long seed) => seed ^ 0x2545F4914F6CDD1DL;
 
-    private List<PlayerStart> BuildStarts(int playerCount)
-    {
-        int half = TownCenterSize / 2;
-        int leftX = Math.Max(3, _width / 4) - half;
-        int rightX = (_width - 1 - (_width / 4)) - half;
-        int midX = (_width / 2) - half;
-        int middleY = (_height / 2) - half;
-        var starts = new List<PlayerStart>(playerCount)
-        {
-            new(0, leftX, middleY),
-        };
-        if (playerCount >= 2)
-        {
-            starts.Add(new PlayerStart(1, rightX, middleY));
-        }
-        if (playerCount >= 3)
-        {
-            int topY = Math.Max(3, _height / 4) - half;
-            starts.Add(new PlayerStart(2, midX, topY));
-        }
-        if (playerCount >= 4)
-        {
-            int bottomY = (_height - 1 - (_height / 4)) - half;
-            starts.Add(new PlayerStart(3, midX, bottomY));
-        }
-        return starts;
-    }
+    private List<PlayerStart> BuildStarts(int playerCount) =>
+        MapStarts.Compute(_width, _height, playerCount);
 
     private static bool IsMirrorTarget(int index) => index == 1;
 
