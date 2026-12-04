@@ -63,10 +63,12 @@ public sealed class VisionSystem
         int combatComponentId = world.ComponentId(SimComponents.Combat);
         ComponentAccess combatAccess = default;
         int unitTypeColumn = -1;
+        int armorClassColumn = -1;
         if (combatComponentId >= 0)
         {
             combatAccess = world.Access(combatComponentId);
             unitTypeColumn = combatAccess.Column(SimComponents.UnitType);
+            armorClassColumn = combatAccess.Column(SimComponents.ArmorClass);
         }
         int buildingComponentId = world.ComponentId(SimComponents.Building);
         ComponentAccess buildingAccess = default;
@@ -133,7 +135,14 @@ public sealed class VisionSystem
             else if (combatComponentId >= 0 && combatAccess.Has(id))
             {
                 long unitType = combatAccess.Get(id, unitTypeColumn);
-                entityRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
+                long armorClass = armorClassColumn >= 0
+                    ? combatAccess.Get(id, armorClassColumn)
+                    : UnitArmorClass.Infantry;
+                long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
+                // 追踪等视野科技按单位作用对象叠加，与建筑视野共用 StatSightRange 但不互相扩散。
+                entityRadius = TechCatalog.TeamTechStat(
+                    world, entityTeam, TechCatalog.StatSightRange, baseRadius,
+                    TechCatalog.TargetOfUnit(unitType, armorClass));
             }
             else if (hasMonk && world.HasComponent(id, SimComponents.Monk))
             {

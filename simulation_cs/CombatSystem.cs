@@ -697,6 +697,7 @@ public static class CombatSystem
         damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
         damage += ShipDamageBonus(world, layout, attacker, target);
         damage += BuildingDamageTechBonus(world, layout, attacker, target);
+        damage += AntiSpearTechBonus(world, layout, attacker, target);
         damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
     }
@@ -724,6 +725,35 @@ public static class CombatSystem
                 attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
         return TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatBonusVsBuilding, 0, attackerTarget);
+    }
+
+    /// <summary>
+    /// 对长枪兵家族的攻击附加伤害科技：目前由帕提亚战术提供，目标为长枪兵家族时
+    /// 按攻击者的作用对象累计 StatBonusVsSpear。长枪兵与剑士同属 Infantry 护甲类，
+    /// 故按目标兵种家族判定，而非护甲类，避免误伤其它步兵。
+    /// </summary>
+    private static long AntiSpearTechBonus(
+        SimWorld world, in CombatLayout layout, long attacker, long target)
+    {
+        if (!layout.战斗.组件.Has(target))
+        {
+            return 0;
+        }
+        long targetType = layout.战斗.组件.Get(target, layout.战斗.UnitType);
+        if (UnitFamilies.FamilyOf(targetType) != UnitFamilies.Spear)
+        {
+            return 0;
+        }
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        if (team < 0)
+        {
+            return 0;
+        }
+        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
+        long attackerTarget = TechCatalog.TargetOfUnit(
+            attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
+        return TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatBonusVsSpear, 0, attackerTarget);
     }
 
     /// <summary>

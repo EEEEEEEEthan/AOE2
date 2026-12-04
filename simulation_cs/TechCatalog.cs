@@ -162,7 +162,18 @@ public static class TechCatalog
     public const long TechEliteTeutonicKnight = 96;
     public const long TechEliteCataphract = 97;
 
-    public const long TechCount = 98;
+    // 核心军事科技补齐（AOE-277）：马厩/兵营/靶场/大学承载的一批原作常规兵种强化。
+    // 追加在末尾、不改旧 id。育种与步兵操练的「+10%」走 StatSpeedPercent 按基础移速缩放，
+    // 避免把百分比当成固定增量而失真；追踪的单位视野由 VisionSystem 动态结算。
+    public const long TechBloodlines = 98;
+    public const long TechHusbandry = 99;
+    public const long TechSquires = 100;
+    public const long TechThumbRing = 101;
+    public const long TechParthianTactics = 102;
+    public const long TechSiegeEngineers = 103;
+    public const long TechTracking = 104;
+
+    public const long TechCount = 105;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -198,7 +209,11 @@ public static class TechCatalog
     public const long StatTradeSpeed = 21;
     // 贸易到站黄金比例加成（定点），行会按此放大每次往返收益。
     public const long StatTradeGold = 22;
-    public const long StatCount = 23;
+    // 移速比例加成（定点），育种/步兵操练按单位基础移速缩放，区别于 StatSpeed 的固定增量。
+    public const long StatSpeedPercent = 23;
+    // 对长枪兵家族的攻击附加伤害（整数），帕提亚战术供骑射手追加克制。
+    public const long StatBonusVsSpear = 24;
+    public const long StatCount = 25;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -220,6 +235,8 @@ public static class TechCatalog
     public const long TargetFishingShip = 11;
     // 城堡单独归类：加固工事只作用于城堡，不扩散到其它建筑；建筑类科技仍经 TargetMatches 作用到城堡。
     public const long TargetCastle = 12;
+    // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
+    public const long TargetInfantryCavalry = 13;
 
     private static readonly long[] TechRequiredAge =
     {
@@ -270,6 +287,8 @@ public static class TechCatalog
         AgeImperial, AgeCastle,
         // 精锐独特单位升级：城堡时代、城堡研究。
         AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
+        // 核心军事科技：血统/育种/步兵操练/追踪封建，拇指环/帕提亚战术城堡，攻城工程师帝王。
+        AgeFeudal, AgeFeudal, AgeFeudal, AgeCastle, AgeCastle, AgeImperial, AgeFeudal,
     };
 
     /// <summary>
@@ -329,6 +348,8 @@ public static class TechCatalog
         // 精锐独特单位升级：仅所属文明可研究。
         CivilizationCatalog.Longbow, CivilizationCatalog.Franks, CivilizationCatalog.Goths,
         CivilizationCatalog.Mongols, CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
+        // 核心军事科技：通用科技。
+        -1, -1, -1, -1, -1, -1, -1,
     };
 
     /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
@@ -383,6 +404,9 @@ public static class TechCatalog
         StatArmorPierce, StatArmorMelee,
         // 精锐独特单位升级：纯升级科技，效果由家族等级承载。
         StatNone, StatNone, StatNone, StatNone, StatNone, StatNone,
+        // 核心军事科技：加血、按比例加移速、射速、骑射手近战护甲、攻城射程与追加建筑伤害、单位视野。
+        StatMaxHp, StatSpeedPercent, StatSpeedPercent, StatCooldown,
+        StatArmorMelee, StatRangeMax, StatSightRange,
     };
 
     /// <summary>每项科技的单一效果作用对象。</summary>
@@ -437,6 +461,10 @@ public static class TechCatalog
         TargetArcher, TargetCavalry,
         // 精锐独特单位升级
         TargetAll, TargetAll, TargetAll, TargetAll, TargetAll, TargetAll,
+        // 核心军事科技：血统/育种作用于骑兵，步兵操练作用于步兵，拇指环作用于弓兵，
+        // 帕提亚战术作用于骑射手，攻城工程师作用于攻城武器，追踪作用于步兵与骑兵的视野。
+        TargetCavalry, TargetCavalry, TargetInfantry, TargetArcher,
+        TargetCavalryArcher, TargetSiege, TargetInfantryCavalry,
     };
 
     /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
@@ -492,6 +520,10 @@ public static class TechCatalog
         1, 1,
         // 精锐独特单位升级
         0, 0, 0, 0, 0, 0,
+        // 核心军事科技：血统 +20 生命；育种/步兵操练基础移速 +10%；拇指环冷却 -1；
+        // 帕提亚战术近战护甲 +1；攻城工程师射程 +1 格；追踪视野 +2 格。
+        20, Fixed.FromFloat(0.10), Fixed.FromFloat(0.10), -1,
+        1, 1, Fixed.FromFloat(2),
     };
 
     /// <summary>
@@ -520,6 +552,16 @@ public static class TechCatalog
         extra[TechDockCareening] = new[] { new ExtraEffect(StatArmorPierce, TargetShip, 1) };
         extra[TechWheelbarrow] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 3) };
         extra[TechHandCart] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 4) };
+        // 拇指环：骑射手射速与弓兵同步提升。
+        extra[TechThumbRing] = new[] { new ExtraEffect(StatCooldown, TargetCavalryArcher, -1) };
+        // 帕提亚战术：骑射手远程护甲 +2，并对长枪兵家族追加 2 点攻击。
+        extra[TechParthianTactics] = new[]
+        {
+            new ExtraEffect(StatArmorPierce, TargetCavalryArcher, 2),
+            new ExtraEffect(StatBonusVsSpear, TargetCavalryArcher, 2),
+        };
+        // 攻城工程师：对建筑追加 20 点伤害，与主表的射程 +1 共同生效。
+        extra[TechSiegeEngineers] = new[] { new ExtraEffect(StatBonusVsBuilding, TargetSiege, 20) };
         return extra;
     }
 
@@ -576,6 +618,8 @@ public static class TechCatalog
         300, 200,
         // 精锐独特单位升级
         600, 600, 600, 600, 600, 600,
+        // 核心军事科技
+        100, 100, 100, 200, 150, 400, 75,
     };
 
     private static readonly long[] TechGoldCost =
@@ -627,6 +671,8 @@ public static class TechCatalog
         200, 100,
         // 精锐独特单位升级
         400, 400, 400, 400, 400, 400,
+        // 核心军事科技
+        50, 0, 0, 100, 200, 300, 0,
     };
 
     private static readonly long[] TechResearchTicks =
@@ -678,6 +724,8 @@ public static class TechCatalog
         130, 100,
         // 精锐独特单位升级
         120, 120, 120, 120, 120, 120,
+        // 核心军事科技
+        100, 80, 80, 120, 120, 150, 70,
     };
 
     private static readonly string[] TechDisplayNames =
@@ -730,6 +778,8 @@ public static class TechCatalog
         "射手环甲", "骑兵锁子甲",
         // 精锐独特单位升级
         "精锐长弓兵", "精锐掷斧兵", "精锐近卫军", "精锐蒙古骑射手", "精锐条顿武士", "精锐甲胄骑兵",
+        // 核心军事科技
+        "血统", "育种", "步兵操练", "拇指环", "帕提亚战术", "攻城工程师", "追踪",
     };
 
     private static readonly string[] TechEffectTexts =
@@ -850,6 +900,14 @@ public static class TechCatalog
         "蒙古骑射手升级为精锐蒙古骑射手。",
         "条顿武士升级为精锐条顿武士。",
         "甲胄骑兵升级为精锐甲胄骑兵。",
+        // 核心军事科技
+        "骑兵最大生命 +20。",
+        "骑兵移动速度 +10%。",
+        "步兵移动速度 +10%。",
+        "弓兵与骑射手射速提升（本作无命中率，仅加快射击）。",
+        "骑射手近战护甲 +1、远程护甲 +2，对长枪兵附加伤害 +2。",
+        "攻城武器射程 +1，对建筑附加伤害 +20。",
+        "步兵与骑兵视野 +2。",
     };
 
     /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
@@ -923,6 +981,10 @@ public static class TechCatalog
         // 精锐独特单位升级：城堡承载。
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
         BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
+        // 核心军事科技：血统/育种在马厩，步兵操练/追踪在兵营，拇指环/帕提亚战术在靶场，攻城工程师在大学。
+        BuildingTypes.Stable, BuildingTypes.Stable,
+        BuildingTypes.Barracks, BuildingTypes.ArcheryRange, BuildingTypes.ArcheryRange,
+        BuildingTypes.University, BuildingTypes.Barracks,
     };
 
     private static readonly string[] AgeDisplayNames =
@@ -972,7 +1034,7 @@ public static class TechCatalog
     public static long BuildingEffectTarget(long buildingType) =>
         buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
 
-    /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技与护甲三阶必须逐级研究，其余科技无前置（返回 -1）。</summary>
+    /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技、护甲三阶与帕提亚战术必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
         TechLargeTower => TechWatchTower,
@@ -987,6 +1049,7 @@ public static class TechCatalog
         TechRingArcherArmor => TechLeatherArcherArmor,
         TechChainBardingArmor => TechScaleBardingArmor,
         TechPlateBardingArmor => TechChainBardingArmor,
+        TechParthianTactics => TechThumbRing,
         _ => -1,
     };
 
@@ -1212,7 +1275,11 @@ public static class TechCatalog
             return true;
         }
         return techTarget == TargetMeleeInfantryCavalry
-            && (unitTarget == TargetInfantry || unitTarget == TargetCavalry);
+            && (unitTarget == TargetInfantry || unitTarget == TargetCavalry)
+            || techTarget == TargetInfantryCavalry
+            && (unitTarget == TargetInfantry
+                || unitTarget == TargetCavalry
+                || unitTarget == TargetCavalryArcher);
     }
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>
