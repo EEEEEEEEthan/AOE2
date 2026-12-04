@@ -1030,6 +1030,25 @@ public static class TechCatalog
     public static long EffectAmountOf(long techId) =>
         IsValidTech(techId) ? TechEffectAmount[(int)techId] : 0;
 
+    /// <summary>目标分类的可读名称，供展示层列举文明定向加成。</summary>
+    public static string TargetName(long target) => target switch
+    {
+        TargetAll => "全体",
+        TargetInfantry => "步兵",
+        TargetArcher => "弓兵",
+        TargetCavalry => "骑兵",
+        TargetSiege => "攻城武器",
+        TargetVillager => "村民",
+        TargetBuilding => "建筑",
+        TargetMonk => "僧侣",
+        TargetCavalryArcher => "骑射手",
+        TargetMeleeInfantryCavalry => "近战步兵与骑兵",
+        TargetShip => "作战船只",
+        TargetFishingShip => "渔船",
+        TargetCastle => "城堡",
+        _ => "全体",
+    };
+
     /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
     public static long TargetOfUnit(long unitType, long armorClass)
     {
@@ -1083,6 +1102,19 @@ public static class TechCatalog
             return cost;
         }
         return cost * ShipwrightCostPercent / 100;
+    }
+
+    /// <summary>叠加文明造价折扣后某单位某资源的实际造价；百分比整数运算，禁止 float。</summary>
+    public static long UnitCostAmount(
+        long civ, long unitType, long resourceKind, 研究位图 researchMask)
+    {
+        long cost = UnitCostAmount(unitType, resourceKind, researchMask);
+        if (cost == 0)
+        {
+            return 0;
+        }
+        long percent = CivilizationCatalog.UnitCostPercent(civ, unitType);
+        return percent == 100 ? cost : cost * percent / 100;
     }
 
     public static 研究位图 ResearchBit(long techId) => 研究位图.位(techId);
@@ -1158,8 +1190,8 @@ public static class TechCatalog
         return bonus;
     }
 
-    /// <summary>科技目标是否作用于该对象：含全局、组合目标与骑射手按骑兵护甲归类的特例。</summary>
-    private static bool TargetMatches(long techTarget, long unitTarget)
+    /// <summary>科技/文明目标是否作用于该对象：含全局、组合目标与骑射手按骑兵护甲归类的特例。</summary>
+    public static bool TargetMatches(long techTarget, long unitTarget)
     {
         if (techTarget == TargetAll || techTarget == unitTarget)
         {
@@ -1191,17 +1223,16 @@ public static class TechCatalog
         研究位图 researchMask, long stat, long baseValue, long target) =>
         baseValue + TechBonus(researchMask, stat, target);
 
-    /// <summary>在科技加成之上再叠加文明全局加成。</summary>
+    /// <summary>不做目标分类时，把文明加成按全局目标（TargetAll）叠加。</summary>
     public static long EffectiveStat(
         long civ, 研究位图 researchMask, long stat, long baseValue) =>
-        EffectiveStat(researchMask, stat, baseValue)
-        + CivilizationCatalog.StatBonus(civ, stat);
+        EffectiveStat(civ, researchMask, stat, baseValue, TargetAll);
 
-    /// <summary>面向指定对象时同时叠加文明全局加成。</summary>
+    /// <summary>面向指定对象时叠加科技与该文明在同类目标上的加成。</summary>
     public static long EffectiveStat(
         long civ, 研究位图 researchMask, long stat, long baseValue, long target) =>
         EffectiveStatFor(researchMask, stat, baseValue, target)
-        + CivilizationCatalog.StatBonus(civ, stat);
+        + CivilizationCatalog.StatBonus(civ, stat, target);
 
     /// <summary>只叠加目标科技加成；建筑落成时沿用它，新增建筑科技仍能立即生效。</summary>
     public static long TeamTechStat(

@@ -69,18 +69,18 @@ internal static class GameQueries
         {
             AoeSim.CivilizationDef def = AoeSim.CivilizationCatalog.Get(civ);
             var bonuses = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-            foreach (long stat in StatOrder)
+            foreach (AoeSim.CivilizationBonus bonus in AoeSim.CivilizationCatalog.Bonuses(civ))
             {
-                long amount = AoeSim.CivilizationCatalog.StatBonus(civ, stat);
-                if (amount == 0)
-                {
-                    continue;
-                }
+                long displayAmount = bonus.Stat == AoeSim.TechCatalog.StatTrainingSpeed
+                    ? bonus.Amount * 100 / AoeSim.Fixed.Scale
+                    : bonus.Amount;
                 bonuses.Add(new Godot.Collections.Dictionary
                 {
-                    { "stat", stat },
-                    { "name", StatName(stat) },
-                    { "amount", amount },
+                    { "stat", bonus.Stat },
+                    { "target", bonus.Target },
+                    { "target_name", AoeSim.TechCatalog.TargetName(bonus.Target) },
+                    { "name", StatName(bonus.Stat) },
+                    { "amount", displayAmount },
                 });
             }
             var disabledTechs = new Godot.Collections.Array<string>();
@@ -105,6 +105,7 @@ internal static class GameQueries
                 { "unique_unit_name", hasUniqueUnit ? AoeSim.UnitDefs.DisplayName(def.UniqueUnit) : "" },
                 { "bonuses", bonuses },
                 { "team_bonus", def.TeamBonus },
+                { "team_bonus_implemented", def.TeamBonusImplemented },
                 { "history", def.History },
                 { "has_history", !string.IsNullOrEmpty(def.History) },
                 { "disabled_techs", disabledTechs },
@@ -114,20 +115,18 @@ internal static class GameQueries
         return result;
     }
 
-    private static readonly long[] StatOrder =
-    {
-        AoeSim.TechCatalog.StatMaxHp,
-        AoeSim.TechCatalog.StatDamage,
-        AoeSim.TechCatalog.StatRangeMax,
-        AoeSim.TechCatalog.StatCooldown,
-    };
-
     private static string StatName(long stat) => stat switch
     {
         AoeSim.TechCatalog.StatMaxHp => "最大生命",
         AoeSim.TechCatalog.StatDamage => "攻击力",
         AoeSim.TechCatalog.StatRangeMax => "射程",
         AoeSim.TechCatalog.StatCooldown => "攻击间隔",
+        AoeSim.TechCatalog.StatArmorMelee => "近战护甲",
+        AoeSim.TechCatalog.StatArmorPierce => "远程护甲",
+        AoeSim.TechCatalog.StatArmorSiege => "攻城护甲",
+        AoeSim.TechCatalog.StatSpeed => "移动速度",
+        AoeSim.TechCatalog.StatTrainingSpeed => "训练速度(%)",
+        AoeSim.CivilizationCatalog.StatCostPercent => "造价(%)",
         _ => "",
     };
 
@@ -283,7 +282,7 @@ internal static class GameQueries
         };
         foreach (long type in types)
         {
-            result.Add(UnitOption(type, AoeSim.研究位图.空));
+            result.Add(UnitOption(AoeSim.CivilizationCatalog.Generic, type, AoeSim.研究位图.空));
         }
         return result;
     }
@@ -299,7 +298,7 @@ internal static class GameQueries
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
         {
-            result.Add(UnitOption(type, researchMask));
+            result.Add(UnitOption(civ, type, researchMask));
         }
         return result;
     }
@@ -348,16 +347,17 @@ internal static class GameQueries
         };
     }
 
-    private static Godot.Collections.Dictionary UnitOption(long type, AoeSim.研究位图 researchMask)
+    private static Godot.Collections.Dictionary UnitOption(
+        long civ, long type, AoeSim.研究位图 researchMask)
     {
         return new Godot.Collections.Dictionary
         {
             { "id", type },
             { "name", AoeSim.UnitDefs.DisplayName(type) },
-            { "wood", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceWood, researchMask) },
-            { "food", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceFood, researchMask) },
-            { "gold", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceGold, researchMask) },
-            { "stone", AoeSim.TechCatalog.UnitCostAmount(type, AoeSim.GameSim.ResourceStone, researchMask) },
+            { "wood", AoeSim.TechCatalog.UnitCostAmount(civ, type, AoeSim.GameSim.ResourceWood, researchMask) },
+            { "food", AoeSim.TechCatalog.UnitCostAmount(civ, type, AoeSim.GameSim.ResourceFood, researchMask) },
+            { "gold", AoeSim.TechCatalog.UnitCostAmount(civ, type, AoeSim.GameSim.ResourceGold, researchMask) },
+            { "stone", AoeSim.TechCatalog.UnitCostAmount(civ, type, AoeSim.GameSim.ResourceStone, researchMask) },
         };
     }
 }
