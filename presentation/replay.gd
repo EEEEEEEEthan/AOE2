@@ -29,11 +29,16 @@ func _refresh_list() -> void:
 	_replays = bridge.ListReplays()
 	%ItemList.clear()
 	for entry: Dictionary in _replays:
-		var ticks: int = int(entry.get("ticks", 0))
 		if bool(entry.get("ok", false)):
-			%ItemList.add_item("%s  ·  %d tick" % [entry["name"], ticks])
+			var ticks: int = int(entry.get("ticks", 0))
+			%ItemList.add_item("%s  ·  %s  ·  %s  ·  %s" % [
+				entry.get("name", "录像"),
+				entry.get("map", "未知地图"),
+				entry.get("civs", "通用"),
+				_format_time(ticks),
+			])
 		else:
-			%ItemList.add_item("%s  ·  损坏" % entry["name"])
+			%ItemList.add_item("%s  ·  损坏" % entry.get("name", "录像"))
 	if _replays.is_empty():
 		%StatusLabel.text = "暂无录像。对局结束后会自动保存到 user://replays。"
 		%PlayButton.disabled = true
@@ -62,7 +67,11 @@ func _on_item_selected(index: int) -> void:
 	_last_tick = -1
 	_playing(false)
 	%PlayButton.disabled = false
-	%StatusLabel.text = "已加载：%s" % entry["name"]
+	%StatusLabel.text = "地图：%s　文明：%s　游戏时间：%s" % [
+		entry.get("map", "未知"),
+		entry.get("civs", "通用"),
+		_format_time(int(entry.get("ticks", 0))),
+	]
 	_suppress_progress = true
 	%Progress.max_value = max(1, bridge.ReplayTotalTicks)
 	%Progress.value = 0
@@ -186,6 +195,11 @@ func _on_delete_pressed() -> void:
 
 func _on_back_pressed() -> void:
 	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _format_time(tick: int) -> String:
+	var seconds := int(tick / 30)
+	return "%d:%02d" % [seconds / 60, seconds % 60]
 
 
 func _show_error(message: String) -> void:

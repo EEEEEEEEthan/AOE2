@@ -18,6 +18,8 @@ public static class ReplaySelfTest
         CheckRecordReplayRoundTrip(failures);
         CheckCivRoundTrip(failures);
         CheckMatchSettingsRoundTrip(failures);
+        CheckReplayInfoMetadata(failures);
+        CheckCorruptedReplayInfoDowngrade(failures);
         CheckCorruptedReplayRejected(failures);
         return failures;
     }
@@ -204,6 +206,70 @@ public static class ReplaySelfTest
             Expect(failures,
                 replay.Server.Checksum() == loaded.FinalChecksum,
                 "replay final checksum equals the recorded checksum");
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    /// <summary>列表元信息只需头部与文件尾：地图名、文明名、最终 tick、录制时间都能读出。</summary>
+    private static void CheckReplayInfoMetadata(List<string> failures)
+    {
+        MapData map = MapGenerator.Generate(MapType.Arabia, Seed + 3, PlayerCount);
+        GameSim sim = MapSetup.BuildGeneratedMatch(
+            map, Seed + 3, PlayerCount,
+            new[] { CivilizationCatalog.Longbow, CivilizationCatalog.Generic });
+        var session = new LocalSession(sim);
+        var recorder = new ReplayRecorder(
+            map, Seed + 3, PlayerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config,
+            new[] { (int)CivilizationCatalog.Longbow, (int)CivilizationCatalog.Generic });
+        session.Server.Recorder = recorder;
+        for (int tick = 0; tick < 10; tick++)
+        {
+            session.Step();
+            recorder.NoteTick(sim.World.Tick);
+        }
+
+        ReplayData data = recorder.Build(session.Checksum());
+        string path = Path.Combine(Path.GetTempPath(), $"aoe2_replay_info_{System.Guid.NewGuid():N}.aoe2rep");
+        try
+        {
+            data.Save(path);
+            ReplayInfo info = ReplayData.LoadInfo(path);
+            Expect(failures, info.Ok, "replay info reads a valid recording");
+            Expect(failures, info.MapName == map.Name, "replay info reports the map name");
+            string expectedCivs = CivilizationCatalog.Name(CivilizationCatalog.Longbow)
+                + "、" + CivilizationCatalog.Name(CivilizationCatalog.Generic);
+            Expect(failures, info.CivNames == expectedCivs, "replay info reports the per-player civ names");
+            Expect(failures, info.FinalTick == data.FinalTick && info.FinalTick > 0,
+                "replay info reports the final tick");
+            Expect(failures, info.CreatedUnix > 0, "replay info reports the recording time");
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    /// <summary>损坏录像的元信息读取必须降级为 Ok=false 并给出错误，而不是抛异常，列表仍可显示与删除。</summary>
+    private static void CheckCorruptedReplayInfoDowngrade(List<string> failures)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"aoe2_replay_info_bad_{System.Guid.NewGuid():N}.aoe2rep");
+        try
+        {
+            File.WriteAllBytes(path, new byte[] { 9, 8, 7, 6, 5 });
+            ReplayInfo info = ReplayData.LoadInfo(path);
+            Expect(failures, !info.Ok, "corrupted replay info is downgraded to not ok");
+            Expect(failures, !string.IsNullOrEmpty(info.Error), "corrupted replay info carries a clear error");
+            Expect(failures, info.Name == Path.GetFileName(path),
+                "corrupted replay info falls back to the file name");
         }
         finally
         {
