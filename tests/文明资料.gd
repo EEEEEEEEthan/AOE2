@@ -78,6 +78,7 @@ func _文明百科() -> void:
 		for 加成: Dictionary in 条目["bonuses"]:
 			有加成 = true
 			check_true(not str(加成["name"]).is_empty(), "bonus stat named")
+			check_true(not str(加成["target_name"]).is_empty(), "bonus target named")
 			check_true(int(加成["amount"]) != 0, "bonus amount non-zero")
 		for 名称 in 条目["unique_techs"]:
 			有独特科技 = true

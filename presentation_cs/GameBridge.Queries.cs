@@ -44,7 +44,7 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
         GameQueries.TechTree(civ);
 
-    /// <summary>文明百科只读数据：名称、独特单位、全局加成与禁用/独特科技，供场外历史页浏览。</summary>
+    /// <summary>文明百科只读数据：名称、独特单位、文明加成与禁用/独特科技，供场外历史页浏览。</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations() =>
         GameQueries.Civilizations();
 

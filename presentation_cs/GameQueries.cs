@@ -58,7 +58,7 @@ internal static class GameQueries
     }
 
     /// <summary>
-    /// 文明百科只读数据：按文明目录顺序给出名称、独特单位、全局加成、禁用科技与
+    /// 文明百科只读数据：按文明目录顺序给出名称、独特单位、文明加成、禁用科技与
     /// 独特科技，供场外「历史 / 文明百科」页浏览。数据全部来自 CivilizationCatalog /
     /// TechCatalog / UnitDefs，表现层不再手抄文明元数据。
     /// </summary>
