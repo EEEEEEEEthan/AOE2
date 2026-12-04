@@ -565,6 +565,88 @@ public static class TechCatalog
         return extra;
     }
 
+    /// <summary>
+    /// 单个加成贡献：哪项科技贡献多少。用于把「按 stat/target 找加成」从全表扫描降为只遍历真正相关的科技。
+    /// </summary>
+    private readonly struct 科技加成贡献
+    {
+        public readonly long 科技编号;
+        public readonly long 数值;
+
+        public 科技加成贡献(long 科技编号, long 数值)
+        {
+            this.科技编号 = 科技编号;
+            this.数值 = 数值;
+        }
+    }
+
+    /// <summary>目标分类全部取值个数：TargetAll..TargetInfantryCavalry 连续编号 0..13。</summary>
+    private const int 目标种类数 = 14;
+
+    /// <summary>
+    /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
+    /// 建表时已按 <see cref="TargetMatches"/> 把每项科技展开到它实际作用的全部目标分类，
+    /// 因此运行时只需遍历这张小表并按研究位图判断是否已研究，不再扫描 105 项全表。
+    /// 纯静态、确定性，不进入校验和与存档。
+    /// </summary>
+    private static readonly 科技加成贡献[][] 科技加成索引 = 构建科技加成索引();
+
+    private static 科技加成贡献[][] 构建科技加成索引()
+    {
+        int 槽数 = (int)(StatCount * 目标种类数);
+        var 列表 = new System.Collections.Generic.List<科技加成贡献>?[槽数];
+        for (long 编号 = 0; 编号 < TechCount; 编号++)
+        {
+            long 主属性 = EffectStatOf(编号);
+            if (主属性 >= 0 && 主属性 < StatCount)
+            {
+                long 主数值 = EffectAmountOf(编号);
+                long 主目标 = EffectTargetOf(编号);
+                for (int 请求目标 = 0; 请求目标 < 目标种类数; 请求目标++)
+                {
+                    if (TargetMatches(主目标, 请求目标))
+                    {
+                        追加贡献(列表, 主属性, 请求目标, 编号, 主数值);
+                    }
+                }
+            }
+            ExtraEffect[]? 附加 = TechExtraEffects[(int)编号];
+            if (附加 == null)
+            {
+                continue;
+            }
+            foreach (ExtraEffect 效果 in 附加)
+            {
+                if (效果.Stat < 0 || 效果.Stat >= StatCount)
+                {
+                    continue;
+                }
+                for (int 请求目标 = 0; 请求目标 < 目标种类数; 请求目标++)
+                {
+                    if (TargetMatches(效果.Target, 请求目标))
+                    {
+                        追加贡献(列表, 效果.Stat, 请求目标, 编号, 效果.Amount);
+                    }
+                }
+            }
+        }
+        var 索引 = new 科技加成贡献[槽数][];
+        for (int 槽 = 0; 槽 < 槽数; 槽++)
+        {
+            索引[槽] = 列表[槽]?.ToArray() ?? System.Array.Empty<科技加成贡献>();
+        }
+        return 索引;
+    }
+
+    private static void 追加贡献(
+        System.Collections.Generic.List<科技加成贡献>?[] 列表,
+        long 属性, int 请求目标, long 编号, long 数值)
+    {
+        int 槽 = (int)(属性 * 目标种类数 + 请求目标);
+        (列表[槽] ??= new System.Collections.Generic.List<科技加成贡献>())
+            .Add(new 科技加成贡献(编号, 数值));
+    }
+
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
     private static readonly long[] AgeGoldCost = { 0, 0, 200, 800 };
     private static readonly long[] AgeResearchTicks = { 0, 180, 240, 300 };
@@ -1225,6 +1307,26 @@ public static class TechCatalog
 
     /// <summary>按作用对象累计科技加成：TargetAll 的科技对任何对象都生效，组合目标按规则展开。</summary>
     public static long TechBonus(研究位图 researchMask, long stat, long target)
+    {
+        if (stat < 0 || stat >= StatCount || target < 0 || target >= 目标种类数)
+        {
+            return 逐项累计科技加成(researchMask, stat, target);
+        }
+        long bonus = 0;
+        科技加成贡献[] 贡献列表 = 科技加成索引[(int)(stat * 目标种类数 + target)];
+        for (int 下标 = 0; 下标 < 贡献列表.Length; 下标++)
+        {
+            科技加成贡献 贡献 = 贡献列表[下标];
+            if (IsResearched(researchMask, 贡献.科技编号))
+            {
+                bonus += 贡献.数值;
+            }
+        }
+        return bonus;
+    }
+
+    /// <summary>保留全表扫描作为索引范围外的兜底，语义与索引完全一致；自测用它逐值对拍。</summary>
+    internal static long 逐项累计科技加成(研究位图 researchMask, long stat, long target)
     {
         long bonus = 0;
         for (long techId = 0; techId < TechCount; techId++)

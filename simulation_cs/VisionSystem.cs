@@ -36,6 +36,9 @@ public sealed class VisionSystem
 
     private readonly Dictionary<long, EntityVision> _cache = new();
     private readonly List<long> _stale = new();
+
+    /// <summary>本 tick 各队伍的研究位图快照，避免逐实体重复读取玩家进度实体。</summary>
+    private readonly Dictionary<long, 研究位图> _teamResearch = new();
     private long[] _gridTeams = System.Array.Empty<long>();
     private int _generation;
     private bool _initialized;
@@ -59,17 +62,54 @@ public sealed class VisionSystem
         long armorClass,
         bool isMonk)
     {
+        return 按研究计算视距(
+            读取队伍研究位图(world, entityTeam),
+            isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
+    }
+
+    /// <summary>读取某队伍的研究位图；无进度实体视为未研究任何科技。</summary>
+    private static 研究位图 读取队伍研究位图(SimWorld world, long entityTeam)
+    {
+        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, entityTeam, out long entity))
+        {
+            return 研究位图.空;
+        }
+        return TechCatalog.ReadResearch(world, entity);
+    }
+
+    /// <summary>本 tick 内某队伍研究位图的缓存读取：首次读取后同一 tick 内复用。</summary>
+    private 研究位图 队伍研究快照(SimWorld world, long entityTeam)
+    {
+        if (_teamResearch.TryGetValue(entityTeam, out 研究位图 mask))
+        {
+            return mask;
+        }
+        mask = 读取队伍研究位图(world, entityTeam);
+        _teamResearch[entityTeam] = mask;
+        return mask;
+    }
+
+    /// <summary>按已读出的研究位图计算最终视野半径，供 <see cref="Step"/> 用队伍快照复用。</summary>
+    private static long 按研究计算视距(
+        研究位图 research,
+        bool isBuilding,
+        long buildingType,
+        bool isCombat,
+        long unitType,
+        long armorClass,
+        bool isMonk)
+    {
         if (isBuilding)
         {
             long baseRadius = Fixed.FromFloat(BuildingTypes.SightTiles(buildingType));
-            return TechCatalog.TeamTechStat(
-                world, entityTeam, TechCatalog.StatSightRange, baseRadius, TechCatalog.TargetBuilding);
+            return baseRadius + TechCatalog.TechBonus(
+                research, TechCatalog.StatSightRange, TechCatalog.TargetBuilding);
         }
         if (isCombat)
         {
             long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
-            return TechCatalog.TeamTechStat(
-                world, entityTeam, TechCatalog.StatSightRange, baseRadius,
+            return baseRadius + TechCatalog.TechBonus(
+                research, TechCatalog.StatSightRange,
                 TechCatalog.TargetOfUnit(unitType, armorClass));
         }
         if (isMonk)
@@ -139,6 +179,7 @@ public sealed class VisionSystem
 
         _generation += 1;
         LastRevealedEntities = 0;
+        _teamResearch.Clear();
         long spyTeamMask = SpyTeamMask(world);
         foreach (long id in teamAccess.Store.ActiveIds())
         {
@@ -164,8 +205,9 @@ public sealed class VisionSystem
             long armorClass = isCombat && armorClassColumn >= 0
                 ? combatAccess.Get(id, armorClassColumn)
                 : UnitArmorClass.Infantry;
-            long entityRadius = SightRadius(
-                world, entityTeam, isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
+            long entityRadius = 按研究计算视距(
+                队伍研究快照(world, entityTeam),
+                isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
 
             long spyMask = EntitySpyMask(world, spyTeamMask, entityTeam);
             int spyCell = -1;

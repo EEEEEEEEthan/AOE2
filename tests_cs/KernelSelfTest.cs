@@ -53,6 +53,7 @@ public static partial class KernelSelfTest
         CheckTech(failures);
         CheckParallelResearch(failures);
         CheckTechEffects(failures);
+        CheckTechBonus索引对拍(failures);
         CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
         CheckArmorLineTechs(failures);
