@@ -600,6 +600,10 @@ public sealed partial class SnapshotFrame
         bool[] kingsAlive)
     {
         var players = new PlayerSnapshot[match.PlayerCount];
+        int 玩家数 = match.PlayerCount;
+        long[] 采集村民数 = new long[玩家数 * 4];
+        long[] 采集速率 = new long[玩家数 * 4];
+        AccumulateGatherers(world, layout, 玩家数, 采集村民数, 采集速率);
         for (long team = 0; team < match.PlayerCount; team++)
         {
             PlayerState player = match.Player(team);
@@ -671,10 +675,82 @@ public sealed partial class SnapshotFrame
                 HadKing = player.HadKing ? 1 : 0,
                 AutoReseed = autoReseed != 0 ? 1 : 0,
                 PopulationCapMax = match.Config.PopulationCapMax,
+                WoodGatherers = 采集村民数[team * 4 + GameSim.ResourceWood],
+                FoodGatherers = 采集村民数[team * 4 + GameSim.ResourceFood],
+                GoldGatherers = 采集村民数[team * 4 + GameSim.ResourceGold],
+                StoneGatherers = 采集村民数[team * 4 + GameSim.ResourceStone],
+                WoodGatherRate = 每秒速率(采集速率[team * 4 + GameSim.ResourceWood]),
+                FoodGatherRate = 每秒速率(采集速率[team * 4 + GameSim.ResourceFood]),
+                GoldGatherRate = 每秒速率(采集速率[team * 4 + GameSim.ResourceGold]),
+                StoneGatherRate = 每秒速率(采集速率[team * 4 + GameSim.ResourceStone]),
             };
         }
         return players;
     }
+
+    /// <summary>
+    /// 按己方村民当前的携带资源种类归并采集统计：采集与返程两种状态都计入产出，
+    /// 闲置/建造/修理中的村民不计入；速率叠加资源子类型倍率（浆果 1.5、尸体 2）。
+    /// </summary>
+    private static void AccumulateGatherers(
+        SimWorld world,
+        in SnapshotLayout layout,
+        int 玩家数,
+        long[] 村民数,
+        long[] 速率)
+    {
+        foreach (long id in layout.采集.组件.Store.ActiveIds())
+        {
+            if (!world.IsAlive(id) || !layout.阵营.组件.Has(id))
+            {
+                continue;
+            }
+            long state = layout.采集.组件.Get(id, layout.采集.GatherState);
+            if (state != GatherSystem.GatherStateGathering && state != GatherSystem.GatherStateReturning)
+            {
+                continue;
+            }
+            long team = layout.阵营.组件.Get(id, layout.阵营.TeamId);
+            if (team < 0 || team >= 玩家数)
+            {
+                continue;
+            }
+            long node = layout.采集.组件.Get(id, layout.采集.NodeEntity);
+            long kind = layout.采集.组件.Get(id, layout.采集.CarryType);
+            if (state == GatherSystem.GatherStateGathering
+                && layout.采集.组件.Get(id, layout.采集.CarryAmount) == 0)
+            {
+                kind = 目标资源种类(layout, node, kind);
+            }
+            if (kind < 0 || kind > 3)
+            {
+                continue;
+            }
+            long subtype = node >= 0 && layout.资源节点.组件.Has(node)
+                ? layout.资源节点.组件.Get(node, layout.资源节点.Subtype)
+                : ResourceSubtype.None;
+            int slot = (int)(team * 4 + kind);
+            村民数[slot] += 1;
+            速率[slot] += ResourceSubtype.GatherRate(layout.采集.组件.Get(id, layout.采集.Rate), subtype);
+        }
+    }
+
+    /// <summary>未携带资源时按采集目标判定资源种类；活体猎物与旧数据按食物处理。</summary>
+    private static long 目标资源种类(in SnapshotLayout layout, long node, long 兜底)
+    {
+        if (node >= 0 && layout.资源节点.组件.Has(node))
+        {
+            return layout.资源节点.组件.Get(node, layout.资源节点.NodeType);
+        }
+        if (node >= 0 && layout.猎物.组件.Has(node))
+        {
+            return GameSim.ResourceFood;
+        }
+        return 兜底;
+    }
+
+    /// <summary>tick 速率（定点）换算为每秒 0.1 资源单位的整数，30 tick = 1 秒。</summary>
+    private static long 每秒速率(long 定点速率) => 定点速率 * 30 * 10 / Fixed.Scale;
 
     /// <summary>
     /// 快照里的兵种编号：战斗单位取战斗列；不带战斗的采集单位按通行域区分，

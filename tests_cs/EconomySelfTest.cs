@@ -13,6 +13,7 @@ public static class EconomySelfTest
         var failures = new List<string>();
         CheckGatherConservation(failures);
         CheckSnapshotExposesEconomy(failures);
+        CheckSnapshotGathererStats(failures);
         CheckSnapshotEconomyRoundtrip(failures);
         CheckDepletedNodeEndsCycle(failures);
         CheckRetargetsNearbySameResource(failures);
@@ -72,6 +73,49 @@ public static class EconomySelfTest
         Expect(failures, frame.Players.Length == 2, "snapshot carries both players");
         Expect(failures, frame.Players[0].Gold > 0, "snapshot carries player gold inventory");
         Expect(failures, frame.Players[1].Gold == 0, "other player inventory stays empty");
+    }
+
+    /// <summary>快照按资源归并采集村民数与每秒速率：闲置村民不计，浆果按 1.5 倍速率。</summary>
+    private static void CheckSnapshotGathererStats(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 914, 2, 6, MatchConfig.Standard);
+        long wood = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, 100, ResourceSubtype.Tree);
+        long gold = sim.SpawnResourceNode(4, 8, GameSim.ResourceGold, 100, ResourceSubtype.GoldMine);
+        long berry = sim.SpawnResourceNode(8, 8, GameSim.ResourceFood, 100, ResourceSubtype.BerryBush);
+        long drop = sim.SpawnDropSite(12, 6, 0b1111);
+        long woodFirst = sim.SpawnVillager(4, 5, 0, 0.2, 10, 1.0);
+        long woodSecond = sim.SpawnVillager(5, 5, 0, 0.2, 10, 1.0);
+        long goldOne = sim.SpawnVillager(4, 8, 0, 0.2, 10, 1.0);
+        long berryOne = sim.SpawnVillager(8, 8, 0, 0.2, 10, 1.0);
+        sim.SpawnVillager(20, 20, 0, 0.2, 10, 1.0);
+        sim.IssueGather(woodFirst, wood, drop);
+        sim.IssueGather(woodSecond, wood, drop);
+        sim.IssueGather(goldOne, gold, drop);
+        sim.IssueGather(berryOne, berry, drop);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            sim.SimulateTick();
+        }
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        PlayerSnapshot mine = frame.Players[0];
+        PlayerSnapshot other = frame.Players[1];
+        Expect(failures, mine.WoodGatherers == 2, "snapshot counts wood gatherers");
+        Expect(failures, mine.GoldGatherers == 1, "snapshot counts gold gatherers");
+        Expect(failures, mine.FoodGatherers == 1, "snapshot counts food gatherers");
+        Expect(failures, mine.StoneGatherers == 0, "snapshot keeps stone gatherers at zero");
+        // 每秒 0.1 精度：基础 1.0/tick = 30.0/秒 → 300；浆果 1.5 倍 → 450。
+        Expect(failures, mine.WoodGatherRate == 600, "snapshot sums wood gather rate");
+        Expect(failures, mine.GoldGatherRate == 300, "snapshot sums gold gather rate");
+        Expect(failures, mine.FoodGatherRate == 450, "snapshot applies berry gather multiplier");
+        Expect(failures, other.WoodGatherers == 0 && other.FoodGatherers == 0, "other player counts stay empty");
+
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            decoded.Players[0].WoodGatherers == 2
+            && decoded.Players[0].FoodGatherers == 1
+            && decoded.Players[0].WoodGatherRate == 600
+            && decoded.Players[0].FoodGatherRate == 450,
+            "snapshot roundtrip keeps gatherer stats");
     }
 
     private static void CheckSnapshotEconomyRoundtrip(List<string> failures)
