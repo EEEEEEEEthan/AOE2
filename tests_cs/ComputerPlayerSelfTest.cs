@@ -20,6 +20,8 @@ public static class ComputerPlayerSelfTest
         CheckAttack(failures);
         CheckDeterminism(failures);
         CheckDifficultyDiffers(failures);
+        CheckAgeUpAndResearch(failures);
+        CheckMultiBuildingProduction(failures);
         return failures;
     }
 
@@ -181,5 +183,98 @@ public static class ComputerPlayerSelfTest
         Expect(failures,
             hardVillagers > easyVillagers,
             "hard difficulty fields a larger economy");
+    }
+
+    private static void CheckAgeUpAndResearch(List<string> failures)
+    {
+        SimulationServer server = Build(705, AiDifficulty.Hard, rich: true, out GameSim sim);
+        Advance(server, 3500);
+
+        long age = sim.PlayerAge(1);
+        int researched = sim.PlayerResearch(1).计数;
+        Expect(failures,
+            age >= TechCatalog.AgeCastle,
+            $"ai advances to castle age (age={TechCatalog.AgeName(age)})");
+        Expect(failures,
+            researched > 0,
+            $"ai researches technologies (researched={researched})");
+        Expect(failures,
+            HasCompleteBuildingType(sim, 1, BuildingTypes.ArcheryRange)
+                && HasCompleteBuildingType(sim, 1, BuildingTypes.Stable),
+            "ai raises feudal production buildings for the age requirement");
+    }
+
+    private static void CheckMultiBuildingProduction(List<string> failures)
+    {
+        SimulationServer server = Build(706, AiDifficulty.Hard, rich: true, out GameSim sim);
+        Advance(server, 2600);
+
+        int militaryBuildingTypes = 0;
+        foreach (long type in new[]
+        {
+            BuildingTypes.Barracks, BuildingTypes.ArcheryRange,
+            BuildingTypes.Stable, BuildingTypes.SiegeWorkshop, BuildingTypes.Castle,
+        })
+        {
+            if (HasCompleteBuildingType(sim, 1, type))
+            {
+                militaryBuildingTypes += 1;
+            }
+        }
+        Expect(failures,
+            militaryBuildingTypes >= 3,
+            $"ai raises multiple military building types (types={militaryBuildingTypes})");
+        Expect(failures,
+            HasAdvancedUnit(sim, 1),
+            "ai produces units beyond the three basic infantry/archer types");
+    }
+
+    private static bool HasCompleteBuildingType(GameSim sim, long team, long type)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != type)
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Building, SimComponents.State)
+                == BuildingSystem.StateComplete)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool HasAdvancedUnit(GameSim sim, long team)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Combat)
+                || sim.World.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (!sim.World.HasComponent(id, SimComponents.Team)
+                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            long unitType = sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+            if (unitType != UnitDefs.Swordsman && unitType != UnitDefs.Spearman
+                && unitType != UnitDefs.Archer && unitType != UnitDefs.Villager)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

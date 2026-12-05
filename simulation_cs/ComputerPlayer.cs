@@ -40,6 +40,7 @@ public sealed class ComputerPlayer
         public int MaxMilitary;
         public int HouseGap;
         public int MilitaryQueueRoom;
+        public long TargetAge;
     }
 
     private const int DefenseRadiusCells = 12;
@@ -51,16 +52,19 @@ public sealed class ComputerPlayer
         {
             DecisionTurns = 12, TargetVillagers = 7, AttackThreshold = 6,
             FirstAttackTurn = 60, MaxMilitary = 14, HouseGap = 2, MilitaryQueueRoom = 1,
+            TargetAge = TechCatalog.AgeFeudal,
         },
         new()
         {
             DecisionTurns = 8, TargetVillagers = 12, AttackThreshold = 4,
             FirstAttackTurn = 30, MaxMilitary = 30, HouseGap = 2, MilitaryQueueRoom = 2,
+            TargetAge = TechCatalog.AgeCastle,
         },
         new()
         {
             DecisionTurns = 5, TargetVillagers = 18, AttackThreshold = 3,
             FirstAttackTurn = 18, MaxMilitary = 50, HouseGap = 3, MilitaryQueueRoom = 2,
+            TargetAge = TechCatalog.AgeImperial,
         },
     };
 
@@ -71,22 +75,96 @@ public sealed class ComputerPlayer
         GameSim.ResourceWood, GameSim.ResourceStone,
     };
 
-    private static readonly long[] MilitaryMix =
+    /// <summary>生产建筑轮询顺序：先基础兵营再靶场/马厩，最后攻城与城堡、码头。</summary>
+    private static readonly long[] ProductionBuildingOrder =
     {
-        UnitDefs.Swordsman, UnitDefs.Archer, UnitDefs.Spearman,
+        BuildingTypes.Barracks, BuildingTypes.ArcheryRange, BuildingTypes.Stable,
+        BuildingTypes.SiegeWorkshop, BuildingTypes.Castle, BuildingTypes.Dock,
+    };
+
+    private readonly struct BuildingStep
+    {
+        public readonly long Type;
+        public readonly int MaxCount;
+
+        public BuildingStep(long type, int maxCount)
+        {
+            Type = type;
+            MaxCount = maxCount;
+        }
+    }
+
+    /// <summary>建造阶梯：兵营在 <see cref="PlanBuildings"/> 里优先单独处理，本表按经济→军事→防御→攻城/城堡排序。</summary>
+    private static readonly BuildingStep[] BuildingLadder =
+    {
+        new(BuildingTypes.LumberCamp, 1),
+        new(BuildingTypes.Mill, 1),
+        new(BuildingTypes.MiningCamp, 1),
+        new(BuildingTypes.ArcheryRange, 1),
+        new(BuildingTypes.Stable, 1),
+        new(BuildingTypes.Blacksmith, 1),
+        new(BuildingTypes.Tower, 1),
+        new(BuildingTypes.SiegeWorkshop, 1),
+        new(BuildingTypes.University, 1),
+        new(BuildingTypes.Castle, 1),
+        new(BuildingTypes.Dock, 1),
+    };
+
+    /// <summary>研究优先表：经济科技先行，再铁匠铺攻防、兵种升级、大学与攻城补强；逐项校验时代/承载建筑/前置后取第一项可研究。</summary>
+    private static readonly long[] ResearchPlan =
+    {
+        TechCatalog.TechDoubleBitAxe, TechCatalog.TechWheelbarrow,
+        TechCatalog.TechHorseCollar, TechCatalog.TechGoldMining,
+        TechCatalog.TechScaleMail, TechCatalog.TechForging,
+        TechCatalog.TechFletching, TechCatalog.TechBloodlines,
+        TechCatalog.TechSquires, TechCatalog.TechTracking,
+        TechCatalog.TechPaddedArcherArmor, TechCatalog.TechScaleBardingArmor,
+        TechCatalog.TechBowSaw, TechCatalog.TechHandCart,
+        TechCatalog.TechGoldShaftMining, TechCatalog.TechStoneMining,
+        TechCatalog.TechStoneShaftMining,
+        TechCatalog.TechIronCasting, TechCatalog.TechBodkinArrow,
+        TechCatalog.TechMailArmor,
+        TechCatalog.TechCrossbowman, TechCatalog.TechPikeman,
+        TechCatalog.TechLightCavalry, TechCatalog.TechCavalier,
+        TechCatalog.TechBallistics, TechCatalog.TechThumbRing,
+        TechCatalog.TechConscription, TechCatalog.TechMasonry,
+        TechCatalog.TechTownWatch,
+        TechCatalog.TechLeatherArcherArmor, TechCatalog.TechChainBardingArmor,
+        TechCatalog.TechBlastFurnace, TechCatalog.TechBracer,
+        TechCatalog.TechPlateArmor, TechCatalog.TechRingArcherArmor,
+        TechCatalog.TechPlateBardingArmor,
+        TechCatalog.TechLongSwordsman, TechCatalog.TechTwoHandedSwordsman,
+        TechCatalog.TechChampion, TechCatalog.TechHalberdier,
+        TechCatalog.TechArbalest, TechCatalog.TechPaladin,
+        TechCatalog.TechHussar,
+        TechCatalog.TechCappedRam, TechCatalog.TechOnager,
+        TechCatalog.TechHeavyScorpion, TechCatalog.TechSiegeRam,
+        TechCatalog.TechSiegeOnager,
+        TechCatalog.TechArchitecture, TechCatalog.TechChemistry,
+        TechCatalog.TechSiegeEngineers,
     };
 
     private sealed class WorldScan
     {
         public readonly List<long> Villagers = new();
         public readonly List<long> Military = new();
-        public readonly List<long> Barracks = new();
+        public readonly Dictionary<long, List<long>> CompleteBuildings = new();
+        public readonly Dictionary<long, int> FoundationCounts = new();
         public readonly List<long> Foundations = new();
         public long TownCenter = -1;
         public int TownCenterX;
         public int TownCenterY;
         public int HouseCount;
         public int HouseFoundationCount;
+
+        public int CompleteCount(long type) =>
+            CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
+
+        public List<long>? CompleteBuildingsOfType(long type) =>
+            CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings : null;
+
+        public int FoundationCount(long type) =>
+            FoundationCounts.TryGetValue(type, out int count) ? count : 0;
     }
 
     public GameSim Sim { get; }
@@ -178,9 +256,14 @@ public sealed class ComputerPlayer
         _lastDecisionTurn = turn;
         WorldScan scan = ScanWorld();
         PlanEconomy(commands, scan);
-        PlanConstruction(commands, scan);
+        PlanBuildings(commands, scan);
         PlanGather(commands, scan);
+        PlanConstruction(commands, scan);
         PlanMilitaryProduction(commands, scan);
+        if (!PlanAge(commands, scan))
+        {
+            PlanResearch(commands, scan);
+        }
         PlanRally(commands, scan);
         PlanAttack(commands, scan, turn);
         return commands;
@@ -236,10 +319,6 @@ public sealed class ComputerPlayer
             scan.TownCenter = id;
             CellOf(id, out scan.TownCenterX, out scan.TownCenterY);
         }
-        if (type == BuildingTypes.Barracks)
-        {
-            scan.Barracks.Add(id);
-        }
         if (type == BuildingTypes.House)
         {
             scan.HouseCount += 1;
@@ -248,9 +327,19 @@ public sealed class ComputerPlayer
                 scan.HouseFoundationCount += 1;
             }
         }
-        if (state == BuildingSystem.StateFoundation)
+        if (state == BuildingSystem.StateComplete)
+        {
+            if (!scan.CompleteBuildings.TryGetValue(type, out List<long>? buildings))
+            {
+                buildings = new List<long>();
+                scan.CompleteBuildings[type] = buildings;
+            }
+            buildings.Add(id);
+        }
+        else if (state == BuildingSystem.StateFoundation)
         {
             scan.Foundations.Add(id);
+            scan.FoundationCounts[type] = scan.FoundationCount(type) + 1;
         }
     }
 
@@ -286,28 +375,121 @@ public sealed class ComputerPlayer
         {
             commands.Add(TrainCommand(scan.TownCenter, UnitDefs.Villager));
         }
+    }
 
-        long wood = Sim.Resource(Team, GameSim.ResourceWood);
-        if (scan.Barracks.Count == 0)
+    /// <summary>每个决策回合最多落一座地基：兵营最优先，其次补房屋，再按阶梯铺经济/军事/防御/攻城建筑。</summary>
+    private void PlanBuildings(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.TownCenter < 0)
         {
-            if (wood >= BuildingTypes.Cost(BuildingTypes.Barracks).Wood
-                && TryPlace(commands, BuildingTypes.Barracks, scan))
-            {
-                return;
-            }
+            return;
+        }
+        FlowField? reachField = null;
+        FlowField? Reach()
+        {
+            reachField ??= BuildReachabilityField(scan);
+            return reachField;
+        }
+        if (OccupiesType(scan, BuildingTypes.Barracks) == 0
+            && CanAffordBuilding(BuildingTypes.Barracks)
+            && TryPlace(commands, BuildingTypes.Barracks, scan, Reach()))
+        {
+            return;
         }
         bool needsHouse = scan.HouseFoundationCount == 0
             && scan.HouseCount < MaxHouses
             && Sim.PopulationCap(Team) - Sim.PopulationUsed(Team) <= _profile.HouseGap;
-        if (needsHouse && wood >= BuildingTypes.Cost(BuildingTypes.House).Wood)
+        if (needsHouse
+            && CanAffordBuilding(BuildingTypes.House)
+            && TryPlace(commands, BuildingTypes.House, scan, Reach()))
         {
-            TryPlace(commands, BuildingTypes.House, scan);
+            return;
+        }
+        foreach (BuildingStep step in BuildingLadder)
+        {
+            if (OccupiesType(scan, step.Type) >= step.MaxCount)
+            {
+                continue;
+            }
+            if (BuildingTypes.AgeOf(step.Type) > Sim.PlayerAge(Team))
+            {
+                continue;
+            }
+            if (!CanAffordBuilding(step.Type))
+            {
+                continue;
+            }
+            if (TryPlace(commands, step.Type, scan, Reach()))
+            {
+                return;
+            }
         }
     }
 
-    private bool TryPlace(List<LockstepCommand> commands, long type, WorldScan scan)
+    /// <summary>以城镇中心旁的可站立格为起点做一次流场，用来筛掉虽然地形合法却走不到的选点，避免地基卡死在无法贴边处。</summary>
+    private FlowField? BuildReachabilityField(WorldScan scan)
     {
-        if (!TryFindPlacement(type, scan.TownCenterX, scan.TownCenterY, out int cellX, out int cellY))
+        if (scan.Villagers.Count == 0)
+        {
+            return null;
+        }
+        if (!TryFindTownCenterApproachCell(scan, out int goalX, out int goalY))
+        {
+            CellOf(scan.Villagers[0], out goalX, out goalY);
+        }
+        var field = new FlowField(Sim.Grid, Sim.Terrain, MovementDomain.Land);
+        return field.Compute(Sim.Grid, goalX, goalY) ? field : null;
+    }
+
+    private bool TryFindTownCenterApproachCell(WorldScan scan, out int cellX, out int cellY)
+    {
+        int originX = scan.TownCenterX;
+        int originY = scan.TownCenterY;
+        int sizeWidth = BuildingTypes.SizeWidth(BuildingTypes.TownCenter);
+        int sizeHeight = BuildingTypes.SizeHeight(BuildingTypes.TownCenter);
+        for (int cell = originY - 1; cell <= originY + sizeHeight; cell++)
+        {
+            for (int column = originX - 1; column <= originX + sizeWidth; column++)
+            {
+                bool insideFootprint = column >= originX && column < originX + sizeWidth
+                    && cell >= originY && cell < originY + sizeHeight;
+                if (insideFootprint)
+                {
+                    continue;
+                }
+                if (Traversal.CellPassable(
+                    Sim.Grid, Sim.Terrain, column, cell, MovementDomain.Land))
+                {
+                    cellX = column;
+                    cellY = cell;
+                    return true;
+                }
+            }
+        }
+        cellX = originX;
+        cellY = originY;
+        return false;
+    }
+
+    private static int OccupiesType(WorldScan scan, long type) =>
+        scan.CompleteCount(type) + scan.FoundationCount(type);
+
+    private bool CanAffordBuilding(long buildingType)
+    {
+        ResourceCost cost = BuildingTypes.Cost(buildingType);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            if (Sim.Resource(Team, kind) < cost.AmountOf(kind))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private bool TryPlace(List<LockstepCommand> commands, long type, WorldScan scan, FlowField? reachField)
+    {
+        if (!TryFindPlacement(type, scan.TownCenterX, scan.TownCenterY, reachField, out int cellX, out int cellY))
         {
             return false;
         }
@@ -316,7 +498,8 @@ public sealed class ComputerPlayer
         return true;
     }
 
-    private bool TryFindPlacement(long type, int centerX, int centerY, out int cellX, out int cellY)
+    private bool TryFindPlacement(
+        long type, int centerX, int centerY, FlowField? reachField, out int cellX, out int cellY)
     {
         for (int radius = 2; radius <= 16; radius++)
         {
@@ -331,7 +514,9 @@ public sealed class ComputerPlayer
                     int candidateX = centerX + offsetX;
                     int candidateY = centerY + offsetY;
                     if (BuildingSystem.CanPlace(Sim.World, Sim.Grid, Sim.Terrain, type, candidateX, candidateY, Team)
-                        && !FootprintHasUnit(type, candidateX, candidateY))
+                        && !FootprintHasUnit(type, candidateX, candidateY)
+                        && FootprintHasClearance(type, candidateX, candidateY)
+                        && HasBuildableAdjacentTile(type, candidateX, candidateY, reachField))
                     {
                         cellX = candidateX;
                         cellY = candidateY;
@@ -342,6 +527,86 @@ public sealed class ComputerPlayer
         }
         cellX = 0;
         cellY = 0;
+        return false;
+    }
+
+    /// <summary>地基外圈至少要有 1 格陆地可站立且不被其它建筑占地，否则村民永远贴不到边、无法完工。</summary>
+    private bool HasBuildableAdjacentTile(long type, int originX, int originY, FlowField? reachField)
+    {
+        int sizeWidth = BuildingTypes.SizeWidth(type);
+        int sizeHeight = BuildingTypes.SizeHeight(type);
+        for (int cellY = originY - 1; cellY <= originY + sizeHeight; cellY++)
+        {
+            for (int cellX = originX - 1; cellX <= originX + sizeWidth; cellX++)
+            {
+                bool insideFootprint = cellX >= originX && cellX < originX + sizeWidth
+                    && cellY >= originY && cellY < originY + sizeHeight;
+                if (insideFootprint)
+                {
+                    continue;
+                }
+                if (!Traversal.CellPassable(
+                    Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Land))
+                {
+                    continue;
+                }
+                if (InsideAnyBuildingFootprint(cellX, cellY))
+                {
+                    continue;
+                }
+                if (reachField != null && !reachField.Reachable(cellX, cellY))
+                {
+                    continue;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 新建筑占地（含外扩 1 格）不得与任何现存建筑相邻，强制建筑之间留出一条通道。
+    /// 否则一排地基会把资源区与城镇中心之间的走廊封死，村民出不去也回不来。
+    /// </summary>
+    private bool FootprintHasClearance(long type, int originX, int originY)
+    {
+        int sizeWidth = BuildingTypes.SizeWidth(type);
+        int sizeHeight = BuildingTypes.SizeHeight(type);
+        for (int cellY = originY - 1; cellY <= originY + sizeHeight; cellY++)
+        {
+            for (int cellX = originX - 1; cellX <= originX + sizeWidth; cellX++)
+            {
+                if (InsideAnyBuildingFootprint(cellX, cellY))
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private bool InsideAnyBuildingFootprint(int cellX, int cellY)
+    {
+        SimWorld world = Sim.World;
+        foreach (long id in world.Entities())
+        {
+            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
+            if (state == BuildingSystem.StateRuins)
+            {
+                continue;
+            }
+            long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
+            CellOf(id, out int originX, out int originY);
+            if (cellX >= originX && cellX < originX + BuildingTypes.SizeWidth(type)
+                && cellY >= originY && cellY < originY + BuildingTypes.SizeHeight(type))
+            {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -496,40 +761,150 @@ public sealed class ComputerPlayer
         return bestNode;
     }
 
+    /// <summary>
+    /// 把各生产建筑的可造兵种汇成候选表，按已训练数轮转取样，保证同资源下各建筑/兵种近乎均摊，
+    /// 不再让兵营长期挤占所有产能、马厩/靶场/攻城厂饿死。
+    /// </summary>
     private void PlanMilitaryProduction(List<LockstepCommand> commands, WorldScan scan)
     {
-        if (scan.Military.Count >= _profile.MaxMilitary)
-        {
-            return;
-        }
-        SimWorld world = Sim.World;
-        long barracks = -1;
-        foreach (long candidate in scan.Barracks)
-        {
-            long state = world.GetValue(candidate, SimComponents.Building, SimComponents.State);
-            if (state == BuildingSystem.StateComplete
-                && QueuedTotal(world, candidate) < _profile.MilitaryQueueRoom)
-            {
-                barracks = candidate;
-                break;
-            }
-        }
-        if (barracks < 0 || !Sim.CanSpawnPopulation(Team, 1))
+        if (scan.Military.Count >= _profile.MaxMilitary || !Sim.CanSpawnPopulation(Team, 1))
         {
             return;
         }
         long civ = Sim.Civ(Team);
-        for (int offset = 0; offset < MilitaryMix.Length; offset++)
+        var candidates = new List<(long Building, long Unit)>();
+        foreach (long buildingType in ProductionBuildingOrder)
         {
-            long unitType = MilitaryMix[(_militaryTrained + offset) % MilitaryMix.Length];
-            if (!UnitDefs.IsUnitAvailable(civ, unitType) || !CanAfford(unitType))
+            List<long>? buildings = scan.CompleteBuildingsOfType(buildingType);
+            if (buildings == null)
             {
                 continue;
             }
-            commands.Add(TrainCommand(barracks, unitType));
-            _militaryTrained += 1;
+            foreach (long building in buildings)
+            {
+                if (QueuedTotal(Sim.World, building) >= _profile.MilitaryQueueRoom)
+                {
+                    continue;
+                }
+                long[] unitTypes = MilitaryUnitsFor(buildingType, civ);
+                foreach (long unitType in unitTypes)
+                {
+                    if (Sim.CanTrain(building, Team, unitType) && CanAfford(unitType))
+                    {
+                        candidates.Add((building, unitType));
+                    }
+                }
+            }
+        }
+        if (candidates.Count == 0)
+        {
             return;
         }
+        (long chosenBuilding, long chosenUnit) = candidates[_militaryTrained % candidates.Count];
+        commands.Add(TrainCommand(chosenBuilding, chosenUnit));
+        _militaryTrained += 1;
+    }
+
+    private static long[] MilitaryUnitsFor(long buildingType, long civ) => buildingType switch
+    {
+        BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
+        BuildingTypes.ArcheryRange => new[]
+        {
+            UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
+        },
+        BuildingTypes.Stable => new[] { UnitDefs.Knight, UnitDefs.Scout, UnitDefs.Camel },
+        BuildingTypes.SiegeWorkshop => new[]
+        {
+            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Scorpion,
+        },
+        BuildingTypes.Castle => CastleUnitList(civ),
+        BuildingTypes.Dock => new[] { UnitDefs.Warship, UnitDefs.FireShip },
+        _ => System.Array.Empty<long>(),
+    };
+
+    /// <summary>城堡优先独特单位（若本文明有），再补投石机攻城。</summary>
+    private static long[] CastleUnitList(long civ)
+    {
+        long uniqueUnit = CivilizationCatalog.UniqueUnit(civ);
+        return uniqueUnit >= 0
+            ? new[] { uniqueUnit, UnitDefs.Trebuchet }
+            : new[] { UnitDefs.Trebuchet };
+    }
+
+    private bool PlanAge(List<LockstepCommand> commands, WorldScan scan)
+    {
+        long currentAge = Sim.PlayerAge(Team);
+        if (currentAge >= _profile.TargetAge)
+        {
+            return false;
+        }
+        if (ResearchSystem.HasActiveKindFor(Sim.World, Team, ResearchSystem.KindAge))
+        {
+            return false;
+        }
+        long nextAge = currentAge + 1;
+        if (CompletedBuildingsOfAge(scan, nextAge - 1) < TechCatalog.RequiredBuildings(nextAge))
+        {
+            return false;
+        }
+        if (Sim.Resource(Team, GameSim.ResourceFood) < TechCatalog.AgeFoodCostOf(nextAge)
+            || Sim.Resource(Team, GameSim.ResourceGold) < TechCatalog.AgeGoldCostOf(nextAge))
+        {
+            return false;
+        }
+        commands.Add(new LockstepCommand(Team, LockstepCommand.KindAgeUp, aux: nextAge));
+        return true;
+    }
+
+    private static long CompletedBuildingsOfAge(WorldScan scan, long age)
+    {
+        long count = 0;
+        for (long type = BuildingTypes.TownCenter; type <= BuildingTypes.MaxKnown; type++)
+        {
+            if (BuildingTypes.AgeOf(type) == age)
+            {
+                count += scan.CompleteCount(type);
+            }
+        }
+        return count;
+    }
+
+    private bool PlanResearch(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (ResearchSystem.HasActiveKindFor(Sim.World, Team, ResearchSystem.KindTech))
+        {
+            return false;
+        }
+        long civ = Sim.Civ(Team);
+        long age = Sim.PlayerAge(Team);
+        long food = Sim.Resource(Team, GameSim.ResourceFood);
+        long gold = Sim.Resource(Team, GameSim.ResourceGold);
+        foreach (long techId in ResearchPlan)
+        {
+            if (Sim.IsResearched(Team, techId)
+                || !TechCatalog.IsAvailable(civ, techId)
+                || age < TechCatalog.RequiredAge(techId))
+            {
+                continue;
+            }
+            long prerequisite = TechCatalog.PrerequisiteTech(techId);
+            if (prerequisite >= 0 && !Sim.IsResearched(Team, prerequisite))
+            {
+                continue;
+            }
+            if (scan.CompleteCount(TechCatalog.RequiredBuilding(techId)) == 0)
+            {
+                continue;
+            }
+            if (food < TechCatalog.TechFoodCostOf(techId)
+                || gold < TechCatalog.TechGoldCostOf(techId))
+            {
+                continue;
+            }
+            commands.Add(new LockstepCommand(Team, LockstepCommand.KindResearch, aux: techId));
+            return true;
+        }
+        return false;
     }
 
     private void PlanRally(List<LockstepCommand> commands, WorldScan scan)
@@ -540,17 +915,19 @@ public sealed class ComputerPlayer
         }
         int rallyX = scan.TownCenterX + (anchorX - scan.TownCenterX) / 4;
         int rallyY = scan.TownCenterY + (anchorY - scan.TownCenterY) / 4;
-        SimWorld world = Sim.World;
-        foreach (long barracks in scan.Barracks)
+        foreach (long buildingType in ProductionBuildingOrder)
         {
-            long state = world.GetValue(barracks, SimComponents.Building, SimComponents.State);
-            if (state != BuildingSystem.StateComplete)
+            List<long>? buildings = scan.CompleteBuildingsOfType(buildingType);
+            if (buildings == null)
             {
                 continue;
             }
-            commands.Add(new LockstepCommand(
-                Team, LockstepCommand.KindSetRally, entity: barracks,
-                cellX: rallyX, cellY: rallyY, targetEntity: -1));
+            foreach (long building in buildings)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindSetRally, entity: building,
+                    cellX: rallyX, cellY: rallyY, targetEntity: -1));
+            }
         }
     }
 

@@ -41,6 +41,10 @@ public static class ResearchSystem
         return entity < 0 ? KindNone : Read(world, l, entity, l.研究槽.ResearchKind);
     }
 
+    /// <summary>玩家是否存在指定类别进行中的研究；供电脑决策避免重复下达。</summary>
+    public static bool HasActiveKindFor(SimWorld world, long team, long kind) =>
+        HasActiveKind(world, new ResearchLayout(world), team, kind);
+
     /// <summary>玩家第一项进行中研究的目标；没有则返回 -1。</summary>
     public static long ActiveTarget(SimWorld world, long team)
     {
