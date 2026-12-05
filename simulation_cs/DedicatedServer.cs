@@ -205,6 +205,9 @@ public sealed class DedicatedServer
     private readonly object _clientsGate = new();
     private readonly List<ClientChannel> _clients = new();
     private readonly HashSet<long> _assignedTeams = new();
+
+    /// <summary>房主为「无真人占用」的座位预设的类型与电脑难度；有真人落座时以真人为准。</summary>
+    private readonly Dictionary<long, (long 类型, long 难度)> _座位配置 = new();
     private Thread? _acceptThread;
     private Thread? _simThread;
     private volatile bool _running;
@@ -422,6 +425,8 @@ public sealed class DedicatedServer
                 if (!_assignedTeams.Contains(candidate))
                 {
                     _assignedTeams.Add(candidate);
+                    // 真人落座优先于房主预留给电脑/关闭的座位。
+                    _座位配置.Remove(candidate);
                     team = candidate;
                     return true;
                 }
@@ -775,6 +780,19 @@ public sealed class DedicatedServer
                     return;
                 }
             }
+            else if (message.Kind == LobbyMessage.KindSeatType)
+            {
+                if (channel.Team != 0)
+                {
+                    SendLobbyError(channel, "只有房主可以设置座位类型");
+                    return;
+                }
+                if (!ApplySeatType(message, out string error))
+                {
+                    SendLobbyError(channel, error);
+                    return;
+                }
+            }
             else if (message.Kind == LobbyMessage.KindRules)
             {
                 if (channel.Team != 0)
@@ -830,6 +848,44 @@ public sealed class DedicatedServer
         target.Civ = CivilizationCatalog.IsValid(message.Civ)
             ? message.Civ
             : CivilizationCatalog.Generic;
+        error = "";
+        return true;
+    }
+
+    /// <summary>房主设置空座位的类型：开放、电脑或关闭；电脑座位同时记录 AI 难度。真人占用中的座位不可改。</summary>
+    private bool ApplySeatType(LobbyMessage message, out string error)
+    {
+        long capacity = _lobbyRules!.MaxPlayers;
+        long seat = message.Seat;
+        if (seat < 0 || seat >= capacity)
+        {
+            error = "目标座位不存在";
+            return false;
+        }
+        foreach (ClientChannel channel in _clients)
+        {
+            if (channel.Team == seat)
+            {
+                error = "该座位已有玩家，无法设为电脑或关闭";
+                return false;
+            }
+        }
+        var kind = (大厅座位类型)message.座位类型;
+        if (kind != 大厅座位类型.开放 && kind != 大厅座位类型.电脑 && kind != 大厅座位类型.关闭)
+        {
+            error = "未知的座位类型";
+            return false;
+        }
+        if (kind == 大厅座位类型.开放)
+        {
+            _座位配置.Remove(seat);
+        }
+        else
+        {
+            long difficulty = System.Math.Clamp(
+                message.电脑难度, (long)AiDifficulty.Easy, (long)AiDifficulty.Hard);
+            _座位配置[seat] = ((long)kind, difficulty);
+        }
         error = "";
         return true;
     }
@@ -904,7 +960,9 @@ public sealed class DedicatedServer
             error = "房间里还没有玩家";
             return false;
         }
-        foreach (ClientChannel channel in _clients)
+        List<ClientChannel> clients = new(_clients);
+        clients.Sort((left, right) => left.Team.CompareTo(right.Team));
+        foreach (ClientChannel channel in clients)
         {
             if (channel.Team != 0 && !channel.Ready)
             {
@@ -912,19 +970,53 @@ public sealed class DedicatedServer
                 return false;
             }
         }
-        int playerCount = _clients.Count;
+        // 参战座位 = 真人座位 ∪ 电脑座位；关闭与空置的开放座位都不参战。
+        var humansBySeat = new SortedDictionary<long, ClientChannel>();
+        foreach (ClientChannel channel in clients)
+        {
+            humansBySeat[channel.Team] = channel;
+        }
+        var computersBySeat = new SortedDictionary<long, long>();
+        foreach (KeyValuePair<long, (long 类型, long 难度)> entry in _座位配置)
+        {
+            if (entry.Value.类型 == (long)大厅座位类型.电脑 && !humansBySeat.ContainsKey(entry.Key))
+            {
+                computersBySeat[entry.Key] = entry.Value.难度;
+            }
+        }
+        var activeSeats = new SortedSet<long>(humansBySeat.Keys);
+        activeSeats.UnionWith(computersBySeat.Keys);
+        int playerCount = activeSeats.Count;
+        if (playerCount == 0)
+        {
+            error = "没有参战玩家，请开放座位或加入电脑";
+            return false;
+        }
+        // 座位号可能因关闭中间座位而出现空洞，这里压缩成 0..playerCount-1 的连续玩家下标。
+        var indexBySeat = new Dictionary<long, int>();
+        int nextIndex = 0;
+        foreach (long seat in activeSeats)
+        {
+            indexBySeat[seat] = nextIndex++;
+        }
         var civs = new long[playerCount];
         var teams = new long[playerCount];
-        foreach (ClientChannel channel in _clients)
+        foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
         {
-            if (channel.Team < 0 || channel.Team >= playerCount)
-            {
-                continue;
-            }
-            civs[channel.Team] = channel.Civ;
-            teams[channel.Team] = channel.AllianceTeam;
+            int index = indexBySeat[entry.Key];
+            civs[index] = entry.Value.Civ;
+            teams[index] = entry.Value.AllianceTeam;
+        }
+        long nextComputerTeam = System.Math.Max(1, _lobbyRules!.MaxPlayers);
+        foreach (long seat in computersBySeat.Keys)
+        {
+            int index = indexBySeat[seat];
+            civs[index] = CivilizationCatalog.Generic;
+            // 电脑各占一支独立队伍；取值刻意避开真人可选队伍范围，保证默认与人类敌对。
+            teams[index] = nextComputerTeam++;
         }
         GameSim sim;
+        MapData map;
         try
         {
             long[] startingResources =
@@ -934,8 +1026,10 @@ public sealed class DedicatedServer
                 _lobbyRules.StartingGold,
                 _lobbyRules.StartingStone,
             };
+            map = MapGenerator.For(_lobbyRules.Map, _lobbyRules.MapWidth, _lobbyRules.MapHeight)
+                .Generate(_lobbyRules.Seed, playerCount);
             sim = MapSetup.BuildGeneratedMatch(
-                _lobbyRules.Map, _lobbyRules.Seed, playerCount, 6,
+                map, _lobbyRules.Seed, playerCount, 6,
                 new MatchConfig
                 {
                     Mode = _lobbyRules.Mode,
@@ -943,8 +1037,7 @@ public sealed class DedicatedServer
                     Visibility = _lobbyRules.Visibility,
                     PopulationCapMax = _lobbyRules.PopulationCapMax,
                 },
-                _lobbyRules.MapWidth, _lobbyRules.MapHeight, civs, teams,
-                startingResources, _lobbyRules.StartingAge);
+                civs, teams, startingResources, _lobbyRules.StartingAge);
         }
         catch (System.Exception exception)
         {
@@ -952,6 +1045,28 @@ public sealed class DedicatedServer
             return false;
         }
         _server = new SimulationServer(sim);
+        foreach (KeyValuePair<long, long> entry in computersBySeat)
+        {
+            int index = indexBySeat[entry.Key];
+            _server.AddComputerPlayer(new ComputerPlayer(
+                sim, index, (AiDifficulty)entry.Value, map.Starts, _lobbyRules.Seed));
+        }
+        // 真人按压缩后的玩家下标重排：之后快照按该下标裁剪视野，Welcome 也据此更新。
+        var rewritten = new Dictionary<long, long>();
+        foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
+        {
+            int index = indexBySeat[entry.Key];
+            rewritten[entry.Key] = index;
+        }
+        lock (_clientsGate)
+        {
+            _assignedTeams.Clear();
+            foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
+            {
+                entry.Value.Team = rewritten[entry.Key];
+                _assignedTeams.Add(entry.Value.Team);
+            }
+        }
         _staticMapPayload = StaticMapFrame.FromTerrain(sim.Terrain).Encode();
         _ticksPerSecond = System.Math.Max(
             1,
@@ -977,10 +1092,10 @@ public sealed class DedicatedServer
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             PopulationCapMax = _lobbyRules.PopulationCapMax,
             GameMode = (long)_lobbyRules.Mode,
+            参与玩家数 = playerCount,
             Started = true,
             HostSeat = 0,
         };
-        List<ClientChannel> clients = new(_clients);
         clients.Sort((left, right) => left.Team.CompareTo(right.Team));
         foreach (ClientChannel channel in clients)
         {
@@ -1014,13 +1129,39 @@ public sealed class DedicatedServer
             }
             List<ClientChannel> clients = new(_clients);
             clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-            var slots = new LobbySlot[clients.Count];
-            for (int index = 0; index < clients.Count; index++)
+            var humansBySeat = new Dictionary<long, ClientChannel>();
+            foreach (ClientChannel channel in clients)
             {
-                ClientChannel channel = clients[index];
-                slots[index] = new LobbySlot(
-                    channel.Team, channel.Name, channel.Color, channel.Ready,
-                    channel.AllianceTeam, channel.Civ);
+                humansBySeat[channel.Team] = channel;
+            }
+            int capacity = (int)System.Math.Max(1, _lobbyRules?.MaxPlayers ?? MapGenerator.MaxPlayers);
+            var slots = new LobbySlot[capacity];
+            long playerCount = 0;
+            for (int seat = 0; seat < capacity; seat++)
+            {
+                if (humansBySeat.TryGetValue(seat, out ClientChannel? channel))
+                {
+                    slots[seat] = new LobbySlot(
+                        seat, channel.Name, channel.Color, channel.Ready,
+                        channel.AllianceTeam, channel.Civ, (long)大厅座位类型.开放, 0);
+                    playerCount += 1;
+                    continue;
+                }
+                long kind = (long)大厅座位类型.开放;
+                long difficulty = (long)AiDifficulty.Normal;
+                if (_座位配置.TryGetValue(seat, out (long 类型, long 难度) configured))
+                {
+                    kind = configured.类型;
+                    difficulty = configured.难度;
+                }
+                bool computer = kind == (long)大厅座位类型.电脑;
+                if (computer)
+                {
+                    playerCount += 1;
+                }
+                slots[seat] = new LobbySlot(
+                    seat, computer ? "电脑" : "", seat % 8, false, seat,
+                    CivilizationCatalog.Generic, kind, difficulty);
             }
             byte[] payload = new LobbyMessage
             {
@@ -1043,6 +1184,7 @@ public sealed class DedicatedServer
                 GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
+                参与玩家数 = playerCount,
                 Slots = slots,
             }.Encode();
             foreach (ClientChannel channel in clients)
