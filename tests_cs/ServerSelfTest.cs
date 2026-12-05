@@ -27,7 +27,42 @@ public static class ServerSelfTest
         CheckSnapshotDownrate(failures);
         CheckObserverSnapshotBuild(failures);
         CheckSocialRelay(failures);
+        CheckTickPacerCatchUp(failures);
         return failures;
+    }
+
+    /// <summary>
+    /// 固定节拍调度：单 tick 超时后应连续补跑追上墙钟，欠账不丢；落后超过单轮上限时只补跑上限并记入漂移。
+    /// </summary>
+    private static void CheckTickPacerCatchUp(List<string> failures)
+    {
+        long 假时钟 = 0;
+        var 调度器 = new 固定节拍调度器(() => 假时钟, 33, 5);
+        int 共推进tick = 0;
+        假时钟 = 33;
+        共推进tick += 调度器.取本轮应推进tick数();
+        假时钟 = 66;
+        共推进tick += 调度器.取本轮应推进tick数();
+        假时钟 = 166;
+        共推进tick += 调度器.取本轮应推进tick数();
+        假时钟 = 198;
+        共推进tick += 调度器.取本轮应推进tick数();
+        Expect(failures, 共推进tick == 6,
+            $"tick pacer: overrun tick should catch up to wall clock, got {共推进tick} ticks at 198ms");
+        Expect(failures, 调度器.累计丢弃漂移毫秒 == 0,
+            "tick pacer: transient overrun within cap must not drop debt");
+
+        long 卡顿时钟 = 0;
+        var 卡顿调度器 = new 固定节拍调度器(() => 卡顿时钟, 33, 5);
+        卡顿时钟 = 100000;
+        int 卡顿首轮 = 卡顿调度器.取本轮应推进tick数();
+        int 卡顿次轮 = 卡顿调度器.取本轮应推进tick数();
+        Expect(failures, 卡顿首轮 == 5,
+            $"tick pacer: catch-up must cap at max per round, got {卡顿首轮}");
+        Expect(failures, 卡顿次轮 == 0,
+            "tick pacer: after dropping debt the next round should wait instead of bursting again");
+        Expect(failures, 卡顿调度器.累计丢弃漂移毫秒 > 0,
+            "tick pacer: dropped debt should be recorded as drift");
     }
 
     /// <summary>

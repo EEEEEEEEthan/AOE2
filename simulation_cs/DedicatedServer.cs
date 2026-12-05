@@ -209,6 +209,7 @@ public sealed class DedicatedServer
     private Thread? _simThread;
     private volatile bool _running;
     private volatile bool _matchRunning;
+    private 固定节拍调度器? _节拍调度器;
 
     public DedicatedServer(int port, GameSim sim, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
     {
@@ -239,6 +240,9 @@ public sealed class DedicatedServer
 
     /// <summary>模拟频率，与快照下发频率解耦。</summary>
     public int TicksPerSimulationSecond => _ticksPerSecond;
+
+    /// <summary>主循环因追赶超限累计丢弃的欠账毫秒，用于观测节拍漂移。</summary>
+    public long 累计丢弃漂移毫秒 => _节拍调度器?.累计丢弃漂移毫秒 ?? 0;
 
     /// <summary>大厅开局后的权威模拟；尚未开局时为 null，测试可据此校验房主设置已生效。</summary>
     public GameSim? MatchSim => _server?.Sim;
@@ -526,12 +530,25 @@ public sealed class DedicatedServer
             return;
         }
         int tickMilliseconds = 1000 / _ticksPerSecond;
+        _节拍调度器 = new 固定节拍调度器(static () => Environment.TickCount64, tickMilliseconds);
         int ticksSinceSnapshot = _snapshotIntervalTicks;
         while (_running)
         {
-            long deadline = Environment.TickCount64 + tickMilliseconds;
-            server.Step();
-            ticksSinceSnapshot += 1;
+            int 本轮tick数 = _节拍调度器.取本轮应推进tick数();
+            if (本轮tick数 == 0)
+            {
+                long 待睡毫秒 = _节拍调度器.距下次截止毫秒();
+                if (待睡毫秒 > 0)
+                {
+                    Thread.Sleep((int)待睡毫秒);
+                }
+                continue;
+            }
+            for (int 已跑tick = 0; 已跑tick < 本轮tick数 && _running; 已跑tick++)
+            {
+                server.Step();
+                ticksSinceSnapshot += 1;
+            }
             List<ClientChannel> channels = SnapshotClients();
             bool removed = false;
             foreach (ClientChannel channel in channels)
@@ -561,11 +578,6 @@ public sealed class DedicatedServer
             if (removed)
             {
                 RemoveDeadClients();
-            }
-            long remaining = deadline - Environment.TickCount64;
-            if (remaining > 0)
-            {
-                Thread.Sleep((int)remaining);
             }
         }
     }
