@@ -3,6 +3,7 @@ extends RefCounted
 ## 各命令页只消费这里的窄接口，不互相依赖。
 
 const 命令页每页 := 15
+const 命令网格列数 := 3
 const 命令按钮最小尺寸 := Vector2(0.0, 38.0)
 const 批量训练数量 := 5
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
