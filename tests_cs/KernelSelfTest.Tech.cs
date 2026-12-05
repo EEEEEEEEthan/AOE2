@@ -1337,8 +1337,8 @@ public static partial class KernelSelfTest
     /// </summary>
     private static void CheckCoreMilitaryTechs(List<string> failures)
     {
-        Expect(failures, TechCatalog.TechCount == 107,
-            "core military techs, heavy camel and cartography extend catalog to 107");
+        Expect(failures, TechCatalog.TechCount == 108,
+            "core military techs, heavy camel, cartography and heresy extend catalog to 108");
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechBloodlines) == BuildingTypes.Stable
             && TechCatalog.RequiredBuilding(TechCatalog.TechHusbandry) == BuildingTypes.Stable
