@@ -33,6 +33,7 @@ signal garrison_release_requested(building_id: int)
 signal gate_state_requested(gate_id: int, state: int)
 signal chat_submitted(channel: int, text: String)
 signal map_signal_requested
+signal notice_jump_requested(world_position: Vector2)
 
 const FORMATION_NAMES := ["线列", "楔形", "方阵", "散开", "侧翼"]
 const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
@@ -214,6 +215,24 @@ func set_notice(text: String) -> void:
 
 func push_notification(text: String) -> void:
 	_通知.推送通知(text)
+
+
+## 追加带分类与可选世界坐标的事件通知，供通知流点击定位与「上/下一事件」共用。
+func 推送事件通知(text: String, 分类: int, 世界坐标: Vector2 = Vector2(-1.0, -1.0), 同类键: String = "") -> void:
+	_通知.推送事件(text, 分类, 世界坐标, 同类键)
+
+
+func 筛选通知(分类: int) -> void:
+	_通知.筛选(分类)
+
+
+## 带世界坐标的事件记录，供「上一个 / 下一个事件」循环定位。
+func 定位事件记录() -> Array:
+	return _通知.定位事件()
+
+
+func 通知事件() -> Array:
+	return _通知.记录()
 
 
 func push_chat_line(text: String) -> void:

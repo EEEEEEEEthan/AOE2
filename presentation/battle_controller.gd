@@ -190,6 +190,7 @@ func setup(value: GameBridge) -> void:
 	minimap.set_terrain(bridge.TerrainTypes())
 	minimap.jump_requested.connect(跳转镜头)
 	minimap.order_requested.connect(指令.小地图下达指令)
+	minimap.受袭事件.connect(_记录受袭通知)
 	社交.绑定小地图按钮()
 	refresh()
 	_focus_on_start()
@@ -243,6 +244,7 @@ func _连接界面信号() -> void:
 	hud.formation_requested.connect(指令.应用阵型)
 	hud.chat_submitted.connect(社交.发送聊天)
 	hud.map_signal_requested.connect(社交.发送地图信号)
+	hud.notice_jump_requested.connect(跳转镜头)
 
 
 func refresh() -> void:
@@ -459,6 +461,11 @@ func 闪烁标记(cell: Vector2i, color: Color) -> void:
 func 跳转镜头(world_position: Vector2) -> void:
 	camera.focus = Vector3(world_position.x, 0.0, world_position.y)
 	camera.refresh_view()
+
+
+## 受袭历史更新时把可定位条目送进通知流；同类单位按 id 合并，避免刷屏。
+func _记录受袭通知(world_x: float, world_y: float, _event_time: int, entity_id: int) -> void:
+	hud.推送事件通知("我方单位受到攻击", 事件日志.分类.军事, Vector2(world_x, world_y), "受袭_%d" % entity_id)
 
 
 # —— 纯判定静态入口（供测试与外部复用，实现见 战斗判定.gd） ——

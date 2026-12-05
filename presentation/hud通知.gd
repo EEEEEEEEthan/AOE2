@@ -1,14 +1,18 @@
 extends RefCounted
-## 通知与聊天面板：临时通知、通知流、聊天记录、单位悬停提示、暂停菜单与聊天操作。
+## 通知与聊天面板：临时通知、可点击的事件通知流、聊天记录、单位悬停提示、暂停菜单与聊天操作。
 
-const NOTICE_LIMIT := 5
 const TOOLTIP_OFFSET := Vector2(16.0, 16.0)
 const TOOLTIP_MARGIN := 8.0
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
+const 显示上限 := 8
+const 分类名称 := ["军事", "经济", "外交", "聊天"]
 
 var _hud
 var _notice_serial = 0
 var _war_cry_index = 0
+var _日志: 事件日志
+var _筛选分类 := -1
+var _筛选按钮: Array = []
 
 
 func _init(hud) -> void:
@@ -18,6 +22,8 @@ func _init(hud) -> void:
 func 初始化() -> void:
 	(_hud.get_node("%WarCryButton") as Button).pressed.connect(_on_war_cry_pressed)
 	(_hud.get_node("%SignalButton") as Button).pressed.connect(_on_signal_pressed)
+	_日志 = 事件日志.new()
+	_创建筛选栏()
 	本地化改变("")
 
 
@@ -34,21 +40,123 @@ func 设置通知(text: String) -> void:
 		(_hud.get_node("%NoticeLabel") as Label).text = ""
 
 
+## 兼容旧入口：默认归类为经济通知。
 func 推送通知(text: String) -> void:
-	var label = Label.new()
-	label.text = text
-	var feed = _hud.get_node("%NoticeFeed") as Control
-	feed.add_child(label)
-	while feed.get_child_count() > NOTICE_LIMIT:
-		var oldest = feed.get_child(0)
-		feed.remove_child(oldest)
-		oldest.queue_free()
+	推送事件(text, 事件日志.分类.经济)
+
+
+## 追加一条事件进通知流。带世界坐标的条目可点击跳转；同类键相同且间隔够近会合并。
+func 推送事件(text: String, 分类编号: int = 事件日志.分类.经济, 位置: Vector2 = Vector2(-1.0, -1.0), 同类键: String = "") -> void:
+	_日志.追加(text, 分类编号, 位置, 同类键)
+	_重绘通知流()
 
 
 func 推送聊天(text: String) -> void:
 	var log = _hud.get_node("%ChatLog") as RichTextLabel
 	log.add_text("%s\n" % text)
 	log.scroll_to_line(maxi(0, log.get_line_count() - 1))
+	推送事件(text, 事件日志.分类.聊天)
+
+
+## 切换通知流分类筛选，-1 表示全部。
+func 筛选(分类编号: int) -> void:
+	_切换筛选(分类编号)
+
+
+func 记录() -> Array:
+	return _日志.记录()
+
+
+func 定位事件() -> Array:
+	return _日志.定位事件()
+
+
+func _创建筛选栏() -> void:
+	var 栏 := HBoxContainer.new()
+	栏.name = "NoticeFilter"
+	栏.anchor_left = 1.0
+	栏.anchor_right = 1.0
+	栏.offset_left = -360.0
+	栏.offset_right = -16.0
+	栏.offset_top = 34.0
+	栏.offset_bottom = 58.0
+	栏.alignment = BoxContainer.ALIGNMENT_END
+	栏.add_theme_constant_override("separation", 4)
+	_hud.add_child(栏)
+	_添加筛选按钮(栏, "全部", -1)
+	for 序号 in 分类名称.size():
+		_添加筛选按钮(栏, 分类名称[序号], 序号)
+
+
+func _添加筛选按钮(栏: HBoxContainer, 文本: String, 分类编号: int) -> void:
+	var 按钮 := Button.new()
+	按钮.text = 文本
+	按钮.toggle_mode = true
+	按钮.button_pressed = 分类编号 == _筛选分类
+	按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	按钮.add_theme_font_size_override("font_size", 11)
+	按钮.pressed.connect(_切换筛选.bind(分类编号))
+	栏.add_child(按钮)
+	_筛选按钮.append({"button": 按钮, "分类": 分类编号})
+
+
+func _切换筛选(分类编号: int) -> void:
+	_筛选分类 = 分类编号
+	for 条目 in _筛选按钮:
+		条目["button"].button_pressed = int(条目["分类"]) == 分类编号
+	_重绘通知流()
+
+
+func _重绘通知流() -> void:
+	var feed = _hud.get_node("%NoticeFeed") as Control
+	for child in feed.get_children():
+		feed.remove_child(child)
+		child.queue_free()
+	var 列表: Array = _日志.筛选(_筛选分类)
+	var 起点 := maxi(0, 列表.size() - 显示上限)
+	for 序号 in range(起点, 列表.size()):
+		_添加条目(feed, 列表[序号])
+	if feed.get_child_count() == 0:
+		var 空 := Label.new()
+		空.text = "暂无通知"
+		空.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		feed.add_child(空)
+
+
+func _添加条目(feed: Control, 事件: Dictionary) -> void:
+	var 按钮 := Button.new()
+	按钮.flat = true
+	按钮.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	按钮.add_theme_font_size_override("font_size", 13)
+	按钮.add_theme_color_override("font_color", _分类颜色(int(事件["分类"])))
+	var 文本 := str(事件["文本"])
+	var 合并数 := int(事件["合并数"])
+	if 合并数 > 1:
+		文本 = "%s（×%d）" % [文本, 合并数]
+	按钮.text = 文本
+	按钮.set_meta("分类", int(事件["分类"]))
+	按钮.set_meta("事件id", int(事件["id"]))
+	按钮.set_meta("有位置", bool(事件["有位置"]))
+	if bool(事件["有位置"]):
+		var 位置 := Vector2(float(事件["x"]), float(事件["y"]))
+		按钮.set_meta("位置", 位置)
+		按钮.tooltip_text = "点击定位到事件地点"
+		按钮.pressed.connect(func() -> void: _hud.notice_jump_requested.emit(位置))
+	feed.add_child(按钮)
+
+
+func _分类颜色(分类编号: int) -> Color:
+	match 分类编号:
+		事件日志.分类.军事:
+			return Color("e74c3c")
+		事件日志.分类.经济:
+			return Color("f2c14e")
+		事件日志.分类.外交:
+			return Color("5dade2")
+		事件日志.分类.聊天:
+			return Color("bdc3c7")
+	return Color.WHITE
 
 
 func 显示单位提示(entry: Dictionary, screen_position: Vector2) -> void:
