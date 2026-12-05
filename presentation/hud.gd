@@ -234,8 +234,20 @@ func 通知事件() -> Array:
 	return _通知.记录()
 
 
-func push_chat_line(text: String) -> void:
-	_通知.推送聊天(text)
+func push_chat_line(text: String, 频道: int = -1) -> void:
+	_通知.推送聊天(text, 频道)
+
+
+func 打开聊天() -> void:
+	_通知.打开聊天()
+
+
+func 关闭聊天() -> void:
+	_通知.关闭聊天()
+
+
+func 聊天面板打开() -> bool:
+	return _通知.聊天面板打开()
 
 
 func show_unit_tooltip(entry: Dictionary, screen_position: Vector2) -> void:
