@@ -65,6 +65,39 @@ public static partial class KernelSelfTest
         Expect(failures, !world.IsAlive(b) && !world.HasComponent(b, SimComponents.Position), "ecs despawn clears");
         Expect(failures, SampleChecksum() == SampleChecksum(), "ecs checksum deterministic");
         Expect(failures, SampleChecksum() != SampleChecksumWithExtra(), "ecs checksum tracks state");
+        CheckComponentCapacityGrowth(failures);
+    }
+
+    /// <summary>
+    /// 跨越多次按块/倍增扩容后，读写值与校验和必须与一次性预留容量的路径完全一致，
+    /// 守护扩容只改缓冲区大小、不动可见状态。
+    /// </summary>
+    private static void CheckComponentCapacityGrowth(List<string> failures)
+    {
+        const int entityCount = 300;
+        var increment = new SimWorld(5);
+        var reserved = new SimWorld(5);
+        reserved.ReserveEntityCapacity(entityCount);
+        for (int index = 0; index < entityCount; index++)
+        {
+            long incrementalId = increment.Spawn();
+            increment.Attach(incrementalId, SimComponents.Position);
+            increment.SetValue(incrementalId, SimComponents.Position, SimComponents.X, Fixed.FromInt(index));
+            increment.SetValue(incrementalId, SimComponents.Position, SimComponents.Y, Fixed.FromInt(index * 3));
+
+            long reservedId = reserved.Spawn();
+            reserved.Attach(reservedId, SimComponents.Position);
+            reserved.SetValue(reservedId, SimComponents.Position, SimComponents.X, Fixed.FromInt(index));
+            reserved.SetValue(reservedId, SimComponents.Position, SimComponents.Y, Fixed.FromInt(index * 3));
+        }
+        Expect(failures, increment.Checksum() == reserved.Checksum(), "component capacity growth keeps checksum");
+        bool valuesKept = true;
+        for (int index = 0; index < entityCount; index++)
+        {
+            valuesKept &= increment.GetValue(index, SimComponents.Position, SimComponents.X) == Fixed.FromInt(index);
+            valuesKept &= increment.GetValue(index, SimComponents.Position, SimComponents.Y) == Fixed.FromInt(index * 3);
+        }
+        Expect(failures, valuesKept, "component capacity growth keeps values");
     }
 
     private static long SampleChecksumWithExtra()
