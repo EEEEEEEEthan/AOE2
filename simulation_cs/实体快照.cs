@@ -14,6 +14,8 @@ public readonly struct EntitySnapshot
     public readonly long GatherState;
     public readonly long CarryType;
     public readonly long CarryAmount;
+    /// <summary>村民携带上限（随车轮/手推车科技提升）；非采集实体为 0。</summary>
+    public readonly long CarryCapacity;
     public readonly long BuildingType;
     public readonly long Width;
     public readonly long Height;
@@ -77,6 +79,7 @@ public readonly struct EntitySnapshot
         long gatherState,
         long carryType,
         long carryAmount,
+        long carryCapacity,
         long buildingType,
         long width,
         long height,
@@ -132,6 +135,7 @@ public readonly struct EntitySnapshot
         GatherState = gatherState;
         CarryType = carryType;
         CarryAmount = carryAmount;
+        CarryCapacity = carryCapacity;
         BuildingType = buildingType;
         Width = width;
         Height = height;
@@ -190,6 +194,7 @@ public readonly struct EntitySnapshot
         && GatherState == other.GatherState
         && CarryType == other.CarryType
         && CarryAmount == other.CarryAmount
+        && CarryCapacity == other.CarryCapacity
         && BuildingType == other.BuildingType
         && Width == other.Width
         && Height == other.Height

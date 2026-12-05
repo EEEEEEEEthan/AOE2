@@ -24,6 +24,7 @@ func run() -> void:
 	_hud_train_shift_batches()
 	_hud_tech_menu_follows_building()
 	_hud_multi_selection_shows_icon_array()
+	_hud_villager_shows_task_and_carry()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -386,6 +387,41 @@ func _hud_multi_selection_shows_icon_array() -> void:
 	hud.show_selection([])
 	check_true(not avatar.visible and not icons.visible, "空选隐藏全部头像")
 	scene.queue_free()
+
+
+## 选择面板为村民显示任务摘要与携带量：空手/采集中/满载显示各不相同。
+func _hud_villager_shows_task_and_carry() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var detail_label: Label = scene.get_node("%SelectionDetail")
+	var villager := {
+		"id": -1, "name": "村民", "hp": 10, "max_hp": 10,
+		"kind": bridge.KindVillager, "team": 0,
+		"gather_state": 0, "carry_type": -1, "carry_amount": 0, "carry_capacity": 20,
+		"moving": 0, "constructing": 0,
+	}
+	hud.show_selection([villager])
+	check_true(villager["kind"] == bridge.KindVillager, "村民种类由桥接提供")
+	check_true(detail_label.text.contains("闲置"), "空手村民显示闲置任务")
+	check_true(detail_label.text.contains("未携带"), "空手村民显示未携带")
+	villager["gather_state"] = 1
+	villager["carry_type"] = 0
+	villager["carry_amount"] = 14
+	hud.show_selection([villager])
+	check_true(detail_label.text.contains("采集中"), "采集村民显示采集中")
+	check_true(detail_label.text.contains("木材 14 / 20"), "部分携带显示资源与数量")
+	villager["gather_state"] = 2
+	villager["carry_amount"] = 20
+	hud.show_selection([villager])
+	check_true(detail_label.text.contains("搬运中"), "满载村民显示搬运中")
+	check_true(detail_label.text.contains("木材 20 / 20"), "满载显示满额数量")
+	scene.queue_free()
+	bridge.queue_free()
 
 
 func _tech_ids(hud: GameHud, player: Dictionary, building_type: int) -> Array:

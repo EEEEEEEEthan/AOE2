@@ -20,6 +20,10 @@ internal sealed class SnapshotProjector
     private int[] _资源类型 = System.Array.Empty<int>();
     private int[] _资源子类 = System.Array.Empty<int>();
     private int[] _资源剩余 = System.Array.Empty<int>();
+    private int[] _采集状态 = System.Array.Empty<int>();
+    private int[] _携带类型 = System.Array.Empty<int>();
+    private int[] _携带量 = System.Array.Empty<int>();
+    private int[] _携带上限 = System.Array.Empty<int>();
     private int[] _建筑类型 = System.Array.Empty<int>();
     private int[] _占地宽 = System.Array.Empty<int>();
     private int[] _占地高 = System.Array.Empty<int>();
@@ -104,6 +108,7 @@ internal sealed class SnapshotProjector
                 { "gather_state", entity.GatherState },
                 { "carry_type", entity.CarryType },
                 { "carry_amount", entity.CarryAmount },
+                { "carry_capacity", entity.CarryCapacity },
                 { "building_type", entity.BuildingType },
                 { "width", entity.Width },
                 { "height", entity.Height },
@@ -179,6 +184,10 @@ internal sealed class SnapshotProjector
             _资源类型 = new int[容量];
             _资源子类 = new int[容量];
             _资源剩余 = new int[容量];
+            _采集状态 = new int[容量];
+            _携带类型 = new int[容量];
+            _携带量 = new int[容量];
+            _携带上限 = new int[容量];
             _建筑类型 = new int[容量];
             _占地宽 = new int[容量];
             _占地高 = new int[容量];
@@ -232,6 +241,10 @@ internal sealed class SnapshotProjector
         bool 资源类型脏 = _全部转换;
         bool 资源子类脏 = _全部转换;
         bool 资源剩余脏 = _全部转换;
+        bool 采集状态脏 = _全部转换;
+        bool 携带类型脏 = _全部转换;
+        bool 携带量脏 = _全部转换;
+        bool 携带上限脏 = _全部转换;
         bool 建筑类型脏 = _全部转换;
         bool 占地宽脏 = _全部转换;
         bool 占地高脏 = _全部转换;
@@ -319,6 +332,22 @@ internal sealed class SnapshotProjector
             int 资源剩余 = (int)项.NodeRemaining;
             资源剩余脏 |= _资源剩余[下标] != 资源剩余;
             _资源剩余[下标] = 资源剩余;
+
+            int 采集状态 = (int)项.GatherState;
+            采集状态脏 |= _采集状态[下标] != 采集状态;
+            _采集状态[下标] = 采集状态;
+
+            int 携带类型 = (int)项.CarryType;
+            携带类型脏 |= _携带类型[下标] != 携带类型;
+            _携带类型[下标] = 携带类型;
+
+            int 携带量 = (int)项.CarryAmount;
+            携带量脏 |= _携带量[下标] != 携带量;
+            _携带量[下标] = 携带量;
+
+            int 携带上限 = (int)项.CarryCapacity;
+            携带上限脏 |= _携带上限[下标] != 携带上限;
+            _携带上限[下标] = 携带上限;
 
             int 建筑类型 = (int)项.BuildingType;
             建筑类型脏 |= _建筑类型[下标] != 建筑类型;
@@ -490,6 +519,10 @@ internal sealed class SnapshotProjector
         if (资源类型脏) { _batch["node_type"] = _资源类型; 列转换次数++; }
         if (资源子类脏) { _batch["node_subtype"] = _资源子类; 列转换次数++; }
         if (资源剩余脏) { _batch["node_remaining"] = _资源剩余; 列转换次数++; }
+        if (采集状态脏) { _batch["gather_state"] = _采集状态; 列转换次数++; }
+        if (携带类型脏) { _batch["carry_type"] = _携带类型; 列转换次数++; }
+        if (携带量脏) { _batch["carry_amount"] = _携带量; 列转换次数++; }
+        if (携带上限脏) { _batch["carry_capacity"] = _携带上限; 列转换次数++; }
         if (建筑类型脏) { _batch["building_type"] = _建筑类型; 列转换次数++; }
         if (占地宽脏) { _batch["width"] = _占地宽; 列转换次数++; }
         if (占地高脏) { _batch["height"] = _占地高; 列转换次数++; }

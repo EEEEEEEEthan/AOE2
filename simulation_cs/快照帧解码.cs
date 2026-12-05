@@ -19,6 +19,7 @@ public sealed partial class SnapshotFrame
         long gatherState = baseline.GatherState;
         long carryType = baseline.CarryType;
         long carryAmount = baseline.CarryAmount;
+        long carryCapacity = baseline.CarryCapacity;
         long buildingType = baseline.BuildingType;
         long width = baseline.Width;
         long height = baseline.Height;
@@ -114,9 +115,10 @@ public sealed partial class SnapshotFrame
         if ((mask & (1ul << 50)) != 0) idle = reader.ReadInt64();
         if ((mask & (1ul << 51)) != 0) sight = reader.ReadInt64();
         if ((mask & (1ul << 52)) != 0) stance = reader.ReadInt64();
+        if ((mask & (1ul << 53)) != 0) carryCapacity = reader.ReadInt64();
         return new EntitySnapshot(
             id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
-            gatherState, carryType, carryAmount, buildingType, width, height,
+            gatherState, carryType, carryAmount, carryCapacity, buildingType, width, height,
             buildingState, buildingProgress, buildingMaxProgress, garrisonCount,
             garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
             prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,

@@ -37,6 +37,8 @@ func 显示选择(selection: Array) -> void:
 				lines.append(training)
 		elif int(entry["kind"]) == _hud._kind_transport_ship:
 			lines.append(_运输船乘员文本(entry))
+		elif int(entry["kind"]) == _hud._kind_villager:
+			lines.append_array(_村民状态文本(entry))
 		lines.append_array(_属性文本(entry))
 		var 姿态文本 := _姿态文本(entry)
 		if not 姿态文本.is_empty():
@@ -203,6 +205,51 @@ func _运输船乘员文本(entry: Dictionary) -> String:
 	return tr("乘员 %d / %d") % [entry["transport_count"], entry["transport_capacity"]]
 
 
+## 村民任务与携带摘要：任务按施工/采集状态/移动派生，携带显示资源名与「数量 / 上限」。
+func _村民状态文本(entry: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = [tr("任务：%s") % _村民任务名(entry)]
+	var 携带 := _携带文本(entry)
+	if not 携带.is_empty():
+		lines.append(携带)
+	return lines
+
+
+func _村民任务名(entry: Dictionary) -> String:
+	if int(entry.get("constructing", 0)) != 0:
+		return tr("建造中")
+	match int(entry.get("gather_state", 0)):
+		1:
+			return tr("采集中")
+		2:
+			return tr("搬运中")
+	if int(entry.get("moving", 0)) != 0:
+		return tr("移动中")
+	return tr("闲置")
+
+
+func _携带文本(entry: Dictionary) -> String:
+	var 上限 := int(entry.get("carry_capacity", 0))
+	if 上限 <= 0:
+		return ""
+	var 数量 := int(entry.get("carry_amount", 0))
+	if 数量 <= 0:
+		return tr("携带：未携带")
+	return tr("携带：%s %d / %d") % [_资源名(int(entry.get("carry_type", -1))), 数量, 上限]
+
+
+func _资源名(资源种类: int) -> String:
+	match 资源种类:
+		0:
+			return tr("木材")
+		1:
+			return tr("食物")
+		2:
+			return tr("金币")
+		3:
+			return tr("石料")
+	return tr("资源")
+
+
 func _投石机状态文本(entry: Dictionary) -> String:
 	match int(entry.get("trebuchet_state", 0)):
 		TREBUCHET_STATE_UNPACKING:
@@ -225,6 +272,8 @@ func 构建提示(entry: Dictionary) -> String:
 			lines.append(training)
 	elif int(entry["kind"]) == _hud._kind_transport_ship:
 		lines.append(_运输船乘员文本(entry))
+	elif int(entry["kind"]) == _hud._kind_villager:
+		lines.append_array(_村民状态文本(entry))
 	elif int(entry.get("unit_type", -1)) == _hud._unit_trebuchet:
 		lines.append(_投石机状态文本(entry))
 	lines.append_array(_属性文本(entry))

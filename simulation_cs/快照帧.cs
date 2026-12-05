@@ -360,11 +360,13 @@ public sealed partial class SnapshotFrame
         long gatherState = 0;
         long carryType = 0;
         long carryAmount = 0;
+        long carryCapacity = 0;
         if (kind == EntityKind.Villager)
         {
             gatherState = layout.采集.组件.Get(id, layout.采集.GatherState);
             carryType = layout.采集.组件.Get(id, layout.采集.CarryType);
             carryAmount = layout.采集.组件.Get(id, layout.采集.CarryAmount);
+            carryCapacity = layout.采集.组件.Get(id, layout.采集.CarryCapacity);
         }
         long buildingType = 0;
         long width = 0;
@@ -500,6 +502,7 @@ public sealed partial class SnapshotFrame
             gatherState,
             carryType,
             carryAmount,
+            carryCapacity,
             buildingType,
             width,
             height,
