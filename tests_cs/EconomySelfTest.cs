@@ -15,6 +15,10 @@ public static class EconomySelfTest
         CheckSnapshotExposesEconomy(failures);
         CheckSnapshotEconomyRoundtrip(failures);
         CheckDepletedNodeEndsCycle(failures);
+        CheckRetargetsNearbySameResource(failures);
+        CheckRetargetTieBreaksById(failures);
+        CheckRetargetSkipsEmptyAndOtherKinds(failures);
+        CheckRetargetDeterministic(failures);
         CheckFarmSustainsFood(failures);
         CheckFarmTechCapacity(failures);
         CheckChecksumTracksEconomy(failures);
@@ -126,6 +130,90 @@ public static class EconomySelfTest
             GetGather(sim, villager, SimComponents.GatherState) == GatherSystem.GatherStateIdle,
             "villager idles after the node is depleted");
         Expect(failures, GetGather(sim, villager, SimComponents.CarryAmount) == 0, "villager unloads before idling");
+    }
+
+    /// <summary>节点耗尽后若附近有同类资源应自动转采，而不是原地闲置。</summary>
+    private static void CheckRetargetsNearbySameResource(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 910, 2, 6);
+        long depleted = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, 2);
+        long next = sim.SpawnResourceNode(5, 5, GameSim.ResourceWood, 50);
+        long drop = sim.SpawnDropSite(10, 5, 0b1111);
+        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 4, 1.0);
+        sim.IssueGather(villager, depleted, drop);
+        for (int tick = 0; tick < 200; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(depleted, SimComponents.ResourceNode, SimComponents.Remaining) == 0,
+            "retarget: first node exhausted");
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.NodeEntity) == next,
+            "villager retargets nearby same resource");
+        Expect(failures, sim.Resource(0, GameSim.ResourceWood) > 2, "retarget keeps gathering past first node");
+    }
+
+    /// <summary>等距同类节点按实体 id 较小者确定性选取。</summary>
+    private static void CheckRetargetTieBreaksById(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 911, 2, 6);
+        long depleted = sim.SpawnResourceNode(6, 6, GameSim.ResourceWood, 1);
+        long left = sim.SpawnResourceNode(5, 6, GameSim.ResourceWood, 40);
+        long right = sim.SpawnResourceNode(7, 6, GameSim.ResourceWood, 40);
+        long drop = sim.SpawnDropSite(10, 6, 0b1111);
+        long villager = sim.SpawnVillager(6, 6, 0, 0.2, 4, 1.0);
+        sim.IssueGather(villager, depleted, drop);
+        for (int tick = 0; tick < 160; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, left < right, "tie-break fixture keeps left as smaller id");
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.NodeEntity) == left,
+            "equidistant retarget picks the smaller entity id");
+    }
+
+    /// <summary>转采跳过余量为 0 的节点与异种资源，只选同类可采集节点。</summary>
+    private static void CheckRetargetSkipsEmptyAndOtherKinds(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 912, 2, 6);
+        long depleted = sim.SpawnResourceNode(6, 6, GameSim.ResourceWood, 1);
+        sim.SpawnResourceNode(5, 6, GameSim.ResourceWood, 0);
+        sim.SpawnResourceNode(7, 6, GameSim.ResourceGold, 40);
+        long validWood = sim.SpawnResourceNode(8, 6, GameSim.ResourceWood, 40);
+        long drop = sim.SpawnDropSite(12, 6, 0b1111);
+        long villager = sim.SpawnVillager(6, 6, 0, 0.2, 4, 1.0);
+        sim.IssueGather(villager, depleted, drop);
+        for (int tick = 0; tick < 160; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.NodeEntity) == validWood,
+            "retarget skips depleted nodes and other resource kinds");
+    }
+
+    private static void CheckRetargetDeterministic(List<string> failures)
+    {
+        Expect(failures, RetargetChecksum() == RetargetChecksum(), "retarget path is deterministic");
+        Expect(failures, RetargetChecksum() != 0, "retarget checksum is populated");
+    }
+
+    private static long RetargetChecksum()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 913, 2, 6);
+        long depleted = sim.SpawnResourceNode(5, 5, GameSim.ResourceWood, 3);
+        sim.SpawnResourceNode(6, 5, GameSim.ResourceWood, 40);
+        sim.SpawnResourceNode(6, 6, GameSim.ResourceWood, 40);
+        long drop = sim.SpawnDropSite(11, 5, 0b1111);
+        long villager = sim.SpawnVillager(5, 5, 0, 0.2, 4, 1.0);
+        sim.IssueGather(villager, depleted, drop);
+        for (int tick = 0; tick < 150; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static void CheckChecksumTracksEconomy(List<string> failures)
