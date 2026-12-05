@@ -11,6 +11,7 @@ const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
 const PROFILE_SCENE := "res://presentation/个人资料.tscn"
 const TECH_TREE_SCENE := "res://presentation/科技树.tscn"
 const CIVILOPEDIA_SCENE := "res://presentation/文明百科.tscn"
+const ACHIEVEMENTS_SCENE := "res://presentation/成就.tscn"
 const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
 const TUTORIAL_ID := "tutorial_valley"
 const DEDICATED_FEATURE := "dedicated_server"
@@ -21,6 +22,7 @@ var _tech_tree_bridge: GameBridge
 var _文明百科: 文明百科
 var _文明百科桥: GameBridge
 var _个人资料: 个人资料
+var _成就界面: 成就界面
 
 
 func _ready() -> void:
@@ -132,6 +134,19 @@ func _on_civilopedia_closed() -> void:
 
 func _on_campaign_pressed() -> void:
 	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
+
+
+## 成就界面为全屏浮层：打开时实例化一次，关闭后释放，避免常驻多一个场景。
+func _on_achievements_pressed() -> void:
+	if _成就界面 == null:
+		_成就界面 = load(ACHIEVEMENTS_SCENE).instantiate() as 成就界面
+		add_child(_成就界面)
+		_成就界面.closed.connect(_on_achievements_closed)
+	_成就界面.show()
+
+
+func _on_achievements_closed() -> void:
+	_成就界面 = null
 
 
 ## 新手教程原藏在战役里，现由「学习 / 教学」入口直接开始。

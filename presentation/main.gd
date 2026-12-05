@@ -210,6 +210,7 @@ func _build_result() -> void:
 	]
 	_build_score_table()
 	_build_score_chart()
+	_report_achievements()
 	get_node("Hud/CommandPanel").hide()
 	get_node("Hud/MenuBar").hide()
 	%MarketPanel.hide()
@@ -269,6 +270,39 @@ func _build_score_chart() -> void:
 
 func _team_color(team: int) -> Color:
 	return PlayerColors.color_of(team)
+
+
+## 结算时按本局结果评估成就：仅本地单人 / 教程对局可解锁，回放与联机不计入。
+## 只在本局结束的那一帧调用一次（由 _build_result 的结束 tick 守卫），避免重复弹窗。
+func _report_achievements() -> void:
+	var store := get_node_or_null("/root/Achievements") as 成就存储
+	if store == null:
+		return
+	var 本人 := _my_player_state()
+	var 新解锁: Array = store.评估对局({
+		"允许解锁": not bridge.IsReplay and not bridge.IsMultiplayer,
+		"胜利": bridge.MatchWinnerTeam() == bridge.MyTeam,
+		"原因": int(bridge.MatchReason()),
+		"教程": bridge.HasTutorial,
+		"击杀": int(本人.get("kills", 0)),
+		"采集": int(本人.get("gathered", 0)),
+		"总分": int(本人.get("score", 0)),
+		"文明": int(本人.get("civ", -1)),
+	})
+	if 新解锁.is_empty():
+		return
+	var 名称列表: Array = []
+	for 成就: Dictionary in 新解锁:
+		名称列表.append(str(成就["名称"]))
+	%AchievementDialog.dialog_text = tr("达成成就：%s") % "、".join(名称列表)
+	%AchievementDialog.popup_centered()
+
+
+func _my_player_state() -> Dictionary:
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player.get("team", -1)) == bridge.MyTeam:
+			return player
+	return {}
 
 
 func _on_continue_spectating_pressed() -> void:
