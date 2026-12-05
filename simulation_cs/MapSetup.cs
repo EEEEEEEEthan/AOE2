@@ -11,7 +11,7 @@ public static class MapSetup
     /// <summary>标准开局每名玩家附带的侦察骑兵数量，与原作一致。</summary>
     public const int StartingScouts = 1;
     public const long StartingScoutPopulation = 1;
-    public const long StartingWood = 500;
+    public const long StartingWood = 200;
     public const long StartingFood = 200;
     public const long StartingGold = 100;
     public const long StartingStone = 200;
@@ -86,12 +86,8 @@ public static class MapSetup
             sim.AddResource(start.Team, GameSim.ResourceFood, setting?.Food ?? food);
             sim.AddResource(start.Team, GameSim.ResourceGold, setting?.Gold ?? gold);
             sim.AddResource(start.Team, GameSim.ResourceStone, setting?.Stone ?? stone);
-            long townCenter = sim.IssuePlaceBuilding(
-                BuildingTypes.TownCenter, start.X, start.Y, start.Team);
-            if (townCenter >= 0)
-            {
-                BuildingSystem.Complete(sim.World, townCenter);
-            }
+            // 起始城镇中心随对局免费落成，与原作一致，不占用玩家起始资源。
+            sim.SpawnCompletedBuilding(start.X, start.Y, start.Team, BuildingTypes.TownCenter);
         }
 
         foreach (MapPlacement placement in map.Placements)

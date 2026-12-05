@@ -359,6 +359,21 @@ public static class MapSelfTest
         Expect(failures, resourceNodes == map.Resources.Count, "generated match spawns every resource point");
         Expect(failures, animals == map.Animals.Count, "generated match spawns every hunting animal");
         Expect(failures, sim.Grid.Width == Size && sim.Grid.Height == Size, "generated match uses map grid");
+        Expect(
+            failures,
+            MapSetup.StartingWood == 200 && MapSetup.StartingFood == 200
+                && MapSetup.StartingGold == 100 && MapSetup.StartingStone == 200,
+            "standard starting resources match the original game");
+        for (int team = 0; team < 2; team++)
+        {
+            Expect(
+                failures,
+                sim.Resource(team, GameSim.ResourceWood) == 200
+                    && sim.Resource(team, GameSim.ResourceFood) == 200
+                    && sim.Resource(team, GameSim.ResourceGold) == 100
+                    && sim.Resource(team, GameSim.ResourceStone) == 200,
+                "standard match starts with 200/200/100/200 resources");
+        }
     }
 
     /// <summary>标准开局每名玩家 3 村民 + 1 侦察骑兵，出生点相对城镇中心偏移一致，可移动并进入快照。</summary>
