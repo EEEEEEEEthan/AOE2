@@ -104,7 +104,10 @@ public static class BuildingSystem
                     }
                     continue;
                 }
-                if (grid.IsTerrainBlocked(cellX, cellY) || !IsBuildableGround(terrain, cellX, cellY))
+                // 仍存有资源的格子（树木/矿脉/浆果）不可建造，采空清空资源层后才放行。
+                if (grid.IsResourceBlocked(cellX, cellY)
+                    || grid.IsTerrainBlocked(cellX, cellY)
+                    || !IsBuildableGround(terrain, cellX, cellY))
                 {
                     return false;
                 }

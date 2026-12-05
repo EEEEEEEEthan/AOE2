@@ -106,6 +106,7 @@ public static class MapSetup
         foreach (ResourcePoint point in map.Resources)
         {
             sim.SpawnResourceNode(point.X, point.Y, point.Type, point.Amount, point.Subtype);
+            ResourceBlocking.Mark(sim.Grid, sim.Terrain, point.X, point.Y, point.Subtype);
         }
 
         foreach (AnimalSpawn animal in map.Animals)

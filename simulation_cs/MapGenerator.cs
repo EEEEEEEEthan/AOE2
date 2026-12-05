@@ -82,6 +82,34 @@ internal static class MapStarts
 }
 
 /// <summary>
+/// 资源占格的统一口径：陆地资源（树木/矿脉/浆果等）仍存有资源时计入
+/// <see cref="NavGrid.ResourceBlocked"/>，同时阻挡陆地通行与建筑放置；水面鱼群不阻挡水面通行。
+/// 各生成器与 <see cref="MapSetup"/> 共用，避免各处漏标或多标。
+/// </summary>
+internal static class ResourceBlocking
+{
+    /// <summary>该资源点是否应占格阻挡：水面鱼群不阻挡水面通行，其余陆地资源一律阻挡。</summary>
+    public static bool BlocksMovement(TerrainGrid terrain, int x, int y, long subtype) =>
+        !terrain.IsWater(x, y) && subtype != ResourceSubtype.Fish;
+
+    public static void Mark(NavGrid nav, TerrainGrid terrain, int x, int y, long subtype)
+    {
+        if (BlocksMovement(terrain, x, y, subtype))
+        {
+            nav.SetResourceBlocked(x, y, true);
+        }
+    }
+
+    public static void Mark(NavGrid nav, TerrainGrid terrain, IEnumerable<ResourcePoint> points)
+    {
+        foreach (ResourcePoint point in points)
+        {
+            Mark(nav, terrain, point.X, point.Y, point.Subtype);
+        }
+    }
+}
+
+/// <summary>
 /// 阿拉伯（Arabia）：平整草地打底、四周悬崖封边，双方以地图中轴镜像对称。
 /// 每位玩家在城镇中心周围得到木材、浆果/羊、金、石资源簇；同种子逐格一致。
 /// 只用整数与 <see cref="SimRng"/>，不引入任何表现层依赖。
@@ -94,6 +122,8 @@ public sealed class ArabiaMapGenerator : IMapGenerator
     private const int MinSize = 24;
     private const int TownCenterSize = 4;
     private const int StartPadRadius = 3;
+    /// <summary>出生点广场半径（切比雪夫，按城镇中心中心计算）：广场内不放资源，留出开阔活动区。</summary>
+    private const int TownResourceClearRadius = 6;
     private const int PlacementAttempts = 320;
     /// <summary>标准地图最小边长：只有足够开阔的地图才成对投放敌对狼群，避免小图出生点被狼群堵死。</summary>
     private const int WolfPackMinMapSize = 48;
@@ -172,6 +202,8 @@ public sealed class ArabiaMapGenerator : IMapGenerator
         }
 
         SyncNavWithTerrain(terrain, nav);
+        PushResourcesOutOfTownPlaza(resources, occupied, terrain, nav, starts);
+        ResourceBlocking.Mark(nav, terrain, resources);
         if (_width >= WolfPackMinMapSize && _height >= WolfPackMinMapSize)
         {
             AddWolfPacks(animals, occupied, terrain, nav, seed, starts);
@@ -490,6 +522,85 @@ public sealed class ArabiaMapGenerator : IMapGenerator
         }
     }
 
+    /// <summary>
+    /// 城镇中心周边预留开阔广场：把落在出生点广场内的资源簇挪到广场外最近的可放置格。
+    /// 资源挪走后仍照常阻挡通行与建造，只是不再贴着城镇中心形成单格窄道，
+    /// 避免多单位在出生点因硬占位互锁而永久卡死（资源点本身不消失、不被删除）。
+    /// </summary>
+    private void PushResourcesOutOfTownPlaza(
+        List<ResourcePoint> resources,
+        HashSet<long> occupied,
+        TerrainGrid terrain,
+        NavGrid nav,
+        List<PlayerStart> starts)
+    {
+        for (int index = 0; index < resources.Count; index++)
+        {
+            ResourcePoint point = resources[index];
+            if (!InsideTownPlaza(point.X, point.Y, starts))
+            {
+                continue;
+            }
+            if (!TryFindSpotOutsideTownPlaza(
+                point.X, point.Y, occupied, terrain, nav, starts, out int x, out int y))
+            {
+                continue;
+            }
+            occupied.Add(CellKey(x, y));
+            resources[index] = new ResourcePoint(point.Type, x, y, point.Amount, point.Subtype);
+        }
+    }
+
+    private static bool InsideTownPlaza(int x, int y, List<PlayerStart> starts)
+    {
+        foreach (PlayerStart start in starts)
+        {
+            int centerX = start.X + TownCenterSize / 2;
+            int centerY = start.Y + TownCenterSize / 2;
+            if (Math.Max(Math.Abs(x - centerX), Math.Abs(y - centerY)) < TownResourceClearRadius)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private bool TryFindSpotOutsideTownPlaza(
+        int fromX,
+        int fromY,
+        HashSet<long> occupied,
+        TerrainGrid terrain,
+        NavGrid nav,
+        List<PlayerStart> starts,
+        out int x,
+        out int y)
+    {
+        x = fromX;
+        y = fromY;
+        int bestDistance = int.MaxValue;
+        bool found = false;
+        for (int cellY = 1; cellY < _height - 1; cellY++)
+        {
+            for (int cellX = 1; cellX < _width - 1; cellX++)
+            {
+                if (InsideTownPlaza(cellX, cellY, starts)
+                    || !IsFreeSpot(occupied, terrain, nav, cellX, cellY))
+                {
+                    continue;
+                }
+                int distance = Math.Max(Math.Abs(cellX - fromX), Math.Abs(cellY - fromY));
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    x = cellX;
+                    y = cellY;
+                    found = true;
+                }
+            }
+        }
+        return found;
+    }
+
     private static long CellKey(int x, int y) => ((long)x << 32) ^ (y & 0xFFFF_FFFFL);
 }
 
@@ -569,6 +680,7 @@ public sealed class IslandsMapGenerator : IMapGenerator
         }
 
         SyncNavWithTerrain(terrain, nav);
+        ResourceBlocking.Mark(nav, terrain, resources);
         return new MapData("islands", seed, terrain, nav, resources: resources, starts: starts);
     }
 

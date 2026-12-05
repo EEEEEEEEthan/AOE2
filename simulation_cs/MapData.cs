@@ -195,11 +195,13 @@ public sealed class MapData
         var heights = new int[cells];
         var vertexHeights = new int[vertexCells];
         var blocked = new int[cells];
+        var resourceBlocked = new int[cells];
         for (int index = 0; index < cells; index++)
         {
             types[index] = Terrain.Types[index];
             heights[index] = Terrain.HeightAt(index % Width, index / Width);
             blocked[index] = Nav.Blocked[index] == NavGrid.CostBlocked ? 1 : 0;
+            resourceBlocked[index] = Nav.ResourceBlocked[index] == NavGrid.CostBlocked ? 1 : 0;
         }
         for (int index = 0; index < vertexCells; index++)
         {
@@ -263,6 +265,7 @@ public sealed class MapData
             Heights = heights,
             VertexHeights = vertexHeights,
             Blocked = blocked,
+            ResourceBlocked = resourceBlocked,
             Placements = _placements.ConvertAll(placement => placement.Clone()).ToArray(),
             Resources = resources,
             Animals = animals,
@@ -308,6 +311,10 @@ public sealed class MapData
             if (dto.Blocked.Length == cells)
             {
                 nav.Blocked[index] = dto.Blocked[index] != 0 ? NavGrid.CostBlocked : (byte)0;
+            }
+            if (dto.ResourceBlocked != null && dto.ResourceBlocked.Length == cells)
+            {
+                nav.ResourceBlocked[index] = dto.ResourceBlocked[index] != 0 ? NavGrid.CostBlocked : (byte)0;
             }
         }
         var placements = new List<MapPlacement>();
@@ -370,6 +377,10 @@ public sealed class MapData
         hash = SimWorld.HashInt(hash, Height);
         hash = SimWorld.HashInt(hash, Terrain.Checksum());
         foreach (byte value in Nav.Blocked)
+        {
+            hash = ((hash ^ value) * SimWorld.FnvPrime) & SimWorld.Mask32;
+        }
+        foreach (byte value in Nav.ResourceBlocked)
         {
             hash = ((hash ^ value) * SimWorld.FnvPrime) & SimWorld.Mask32;
         }
@@ -438,6 +449,7 @@ public sealed class MapData
         public int[] Heights { get; set; } = Array.Empty<int>();
         public int[] VertexHeights { get; set; } = Array.Empty<int>();
         public int[] Blocked { get; set; } = Array.Empty<int>();
+        public int[]? ResourceBlocked { get; set; } = Array.Empty<int>();
         public MapPlacement[]? Placements { get; set; } = Array.Empty<MapPlacement>();
         public ResourceDto[]? Resources { get; set; }
         public AnimalDto[]? Animals { get; set; }

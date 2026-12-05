@@ -21,7 +21,9 @@ public static class Traversal
         {
             return terrain.IsWaterPassable(x, y);
         }
-        return !grid.IsTerrainBlocked(x, y) && terrain.IsLandPassable(x, y);
+        return !grid.IsTerrainBlocked(x, y)
+            && !grid.IsResourceBlocked(x, y)
+            && terrain.IsLandPassable(x, y);
     }
 
     /// <summary>从某实体读取通行域；未挂域组件的单位一律视为陆地。</summary>

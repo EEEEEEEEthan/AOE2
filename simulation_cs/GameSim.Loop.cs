@@ -23,7 +23,7 @@ public sealed partial class GameSim
             Spatial.Sync(World);
             _spatialReady = true;
         }
-        GatherSystem.Step(World, InventoryForTeam, Grid, Terrain, Match);
+        GatherSystem.Step(World, InventoryForTeam, Grid, Terrain, Match, InvalidateFields);
         MonkSystem.Step(this);
         OrderSystem.Step(World, Spatial);
         BeastSystem.Step(World, Spatial);
