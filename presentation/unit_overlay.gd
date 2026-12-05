@@ -22,12 +22,19 @@ var _flags: Array = []
 var _pings: Array = []
 var _camera: Camera3D
 var _world_view: WorldView
+# 记录上一帧的相机变换/正交尺寸与画布尺寸，只在它们变化时才重绘，
+# 避免每帧为全部实体做世界→屏幕投影。
+var _上次相机变换 := Transform3D()
+var _上次相机尺寸 := -1.0
+var _上次画布尺寸 := Vector2(-1.0, -1.0)
 
 
 func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> void:
 	_camera = camera
 	_world_view = world_view
 	_kind_building = bridge.KindBuilding
+	_上次相机尺寸 = -1.0
+	_上次画布尺寸 = Vector2(-1.0, -1.0)
 
 
 func update(列: 实体列, selected_ids: Array, groups: Dictionary, my_team := -1) -> void:
@@ -61,9 +68,30 @@ func 显示地图信号(world_x: float, world_y: float, color: Color) -> void:
 
 
 func _process(_delta: float) -> void:
+	# 快照数据变化由 update() 触发重绘；这里只处理随时间变化的动态内容：
+	# 旗标/地图信号的过期、地图信号的脉冲动画，以及相机/画布变化。
+	# 画面静止且无动态图标时不再重绘，省下每帧的逐实体屏幕投影。
+	var 需要重绘 := false
+	var 旗标数 := _flags.size()
+	var 信号数 := _pings.size()
 	_expire_flags()
 	_expire_pings()
-	queue_redraw()
+	if _flags.size() != 旗标数 or _pings.size() != 信号数:
+		需要重绘 = true # 图标过期，需要重绘把它擦掉
+	if not _pings.is_empty():
+		需要重绘 = true # 地图信号有脉冲动画，需要连续帧
+	if _camera != null:
+		var 变换 := _camera.global_transform
+		var 尺寸 := _camera.size
+		if 变换 != _上次相机变换 or 尺寸 != _上次相机尺寸:
+			_上次相机变换 = 变换
+			_上次相机尺寸 = 尺寸
+			需要重绘 = true
+	if size != _上次画布尺寸:
+		_上次画布尺寸 = size
+		需要重绘 = true
+	if 需要重绘:
+		queue_redraw()
 
 
 func _expire_pings() -> void:
@@ -97,15 +125,26 @@ func _draw() -> void:
 	if _实体列 == null:
 		return
 	for 下标 in _实体列.数量():
+		# 先用廉价的列读取判断是否需要绘制，只给需要绘制的实体做屏幕投影；
+		# 绝大多数健康、未选中、无编队的单位在这里直接跳过，省掉 unproject_position。
 		var entity_id := _实体列.编号(下标)
+		var 被选中 := _selected.has(entity_id)
+		var 有编队 := _groups.has(entity_id)
+		var 已受伤 := _实体列.生命值(下标) < _实体列.生命上限(下标)
+		var 需画集结 := (
+			被选中
+			and _实体列.类别(下标) == _kind_building
+			and _实体列.阵营(下标) == _my_team)
+		if not (被选中 or 有编队 or 已受伤 or 需画集结):
+			continue
 		var screen := _entity_screen_position(下标)
 		if not bounds.has_point(screen):
 			continue
-		if _selected.has(entity_id) or _实体列.生命值(下标) < _实体列.生命上限(下标):
+		if 被选中 or 已受伤:
 			_draw_health_bar(screen, 下标)
-		if _groups.has(entity_id):
+		if 有编队:
 			_draw_group_badge(screen, int(_groups[entity_id]), font, font_size)
-		if _selected.has(entity_id) and _实体列.类别(下标) == _kind_building:
+		if 需画集结:
 			_draw_selected_rally(下标)
 	for flag in _flags:
 		_draw_flag(flag)
