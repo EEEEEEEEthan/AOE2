@@ -188,14 +188,14 @@ func _rebuild_diplomacy_relations(players: Array, player_teams: Array, my_team: 
 	for child in grid.get_children():
 		child.free()
 	for text: String in ["玩家", "文明", "队伍", "关系", "状态"]:
-		grid.add_child(_diplomacy_cell(text, HORIZONTAL_ALIGNMENT_CENTER, Color(0.85, 0.88, 0.95)))
+		grid.add_child(_diplomacy_cell(tr(text), HORIZONTAL_ALIGNMENT_CENTER, Color(0.85, 0.88, 0.95)))
 	for player: Dictionary in players:
 		var player_id = int(player.get("team", -1))
 		var alliance = _alliance_of(player_teams, player_id)
-		var 名称 = str(player.get("name", PlayerColors.name_of(player_id))) + ("（你）" if player_id == my_team else "")
+		var 名称 = str(player.get("name", PlayerColors.name_of(player_id))) + (tr("（你）") if player_id == my_team else "")
 		grid.add_child(_diplomacy_cell(名称, HORIZONTAL_ALIGNMENT_LEFT, PlayerColors.color_of(player_id)))
-		grid.add_child(_diplomacy_cell(str(player.get("civ_name", "通用")), HORIZONTAL_ALIGNMENT_LEFT, Color(0.8, 0.83, 0.9)))
-		var 队伍文本 = "中立" if alliance < 0 else "队伍 %d" % (alliance + 1)
+		grid.add_child(_diplomacy_cell(tr(str(player.get("civ_name", "通用"))), HORIZONTAL_ALIGNMENT_LEFT, Color(0.8, 0.83, 0.9)))
+		var 队伍文本 = tr("中立") if alliance < 0 else tr("队伍 %d") % (alliance + 1)
 		grid.add_child(_diplomacy_cell(队伍文本, HORIZONTAL_ALIGNMENT_RIGHT, Color(0.8, 0.83, 0.9)))
 		if player_id == my_team:
 			var relation = _diplomacy_relation(player_id, my_team)
@@ -243,16 +243,16 @@ func _alliance_of(player_teams: Array, player_id: int) -> int:
 ## 己方固定展示；其余玩家按模拟层下发的真实外交关系取值着色。
 func _diplomacy_relation(player_id: int, my_team: int) -> Dictionary:
 	if player_id == my_team:
-		return {"text": "己方", "value": -1, "color": Color(0.35, 0.86, 0.42)}
+		return {"text": tr("己方"), "value": -1, "color": Color(0.35, 0.86, 0.42)}
 	var relation := int(_hud._bridge.PlayerRelation(my_team, player_id))
 	match relation:
 		DIPLOMACY_ALLY:
-			return {"text": "盟友", "value": relation, "color": Color(0.35, 0.72, 0.92)}
+			return {"text": tr("盟友"), "value": relation, "color": Color(0.35, 0.72, 0.92)}
 		DIPLOMACY_NEUTRAL:
-			return {"text": "中立", "value": relation, "color": Color(0.86, 0.8, 0.45)}
+			return {"text": tr("中立"), "value": relation, "color": Color(0.86, 0.8, 0.45)}
 		DIPLOMACY_ENEMY:
-			return {"text": "敌人", "value": relation, "color": Color(0.93, 0.32, 0.26)}
-	return {"text": "未知", "value": relation, "color": Color(0.8, 0.83, 0.9)}
+			return {"text": tr("敌人"), "value": relation, "color": Color(0.93, 0.32, 0.26)}
+	return {"text": tr("未知"), "value": relation, "color": Color(0.8, 0.83, 0.9)}
 
 
 func _ensure_diplomacy_targets(players: Array, my_team: int) -> void:
@@ -320,7 +320,7 @@ func _on_diplomacy_tribute_pressed() -> void:
 
 
 func _market_trade_hint(resource: int, amount: int, buying: bool) -> String:
-	var name: String = RESOURCE_NAMES[resource]
+	var name: String = tr(RESOURCE_NAMES[resource])
 	if not _hud._bridge.HasCompletedMarket:
 		return tr("需要已完工市场")
 	if buying:
@@ -375,7 +375,7 @@ func _on_tribute_pressed() -> void:
 
 func _玩家状态文本(玩家: Dictionary) -> String:
 	if int(玩家.get("winner", 0)) != 0:
-		return "获胜"
+		return tr("获胜")
 	if int(玩家.get("defeated", 0)) != 0:
-		return "已淘汰"
-	return "存活"
+		return tr("已淘汰")
+	return tr("存活")

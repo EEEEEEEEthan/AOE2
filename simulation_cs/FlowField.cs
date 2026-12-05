@@ -39,13 +39,33 @@ public sealed class FlowField
     /// </summary>
     private const int BucketCount = DiagonalCost + 1;
 
+    /// <summary>
+    /// 方向每格只需 -1..1 两个分量，9 种取值，压进单个字节即可：编码 = (dy+1)*3 + (dx+1)。
+    /// 这样每张流场从「代价 int + 两张方向 int」三张整图降到「代价 int + 方向 byte」约 5/12 的常驻体积，
+    /// 最大 256×256 地图单张由约 768KB 降到约 320KB。代价仍需 int（累计路径代价可远超 255）。
+    /// </summary>
+    private const int 方向值数 = 3;
+    private const byte 零方向编码 = 4;
+    private readonly byte[] _方向编码;
+
+    /// <summary>每格常驻字节：代价一个 int(4) + 方向一个 byte(1)。</summary>
+    public const int 每格常驻字节 = sizeof(int) + sizeof(byte);
+
+    /// <summary>单张流场除数组外的对象与数组头开销估算，用于缓存的内存预算换算。</summary>
+    private const int 对象开销字节 = 128;
+
+    /// <summary>按地图尺寸估算单张流场常驻字节（代价数组 + 方向编码数组 + 对象头）。</summary>
+    public static long 估算常驻字节(int width, int height) =>
+        (long)width * height * 每格常驻字节 + 对象开销字节;
+
     public int Width { get; }
     public int Height { get; }
     public int GoalX { get; private set; }
     public int GoalY { get; private set; }
     public int[] Cost { get; }
-    public int[] DirX { get; }
-    public int[] DirY { get; }
+
+    /// <summary>本张流场的常驻字节估算（代价数组 + 方向编码数组 + 对象头），供内存预算与回归测试使用。</summary>
+    public long 常驻字节数 => 估算常驻字节(Width, Height);
 
     private TerrainGrid? _terrain;
     private long _domain;
@@ -65,10 +85,17 @@ public sealed class FlowField
         _terrain = terrain;
         _domain = domain;
         Cost = new int[Width * Height];
-        DirX = new int[Width * Height];
-        DirY = new int[Width * Height];
+        _方向编码 = new byte[Width * Height];
         System.Array.Fill(Cost, -1);
+        // 未计算格保持零方向，与旧实现两张方向 int 数组默认 0 的读取语义一致。
+        System.Array.Fill(_方向编码, 零方向编码);
     }
+
+    private static byte 编码方向(int offsetX, int offsetY) =>
+        (byte)(((offsetY + 1) * 方向值数) + (offsetX + 1));
+
+    private static GridDirection 解码方向(byte 编码) =>
+        new((编码 % 方向值数) - 1, (编码 / 方向值数) - 1);
 
     /// <summary>从对象池取出后重设通行域，复用已分配的数组。</summary>
     internal void Reconfigure(TerrainGrid? terrain, long domain)
@@ -85,7 +112,7 @@ public sealed class FlowField
         GoalX = targetX;
         GoalY = targetY;
         // 只重置代价：未可达格 Cost 恒为 -1，外部（MovementSystem、流场缓存）只在 Cost 可达时读方向，
-        // 而每个可达非目标格都会在 ResolveDirection 里重写 DirX/DirY，故方向数组无需整图清零。
+        // 而每个可达非目标格都会在 ResolveDirection 里重写方向编码，故方向数组无需整图清零。
         System.Array.Fill(Cost, -1);
         if (!Passable(grid, targetX, targetY))
         {
@@ -172,7 +199,7 @@ public sealed class FlowField
             return GridDirection.Zero;
         }
         int index = y * Width + x;
-        return new GridDirection(DirX[index], DirY[index]);
+        return 解码方向(_方向编码[index]);
     }
 
     public int CostAt(int x, int y)
@@ -227,8 +254,7 @@ public sealed class FlowField
             bestOffsetX = offsetX;
             bestOffsetY = offsetY;
         }
-        DirX[index] = bestOffsetX;
-        DirY[index] = bestOffsetY;
+        _方向编码[index] = 编码方向(bestOffsetX, bestOffsetY);
     }
 
     private void EnsureScratch()

@@ -151,7 +151,7 @@ func _城门状态名(state: int) -> String:
 		return tr("开启")
 	if state == _hud._gate_state_locked:
 		return tr("上锁")
-	return tr("关闭")
+	return tr("已关闭")
 
 
 func _建筑训练文本(entry: Dictionary) -> String:
@@ -160,10 +160,10 @@ func _建筑训练文本(entry: Dictionary) -> String:
 		return ""
 	var unit_name: String = _hud._bridge.UnitName(unit_type) if _hud._bridge != null else str(unit_type)
 	var seconds = float(entry.get("prod_ticks_left", 0)) / TICKS_PER_SECOND
-	var text = "训练 %s 剩余 %.1f 秒" % [unit_name, seconds]
+	var text = tr("训练 %s 剩余 %.1f 秒") % [unit_name, seconds]
 	var queue = int(entry.get("prod_queue", 0))
 	if queue > 0:
-		text += "（排队 %d）" % queue
+		text += tr("（排队 %d）") % queue
 	return text
 
 
@@ -171,21 +171,21 @@ func _属性文本(entry: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var attack = int(entry.get("damage", 0))
 	if attack > 0:
-		lines.append("攻击 %d　近防 %d" % [attack, int(entry.get("armor_melee", 0))])
-		lines.append("远防 %d　攻城防 %d" % [int(entry.get("armor_pierce", 0)), int(entry.get("armor_siege", 0))])
+		lines.append(tr("攻击 %d　近防 %d") % [attack, int(entry.get("armor_melee", 0))])
+		lines.append(tr("远防 %d　攻城防 %d") % [int(entry.get("armor_pierce", 0)), int(entry.get("armor_siege", 0))])
 		var range_max = int(entry.get("range_max", 0))
 		if range_max > 0:
-			lines.append("射程 %s 格" % _射程文本(int(entry.get("range_min", 0)), range_max))
+			lines.append(tr("射程 %s 格") % _射程文本(int(entry.get("range_min", 0)), range_max))
 		var cooldown = float(entry.get("cooldown", 0)) / TICKS_PER_SECOND
 		if cooldown > 0.0:
-			lines.append("攻击间隔 %.1f 秒" % cooldown)
-		lines.append("高地：居高增伤，远程额外增程")
+			lines.append(tr("攻击间隔 %.1f 秒") % cooldown)
+		lines.append(tr("高地：居高增伤，远程额外增程"))
 	var speed = float(entry.get("speed", 0.0)) * TICKS_PER_SECOND
 	if speed > 0.0:
-		lines.append("移速 %.2f 格/秒" % speed)
+		lines.append(tr("移速 %.2f 格/秒") % speed)
 	var sight = float(entry.get("sight", 0.0))
 	if sight > 0.0:
-		lines.append("视野 %.0f 格" % sight)
+		lines.append(tr("视野 %.0f 格") % sight)
 	return lines
 
 

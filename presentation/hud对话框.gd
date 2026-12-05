@@ -43,7 +43,7 @@ func _ensure_objectives_dialog() -> void:
 	if _objectives_dialog != null:
 		return
 	_objectives_dialog = AcceptDialog.new()
-	_objectives_dialog.title = "目标"
+	_objectives_dialog.title = tr("目标")
 	_objectives_dialog.min_size = Vector2i(560, 500)
 	_objectives_text = RichTextLabel.new()
 	_objectives_text.bbcode_enabled = true
@@ -70,7 +70,7 @@ func 确保玩家列表对话框() -> void:
 	if 玩家列表对话框 != null:
 		return
 	玩家列表对话框 = AcceptDialog.new()
-	玩家列表对话框.title = "玩家列表"
+	玩家列表对话框.title = tr("玩家列表")
 	玩家列表对话框.min_size = Vector2i(980, 420)
 	var 外边距 = MarginContainer.new()
 	外边距.add_theme_constant_override("margin_left", 16)
@@ -103,7 +103,7 @@ func 重建玩家列表表格() -> void:
 	玩家列表单元格.clear()
 	for 列号 in 玩家列表列名.size():
 		var 单元格 = _新建玩家列表单元格(列号, true)
-		单元格.text = 玩家列表列名[列号]
+		单元格.text = tr(玩家列表列名[列号])
 		玩家列表表格.add_child(单元格)
 		玩家列表单元格.append(单元格)
 	for _行号 in 玩家列表行数:
@@ -133,10 +133,10 @@ func 填充玩家列表表格(列表: Array) -> void:
 		var 玩家: Dictionary = 列表[行号]
 		var 队伍 = int(玩家.get("team", -1))
 		var 是己方 = 队伍 == 我的队伍
-		var 名称 = str(玩家.get("name", PlayerColors.name_of(队伍))) + ("（你）" if 是己方 else "")
-		var 文明名称 = str(玩家.get("civ_name", "通用"))
+		var 名称 = str(玩家.get("name", PlayerColors.name_of(队伍))) + (tr("（你）") if 是己方 else "")
+		var 文明名称 = tr(str(玩家.get("civ_name", "通用")))
 		var 时代编号 = int(玩家.get("age", 0))
-		var 时代文本: String = AGE_NAMES[时代编号] if 时代编号 >= 0 and 时代编号 < AGE_NAMES.size() else "未知时代"
+		var 时代文本: String = tr(AGE_NAMES[时代编号]) if 时代编号 >= 0 and 时代编号 < AGE_NAMES.size() else tr("未知时代")
 		var 单元格文本 = [
 			名称,
 			文明名称,
@@ -176,32 +176,32 @@ func 排序后的玩家列表() -> Array:
 
 func _玩家状态文本(玩家: Dictionary) -> String:
 	if int(玩家.get("winner", 0)) != 0:
-		return "获胜"
+		return tr("获胜")
 	if int(玩家.get("defeated", 0)) != 0:
-		return "已淘汰"
-	return "存活"
+		return tr("已淘汰")
+	return tr("存活")
 
 
 func _objectives_body() -> String:
 	if _hud._bridge == null:
-		return "尚无对局数据。"
+		return tr("尚无对局数据。")
 	if _hud._bridge.HasTutorial:
 		return _tutorial_objectives_body()
 	var rules: Dictionary = _hud._bridge.MatchRules()
 	var players: Array = _hud._bridge.PlayerStates()
 	if rules.is_empty() or players.is_empty():
-		return "对局尚未开始。"
+		return tr("对局尚未开始。")
 	var mask = int(rules.get("rule_mask", 0))
 	var tick = int(rules.get("tick", 0))
 	var lines: Array = []
-	lines.append("[b][font_size=20]本局目标[/font_size][/b]")
-	lines.append("游戏时间：%s" % 格式化时间(tick))
+	lines.append("[b][font_size=20]%s[/font_size][/b]" % tr("本局目标"))
+	lines.append(tr("游戏时间：%s") % 格式化时间(tick))
 	var winner_team = int(rules.get("winner_team", -1))
 	if winner_team >= 0:
-		lines.append("%s已获胜" % _team_label(winner_team))
+		lines.append(tr("%s已获胜") % _team_label(winner_team))
 	lines.append("")
 	if mask == 0:
-		lines.append("本局未启用胜利条件。")
+		lines.append(tr("本局未启用胜利条件。"))
 		return "\n".join(lines)
 	if (mask & 1) != 0:
 		lines.append_array(_conquest_lines(players))
@@ -210,10 +210,10 @@ func _objectives_body() -> String:
 		lines.append_array(_regicide_lines(players))
 		lines.append("")
 	if (mask & 4) != 0:
-		lines.append_array(_hold_lines(players, "奇观", "建成奇观并守住", int(rules.get("wonder_hold_ticks", 0)), "wonder_hold"))
+		lines.append_array(_hold_lines(players, tr("奇观"), tr("建成奇观并守住"), int(rules.get("wonder_hold_ticks", 0)), "wonder_hold"))
 		lines.append("")
 	if (mask & 8) != 0:
-		lines.append_array(_hold_lines(players, "圣物", "集齐全部圣物并守住", int(rules.get("relic_hold_ticks", 0)), "relic_hold"))
+		lines.append_array(_hold_lines(players, tr("圣物"), tr("集齐全部圣物并守住"), int(rules.get("relic_hold_ticks", 0)), "relic_hold"))
 		lines.append("")
 	if (mask & 16) != 0:
 		lines.append_array(_score_lines(players, tick, int(rules.get("score_tick_limit", 0))))
@@ -233,9 +233,9 @@ func _tutorial_objectives_body() -> String:
 			lines.append("%s %s" % [mark, text])
 		else:
 			var shown: int = mini(int(objective["progress"]), int(objective["target"]))
-			lines.append("%s %s（%d / %d）" % [mark, text, shown, int(objective["target"])])
+			lines.append(tr("%s %s（%d / %d）") % [mark, text, shown, int(objective["target"])])
 	lines.append("")
-	lines.append("达成全部目标即获得胜利，城镇中心被摧毁则失败。")
+	lines.append(tr("达成全部目标即获得胜利，城镇中心被摧毁则失败。"))
 	return "\n".join(lines)
 
 
@@ -249,23 +249,23 @@ func _conquest_lines(players: Array) -> Array:
 	for player in players:
 		if int(player.get("defeated", 0)) == 0:
 			alive.append(_team_label(int(player["team"])))
-	var lines: Array = ["[b]征服[/b]：消灭所有敌方单位与建筑"]
-	lines.append("存活 %d / %d：%s" % [
-		alive.size(), players.size(), "、".join(alive) if not alive.is_empty() else "无",
+	var lines: Array = ["[b]%s[/b]%s%s" % [tr("征服"), tr("："), tr("消灭所有敌方单位与建筑")]]
+	lines.append(tr("存活 %d / %d：%s") % [
+		alive.size(), players.size(), tr("、").join(alive) if not alive.is_empty() else tr("无"),
 	])
 	return lines
 
 
 func _regicide_lines(players: Array) -> Array:
-	var lines: Array = ["[b]弑君[/b]：消灭敌方国王"]
+	var lines: Array = ["[b]%s[/b]%s%s" % [tr("弑君"), tr("："), tr("消灭敌方国王")]]
 	for player in players:
-		var status = "无国王"
+		var status = tr("无国王")
 		if int(player.get("defeated", 0)) != 0:
-			status = "已出局"
+			status = tr("已出局")
 		elif int(player.get("king_alive", 0)) != 0:
-			status = "国王存活"
+			status = tr("国王存活")
 		elif int(player.get("had_king", 0)) != 0:
-			status = "国王阵亡"
+			status = tr("国王阵亡")
 		lines.append("%s：%s" % [_team_label(int(player["team"])), status])
 	return lines
 
@@ -279,16 +279,16 @@ func _hold_lines(players: Array, title: String, rule: String, threshold: int, ke
 			continue
 		any = true
 		var percent = int(100.0 * float(hold) / float(max(threshold, 1)))
-		lines.append("%s：已坚持 %s（%d%%）" % [_team_label(int(player["team"])), 格式化时间(hold), percent])
+		lines.append(tr("%s：已坚持 %s（%d%%）") % [_team_label(int(player["team"])), 格式化时间(hold), percent])
 	if not any:
-		lines.append("暂无队伍达成条件")
+		lines.append(tr("暂无队伍达成条件"))
 	return lines
 
 
 func _score_lines(players: Array, tick: int, limit: int) -> Array:
-	var lines: Array = ["[b]分数[/b]：限时结束时最高分获胜"]
+	var lines: Array = ["[b]%s[/b]：%s" % [tr("分数"), tr("限时结束时最高分获胜")]]
 	var remaining: int = max(limit - tick, 0)
-	lines.append("剩余 %s（总时长 %s）" % [格式化时间(remaining), 格式化时间(limit)])
+	lines.append(tr("剩余 %s（总时长 %s）") % [格式化时间(remaining), 格式化时间(limit)])
 	for player in players:
-		lines.append("%s：%d 分" % [_team_label(int(player["team"])), int(player.get("score", 0))])
+		lines.append(tr("%s：%d 分") % [_team_label(int(player["team"])), int(player.get("score", 0))])
 	return lines
