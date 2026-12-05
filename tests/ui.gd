@@ -173,11 +173,19 @@ func _hud_top_bar_shows_resources_clock_score() -> void:
 		"population_used": 12, "population_cap": 25,
 		"age": 1, "score": 1234,
 		"score_military": 500, "score_economy": 600, "score_tech": 134,
+		"wood_gatherers": 3, "food_gatherers": 4, "gold_gatherers": 2, "stone_gatherers": 1,
+		"wood_gather_rate": 30, "food_gather_rate": 45, "gold_gather_rate": 20, "stone_gather_rate": 10,
 	}, 3750)
 	check_true((scene.get_node("%木材数值") as Label).text == "120", "木材数值随玩家更新")
 	check_true((scene.get_node("%食物数值") as Label).text == "240", "食物数值随玩家更新")
 	check_true((scene.get_node("%金币数值") as Label).text == "360", "金币数值随玩家更新")
 	check_true((scene.get_node("%石料数值") as Label).text == "480", "石料数值随玩家更新")
+	var 木材提示 := (scene.get_node("%木材数值") as Label).tooltip_text
+	var 食物提示 := (scene.get_node("%食物数值") as Label).tooltip_text
+	check_true("采集村民 3 人" in 木材提示, "木材悬停提示村民数量")
+	check_true("3.0 / 秒" in 木材提示, "木材悬停提示采集速率")
+	check_true("采集村民 4 人" in 食物提示, "食物悬停提示村民数量")
+	check_true("4.5 / 秒" in 食物提示, "食物悬停提示采集速率")
 	check_true((scene.get_node("%人口数值") as Label).text == "12 / 25", "人口显示已用/上限")
 	check_true((scene.get_node("%时钟数值") as Label).text == "2:05", "游戏时间由 tick 换算")
 	check_true((scene.get_node("%分数数值") as Label).text == "1234", "分数随玩家更新")

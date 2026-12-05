@@ -41,6 +41,22 @@ public struct PlayerSnapshot
     public long AutoReseed;
     /// <summary>本局人口上限档位，供表现层提示当前档位；未配置对局时为 0。</summary>
     public long PopulationCapMax;
+    /// <summary>投入木材采集的村民数（采集与返程状态均计入），供顶栏资源悬停提示。</summary>
+    public long WoodGatherers;
+    /// <summary>投入食物采集的村民数（采集与返程状态均计入）。</summary>
+    public long FoodGatherers;
+    /// <summary>投入黄金采集的村民数（采集与返程状态均计入）。</summary>
+    public long GoldGatherers;
+    /// <summary>投入石料采集的村民数（采集与返程状态均计入）。</summary>
+    public long StoneGatherers;
+    /// <summary>木材采集速率，单位 0.1 资源/秒；0.1 精度，避免浮点进入协议。</summary>
+    public long WoodGatherRate;
+    /// <summary>食物采集速率，单位 0.1 资源/秒。</summary>
+    public long FoodGatherRate;
+    /// <summary>黄金采集速率，单位 0.1 资源/秒。</summary>
+    public long GoldGatherRate;
+    /// <summary>石料采集速率，单位 0.1 资源/秒。</summary>
+    public long StoneGatherRate;
 }
 
 /// <summary>
@@ -88,6 +104,14 @@ internal static class 玩家快照编解码
         (static (in PlayerSnapshot 快照) => 快照.HadKing, static (ref PlayerSnapshot 快照, long 值) => 快照.HadKing = 值),
         (static (in PlayerSnapshot 快照) => 快照.AutoReseed, static (ref PlayerSnapshot 快照, long 值) => 快照.AutoReseed = 值),
         (static (in PlayerSnapshot 快照) => 快照.PopulationCapMax, static (ref PlayerSnapshot 快照, long 值) => 快照.PopulationCapMax = 值),
+        (static (in PlayerSnapshot 快照) => 快照.WoodGatherers, static (ref PlayerSnapshot 快照, long 值) => 快照.WoodGatherers = 值),
+        (static (in PlayerSnapshot 快照) => 快照.FoodGatherers, static (ref PlayerSnapshot 快照, long 值) => 快照.FoodGatherers = 值),
+        (static (in PlayerSnapshot 快照) => 快照.GoldGatherers, static (ref PlayerSnapshot 快照, long 值) => 快照.GoldGatherers = 值),
+        (static (in PlayerSnapshot 快照) => 快照.StoneGatherers, static (ref PlayerSnapshot 快照, long 值) => 快照.StoneGatherers = 值),
+        (static (in PlayerSnapshot 快照) => 快照.WoodGatherRate, static (ref PlayerSnapshot 快照, long 值) => 快照.WoodGatherRate = 值),
+        (static (in PlayerSnapshot 快照) => 快照.FoodGatherRate, static (ref PlayerSnapshot 快照, long 值) => 快照.FoodGatherRate = 值),
+        (static (in PlayerSnapshot 快照) => 快照.GoldGatherRate, static (ref PlayerSnapshot 快照, long 值) => 快照.GoldGatherRate = 值),
+        (static (in PlayerSnapshot 快照) => 快照.StoneGatherRate, static (ref PlayerSnapshot 快照, long 值) => 快照.StoneGatherRate = 值),
     };
 
     public static void 写入(BinaryWriter writer, in PlayerSnapshot 快照)

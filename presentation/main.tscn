@@ -149,6 +149,7 @@ icon_type = 0
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+mouse_filter = 1
 
 [node name="食物组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
 layout_mode = 2
@@ -165,6 +166,7 @@ icon_type = 1
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+mouse_filter = 1
 
 [node name="金币组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
 layout_mode = 2
@@ -181,6 +183,7 @@ icon_type = 2
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+mouse_filter = 1
 
 [node name="石料组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
 layout_mode = 2
@@ -197,6 +200,7 @@ icon_type = 3
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+mouse_filter = 1
 
 [node name="人口组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
 layout_mode = 2

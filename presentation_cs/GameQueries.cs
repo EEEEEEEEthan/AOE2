@@ -187,6 +187,14 @@ internal static class GameQueries
                 { "relic_hold", player.RelicHold },
                 { "king_alive", player.KingAlive },
                 { "had_king", player.HadKing },
+                { "wood_gatherers", player.WoodGatherers },
+                { "food_gatherers", player.FoodGatherers },
+                { "gold_gatherers", player.GoldGatherers },
+                { "stone_gatherers", player.StoneGatherers },
+                { "wood_gather_rate", player.WoodGatherRate },
+                { "food_gather_rate", player.FoodGatherRate },
+                { "gold_gather_rate", player.GoldGatherRate },
+                { "stone_gather_rate", player.StoneGatherRate },
             });
         }
         return result;
