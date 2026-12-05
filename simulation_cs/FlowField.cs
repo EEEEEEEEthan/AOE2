@@ -84,9 +84,9 @@ public sealed class FlowField
     {
         GoalX = targetX;
         GoalY = targetY;
+        // 只重置代价：未可达格 Cost 恒为 -1，外部（MovementSystem、流场缓存）只在 Cost 可达时读方向，
+        // 而每个可达非目标格都会在 ResolveDirection 里重写 DirX/DirY，故方向数组无需整图清零。
         System.Array.Fill(Cost, -1);
-        System.Array.Fill(DirX, 0);
-        System.Array.Fill(DirY, 0);
         if (!Passable(grid, targetX, targetY))
         {
             return false;
@@ -161,6 +161,10 @@ public sealed class FlowField
         return true;
     }
 
+    /// <summary>
+    /// 读取某格的指向下一格方向。契约：仅在 <see cref="CostAt"/> 可达（&gt;= 0）时其结果有意义；
+    /// 方向数组不再整图清零，未可达格保留上一次重算的旧值，不得读取。
+    /// </summary>
     public GridDirection DirectionAt(int x, int y)
     {
         if (x < 0 || y < 0 || x >= Width || y >= Height)

@@ -22,6 +22,7 @@ public static partial class KernelSelfTest
         CheckChaseFieldChurn(failures);
         检查大单位规模Tick耗时(failures);
         CheckPathfinding(failures);
+        CheckFlowFieldStaleDirections(failures);
         CheckFlowFieldCache(failures);
         CheckFormationMove(failures);
         CheckCombat(failures);
