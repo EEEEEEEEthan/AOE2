@@ -16,8 +16,9 @@ func 初始化(控制节点) -> void:
 
 func 绑定小地图按钮() -> void:
 	_连接按钮("MapModeTerrainButton", _设置小地图模式.bind(Minimap.地图模式.地形))
-	_连接按钮("MapModeDiplomacyButton", _设置小地图模式.bind(Minimap.地图模式.外交))
+	_连接按钮("MapModeMilitaryButton", _设置小地图模式.bind(Minimap.地图模式.军事))
 	_连接按钮("MapModeEconomyButton", _设置小地图模式.bind(Minimap.地图模式.经济))
+	_连接按钮("MapModeDiplomacyButton", _设置小地图模式.bind(Minimap.地图模式.外交))
 	_连接按钮("LocateTownCenterButton", _定位城镇中心)
 	_连接按钮("LocateIdleVillagerButton", 选择下一个闲置村民)
 	_连接按钮("定位闲置军事", _select_next_idle_military)
@@ -39,6 +40,8 @@ func _设置小地图模式(模式: int) -> void:
 		名称 = "外交"
 	elif 模式 == Minimap.地图模式.经济:
 		名称 = "经济"
+	elif 模式 == Minimap.地图模式.军事:
+		名称 = "军事"
 	控制器.hud.set_notice("小地图视图：%s" % 名称)
 
 

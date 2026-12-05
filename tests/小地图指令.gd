@@ -9,6 +9,7 @@ func run() -> void:
 	_边缘越界被夹住()
 	_地形纹理缓存按需重建()
 	_地图模式切换使缓存失效()
+	_军事视图突出军队淡化村民()
 	_迷雾变化使缓存失效()
 
 
@@ -44,6 +45,21 @@ func _地图模式切换使缓存失效() -> void:
 	check_true(not 小地图._地形纹理脏 and not 小地图._实体纹理脏, "重建后两类缓存都干净")
 	小地图.设置地图模式(Minimap.地图模式.外交)
 	check_true(小地图._地形纹理脏 and 小地图._实体纹理脏, "切换地图模式使两类缓存失效")
+	小地图.queue_free()
+
+
+func _军事视图突出军队淡化村民() -> void:
+	var 小地图 := _新建地图()
+	小地图._kind_unit = 1
+	小地图._kind_villager = 2
+	小地图._my_team = 0
+	小地图.设置地图模式(Minimap.地图模式.军事)
+	check_true(小地图._实体颜色(0, 小地图._kind_unit, 0) == Minimap.己方军事色,
+		"军事视图己方军队用绿色高亮")
+	check_true(小地图._实体颜色(0, 小地图._kind_unit, 1) == Minimap.敌方军事色,
+		"军事视图敌方军队用红色高亮")
+	check_true(小地图._实体颜色(0, 小地图._kind_villager, 0) == Minimap.军事淡化色,
+		"军事视图村民淡化")
 	小地图.queue_free()
 
 
