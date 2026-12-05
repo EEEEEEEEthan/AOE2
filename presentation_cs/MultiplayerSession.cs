@@ -129,7 +129,8 @@ public partial class MultiplayerSession : Node
     public void SetRules(
         long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        long startingAge, long visibility, long populationCapMax, long 游戏速度档位, long 锁定队伍) =>
+        long startingAge, long visibility, long populationCapMax, long 游戏速度档位, long 锁定队伍,
+        long 游戏模式) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindRules,
@@ -147,6 +148,7 @@ public partial class MultiplayerSession : Node
             PopulationCapMax = populationCapMax,
             游戏速度档位 = 游戏速度档位,
             锁定队伍 = 锁定队伍,
+            GameMode = 游戏模式,
         });
 
     /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
@@ -320,6 +322,7 @@ public partial class MultiplayerSession : Node
             { "population_cap_max", room?.PopulationCapMax ?? AoeSim.MatchConfig.Standard.PopulationCapMax },
             { "game_speed", room?.游戏速度档位 ?? AoeSim.LobbyRules.默认游戏速度档位 },
             { "lock_teams", room?.锁定队伍 ?? 0 },
+            { "game_mode", room?.GameMode ?? (long)AoeSim.GameMode.Standard },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },

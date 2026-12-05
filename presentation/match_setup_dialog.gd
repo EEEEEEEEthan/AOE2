@@ -30,6 +30,7 @@ var _victory_rules: Array[int] = []
 var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
 var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
 var _player_count: OptionButton
+var _game_mode: OptionButton
 var _map_type: OptionButton
 var _map_size: OptionButton
 var _difficulty: OptionButton
@@ -111,6 +112,9 @@ func _build_ui() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
 
+	_game_mode = _option_row(content, "游戏模式", "GameModeRow", "GameModeOption", MatchSetup.GAME_MODE_NAMES)
+	_game_mode.select(_matching_index(MatchSetup.GAME_MODES, int(MatchSetup.config.get("game_mode", MatchSetup.GAME_MODE_STANDARD))))
+	_game_mode.item_selected.connect(_on_game_mode_selected)
 	_map_type = _option_row(content, "地图类型", "MapTypeRow", "MapTypeOption", MAP_TYPE_NAMES)
 	_map_type.select(_matching_index(MAP_TYPES, int(MatchSetup.config.get("map_type", MatchSetup.ARABIA_MAP_TYPE))))
 	_map_size = _option_row(content, "地图尺寸", "MapSizeRow", "MapSizeOption", MatchSetup.MAP_SIZE_NAMES)
@@ -243,6 +247,14 @@ func _rebuild_civ_rows() -> void:
 		_civ_rows.add_child(row)
 
 
+func _on_game_mode_selected(index: int) -> void:
+	var preset: Dictionary = MatchSetup.game_mode_preset(MatchSetup.GAME_MODES[index])
+	_starting_resources.select(int(preset["资源档位"]))
+	_starting_age.select(_matching_index(MatchSetup.STARTING_AGES, int(preset["起始时代"])))
+	var victory_value := int(preset["胜利条件"])
+	_victory.select(0 if victory_value < 0 else _matching_index(_victory_rules, victory_value))
+
+
 func _on_player_count_selected(_index: int) -> void:
 	_rebuild_civ_rows()
 
@@ -283,6 +295,7 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["starting_age"] = MatchSetup.STARTING_AGES[_starting_age.selected]
 	MatchSetup.config["visibility"] = MatchSetup.VISIBILITIES[_visibility.selected]
 	MatchSetup.config["population_cap"] = MatchSetup.人口上限档位[_population_cap.selected]
+	MatchSetup.config["game_mode"] = MatchSetup.GAME_MODES[_game_mode.selected]
 	if String(MatchSetup.config.get("map_path", "")).is_empty():
 		MatchSetup.config["map_type"] = MAP_TYPES[_map_type.selected]
 		MatchSetup.config["map_name"] = MAP_TYPE_NAMES[_map_type.selected]

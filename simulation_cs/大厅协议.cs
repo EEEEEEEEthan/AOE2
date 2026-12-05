@@ -35,6 +35,9 @@ public sealed class LobbyRules
     /// <summary>本局人口上限档位，房主可在大厅调整，开局时写入各玩家人口账本。</summary>
     public long PopulationCapMax = MatchConfig.Standard.PopulationCapMax;
 
+    /// <summary>本局游戏模式；具体预设由大厅选中时套用到各规则字段，这里只记录模式身份。</summary>
+    public GameMode Mode = GameMode.Standard;
+
     /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
     public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
 
@@ -152,6 +155,9 @@ public sealed class LobbyMessage
     /// <summary>KindRules 的人口上限档位；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
     public long PopulationCapMax = -1;
 
+    /// <summary>KindRules 的游戏模式（AoeSim.GameMode 整数值）；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long GameMode = -1;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -192,6 +198,7 @@ public sealed class LobbyMessage
             writer.Write(游戏速度档位);
             writer.Write(锁定队伍);
             writer.Write(PopulationCapMax);
+            writer.Write(GameMode);
         }
         return stream.ToArray();
     }
@@ -242,6 +249,10 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.PopulationCapMax = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.GameMode = reader.ReadInt64();
         }
         return message;
     }
