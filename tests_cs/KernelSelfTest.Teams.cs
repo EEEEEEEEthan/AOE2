@@ -11,6 +11,7 @@ public static partial class KernelSelfTest
     {
         CheckTeamFriendlyFire(failures);
         CheckTeamSharedVision(failures);
+        CheckCartographyVision(failures);
         CheckTeamExplicitAttack(failures);
         CheckTeamVictory(failures);
         CheckTeamWonderHold(failures);
@@ -46,9 +47,16 @@ public static partial class KernelSelfTest
             "enemy players do not share vision");
         vision.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Ally);
         vision.SimulateTick();
-        Expect(failures, vision.VisionFor(1)!.VisibleAt(5, 5)
-            && vision.VisionFor(0)!.VisibleAt(18, 18),
-            "allied players share vision in both directions");
+        Expect(failures, !vision.VisionFor(1)!.VisibleAt(5, 5)
+            && !vision.VisionFor(0)!.VisibleAt(18, 18),
+            "cross-team allies do not share vision");
+        // 异队盟友即使双方都研究制图学也不共享：制图学是队伍内视野。
+        vision.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechCartography);
+        vision.Progress(1).Research |= TechCatalog.ResearchBit(TechCatalog.TechCartography);
+        vision.SimulateTick();
+        Expect(failures, !vision.VisionFor(1)!.VisibleAt(5, 5)
+            && !vision.VisionFor(0)!.VisibleAt(18, 18),
+            "cartography shares vision only within the same team");
         vision.SetDiplomacyRelation(0, 1, (long)PlayerRelation.Neutral);
         vision.SimulateTick();
         Expect(failures, !vision.VisionFor(1)!.VisibleAt(5, 5),
@@ -130,9 +138,64 @@ public static partial class KernelSelfTest
         sim.SimulateTick();
         VisionGrid first = sim.VisionFor(0)!;
         VisionGrid second = sim.VisionFor(1)!;
-        Expect(failures, second.VisibleAt(5, 5), "teammate vision reveals ally's unit");
-        Expect(failures, first.VisibleAt(18, 18), "teammate vision is pooled both ways");
-        Expect(failures, SameStates(first.States(), second.States()), "same-team players share the same visibility");
+        Expect(failures, first.VisibleAt(5, 5) && !first.VisibleAt(18, 18),
+            "teammate vision is independent before cartography");
+        Expect(failures, second.VisibleAt(18, 18) && !second.VisibleAt(5, 5),
+            "teammate vision is independent before cartography in both directions");
+        // 任一队友研究制图学后，全队共享视野（这里让玩家 1 研究，验证跨成员聚合）。
+        sim.Progress(1).Research |= TechCatalog.ResearchBit(TechCatalog.TechCartography);
+        sim.SimulateTick();
+        Expect(failures, second.VisibleAt(5, 5), "cartography reveals ally's unit");
+        Expect(failures, first.VisibleAt(18, 18), "cartography pools vision both ways");
+        Expect(failures, SameStates(first.States(), second.States()),
+            "cartography gives same-team players the same visibility");
+    }
+
+    /// <summary>
+    /// 制图学（AOE-320）：市场承载、封建时代；研究前同队视野各自独立，任一同队成员研究后
+    /// 队伍视野双向共享，且该场景的校验和确定。
+    /// </summary>
+    private static void CheckCartographyVision(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24), 730, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        sim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        sim.SpawnUnit(18, 18, 1, 40, 0, 0.0, 0.0, 0.0);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.AddResource(0, GameSim.ResourceFood, 500);
+        sim.AddResource(0, GameSim.ResourceGold, 500);
+        SpawnCompleteBuilding(sim, BuildingTypes.Market, 8, 8, 0);
+        sim.SimulateTick();
+        Expect(failures, TechCatalog.RequiredBuilding(TechCatalog.TechCartography) == BuildingTypes.Market
+            && TechCatalog.RequiredAge(TechCatalog.TechCartography) == TechCatalog.AgeFeudal,
+            "cartography is a feudal market tech");
+        Expect(failures, !sim.VisionFor(1)!.VisibleAt(5, 5),
+            "no shared vision before cartography");
+        Expect(failures, sim.Research(0, TechCatalog.TechCartography),
+            "cartography research starts at the market");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCartography) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechCartography), "cartography completes");
+        Expect(failures, sim.VisionFor(1)!.VisibleAt(5, 5)
+            && sim.VisionFor(0)!.VisibleAt(18, 18),
+            "team vision is shared after cartography");
+        Expect(failures, CartographyScenarioChecksum() == CartographyScenarioChecksum(),
+            "cartography scenario is deterministic");
+    }
+
+    private static long CartographyScenarioChecksum()
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24), 731, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, null, new long[] { 0, 0 });
+        sim.SpawnUnit(5, 5, 0, 40, 0, 0.0, 0.0, 0.0);
+        sim.SpawnUnit(18, 18, 1, 40, 0, 0.0, 0.0, 0.0);
+        sim.Progress(1).Research |= TechCatalog.ResearchBit(TechCatalog.TechCartography);
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckTeamExplicitAttack(List<string> failures)
