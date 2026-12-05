@@ -468,6 +468,7 @@ public sealed partial class SnapshotFrame
                     KingAlive = kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
                     HadKing = player.HadKing ? 1 : 0,
                     AutoReseed = autoReseed != 0 ? 1 : 0,
+                    PopulationCapMax = match.Config.PopulationCapMax,
                 };
             }
             frame.Players = players;

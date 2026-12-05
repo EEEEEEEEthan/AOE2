@@ -42,6 +42,9 @@ func _capture() -> void:
 	lobby._age_option.item_selected.emit(1)
 	lobby._visibility_option.select(2)
 	lobby._visibility_option.item_selected.emit(2)
+	var population_cap_index: int = MatchSetup.人口上限档位.find(125)
+	lobby._population_cap_option.select(population_cap_index)
+	lobby._population_cap_option.item_selected.emit(population_cap_index)
 	# 演示房主游戏速度与锁定队伍：2× 速度、锁定后非房主不能改队伍。
 	lobby._speed_option.select(3)
 	lobby._speed_option.item_selected.emit(3)

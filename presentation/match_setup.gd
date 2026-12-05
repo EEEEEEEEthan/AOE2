@@ -37,6 +37,9 @@ const VISIBILITY_EXPLORED := 1
 const VISIBILITY_FULL := 2
 const VISIBILITIES := [VISIBILITY_NORMAL, VISIBILITY_EXPLORED, VISIBILITY_FULL]
 const VISIBILITY_NAMES := ["普通（战争迷雾）", "已探索", "全部可见"]
+## 人口上限档位沿用原作标准选项，默认 200；单人对局设置与多人大厅共用。
+const 默认人口上限 := 200
+const 人口上限档位 := [75, 125, 150, 200, 250, 300, 500]
 
 var config: Dictionary = {
 	"seed": DEFAULT_SEED,
@@ -57,6 +60,7 @@ var config: Dictionary = {
 	"starting_stone": DEFAULT_STARTING_STONE,
 	"starting_age": DEFAULT_STARTING_AGE,
 	"visibility": VISIBILITY_NORMAL,
+	"population_cap": 默认人口上限,
 }
 var _standard_victory_rules := -1
 
@@ -91,6 +95,7 @@ func reset_config() -> void:
 		"starting_stone": DEFAULT_STARTING_STONE,
 		"starting_age": DEFAULT_STARTING_AGE,
 		"visibility": VISIBILITY_NORMAL,
+		"population_cap": 默认人口上限,
 	}
 
 
