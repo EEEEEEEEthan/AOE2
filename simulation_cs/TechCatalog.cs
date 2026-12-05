@@ -173,7 +173,10 @@ public static class TechCatalog
     public const long TechSiegeEngineers = 103;
     public const long TechTracking = 104;
 
-    public const long TechCount = 105;
+    // 骆驼兵线（AOE-318）：骆驼兵升级为重装骆驼，帝王时代由马厩研究。追加在末尾、不改旧 id。
+    public const long TechHeavyCamel = 105;
+
+    public const long TechCount = 106;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;

@@ -29,7 +29,7 @@ public static class UnitFamilies
     public const long UniqueCataphract = 19;
     public const long Count = 20;
 
-    private const long MaxUnits = 52;
+    private const long MaxUnits = 53;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;
@@ -49,7 +49,7 @@ public static class UnitFamilies
         new long[] { UnitDefs.Skirmisher, UnitDefs.EliteSkirmisher },
         new long[] { UnitDefs.Scout, UnitDefs.LightCavalry, UnitDefs.Hussar },
         new long[] { UnitDefs.Knight, UnitDefs.Cavalier, UnitDefs.Paladin },
-        new long[] { UnitDefs.Camel },
+        new long[] { UnitDefs.Camel, UnitDefs.HeavyCamel },
         new long[] { UnitDefs.Longbowman, UnitDefs.EliteLongbowman },
         new long[] { UnitDefs.Scorpion, UnitDefs.HeavyScorpion },
         new long[] { UnitDefs.CavalryArcher, UnitDefs.HeavyCavalryArcher },
@@ -78,7 +78,7 @@ public static class UnitFamilies
         new long[] { -1, TechCatalog.TechEliteSkirmisher },
         new long[] { -1, TechCatalog.TechLightCavalry, TechCatalog.TechHussar },
         new long[] { -1, TechCatalog.TechCavalier, TechCatalog.TechPaladin },
-        new long[] { -1 },
+        new long[] { -1, TechCatalog.TechHeavyCamel },
         new long[] { -1, TechCatalog.TechEliteLongbowman },
         new long[] { -1, TechCatalog.TechHeavyScorpion },
         new long[] { -1, TechCatalog.TechHeavyCavalryArcher },

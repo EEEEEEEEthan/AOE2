@@ -140,8 +140,11 @@ public static class UnitDefs
     public const long EliteTeutonicKnight = 50;
     public const long EliteCataphract = 51;
 
+    /// <summary>重装骆驼：骆驼兵线的帝王时代升级档，编号接在精锐独特单位之后。</summary>
+    public const long HeavyCamel = 52;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 52;
+    public const long Count = 53;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线与投石机具备范围伤害。</summary>
     public static long SplashRadiusCells(long unitType) => unitType switch
@@ -351,6 +354,7 @@ public static class UnitDefs
         Cavalier => "重装骑士",
         Paladin => "圣骑士",
         Camel => "骆驼兵",
+        HeavyCamel => "重装骆驼",
         BatteringRam => "冲车",
         Mangonel => "投石车",
         Trebuchet => "投石机",
@@ -409,7 +413,7 @@ public static class UnitDefs
             new ResourceCost(wood: 0, food: 60, gold: 75, stone: 0),
         Scout or LightCavalry or Hussar =>
             new ResourceCost(wood: 0, food: 80, gold: 0, stone: 0),
-        Camel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
+        Camel or HeavyCamel => new ResourceCost(wood: 0, food: 55, gold: 60, stone: 0),
         Longbowman or EliteLongbowman => new ResourceCost(wood: 35, food: 0, gold: 40, stone: 0),
         BatteringRam or CappedRam or SiegeRam =>
             new ResourceCost(wood: 160, food: 0, gold: 75, stone: 0),
@@ -550,7 +554,8 @@ public static class UnitDefs
             && (targetArmorClass == UnitArmorClass.Cavalry
                 || targetArmorClass == UnitArmorClass.CavalryArcher))
         {
-            return 18;
+            // 基础骆驼 18，重装骆驼随等级继续提高反骑强度。
+            return 18 + level * 8;
         }
         if (family == UnitFamilies.Skirmisher
             && (targetArmorClass == UnitArmorClass.Archer

@@ -14,7 +14,7 @@ namespace AoeSim.SelfTests;
 public static class CatalogDataSelfTest
 {
     /// <summary>整表校验和快照；数据表任何值变化都必须在此显式更新。</summary>
-    private const long 期望校验和 = 4265010304225532846;
+    private const long 期望校验和 = 4086609260706559931;
 
     public static List<string> Run()
     {
