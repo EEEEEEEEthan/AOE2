@@ -71,6 +71,14 @@ public sealed class LobbyRules
     }
 }
 
+/// <summary>座位类型：开放给真人、由电脑接管，或关闭不参战。</summary>
+public enum 大厅座位类型
+{
+    开放 = 0,
+    电脑 = 1,
+    关闭 = 2,
+}
+
 public readonly struct LobbySlot
 {
     public readonly long Seat;
@@ -84,7 +92,15 @@ public readonly struct LobbySlot
     /// <summary>所选文明 id。</summary>
     public readonly long Civ;
 
-    public LobbySlot(long seat, string name, long color, bool ready, long team, long civ)
+    /// <summary>座位类型取值见 <see cref="大厅座位类型"/>。</summary>
+    public readonly long 类型;
+
+    /// <summary>电脑座位使用的 AI 难度（<see cref="AiDifficulty"/> 整数值）。</summary>
+    public readonly long 难度;
+
+    public LobbySlot(
+        long seat, string name, long color, bool ready, long team, long civ,
+        long 类型 = (long)大厅座位类型.开放, long 难度 = (long)AiDifficulty.Normal)
     {
         Seat = seat;
         Name = name;
@@ -92,6 +108,8 @@ public readonly struct LobbySlot
         Ready = ready;
         Team = team;
         Civ = civ;
+        this.类型 = 类型;
+        this.难度 = 难度;
     }
 }
 
@@ -112,6 +130,8 @@ public sealed class LobbyMessage
     public const byte KindSeat = 7;
     /// <summary>房主改地图与胜利条件。</summary>
     public const byte KindRules = 8;
+    /// <summary>房主改空座位的类型（开放 / 电脑 / 关闭）与电脑难度。</summary>
+    public const byte KindSeatType = 9;
 
     public byte Kind;
     public string Name = "";
@@ -158,6 +178,14 @@ public sealed class LobbyMessage
     /// <summary>KindRules 的游戏模式（AoeSim.GameMode 整数值）；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
     public long GameMode = -1;
 
+    /// <summary>KindSeatType 的目标座位类型（AoeSim.大厅座位类型 整数值）。</summary>
+    public long 座位类型;
+    /// <summary>KindSeatType 的目标电脑难度（AoeSim.AiDifficulty 整数值）。</summary>
+    public long 电脑难度;
+
+    /// <summary>KindRoom 的参战人数：真人与电脑之和，关闭与空置座位不计入。</summary>
+    public long 参与玩家数;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -194,11 +222,16 @@ public sealed class LobbyMessage
                 writer.Write(slot.Ready);
                 writer.Write(slot.Team);
                 writer.Write(slot.Civ);
+                writer.Write(slot.类型);
+                writer.Write(slot.难度);
             }
             writer.Write(游戏速度档位);
             writer.Write(锁定队伍);
             writer.Write(PopulationCapMax);
             writer.Write(GameMode);
+            writer.Write(参与玩家数);
+            writer.Write(座位类型);
+            writer.Write(电脑难度);
         }
         return stream.ToArray();
     }
@@ -238,7 +271,7 @@ public sealed class LobbyMessage
         {
             slots[index] = new LobbySlot(
                 reader.ReadInt64(), reader.ReadString(), reader.ReadInt64(), reader.ReadBoolean(),
-                reader.ReadInt64(), reader.ReadInt64());
+                reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadInt64());
         }
         message.Slots = slots;
         if (stream.Position < stream.Length)
@@ -253,6 +286,18 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.GameMode = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.参与玩家数 = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.座位类型 = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.电脑难度 = reader.ReadInt64();
         }
         return message;
     }

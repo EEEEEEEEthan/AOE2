@@ -26,6 +26,11 @@ const MAP_NAMES := [
 	MatchSetup.BLACK_FOREST_MAP_NAME,
 	MatchSetup.ARENA_MAP_NAME,
 ]
+const SEAT_OPEN := 0
+const SEAT_COMPUTER := 1
+const SEAT_CLOSED := 2
+const SEAT_KIND_NAMES := ["开放", "电脑", "关闭座位"]
+const AI_DIFFICULTY_NAMES := ["简单", "普通", "困难"]
 
 var _network: MultiplayerSession
 var _room_version := -1
@@ -45,6 +50,8 @@ var _rule_ids: Array = []
 var _rule_checks: Array = []
 var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
+var _slot_kinds: Dictionary = {}
+var _slot_difficulties: Dictionary = {}
 
 
 func _ready() -> void:
@@ -285,12 +292,16 @@ func _refresh_room(room: Dictionary) -> void:
 		tr(str(room.get("map_name", "阿拉伯"))),
 		int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
-		host_name, slots.size()]
+		host_name, int(room.get("player_count", slots.size()))]
 	_slot_teams.clear()
 	_slot_civs.clear()
+	_slot_kinds.clear()
+	_slot_difficulties.clear()
 	for slot: Dictionary in slots:
 		_slot_teams[int(slot["seat"])] = int(slot["team"])
 		_slot_civs[int(slot["seat"])] = int(slot["civ"])
+		_slot_kinds[int(slot["seat"])] = int(slot.get("kind", SEAT_OPEN))
+		_slot_difficulties[int(slot["seat"])] = int(slot.get("difficulty", 1))
 	_refresh_host_settings(room)
 	var locked_teams := int(room.get("lock_teams", 0)) != 0
 	for child in %SlotsList.get_children():
@@ -298,7 +309,9 @@ func _refresh_room(room: Dictionary) -> void:
 	var all_ready := true
 	for slot: Dictionary in slots:
 		%SlotsList.add_child(_slot_row(slot, slots.size(), locked_teams))
-		if int(slot["seat"]) != host_seat and not bool(slot["ready"]):
+		if int(slot.get("kind", SEAT_OPEN)) == SEAT_OPEN \
+				and bool(slot.get("occupied", false)) \
+				and int(slot["seat"]) != host_seat and not bool(slot["ready"]):
 			all_ready = false
 	%StartButton.visible = _network.IsHost
 	%StartButton.disabled = not all_ready
@@ -355,35 +368,77 @@ func _refresh_host_settings(room: Dictionary) -> void:
 
 func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxContainer:
 	var seat_id := int(slot["seat"])
-	var editable: bool = _network.IsHost or bool(slot["mine"])
+	var kind := int(slot.get("kind", SEAT_OPEN))
+	var occupied := bool(slot.get("occupied", false))
+	var is_host: bool = _network.IsHost
+	var editable_human: bool = is_host or bool(slot["mine"])
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 12)
 	var seat := Label.new()
 	seat.text = tr("玩家 %d") % (seat_id + 1)
-	seat.custom_minimum_size = Vector2(90, 0)
-	var name_label := Label.new()
-	name_label.text = str(slot["name"])
-	name_label.custom_minimum_size = Vector2(150, 0)
+	seat.custom_minimum_size = Vector2(80, 0)
+	row.add_child(seat)
+
 	var team_option := OptionButton.new()
-	team_option.custom_minimum_size = Vector2(110, 0)
-	var team_count := maxi(player_count, int(slot["team"]) + 1)
-	for team in team_count:
-		team_option.add_item(tr("队伍 %d") % (team + 1), team)
-	team_option.select(int(slot["team"]))
-	team_option.disabled = not editable or (locked_teams and not _network.IsHost)
-	team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
+	team_option.custom_minimum_size = Vector2(100, 0)
 	var civ_option := OptionButton.new()
 	civ_option.custom_minimum_size = Vector2(110, 0)
-	for civ in _civ_names.size():
-		civ_option.add_item(_civ_names[civ], civ)
-	civ_option.select(clampi(int(slot["civ"]), 0, maxi(_civ_names.size() - 1, 0)))
-	civ_option.disabled = not editable
-	civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id))
 	var swatch := ColorRect.new()
 	swatch.custom_minimum_size = Vector2(18, 18)
-	swatch.color = COLOR_VALUES[int(slot["color"]) % COLOR_VALUES.size()]
 	var state := Label.new()
-	state.text = tr("已准备") if bool(slot["ready"]) else tr("未准备")
+	if kind == SEAT_CLOSED:
+		var closed_label := Label.new()
+		closed_label.text = tr("空位（已关闭，不参战）")
+		closed_label.custom_minimum_size = Vector2(260, 0)
+		row.add_child(closed_label)
+	elif kind == SEAT_COMPUTER and not occupied:
+		var computer_label := Label.new()
+		computer_label.text = tr("电脑玩家")
+		computer_label.custom_minimum_size = Vector2(120, 0)
+		row.add_child(computer_label)
+	else:
+		var name_label := Label.new()
+		name_label.text = str(slot["name"]) if occupied else tr("空位")
+		name_label.custom_minimum_size = Vector2(130, 0)
+		row.add_child(name_label)
+		var team_count := maxi(player_count, int(slot["team"]) + 1)
+		for team in team_count:
+			team_option.add_item(tr("队伍 %d") % (team + 1), team)
+		team_option.select(int(slot["team"]))
+		team_option.disabled = not editable_human or (locked_teams and not _network.IsHost)
+		team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
+		row.add_child(team_option)
+		for civ in _civ_names.size():
+			civ_option.add_item(_civ_names[civ], civ)
+		civ_option.select(clampi(int(slot["civ"]), 0, maxi(_civ_names.size() - 1, 0)))
+		civ_option.disabled = not editable_human
+		civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id))
+		row.add_child(civ_option)
+		swatch.color = COLOR_VALUES[int(slot["color"]) % COLOR_VALUES.size()]
+		row.add_child(swatch)
+		state.text = tr("已准备") if bool(slot["ready"]) else (tr("未准备") if occupied else tr("空位"))
+		row.add_child(state)
+
+	var kind_option := OptionButton.new()
+	kind_option.custom_minimum_size = Vector2(90, 0)
+	for index in SEAT_KIND_NAMES.size():
+		kind_option.add_item(tr(SEAT_KIND_NAMES[index]), index)
+	kind_option.select(clampi(kind, 0, SEAT_KIND_NAMES.size() - 1))
+	kind_option.disabled = not is_host or occupied
+	kind_option.item_selected.connect(_on_slot_kind_selected.bind(seat_id))
+	row.add_child(kind_option)
+
+	if kind == SEAT_COMPUTER and not occupied:
+		var difficulty_option := OptionButton.new()
+		difficulty_option.custom_minimum_size = Vector2(90, 0)
+		for index in AI_DIFFICULTY_NAMES.size():
+			difficulty_option.add_item(tr(AI_DIFFICULTY_NAMES[index]), index)
+		difficulty_option.select(clampi(
+			int(_slot_difficulties.get(seat_id, 1)), 0, AI_DIFFICULTY_NAMES.size() - 1))
+		difficulty_option.disabled = not is_host
+		difficulty_option.item_selected.connect(_on_slot_difficulty_selected.bind(seat_id))
+		row.add_child(difficulty_option)
+
 	var tags: PackedStringArray = []
 	if bool(slot["host"]):
 		tags.append(tr("房主"))
@@ -391,12 +446,6 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		tags.append(tr("我"))
 	var tag_label := Label.new()
 	tag_label.text = " ".join(tags)
-	row.add_child(seat)
-	row.add_child(name_label)
-	row.add_child(team_option)
-	row.add_child(civ_option)
-	row.add_child(swatch)
-	row.add_child(state)
 	row.add_child(tag_label)
 	return row
 
@@ -444,6 +493,16 @@ func _on_slot_team_selected(index: int, seat: int) -> void:
 func _on_slot_civ_selected(index: int, seat: int) -> void:
 	_slot_civs[seat] = index
 	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), index)
+
+
+func _on_slot_kind_selected(index: int, seat: int) -> void:
+	_slot_kinds[seat] = index
+	_network.SetSeatType(seat, index, int(_slot_difficulties.get(seat, 1)))
+
+
+func _on_slot_difficulty_selected(index: int, seat: int) -> void:
+	_slot_difficulties[seat] = index
+	_network.SetSeatType(seat, SEAT_COMPUTER, index)
 
 
 ## 选中模式时把预设套到资源/时代/胜利条件控件，再随其他设置一起推给服务器；之后仍可逐项微调。

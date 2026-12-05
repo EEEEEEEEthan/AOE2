@@ -199,6 +199,138 @@ public static class LobbySelfTest
             guest.Disconnect();
             server.Stop();
         }
+        failures.AddRange(RunComputerSeatFlows());
+        return failures;
+    }
+
+    /// <summary>座位类型闭环：房主把空位设为电脑或关闭，电脑按难度参战、关闭位不占人数、非房主只读。</summary>
+    private static List<string> RunComputerSeatFlows()
+    {
+        var failures = new List<string>();
+
+        // 场景一：真人两人 + 电脑补位 + 关闭多余座位。
+        var rules = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯" };
+        var server = new DedicatedServer(0, rules, 60);
+        var host = new RemoteClient();
+        var guest = new RemoteClient();
+        RemoteClient[] pair = { host, guest };
+        server.Start();
+        try
+        {
+            host.ConnectLobby("127.0.0.1", server.Port);
+            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "主机" });
+            guest.ConnectLobby("127.0.0.1", server.Port);
+            guest.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "客人" });
+            Expect(failures, WaitUntil(
+                pair, () => SlotCount(host.Room) == 4 && SlotName(host.Room, 1) == "客人", 3000),
+                "room exposes all configured seats");
+
+            host.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 2,
+                座位类型 = (long)大厅座位类型.电脑,
+                电脑难度 = (long)AiDifficulty.Hard,
+            });
+            host.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 3,
+                座位类型 = (long)大厅座位类型.关闭,
+            });
+            Expect(failures, WaitUntil(
+                pair,
+                () => SlotKind(host.Room, 2) == (long)大厅座位类型.电脑
+                    && SlotDifficulty(host.Room, 2) == (long)AiDifficulty.Hard
+                    && SlotKind(host.Room, 3) == (long)大厅座位类型.关闭
+                    && host.Room?.参与玩家数 == 3,
+                3000), "host sets an empty seat to computer and closes another; closed seats do not count");
+
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 3,
+                座位类型 = (long)大厅座位类型.开放,
+            });
+            Expect(failures, WaitUntil(pair, () => RoomError(guest.Room).Length > 0, 2000),
+                "non-host cannot change seat types");
+
+            guest.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
+            Expect(failures, WaitUntil(pair, () => SlotReady(host.Room, 1), 2000),
+                "guest readiness reaches the host before start");
+            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+            Expect(failures, WaitUntil(
+                pair,
+                () => host.MatchStarted && guest.MatchStarted && host.State.Latest != null,
+                5000), "match starts with a computer seat");
+            Expect(failures, server.MatchSim?.Lockstep.PlayerCount == 3,
+                "computer seat becomes a participating player without closed seats");
+            long firstTick = host.State.Latest?.Tick ?? -1;
+            Expect(failures, WaitUntil(
+                pair, () => (host.State.Latest?.Tick ?? -1) > firstTick, 3000),
+                "snapshots keep advancing with a computer opponent");
+        }
+        catch (System.Exception error)
+        {
+            failures.Add($"computer seat flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            host.Disconnect();
+            guest.Disconnect();
+            server.Stop();
+        }
+
+        // 场景二：关闭中间座位制造空洞，电脑座位压缩到连续玩家下标后照常参战。
+        var gapRules = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯" };
+        var gapServer = new DedicatedServer(0, gapRules, 60);
+        var soloHost = new RemoteClient();
+        RemoteClient[] solo = { soloHost };
+        gapServer.Start();
+        try
+        {
+            soloHost.ConnectLobby("127.0.0.1", gapServer.Port);
+            soloHost.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "主机" });
+            Expect(failures, WaitUntil(solo, () => SlotCount(soloHost.Room) == 4, 3000),
+                "solo host sees all seats");
+            soloHost.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType, Seat = 1, 座位类型 = (long)大厅座位类型.关闭,
+            });
+            soloHost.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType, Seat = 2,
+                座位类型 = (long)大厅座位类型.电脑, 电脑难度 = (long)AiDifficulty.Easy,
+            });
+            soloHost.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeatType, Seat = 3, 座位类型 = (long)大厅座位类型.关闭,
+            });
+            Expect(failures, WaitUntil(
+                solo,
+                () => SlotKind(soloHost.Room, 1) == (long)大厅座位类型.关闭
+                    && SlotKind(soloHost.Room, 2) == (long)大厅座位类型.电脑
+                    && soloHost.Room?.参与玩家数 == 2,
+                3000), "closed gap seat leaves host plus one computer");
+            soloHost.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+            Expect(failures, WaitUntil(
+                solo,
+                () => soloHost.MatchStarted && soloHost.State.Latest != null,
+                5000), "host can start alone with a computer across a closed gap");
+            Expect(failures, gapServer.MatchSim?.Lockstep.PlayerCount == 2,
+                "closed gap seat is compacted out of the player indices");
+            Expect(failures, soloHost.ViewerTeam == 0,
+                "host keeps player index zero after seat compaction");
+        }
+        catch (System.Exception error)
+        {
+            failures.Add($"gap seat flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            soloHost.Disconnect();
+            gapServer.Stop();
+        }
         return failures;
     }
 
@@ -218,6 +350,12 @@ public static class LobbySelfTest
 
     private static long SlotCiv(LobbyMessage? room, int index) =>
         room != null && index < room.Slots.Length ? room.Slots[index].Civ : -1;
+
+    private static long SlotKind(LobbyMessage? room, int index) =>
+        room != null && index < room.Slots.Length ? room.Slots[index].类型 : -1;
+
+    private static long SlotDifficulty(LobbyMessage? room, int index) =>
+        room != null && index < room.Slots.Length ? room.Slots[index].难度 : -1;
 
     private static string RoomError(LobbyMessage? room) =>
         room != null && room.Kind == LobbyMessage.KindError ? room.Error : "";

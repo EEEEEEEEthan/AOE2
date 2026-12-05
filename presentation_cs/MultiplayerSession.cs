@@ -125,6 +125,16 @@ public partial class MultiplayerSession : Node
             Civ = civ,
         });
 
+    /// <summary>房主改空座位的类型（开放 / 电脑 / 关闭）与电脑 AI 难度。</summary>
+    public void SetSeatType(long seat, long kind, long difficulty) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindSeatType,
+            Seat = seat,
+            座位类型 = kind,
+            电脑难度 = difficulty,
+        });
+
     /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度与队伍锁定。</summary>
     public void SetRules(
         long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
@@ -295,6 +305,10 @@ public partial class MultiplayerSession : Node
                     { "ready", slot.Ready },
                     { "team", slot.Team },
                     { "civ", slot.Civ },
+                    { "kind", slot.类型 },
+                    { "difficulty", slot.难度 },
+                    { "occupied", slot.类型 == (long)AoeSim.大厅座位类型.开放
+                        && !string.IsNullOrEmpty(slot.Name) },
                     { "host", slot.Seat == room.HostSeat },
                     { "mine", slot.Seat == MySeat },
                 });
@@ -324,6 +338,7 @@ public partial class MultiplayerSession : Node
             { "lock_teams", room?.锁定队伍 ?? 0 },
             { "game_mode", room?.GameMode ?? (long)AoeSim.GameMode.Standard },
             { "rule_mask", room?.RuleMask ?? 0 },
+            { "player_count", room?.参与玩家数 ?? 0 },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },
             { "version", LobbyVersion },
