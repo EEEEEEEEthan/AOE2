@@ -51,7 +51,8 @@ public static class GatherSystem
         Func<long, long> inventoryProvider,
         NavGrid grid,
         TerrainGrid? terrain = null,
-        MatchState? match = null)
+        MatchState? match = null,
+        Action? onPassabilityChanged = null)
     {
         var l = new GatherLayout(world);
         ComponentStore gatherStore = l.采集.组件.Store;
@@ -65,7 +66,7 @@ public static class GatherSystem
             long state = l.采集.组件.Get(id, l.采集.GatherState);
             if (state == GatherStateGathering)
             {
-                StepGathering(world, l, id, grid, terrain, domain);
+                StepGathering(world, l, id, grid, terrain, domain, onPassabilityChanged);
             }
             else if (state == GatherStateReturning)
             {
@@ -74,7 +75,9 @@ public static class GatherSystem
         }
     }
 
-    private static void StepGathering(SimWorld world, in GatherLayout l, long id, NavGrid grid, TerrainGrid? terrain, long domain)
+    private static void StepGathering(
+        SimWorld world, in GatherLayout l, long id, NavGrid grid, TerrainGrid? terrain, long domain,
+        Action? onPassabilityChanged)
     {
         long node = l.采集.组件.Get(id, l.采集.NodeEntity);
         if (!IsGatherable(world, l, node))
@@ -111,7 +114,7 @@ public static class GatherSystem
         }
         l.采集.组件.Set(id, l.采集.Progress, progress);
         l.采集.组件.Set(id, l.采集.CarryAmount, carryAmount);
-        SetNodeRemaining(world, l, node, remaining);
+        SetNodeRemaining(world, l, grid, node, remaining, onPassabilityChanged);
         if (remaining <= 0 && l.猎物.组件.Has(node))
         {
             // 活体猎物被采集干净：按 0 肉量转尸体，交由腐烂步骤移除。
@@ -333,16 +336,40 @@ public static class GatherSystem
             ? l.资源节点.组件.Get(node, l.资源节点.Subtype)
             : ResourceSubtype.Corpse;
 
-    private static void SetNodeRemaining(SimWorld world, in GatherLayout l, long node, long remaining)
+    private static void SetNodeRemaining(
+        SimWorld world, in GatherLayout l, NavGrid grid, long node, long remaining,
+        Action? onPassabilityChanged)
     {
         if (l.资源节点.组件.Has(node))
         {
             l.资源节点.组件.Set(node, l.资源节点.Remaining, remaining);
+            ReleaseResourceBlockWhenEmpty(l, grid, node, remaining, onPassabilityChanged);
         }
         else
         {
             l.猎物.组件.Set(node, l.猎物.Meat, remaining);
         }
+    }
+
+    /// <summary>
+    /// 陆地静态资源采空后解除其格子阻挡：只处理独立资源点，农田等依托建筑的节点本就由建筑占地阻挡，
+    /// 不重复解除；解除后通知调用方作废流场，让新通道立即生效。
+    /// </summary>
+    private static void ReleaseResourceBlockWhenEmpty(
+        in GatherLayout l, NavGrid grid, long node, long remaining, Action? onPassabilityChanged)
+    {
+        if (remaining > 0 || l.建筑.组件.Has(node))
+        {
+            return;
+        }
+        int cellX = (int)Fixed.ToInt(l.位置.组件.Get(node, l.位置.X));
+        int cellY = (int)Fixed.ToInt(l.位置.组件.Get(node, l.位置.Y));
+        if (!grid.IsResourceBlocked(cellX, cellY))
+        {
+            return;
+        }
+        grid.SetResourceBlocked(cellX, cellY, false);
+        onPassabilityChanged?.Invoke();
     }
 
     private static bool IsDropSite(SimWorld world, in GatherLayout l, long id) =>

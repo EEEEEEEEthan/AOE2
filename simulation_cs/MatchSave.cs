@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -59,6 +59,7 @@ public sealed class MatchSaveData
     public byte[] NavBlocked = System.Array.Empty<byte>();
     public byte[] NavBuildingBlocked = System.Array.Empty<byte>();
     public byte[] NavStructurePassable = System.Array.Empty<byte>();
+    public byte[] NavResourceBlocked = System.Array.Empty<byte>();
     public SimulationServerState? ServerState;
     public MatchRuntimeState? MatchRuntime;
     public List<byte[]> VisionStates = new();
@@ -96,6 +97,7 @@ public sealed class MatchSaveData
         WriteBytes(writer, NavBlocked);
         WriteBytes(writer, NavBuildingBlocked);
         WriteBytes(writer, NavStructurePassable);
+        WriteBytes(writer, NavResourceBlocked);
         WriteServerState(writer, ServerState);
         WriteMatchRuntime(writer, MatchRuntime);
         writer.Write(VisionStates.Count);
@@ -152,6 +154,10 @@ public sealed class MatchSaveData
         data.NavBlocked = ReadBytes(reader);
         data.NavBuildingBlocked = ReadBytes(reader);
         data.NavStructurePassable = ReadBytes(reader);
+        if (data.Format >= 6)
+        {
+            data.NavResourceBlocked = ReadBytes(reader);
+        }
         data.ServerState = ReadServerState(reader);
         data.MatchRuntime = ReadMatchRuntime(reader);
         int visionCount = reader.ReadInt32();
@@ -551,6 +557,7 @@ public sealed class MatchSaveData
         data.NavBlocked = (byte[])nav.Blocked.Clone();
         data.NavBuildingBlocked = (byte[])nav.BuildingBlocked.Clone();
         data.NavStructurePassable = (byte[])nav.StructurePassable.Clone();
+        data.NavResourceBlocked = (byte[])nav.ResourceBlocked.Clone();
         for (int player = 0; player < sim.Vision.Count; player++)
         {
             data.VisionStates.Add(sim.Vision[player].States());
@@ -610,7 +617,7 @@ public sealed class MatchSaveData
     public GameSim Restore()
     {
         MapData map = MapData.FromJson(MapJson);
-        map.Nav.LoadLayers(NavBlocked, NavBuildingBlocked, NavStructurePassable);
+        map.Nav.LoadLayers(NavBlocked, NavBuildingBlocked, NavStructurePassable, NavResourceBlocked);
         Map = map;
         var sim = new GameSim(
             map.Nav, Seed, PlayerCount, TicksPerTurn, null, map.Terrain,

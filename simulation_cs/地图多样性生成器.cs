@@ -75,6 +75,7 @@ public abstract class 镜像陆地地图生成基类 : IMapGenerator
 
         布置地图资源(资源, 动物, 占用, 地形, 通行, 随机, 出生点);
         同步通行(地形, 通行);
+        ResourceBlocking.Mark(通行, 地形, 资源);
         return new MapData(地图名, seed, 地形, 通行, resources: 资源, starts: 出生点, animals: 动物);
     }
 
