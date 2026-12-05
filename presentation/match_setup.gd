@@ -27,10 +27,24 @@ const STARTING_RESOURCE_PRESETS := [
 	[500, 200, 100, 200],
 	[200, 100, 50, 100],
 	[1000, 500, 300, 400],
+	[20000, 20000, 20000, 20000],
 ]
-const STARTING_RESOURCE_NAMES := ["标准", "低", "高"]
+const STARTING_RESOURCE_NAMES := ["标准", "低", "高", "极多"]
 const STARTING_AGES := [0, 1, 2, 3]
 const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
+## 游戏模式：选中后给起始资源、起始时代与胜利条件套用一套预设，之后仍可逐项微调。
+## 模式身份随大厅协议、存档与录像保存，供设置界面回显；具体数值以各分项字段为准。
+const GAME_MODE_STANDARD := 0
+const GAME_MODE_DEATH_MATCH := 1
+const GAME_MODE_WONDER_RACE := 2
+const GAME_MODES := [GAME_MODE_STANDARD, GAME_MODE_DEATH_MATCH, GAME_MODE_WONDER_RACE]
+const GAME_MODE_NAMES := ["标准（随机地图）", "死亡竞赛", "奇观竞赛"]
+## 每个模式套用的预设：资源档位取 STARTING_RESOURCE_PRESETS 下标，胜利条件 -1 表示后端「标准」掩码。
+const GAME_MODE_PRESETS := {
+	GAME_MODE_STANDARD: {"资源档位": 0, "起始时代": 0, "胜利条件": -1},
+	GAME_MODE_DEATH_MATCH: {"资源档位": 3, "起始时代": 0, "胜利条件": -1},
+	GAME_MODE_WONDER_RACE: {"资源档位": 2, "起始时代": 0, "胜利条件": 4},
+}
 ## 「显示地图」档位：普通战争迷雾 / 已探索 / 全部可见，取值与后端 VisionMode 一一对应。
 const VISIBILITY_NORMAL := 0
 const VISIBILITY_EXPLORED := 1
@@ -61,6 +75,7 @@ var config: Dictionary = {
 	"starting_age": DEFAULT_STARTING_AGE,
 	"visibility": VISIBILITY_NORMAL,
 	"population_cap": 默认人口上限,
+	"game_mode": GAME_MODE_STANDARD,
 }
 var _standard_victory_rules := -1
 
@@ -96,6 +111,7 @@ func reset_config() -> void:
 		"starting_age": DEFAULT_STARTING_AGE,
 		"visibility": VISIBILITY_NORMAL,
 		"population_cap": 默认人口上限,
+		"game_mode": GAME_MODE_STANDARD,
 	}
 
 
@@ -137,6 +153,17 @@ func 可达胜利条件名称() -> Array:
 		if (mask & int(项["值"])) != 0:
 			结果.append(str(项["名称"]))
 	return 结果
+
+
+## 模式 id 对应的显示名，未知 id 回退标准模式，避免设置界面出现空项。
+func game_mode_name(mode: int) -> String:
+	var index := GAME_MODES.find(mode)
+	return str(GAME_MODE_NAMES[index]) if index >= 0 else str(GAME_MODE_NAMES[0])
+
+
+## 模式 id 对应的预设；未知 id 回退标准预设。
+func game_mode_preset(mode: int) -> Dictionary:
+	return GAME_MODE_PRESETS.get(mode, GAME_MODE_PRESETS[GAME_MODE_STANDARD])
 
 
 ## 读档入口：记录待加载的对局存档路径，由对局场景在启动时消费。

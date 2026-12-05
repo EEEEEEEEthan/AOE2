@@ -33,6 +33,7 @@ public static class Program
             ("TechTree", AOE2Framework.TechTreeSelfTest.Run),
             ("Replay", AOE2Framework.ReplaySelfTest.Run),
             ("MatchSave", AOE2Framework.MatchSaveSelfTest.Run),
+            ("GameMode", AOE2Framework.GameModeSelfTest.Run),
             ("Transport", AOE2Framework.TransportSelfTest.Run),
         };
 

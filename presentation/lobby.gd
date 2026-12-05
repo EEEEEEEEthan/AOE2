@@ -31,6 +31,7 @@ var _network: MultiplayerSession
 var _room_version := -1
 var _handing_off := false
 var _civ_names := PackedStringArray()
+var _game_mode_option: OptionButton
 var _map_option: OptionButton
 var _size_option: OptionButton
 var _visibility_option: OptionButton
@@ -82,6 +83,13 @@ func _build_host_settings() -> void:
 	type_row.add_theme_constant_override("separation", 12)
 	room_content.add_child(type_row)
 	room_content.move_child(type_row, title.get_index() + 1)
+	var mode_caption := Label.new()
+	mode_caption.text = "游戏模式"
+	type_row.add_child(mode_caption)
+	_game_mode_option = OptionButton.new()
+	for index in MatchSetup.GAME_MODE_NAMES.size():
+		_game_mode_option.add_item(str(MatchSetup.GAME_MODE_NAMES[index]), index)
+	type_row.add_child(_game_mode_option)
 	var map_caption := Label.new()
 	map_caption.text = "地图"
 	type_row.add_child(map_caption)
@@ -176,6 +184,7 @@ func _build_host_settings() -> void:
 		rule_row.add_child(check)
 		_rule_checks.append(check)
 
+	_game_mode_option.item_selected.connect(_on_game_mode_selected)
 	_map_option.item_selected.connect(_on_settings_changed)
 	_size_option.item_selected.connect(_on_settings_changed)
 	_visibility_option.item_selected.connect(_on_settings_changed)
@@ -227,7 +236,8 @@ func _refresh_room(room: Dictionary) -> void:
 	for slot: Dictionary in slots:
 		if int(slot["seat"]) == host_seat:
 			host_name = str(slot["name"])
-	%RoomInfo.text = "地图：%s（%d×%d）　　房主：%s　　玩家：%d 人" % [
+	%RoomInfo.text = "模式：%s　　地图：%s（%d×%d）　　房主：%s　　玩家：%d 人" % [
+		MatchSetup.game_mode_name(int(room.get("game_mode", MatchSetup.GAME_MODE_STANDARD))),
 		str(room.get("map_name", "阿拉伯")),
 		int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
@@ -254,6 +264,10 @@ func _refresh_room(room: Dictionary) -> void:
 
 func _refresh_host_settings(room: Dictionary) -> void:
 	var host: bool = _network.IsHost
+	var game_mode := int(room.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
+	var game_mode_index := MatchSetup.GAME_MODES.find(game_mode)
+	_game_mode_option.select(game_mode_index if game_mode_index >= 0 else 0)
+	_game_mode_option.disabled = not host
 	var map_type := int(room.get("map_type", 0))
 	var map_index := MAP_IDS.find(map_type)
 	_map_option.select(map_index if map_index >= 0 else 0)
@@ -405,6 +419,18 @@ func _on_slot_civ_selected(index: int, seat: int) -> void:
 	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), index)
 
 
+## 选中模式时把预设套到资源/时代/胜利条件控件，再随其他设置一起推给服务器；之后仍可逐项微调。
+func _on_game_mode_selected(index: int) -> void:
+	var preset: Dictionary = MatchSetup.game_mode_preset(MatchSetup.GAME_MODES[index])
+	_resource_option.select(int(preset["资源档位"]))
+	_age_option.select(maxi(0, MatchSetup.STARTING_AGES.find(int(preset["起始时代"]))))
+	var victory_value := int(preset["胜利条件"])
+	for check_index in _rule_checks.size():
+		var check: CheckButton = _rule_checks[check_index]
+		check.set_pressed_no_signal(victory_value < 0 or (victory_value & int(_rule_ids[check_index])) != 0)
+	_push_rules()
+
+
 func _on_settings_changed(_unused: Variant = null) -> void:
 	_push_rules()
 
@@ -441,10 +467,11 @@ func _push_rules() -> void:
 	var population_cap: int = MatchSetup.人口上限档位[_population_cap_option.selected]
 	var game_speed := _speed_option.selected
 	var lock_teams := 1 if _lock_teams_check.button_pressed else 0
+	var game_mode: int = MatchSetup.GAME_MODES[_game_mode_option.selected]
 	_network.SetRules(
 		map_type, mask, size.x, size.y, _seed_value(),
 		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
-		population_cap, game_speed, lock_teams)
+		population_cap, game_speed, lock_teams, game_mode)
 
 
 func _on_ready_toggled(pressed: bool) -> void:

@@ -47,8 +47,23 @@ public enum VisionMode
     Full = 2,
 }
 
+/// <summary>
+/// 对局游戏模式：成套改变起始资源、起始时代与胜利条件的预设身份。
+/// 具体预设数值由表现层设置界面套用后写入各字段，本枚举只负责让模式随大厅、存档、录像流转。
+/// 弑君依赖开局生成国王，当前常规对局尚未产出，故先不纳入可选模式。
+/// </summary>
+public enum GameMode
+{
+    Standard = 0,
+    DeathMatch = 1,
+    WonderRace = 2,
+}
+
 public sealed class MatchConfig
 {
+    /// <summary>本局游戏模式；实际生效的资源/时代/胜利条件仍以各自字段为准。</summary>
+    public GameMode Mode { get; init; } = GameMode.Standard;
+
     public VictoryCondition Rules { get; init; } = VictoryCondition.Conquest;
 
     /// <summary>本局显示地图档位，开局时决定各玩家视野网格的揭示程度。</summary>

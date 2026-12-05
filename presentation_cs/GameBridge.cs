@@ -180,8 +180,12 @@ public partial class GameBridge : Node, 对局服务上下文
 
     private static AoeSim.MatchConfig BuildMatchConfig(
         int victoryRules, int visibilityMode = 0,
-        int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax) => new()
+        int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
+        int gameMode = (int)AoeSim.GameMode.Standard) => new()
     {
+        Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
+            ? (AoeSim.GameMode)gameMode
+            : AoeSim.GameMode.Standard,
         Rules = victoryRules < 0
             ? AoeSim.MatchConfig.Standard.Rules
             : (AoeSim.VictoryCondition)victoryRules,

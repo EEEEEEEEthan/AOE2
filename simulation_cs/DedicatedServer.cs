@@ -391,6 +391,7 @@ public sealed class DedicatedServer
                     游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
                     锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                     PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
+                    GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -884,6 +885,10 @@ public sealed class DedicatedServer
         {
             _lobbyRules.PopulationCapMax = PopulationSystem.NormalizeCapMax(message.PopulationCapMax);
         }
+        if (System.Enum.IsDefined(typeof(GameMode), (int)message.GameMode))
+        {
+            _lobbyRules.Mode = (GameMode)message.GameMode;
+        }
         error = "";
         return true;
     }
@@ -933,6 +938,7 @@ public sealed class DedicatedServer
                 _lobbyRules.Map, _lobbyRules.Seed, playerCount, 6,
                 new MatchConfig
                 {
+                    Mode = _lobbyRules.Mode,
                     Rules = _lobbyRules.Rules,
                     Visibility = _lobbyRules.Visibility,
                     PopulationCapMax = _lobbyRules.PopulationCapMax,
@@ -970,6 +976,7 @@ public sealed class DedicatedServer
             游戏速度档位 = _lobbyRules.游戏速度档位,
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             PopulationCapMax = _lobbyRules.PopulationCapMax,
+            GameMode = (long)_lobbyRules.Mode,
             Started = true,
             HostSeat = 0,
         };
@@ -1033,6 +1040,7 @@ public sealed class DedicatedServer
                 游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
+                GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,

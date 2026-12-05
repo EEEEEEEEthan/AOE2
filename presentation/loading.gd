@@ -32,7 +32,12 @@ func _tips_enabled() -> bool:
 
 func _populate_info() -> void:
 	var config: Dictionary = MatchSetup.config
-	%MapNameLabel.text = tr("地图：%s") % tr(str(config.get("map_name", "阿拉伯")))
+	var game_mode := int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
+	%MapNameLabel.text = "%s　%s：%s" % [
+		tr("地图：%s") % tr(str(config.get("map_name", "阿拉伯"))),
+		tr("游戏模式"),
+		tr(MatchSetup.game_mode_name(game_mode)),
+	]
 	%TipLabel.text = tr(TIPS[randi() % TIPS.size()]) if _tips_enabled() else ""
 	%ErrorLabel.hide()
 	%BackButton.hide()
@@ -83,6 +88,7 @@ func _run_loading() -> void:
 	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
 	var visibility := int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL))
 	var population_cap := int(config.get("population_cap", MatchSetup.默认人口上限))
+	var game_mode := int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
 	if not tutorial_id.is_empty():
 		_bridge.StartTutorial(tutorial_id)
 	elif map_path.is_empty():
@@ -102,7 +108,8 @@ func _run_loading() -> void:
 			starting_stone,
 			starting_age,
 			visibility,
-			population_cap)
+			population_cap,
+			game_mode)
 	else:
 		_bridge.StartFromMapWithVision(
 			map_path,
@@ -116,7 +123,8 @@ func _run_loading() -> void:
 			starting_stone,
 			starting_age,
 			visibility,
-			population_cap)
+			population_cap,
+			game_mode)
 
 	if not _bridge.HasSession or _bridge.TerrainWidth <= 0 or _bridge.TerrainHeight <= 0:
 		_fail(tr("生成地图失败：%s") % _map_error_text())
