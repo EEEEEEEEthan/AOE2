@@ -74,13 +74,13 @@ func _补充规则摘要(config: Dictionary) -> void:
 	var list := %规则列表 as VBoxContainer
 	for child in list.get_children():
 		child.queue_free()
-	_添加规则行(list, tr("地图尺寸"), _尺寸名称(
+	_添加规则行(list, tr("地图尺寸"), MatchSetup.尺寸名称(
 		int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))))
-	_添加规则行(list, tr("起始资源"), _起始资源名称(config))
-	_添加规则行(list, tr("起始时代"), _起始时代名称(
+	_添加规则行(list, tr("起始资源"), MatchSetup.起始资源名称(config))
+	_添加规则行(list, tr("起始时代"), MatchSetup.起始时代名称(
 		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
-	_添加规则行(list, tr("显示地图"), _显示地图名称(
+	_添加规则行(list, tr("显示地图"), MatchSetup.显示地图名称(
 		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
 	_添加规则行(list, tr("胜利条件"), _胜利条件名称(
 		int(config.get("victory_rules", MatchSetup.standard_victory_rules()))))
@@ -90,41 +90,6 @@ func _添加规则行(list: VBoxContainer, title: String, value: String) -> void
 	var label := Label.new()
 	label.text = "%s：%s" % [title, value]
 	list.add_child(label)
-
-
-func _尺寸名称(width: int, height: int) -> String:
-	for index in MatchSetup.MAP_SIZES.size():
-		var size: Vector2i = MatchSetup.MAP_SIZES[index]
-		if size.x == width and size.y == height:
-			return tr(MatchSetup.MAP_SIZE_NAMES[index])
-	return "%d×%d" % [width, height]
-
-
-func _起始资源名称(config: Dictionary) -> String:
-	var wood := int(config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
-	var food := int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
-	var gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
-	var stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
-	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
-		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
-		if int(preset[0]) == wood and int(preset[1]) == food \
-				and int(preset[2]) == gold and int(preset[3]) == stone:
-			return tr(MatchSetup.STARTING_RESOURCE_NAMES[index])
-	return tr("自定义（木%d 食%d 金%d 石%d）") % [wood, food, gold, stone]
-
-
-func _起始时代名称(age: int) -> String:
-	for index in MatchSetup.STARTING_AGES.size():
-		if int(MatchSetup.STARTING_AGES[index]) == age:
-			return tr(MatchSetup.STARTING_AGE_NAMES[index])
-	return tr(MatchSetup.STARTING_AGE_NAMES[0])
-
-
-func _显示地图名称(visibility: int) -> String:
-	for index in MatchSetup.VISIBILITIES.size():
-		if int(MatchSetup.VISIBILITIES[index]) == visibility:
-			return tr(MatchSetup.VISIBILITY_NAMES[index])
-	return tr(MatchSetup.VISIBILITY_NAMES[0])
 
 
 func _胜利条件名称(value: int) -> String:
