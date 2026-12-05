@@ -20,7 +20,6 @@ signal deposit_relic_requested
 signal delete_requested
 signal return_to_work_requested
 signal placement_cancelled
-signal idle_villager_requested
 signal town_bell_toggled(enabled: bool)
 signal auto_reseed_toggled(enabled: bool)
 signal formation_requested(formation: int)
@@ -380,10 +379,6 @@ func _on_player_list_pressed() -> void:
 
 
 # —— 命令按钮信号（场景信号转发） ——
-
-func _on_idle_villager_pressed() -> void:
-	idle_villager_requested.emit()
-
 
 func _on_town_bell_pressed() -> void:
 	_town_bell_enabled = not _town_bell_enabled
