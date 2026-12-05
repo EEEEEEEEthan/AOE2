@@ -1,7 +1,10 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://presentation/replay.gd" id="1_replay"]
 [ext_resource type="Script" path="res://presentation/iso_camera.gd" id="2_camera"]
+[ext_resource type="Script" path="res://presentation/回放界面.gd" id="3_replay_hud"]
+[ext_resource type="Script" path="res://presentation/minimap.gd" id="4_minimap"]
+[ext_resource type="Script" path="res://presentation/实体图标.gd" id="5_icon"]
 
 [sub_resource type="Environment" id="Env_replay"]
 background_mode = 1
@@ -161,6 +164,218 @@ custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
 max_value = 1.0
 step = 1.0
+
+[node name="回放界面" type="Node" parent="Hud"]
+unique_name_in_owner = true
+script = ExtResource("3_replay_hud")
+
+[node name="对局顶栏" type="PanelContainer" parent="Hud"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -760.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 58.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="Hud/对局顶栏"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 4
+
+[node name="Row" type="HBoxContainer" parent="Hud/对局顶栏/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="木" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "木"
+
+[node name="木材数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="食" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "食"
+
+[node name="食物数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="金" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "金"
+
+[node name="金币数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="石" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "石"
+
+[node name="石料数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="人" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "人"
+
+[node name="人口数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0 / 0"
+
+[node name="时" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "时"
+
+[node name="时钟数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0:00"
+
+[node name="分" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+layout_mode = 2
+text = "分"
+
+[node name="分数数值" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="时代标签" type="Label" parent="Hud/对局顶栏/Margin/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "黑暗时代"
+
+[node name="分数面板" type="PanelContainer" parent="Hud"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -680.0
+offset_top = 66.0
+offset_right = -328.0
+offset_bottom = 266.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="Hud/分数面板"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Content" type="VBoxContainer" parent="Hud/分数面板/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Hud/分数面板/Margin/Content"]
+layout_mode = 2
+text = "玩家分数"
+
+[node name="分数表格" type="GridContainer" parent="Hud/分数面板/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 5
+
+[node name="小地图面板" type="PanelContainer" parent="Hud"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -312.0
+offset_top = 66.0
+offset_right = -16.0
+offset_bottom = 378.0
+grow_horizontal = 0
+
+[node name="Margin" type="MarginContainer" parent="Hud/小地图面板"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Layout" type="VBoxContainer" parent="Hud/小地图面板/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Hud/小地图面板/Margin/Layout"]
+layout_mode = 2
+text = "小地图"
+
+[node name="Minimap" type="Control" parent="Hud/小地图面板/Margin/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(260, 250)
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("4_minimap")
+
+[node name="SelectionPanel" type="PanelContainer" parent="Hud"]
+unique_name_in_owner = true
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -680.0
+offset_top = -284.0
+offset_right = -328.0
+offset_bottom = -160.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="Hud/SelectionPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Content" type="VBoxContainer" parent="Hud/SelectionPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Header" type="HBoxContainer" parent="Hud/SelectionPanel/Margin/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectionAvatar" type="Control" parent="Hud/SelectionPanel/Margin/Content/Header"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+size_flags_vertical = 0
+script = ExtResource("5_icon")
+
+[node name="Texts" type="VBoxContainer" parent="Hud/SelectionPanel/Margin/Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="SelectionTitle" type="Label" parent="Hud/SelectionPanel/Margin/Content/Header/Texts"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "未选择单位"
+
+[node name="SelectionDetail" type="Label" parent="Hud/SelectionPanel/Margin/Content/Header/Texts"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+
+[node name="SelectionIcons" type="ScrollContainer" parent="Hud/SelectionPanel/Margin/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+
+[node name="SelectionIconFlow" type="HFlowContainer" parent="Hud/SelectionPanel/Margin/Content/SelectionIcons"]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="ErrorDialog" type="AcceptDialog" parent="Hud"]
 unique_name_in_owner = true
