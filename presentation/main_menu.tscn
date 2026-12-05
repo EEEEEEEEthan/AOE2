@@ -64,6 +64,12 @@ custom_minimum_size = Vector2(280, 44)
 layout_mode = 2
 text = "学习 / 教学"
 
+[node name="AchievementsButton" type="Button" parent="MainPage/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 44)
+layout_mode = 2
+text = "成就"
+
 [node name="MapEditorButton" type="Button" parent="MainPage/Content"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 44)
@@ -222,6 +228,7 @@ filters = PackedStringArray("*.json ; 场景地图")
 [connection signal="pressed" from="MainPage/Content/SinglePlayerButton" to="." method="_on_single_player_pressed"]
 [connection signal="pressed" from="MainPage/Content/MultiplayerButton" to="." method="_on_multiplayer_pressed"]
 [connection signal="pressed" from="MainPage/Content/LearnButton" to="." method="_on_learn_pressed"]
+[connection signal="pressed" from="MainPage/Content/AchievementsButton" to="." method="_on_achievements_pressed"]
 [connection signal="pressed" from="MainPage/Content/MapEditorButton" to="." method="_on_map_editor_pressed"]
 [connection signal="pressed" from="MainPage/Content/OptionsButton" to="." method="_on_options_pressed"]
 [connection signal="pressed" from="MainPage/Content/QuitButton" to="." method="_on_quit_pressed"]
