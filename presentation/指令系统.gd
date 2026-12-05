@@ -103,7 +103,8 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
 			控制器.hud.set_notice("已下达攻击指令")
 			return
-		if kind == 控制器.建筑种类 and int(target["garrison_capacity"]) > 0:
+		# 可驻军建筑与可搭载步兵的冲车都带驻军容量：冲车在快照里仍是单位种类。
+		if (kind == 控制器.建筑种类 or kind == 控制器.单位种类) and int(target.get("garrison_capacity", 0)) > 0:
 			if _garrison_into_building(unit_ids, int(target["id"]), cell):
 				return
 		if kind == 控制器.运输船种类 and _load_onto_transport(unit_ids, int(target["id"]), cell):

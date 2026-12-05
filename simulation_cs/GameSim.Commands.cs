@@ -164,6 +164,10 @@ public sealed partial class GameSim
         {
             TransportSystem.SinkPassengers(World, id);
         }
+        if (RamGarrisonSystem.IsRamCarrier(World, id))
+        {
+            RamGarrisonSystem.KillPassengers(World, id);
+        }
         PopulationSystem.Release(World, id);
         World.Despawn(id);
         return true;
@@ -183,16 +187,30 @@ public sealed partial class GameSim
 
     public void IssueHold(long id) => OrderSystem.IssueHold(World, id, false);
 
-    /// <summary>把己方单位收入城镇中心或塔楼，驻军提升建筑攻击。</summary>
-    public bool IssueGarrison(long unit, long building) =>
-        GarrisonSystem.TryGarrison(World, unit, building, false);
+    /// <summary>把己方单位收入可驻军建筑或己方冲车：建筑按人数加攻击，冲车按人数提速。</summary>
+    public bool IssueGarrison(long unit, long carrier) =>
+        RamGarrisonSystem.IsRamCarrier(World, carrier)
+            ? RamGarrisonSystem.TryGarrison(World, unit, carrier)
+            : GarrisonSystem.TryGarrison(World, unit, carrier, false);
 
-    /// <summary>解除单个单位的驻军，在建筑周边就近落位。</summary>
-    public bool IssueUngarrison(long unit) => GarrisonSystem.Release(World, Grid, Terrain, unit);
+    /// <summary>解除单个单位的驻军，在建筑/冲车周边就近落位。</summary>
+    public bool IssueUngarrison(long unit)
+    {
+        if (World.IsAlive(unit)
+            && World.HasComponent(unit, SimComponents.Garrisoned)
+            && RamGarrisonSystem.IsRamCarrier(
+                World, World.GetValue(unit, SimComponents.Garrisoned, SimComponents.TargetEntity)))
+        {
+            return RamGarrisonSystem.Release(World, Grid, Terrain, unit);
+        }
+        return GarrisonSystem.Release(World, Grid, Terrain, unit);
+    }
 
-    /// <summary>放出某建筑内的全部驻军，逐个落位到建筑周边。</summary>
-    public int IssueUngarrisonBuilding(long building) =>
-        GarrisonSystem.ReleaseAll(World, Grid, Terrain, building);
+    /// <summary>放出某载体内的全部驻军，逐个落位到载体周边。</summary>
+    public int IssueUngarrisonBuilding(long carrier) =>
+        RamGarrisonSystem.IsRamCarrier(World, carrier)
+            ? RamGarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier)
+            : GarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier);
 
     /// <summary>把本队陆地单位装上运输船；要求船靠岸/临码头、单位在船边且船未满载。</summary>
     public bool IssueTransportLoad(long unit, long ship) =>

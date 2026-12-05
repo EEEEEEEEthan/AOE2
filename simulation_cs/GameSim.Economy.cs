@@ -182,7 +182,9 @@ public sealed partial class GameSim
                     long damage = World.GetValue(id, SimComponents.Combat, SimComponents.Damage) + delta;
                     World.SetValue(id, SimComponents.Combat, SimComponents.Damage, System.Math.Max(0, damage));
                 }
-                if (World.HasComponent(id, SimComponents.Garrison))
+                // 只有建筑用驻军账本记箭矢基础伤害；冲车账本只记人数，不吃这条。
+                if (World.HasComponent(id, SimComponents.Garrison)
+                    && World.HasComponent(id, SimComponents.Building))
                 {
                     long baseDamage = World.GetValue(id, SimComponents.Garrison, SimComponents.BaseDamage) + delta;
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseDamage, System.Math.Max(0, baseDamage));
@@ -211,7 +213,8 @@ public sealed partial class GameSim
                     long cooldown = World.GetValue(id, SimComponents.Combat, SimComponents.Cooldown) + delta;
                     World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, System.Math.Max(1, cooldown));
                 }
-                if (World.HasComponent(id, SimComponents.Garrison))
+                if (World.HasComponent(id, SimComponents.Garrison)
+                    && World.HasComponent(id, SimComponents.Building))
                 {
                     long baseCooldown = World.GetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown) + delta;
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));

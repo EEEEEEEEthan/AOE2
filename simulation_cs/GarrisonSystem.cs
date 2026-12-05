@@ -423,7 +423,8 @@ public static class GarrisonSystem
         }
         foreach (long id in store.ActiveIds())
         {
-            if (!world.IsAlive(id) || !l.战斗.组件.Has(id))
+            // 冲车等非建筑载体只借驻军账本记人数，不参与建筑箭矢的伤害/冷却结算。
+            if (!world.IsAlive(id) || !l.战斗.组件.Has(id) || !l.建筑.组件.Has(id))
             {
                 continue;
             }
@@ -456,7 +457,10 @@ public static class GarrisonSystem
                 continue;
             }
             long building = l.驻守.组件.Get(id, l.驻守.TargetEntity);
-            if (!world.IsAlive(building) || !l.驻军.组件.Has(building))
+            // 只有建筑驻军回血，冲车乘员不回血（保留建筑休整语义）。
+            if (!world.IsAlive(building)
+                || !l.驻军.组件.Has(building)
+                || !l.建筑.组件.Has(building))
             {
                 continue;
             }

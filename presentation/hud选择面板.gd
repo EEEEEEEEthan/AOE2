@@ -39,6 +39,8 @@ func 显示选择(selection: Array) -> void:
 			lines.append(_运输船乘员文本(entry))
 		elif int(entry["kind"]) == _hud._kind_villager:
 			lines.append_array(_村民状态文本(entry))
+		elif int(entry["kind"]) == _hud._kind_unit and int(entry.get("garrison_capacity", 0)) > 0:
+			lines.append(_驻军文本(entry))
 		lines.append_array(_属性文本(entry))
 		var 姿态文本 := _姿态文本(entry)
 		if not 姿态文本.is_empty():
@@ -205,6 +207,11 @@ func _运输船乘员文本(entry: Dictionary) -> String:
 	return tr("乘员 %d / %d") % [entry["transport_count"], entry["transport_capacity"]]
 
 
+## 冲车驻军文本：显示车上步兵人数与容量。
+func _驻军文本(entry: Dictionary) -> String:
+	return tr("驻军 %d / %d") % [entry.get("garrison_count", 0), entry.get("garrison_capacity", 0)]
+
+
 ## 村民任务与携带摘要：任务按施工/采集状态/移动派生，携带显示资源名与「数量 / 上限」。
 func _村民状态文本(entry: Dictionary) -> PackedStringArray:
 	var lines: PackedStringArray = [tr("任务：%s") % _村民任务名(entry)]
@@ -274,6 +281,8 @@ func 构建提示(entry: Dictionary) -> String:
 		lines.append(_运输船乘员文本(entry))
 	elif int(entry["kind"]) == _hud._kind_villager:
 		lines.append_array(_村民状态文本(entry))
+	elif int(entry["kind"]) == _hud._kind_unit and int(entry.get("garrison_capacity", 0)) > 0:
+		lines.append(_驻军文本(entry))
 	elif int(entry.get("unit_type", -1)) == _hud._unit_trebuchet:
 		lines.append(_投石机状态文本(entry))
 	lines.append_array(_属性文本(entry))

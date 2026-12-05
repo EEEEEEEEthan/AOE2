@@ -149,7 +149,7 @@ static func 计算光标(选择条目: Array, 悬停条目: Dictionary, 上下�
 		return 光标_贸易
 	if not 同队 and 有指挥:
 		return 光标_攻击
-	if 同队 and 悬停类别 == 建筑种类 and int(悬停条目.get("garrison_capacity", 0)) > 0 and 有指挥:
+	if 同队 and (悬停类别 == 建筑种类 or 悬停类别 == 士兵种类) and int(悬停条目.get("garrison_capacity", 0)) > 0 and 有指挥:
 		return 光标_手型
 	if 同队 and 悬停类别 == 运输船种类 and 有指挥:
 		return 光标_手型
