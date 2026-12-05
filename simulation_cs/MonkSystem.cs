@@ -152,10 +152,18 @@ public static class MonkSystem
         }
         else
         {
-            l.阵营.组件.Set(target, l.阵营.TeamId, converterTeam);
-            if (l.僧侣.组件.Has(target))
+            long defenderTeam = l.阵营.组件.Get(target, l.阵营.TeamId);
+            if (TechCatalog.TeamResearched(world, defenderTeam, TechCatalog.TechHeresy))
             {
-                BecomeIdle(world, l, target);
+                sim.DeleteUnit(target);
+            }
+            else
+            {
+                l.阵营.组件.Set(target, l.阵营.TeamId, converterTeam);
+                if (l.僧侣.组件.Has(target))
+                {
+                    BecomeIdle(world, l, target);
+                }
             }
         }
         BecomeIdle(world, l, id);
