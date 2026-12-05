@@ -93,6 +93,29 @@ func _scene_entries() -> void:
 	check(root.get_node("%SpeedOption") is OptionButton, "replay scene offers speed control")
 	check(root.get_node("%观察玩家下拉") is OptionButton, "replay scene offers viewer selector")
 	check(root.get_node("%显示迷雾开关") is CheckBox, "replay scene offers fog toggle")
+	check(root.get_node("%对局顶栏") is PanelContainer, "replay scene shows in-game top bar")
+	check(root.get_node("%木材数值") is Label, "replay top bar exposes resource value")
+	check(root.get_node("%时钟数值") is Label, "replay top bar exposes clock")
+	check(root.get_node("%Minimap") is Minimap, "replay scene shows minimap")
+	check(root.get_node("%SelectionPanel") is PanelContainer, "replay scene shows selection panel")
+	check(root.get_node("%分数表格") is GridContainer, "replay scene shows player score table")
+	root.call("_刷新对局界面")
+	check((root.get_node("%时钟数值") as Label).text != "", "replay top bar clock fills from snapshot")
+	check((root.get_node("%分数表格") as GridContainer).get_child_count() > 0, "replay score table fills from snapshot")
+	var replay_bridge: Variant = root.get("bridge")
+	check(replay_bridge != null and replay_bridge.IsReplay, "replay scene starts a loaded replay")
+	var 实体列: Variant = root.get("_实体")
+	var 选中: Array = []
+	if 实体列 != null:
+		var 可选: Array = [replay_bridge.KindUnit, replay_bridge.KindVillager, replay_bridge.KindBuilding]
+		for 下标 in 实体列.数量():
+			if 实体列.类别(下标) in 可选:
+				选中 = [实体列.编号(下标)]
+				break
+	check(not 选中.is_empty(), "replay snapshot offers selectable entities")
+	root.set("_选中编号", 选中)
+	root.call("_刷新对局界面")
+	check((root.get_node("%SelectionTitle") as Label).text != "未选择单位", "replay selection panel shows read-only unit info")
 	root.queue_free()
 
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fixture))
