@@ -38,6 +38,7 @@ func _populate_info() -> void:
 		tr("游戏模式"),
 		tr(MatchSetup.game_mode_name(game_mode)),
 	]
+	_补充规则摘要(config)
 	%TipLabel.text = tr(TIPS[randi() % TIPS.size()]) if _tips_enabled() else ""
 	%ErrorLabel.hide()
 	%BackButton.hide()
@@ -66,6 +67,74 @@ func _civilization_names() -> PackedStringArray:
 		names.append(probe.CivilizationName(civ))
 	probe.free()
 	return names
+
+
+## 对局规则摘要：全部取自 MatchSetup/config 的现成档位常量，与设置界面同一份定义。
+func _补充规则摘要(config: Dictionary) -> void:
+	var list := %规则列表 as VBoxContainer
+	for child in list.get_children():
+		child.queue_free()
+	_添加规则行(list, tr("地图尺寸"), _尺寸名称(
+		int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))))
+	_添加规则行(list, tr("起始资源"), _起始资源名称(config))
+	_添加规则行(list, tr("起始时代"), _起始时代名称(
+		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
+	_添加规则行(list, tr("显示地图"), _显示地图名称(
+		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
+	_添加规则行(list, tr("胜利条件"), _胜利条件名称(
+		int(config.get("victory_rules", MatchSetup.standard_victory_rules()))))
+
+
+func _添加规则行(list: VBoxContainer, title: String, value: String) -> void:
+	var label := Label.new()
+	label.text = "%s：%s" % [title, value]
+	list.add_child(label)
+
+
+func _尺寸名称(width: int, height: int) -> String:
+	for index in MatchSetup.MAP_SIZES.size():
+		var size: Vector2i = MatchSetup.MAP_SIZES[index]
+		if size.x == width and size.y == height:
+			return tr(MatchSetup.MAP_SIZE_NAMES[index])
+	return "%d×%d" % [width, height]
+
+
+func _起始资源名称(config: Dictionary) -> String:
+	var wood := int(config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
+	var food := int(config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
+	var gold := int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
+	var stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
+	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
+		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
+		if int(preset[0]) == wood and int(preset[1]) == food \
+				and int(preset[2]) == gold and int(preset[3]) == stone:
+			return tr(MatchSetup.STARTING_RESOURCE_NAMES[index])
+	return tr("自定义（木%d 食%d 金%d 石%d）") % [wood, food, gold, stone]
+
+
+func _起始时代名称(age: int) -> String:
+	for index in MatchSetup.STARTING_AGES.size():
+		if int(MatchSetup.STARTING_AGES[index]) == age:
+			return tr(MatchSetup.STARTING_AGE_NAMES[index])
+	return tr(MatchSetup.STARTING_AGE_NAMES[0])
+
+
+func _显示地图名称(visibility: int) -> String:
+	for index in MatchSetup.VISIBILITIES.size():
+		if int(MatchSetup.VISIBILITIES[index]) == visibility:
+			return tr(MatchSetup.VISIBILITY_NAMES[index])
+	return tr(MatchSetup.VISIBILITY_NAMES[0])
+
+
+func _胜利条件名称(value: int) -> String:
+	if value == MatchSetup.standard_victory_rules():
+		return tr("标准（全部）")
+	var 名称: Array = []
+	for 项: Dictionary in MatchSetup.胜利条件顺序:
+		if (value & int(项["值"])) != 0:
+			名称.append(tr(str(项["名称"])))
+	return "、".join(名称) if not 名称.is_empty() else tr("标准（全部）")
 
 
 func _run_loading() -> void:
@@ -130,6 +199,7 @@ func _run_loading() -> void:
 		_fail(tr("生成地图失败：%s") % _map_error_text())
 		return
 
+	_刷新地图缩略图()
 	_set_progress(0.45, tr("生成地形…"))
 	await get_tree().process_frame
 
@@ -156,6 +226,26 @@ func _on_terrain_progress(value: float) -> void:
 	_set_progress(lerpf(0.45, 0.9, clampf(value, 0.0, 1.0)), tr("生成地形…"))
 
 
+## 地图生成后把地形类型交给小地图控件烘焙缩略图，复用小地图同一套上色逻辑。
+func _刷新地图缩略图() -> void:
+	var minimap := %缩略图 as Minimap
+	if minimap == null:
+		return
+	var width: int = _bridge.TerrainWidth
+	var height: int = _bridge.TerrainHeight
+	if width <= 0 or height <= 0:
+		width = _bridge.GridWidth
+		height = _bridge.GridHeight
+	if width <= 0 or height <= 0:
+		return
+	minimap.set_map_size(width, height)
+	minimap.set_terrain(_bridge.TerrainTypes())
+	minimap.queue_redraw()
+	var placeholder := %缩略图占位 as Label
+	if placeholder != null:
+		placeholder.hide()
+
+
 func _map_error_text() -> String:
 	var error := String(_bridge.LastMapError)
 	return error if not error.is_empty() else tr("未能建立对局会话。")
@@ -171,6 +261,9 @@ func _fail(message: String) -> void:
 	%ErrorLabel.text = message
 	%ErrorLabel.show()
 	%BackButton.show()
+	var placeholder := %缩略图占位 as Label
+	if placeholder != null:
+		placeholder.text = tr("缩略图不可用")
 	MatchSetup.clear()
 
 
