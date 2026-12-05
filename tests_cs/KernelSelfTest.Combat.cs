@@ -639,6 +639,11 @@ public static partial class KernelSelfTest
         SnapshotFrame outgoing = delta.Build(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn));
         SnapshotFrame merged = SnapshotFrame.Decode(outgoing.Encode(), key).Merge(key);
         Expect(failures, ContainsStat(merged, sim, archer), "damage change survives delta snapshot round-trip");
+
+        SetStat(sim, archer, SimComponents.Stance, CombatStance.StandGround);
+        SnapshotFrame stanceOutgoing = delta.Build(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn));
+        SnapshotFrame stanceMerged = SnapshotFrame.Decode(stanceOutgoing.Encode(), merged).Merge(merged);
+        Expect(failures, ContainsStat(stanceMerged, sim, archer), "stance change survives delta snapshot round-trip");
     }
 
     private static bool ContainsStat(SnapshotFrame frame, GameSim sim, long id)
@@ -659,6 +664,7 @@ public static partial class KernelSelfTest
                 && entity.ArmorSiege == sim.World.GetValue(id, SimComponents.Combat, SimComponents.ArmorSiege)
                 && entity.RangeMax == sim.World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax)
                 && entity.Cooldown == sim.World.GetValue(id, SimComponents.Combat, SimComponents.Cooldown)
+                && entity.Stance == sim.World.GetValue(id, SimComponents.Combat, SimComponents.Stance)
                 && entity.Speed == sim.World.GetValue(id, SimComponents.Move, SimComponents.Speed);
         }
         return false;

@@ -68,6 +68,11 @@ internal static class 指令工厂
     public static AoeSim.LockstepCommand[] Stop(long team, long[] ids) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindStop, id));
 
+    /// <summary>切换交战姿态：每个单位一条指令，目标姿态放在 Stance 字段，合法性由模拟层校验。</summary>
+    public static AoeSim.LockstepCommand[] SetStance(long team, long[] ids, long stance) =>
+        PerEntity(ids, id => new AoeSim.LockstepCommand(
+            team, AoeSim.LockstepCommand.KindStance, id, 0, 0, -1, -1, stance));
+
     public static AoeSim.LockstepCommand[] AttackMove(long team, long[] ids, long cellX, long cellY) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttackMove, id, cellX, cellY));
 

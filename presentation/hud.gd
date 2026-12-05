@@ -10,6 +10,7 @@ signal stop_requested
 signal attack_move_requested
 signal patrol_requested
 signal guard_requested
+signal stance_requested
 signal repair_requested
 signal attack_ground_requested
 signal heal_requested
@@ -402,6 +403,10 @@ func _on_patrol_pressed() -> void:
 
 func _on_guard_pressed() -> void:
 	guard_requested.emit()
+
+
+func _on_stance_pressed() -> void:
+	stance_requested.emit()
 
 
 func _on_repair_pressed() -> void:

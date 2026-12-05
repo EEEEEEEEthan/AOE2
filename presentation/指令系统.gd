@@ -496,6 +496,22 @@ func 返回工作() -> void:
 
 # —— 阵型 ——
 
+const STANCE_NAMES := ["进攻", "防御", "坚守", "不还击"]
+
+
+## 姿态循环：取首个选中军事单位的当前姿态，整队切到下一档，四档依次循环。
+func 切换战斗姿态() -> void:
+	var 军事单位 := _选择军事单位()
+	if 军事单位.is_empty():
+		return
+	var 首单位下标 := 控制器.实体.编号下标(军事单位[0])
+	var 当前姿态 := clampi(
+		int(控制器.实体.条目(首单位下标).get("stance", 0)), 0, STANCE_NAMES.size() - 1)
+	var 下一姿态 := (当前姿态 + 1) % STANCE_NAMES.size()
+	控制器.bridge.SetStance(PackedInt64Array(军事单位), 下一姿态)
+	控制器.hud.set_notice("战斗姿态：%s" % STANCE_NAMES[下一姿态])
+
+
 func 应用阵型(formation: int) -> void:
 	var names: Array = GameHud.FORMATION_NAMES
 	if formation < 0 or formation >= names.size():

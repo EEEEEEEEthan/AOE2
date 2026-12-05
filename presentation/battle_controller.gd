@@ -220,6 +220,7 @@ func _连接界面信号() -> void:
 	hud.attack_move_requested.connect(指令.开始待命动作.bind(ACTION_ATTACK_MOVE))
 	hud.patrol_requested.connect(指令.开始待命动作.bind(ACTION_PATROL))
 	hud.guard_requested.connect(指令.开始待命动作.bind(ACTION_GUARD))
+	hud.stance_requested.connect(指令.切换战斗姿态)
 	hud.repair_requested.connect(指令.开始待命动作.bind(ACTION_REPAIR))
 	hud.attack_ground_requested.connect(指令.开始待命动作.bind(ACTION_ATTACK_GROUND))
 	hud.heal_requested.connect(指令.开始待命动作.bind(ACTION_HEAL))

@@ -8,8 +8,8 @@ namespace AoeSim;
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 52 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 52) - 1ul;
+    /// <summary>实体全部 53 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 53) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _previous = new();
     private readonly HashSet<long> _currentIds = new();
@@ -175,6 +175,7 @@ public sealed class SnapshotDelta
         if (current.RallyTarget != previous.RallyTarget) mask |= 1ul << 49;
         if (current.Idle != previous.Idle) mask |= 1ul << 50;
         if (current.Sight != previous.Sight) mask |= 1ul << 51;
+        if (current.Stance != previous.Stance) mask |= 1ul << 52;
         return mask;
     }
 
