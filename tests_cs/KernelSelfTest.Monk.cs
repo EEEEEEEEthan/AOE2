@@ -301,6 +301,61 @@ public static partial class KernelSelfTest
             "in-progress research refunded to old owner");
     }
 
+    /// <summary>异端邪说：守方研究后己方单位被招降即死，建筑仍可被招降，两条路径确定性稳定。</summary>
+    private static void CheckHeresy(List<string> failures)
+    {
+        var killed = new GameSim(new NavGrid(16, 16), 501);
+        long killerMonk = killed.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long doomed = killed.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        killed.Progress(1).Research = TechCatalog.ResearchBit(TechCatalog.TechHeresy);
+        killed.IssueConvert(killerMonk, doomed);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            killed.SimulateTick();
+        }
+        Expect(failures,
+            !killed.World.IsAlive(doomed),
+            "heresy kills converted unit instead of flipping team");
+        Expect(failures,
+            killed.World.GetValue(killerMonk, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
+            "monk idle after heresy conversion");
+
+        var building = new GameSim(new NavGrid(20, 20), 502);
+        long barracks = building.SpawnCompletedBuilding(8, 8, 1, BuildingTypes.Barracks);
+        building.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechRedemption);
+        building.Progress(1).Research = TechCatalog.ResearchBit(TechCatalog.TechHeresy);
+        long buildingMonk = building.SpawnMonk(7, 8, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        building.IssueConvert(buildingMonk, barracks);
+        for (int tick = 0; tick < 5; tick++)
+        {
+            building.SimulateTick();
+        }
+        Expect(failures,
+            building.World.IsAlive(barracks)
+                && building.World.GetValue(barracks, SimComponents.Team, SimComponents.TeamId) == 0,
+            "heresy does not protect buildings from conversion");
+
+        Expect(failures,
+            HeresyDeterminismChecksum() == HeresyDeterminismChecksum(),
+            "heresy path deterministic");
+    }
+
+    private static long HeresyDeterminismChecksum()
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 503);
+        sim.Progress(1).Research = TechCatalog.ResearchBit(TechCatalog.TechHeresy);
+        long monk = sim.SpawnMonk(5, 5, 0, 60, 0.1, 5, 6, 24, 2.0, 0);
+        long foe = sim.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        sim.IssueConvert(monk, foe);
+        long checksum = 0;
+        for (int tick = 0; tick < 10; tick++)
+        {
+            sim.SimulateTick();
+            checksum = sim.World.Checksum();
+        }
+        return checksum;
+    }
+
     private static void ApplyCommands(GameSim sim, LockstepCommand[] commands)
     {
         foreach (LockstepCommand command in commands)

@@ -176,7 +176,11 @@ public static class TechCatalog
     // 骆驼兵线（AOE-318）：骆驼兵升级为重装骆驼，帝王时代由马厩研究。追加在末尾、不改旧 id。
     public const long TechHeavyCamel = 105;
 
-    public const long TechCount = 106;
+    // 修道院反制科技（AOE-319）：异端邪说让己方被招降单位当场死亡而非易主，建筑不受影响。
+    // 追加在末尾、不改旧 id。
+    public const long TechHeresy = 106;
+
+    public const long TechCount = 107;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -355,7 +359,7 @@ public static class TechCatalog
     /// <summary>
     /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
     /// 建表时已按 <see cref="TargetMatches"/> 把每项科技展开到它实际作用的全部目标分类，
-    /// 因此运行时只需遍历这张小表并按研究位图判断是否已研究，不再扫描 105 项全表。
+    /// 因此运行时只需遍历这张小表并按研究位图判断是否已研究，不再扫描 106 项全表。
     /// 纯静态、确定性，不进入校验和与存档。
     /// </summary>
     private static readonly 科技加成贡献[][] 科技加成索引 = 构建科技加成索引();
