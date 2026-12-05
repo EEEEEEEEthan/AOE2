@@ -560,19 +560,30 @@ public sealed class DedicatedServer
             if (due)
             {
                 ticksSinceSnapshot = 0;
-                // 每个连接按自己的队伍直接构建快照：只物化其可见实体，避免先建全量快照再逐观察者过滤的重复投影。
+                // 同一 tick 的共享基座只构建一次：先投影全量实体/队伍/历史，再按各连接队伍裁剪视野。
+                List<ClientChannel> alive = new(channels.Count);
+                List<long> teams = new(channels.Count);
                 foreach (ClientChannel channel in channels)
                 {
                     if (!channel.Alive)
                     {
                         continue;
                     }
-                    SnapshotFrame snapshot = server.Snapshot(channel.Team);
-                    SnapshotFrame outgoing = channel.Delta.Build(snapshot);
-                    if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
+                    alive.Add(channel);
+                    teams.Add(channel.Team);
+                }
+                if (alive.Count > 0)
+                {
+                    SnapshotFrame[] frames = server.SnapshotForTeams(teams);
+                    for (int index = 0; index < alive.Count; index++)
                     {
-                        // 丢帧后客户端状态不再连续：本帧丢弃，下一次重置并重发关键帧。
-                        channel.Delta.Reset();
+                        ClientChannel channel = alive[index];
+                        SnapshotFrame outgoing = channel.Delta.Build(frames[index]);
+                        if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
+                        {
+                            // 丢帧后客户端状态不再连续：本帧丢弃，下一次重置并重发关键帧。
+                            channel.Delta.Reset();
+                        }
                     }
                 }
             }

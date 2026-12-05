@@ -26,6 +26,7 @@ public static class ServerSelfTest
         CheckDeltaSnapshots(failures);
         CheckSnapshotDownrate(failures);
         CheckObserverSnapshotBuild(failures);
+        CheckSharedSnapshotBase(failures);
         CheckSocialRelay(failures);
         CheckTickPacerCatchUp(failures);
         return failures;
@@ -337,6 +338,45 @@ public static class ServerSelfTest
             $"[REPORT] 2 observers direct snapshot build per tick: {directMicros:F0} us");
         Expect(failures, directMicros < 50_000.0,
             "per-observer snapshot build stays within a sane CPU bound");
+    }
+
+    /// <summary>
+    /// 同一 tick 多观察者共享基座：Players/PlayerTeams/PlayerRelations/History 数组应被各观察者帧复用
+    /// （证明世界与共享数据只构建一次），且按视野裁剪出的实体集合与逐观察者直接构建一致。
+    /// </summary>
+    private static void CheckSharedSnapshotBase(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(48, 48), 445, 2, 2);
+        for (int index = 0; index < 600; index++)
+        {
+            sim.SpawnUnit(2 + index % 44, 2 + index / 44 % 44, index % 2, 50, 0, 0.0, 0.0, 0.0);
+        }
+        var server = new SimulationServer(sim);
+        server.Step();
+
+        long[] teams = { 0, 1 };
+        SnapshotFrame[] frames = server.SnapshotForTeams(teams);
+        Expect(failures, frames.Length == 2, "shared base returns one frame per observer");
+        Expect(failures, ReferenceEquals(frames[0].Players, frames[1].Players),
+            "same tick observers reuse the shared Players projection");
+        Expect(failures, ReferenceEquals(frames[0].PlayerTeams, frames[1].PlayerTeams),
+            "same tick observers reuse the shared PlayerTeams array");
+        Expect(failures, ReferenceEquals(frames[0].PlayerRelations, frames[1].PlayerRelations),
+            "same tick observers reuse the shared PlayerRelations array");
+        Expect(failures, ReferenceEquals(frames[0].HistoryTicks, frames[1].HistoryTicks),
+            "same tick observers reuse the shared history samples");
+        Expect(failures, !ReferenceEquals(frames[0].Entities, frames[1].Entities),
+            "each observer still gets its own trimmed entity list");
+
+        for (long team = 0; team < 2; team++)
+        {
+            SnapshotFrame direct = server.Snapshot(team);
+            Expect(failures, SameEntities(frames[team], direct),
+                $"shared base trim matches direct build for team {team}");
+            VisionGrid? vision = sim.VisionFor(team);
+            Expect(failures, vision == null || SameBytes(frames[team].VisionStates, vision.States()),
+                $"shared base keeps team {team} vision bitmap");
+        }
     }
 
     private static void CheckCommandAuthority(List<string> failures)

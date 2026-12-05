@@ -319,6 +319,26 @@ public sealed class SimulationServer
     private SnapshotFrame BuildSnapshot(long viewerTeam) =>
         SnapshotFrame.Build(Sim.World, Sim.Lockstep.Turn, Sim.Match, Sim.VisionFor(viewerTeam), viewerTeam);
 
+    /// <summary>
+    /// 同一 tick 为多个观察者产出快照：共享基座只构建一次，再按各队伍视野裁剪，
+    /// 避免逐个连接重复全量遍历世界与克隆队伍/历史数据。
+    /// </summary>
+    public SnapshotFrame[] SnapshotForTeams(IReadOnlyList<long> viewerTeams)
+    {
+        lock (_gate)
+        {
+            SnapshotFrame.SnapshotBase shared =
+                SnapshotFrame.BuildBase(Sim.World, Sim.Lockstep.Turn, Sim.Match);
+            var frames = new SnapshotFrame[viewerTeams.Count];
+            for (int index = 0; index < viewerTeams.Count; index++)
+            {
+                long viewerTeam = viewerTeams[index];
+                frames[index] = SnapshotFrame.FromBase(shared, Sim.VisionFor(viewerTeam), viewerTeam);
+            }
+            return frames;
+        }
+    }
+
     public long Checksum()
     {
         lock (_gate)

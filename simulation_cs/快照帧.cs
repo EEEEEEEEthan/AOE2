@@ -43,8 +43,52 @@ public sealed partial class SnapshotFrame
     public long[][] HistoryScores = System.Array.Empty<long[]>();
 
     [System.ThreadStatic] private static List<EntitySnapshot>? _entityBuffer;
+    [System.ThreadStatic] private static List<EntityVisibility>? _visibilityBuffer;
     [System.ThreadStatic] private static Dictionary<long, long>? _inventoryBuffer;
     [System.ThreadStatic] private static MemoryStream? _encodeStream;
+
+    /// <summary>
+    /// 单次 tick 内与观察者无关部分的共享基座：全量实体投影、物品栏映射、玩家/队伍/关系、
+    /// 历史曲线与比赛元信息只构建一次，供同 tick 的多个观察者按各自视野裁剪复用。
+    /// </summary>
+    public sealed class SnapshotBase
+    {
+        internal long Tick;
+        internal long Turn;
+        internal SnapshotLayout Layout;
+        internal EntitySnapshot[] Entities = System.Array.Empty<EntitySnapshot>();
+        internal EntityVisibility[] Visibility = System.Array.Empty<EntityVisibility>();
+        internal long[] PlayerTeams = System.Array.Empty<long>();
+        internal long[] PlayerRelations = System.Array.Empty<long>();
+        internal PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
+        internal bool HasMatch;
+        internal long Phase = -1;
+        internal long WinnerTeam = -1;
+        internal long Reason = AoeSim.VictoryReason.None;
+        internal long EndTick = -1;
+        internal long RuleMask;
+        internal long WonderHoldTicks;
+        internal long RelicHoldTicks;
+        internal long ScoreTickLimit;
+        internal bool HasHistory;
+        internal long[] HistoryTicks = System.Array.Empty<long>();
+        internal long[][] HistoryScores = System.Array.Empty<long[]>();
+    }
+
+    /// <summary>裁剪实体所需的观察者无关分类（是否有队伍、队伍 id、是否为静态建筑），避免按视野筛选时再读组件列。</summary>
+    internal readonly struct EntityVisibility
+    {
+        public readonly long Team;
+        public readonly bool HasTeam;
+        public readonly bool IsStructure;
+
+        public EntityVisibility(long team, bool hasTeam, bool isStructure)
+        {
+            Team = team;
+            HasTeam = hasTeam;
+            IsStructure = isStructure;
+        }
+    }
 
     /// <summary>组合共享组件列组，只声明快照投影用到的子集。</summary>
     internal readonly struct SnapshotLayout
@@ -138,244 +182,12 @@ public sealed partial class SnapshotFrame
             {
                 continue;
             }
-            if (kingsAlive.Length > 0 && layout.国王.组件.Has(id) && layout.阵营.组件.Has(id))
-            {
-                long kingOwner = layout.阵营.组件.Get(id, layout.阵营.TeamId);
-                if (kingOwner >= 0 && kingOwner < kingsAlive.Length)
-                {
-                    kingsAlive[kingOwner] = true;
-                }
-            }
+            RecordKing(id, layout, kingsAlive);
             if (vision != null && viewerTeam >= 0 && !ShouldInclude(id, vision, viewerTeam, layout))
             {
                 continue;
             }
-            long kind = ClassifyEntity(id, layout);
-            long team = layout.阵营.组件.Get(id, layout.阵营.TeamId);
-            long hp = layout.生命.组件.Get(id, layout.生命.Hp);
-            long maxHp = layout.生命.组件.Has(id)
-                ? layout.生命.组件.Get(id, layout.生命.MaxHp)
-                : hp;
-            long unitType = ResolveUnitType(id, layout);
-            // 战斗与移动属性取实体上的生效值（已叠加文明/时代/科技加成），与模拟层结算一致。
-            long damage = 0;
-            long armorMelee = 0;
-            long armorPierce = 0;
-            long armorSiege = 0;
-            long rangeMin = 0;
-            long rangeMax = 0;
-            long cooldown = 0;
-            if (layout.战斗.组件.Has(id))
-            {
-                damage = layout.战斗.组件.Get(id, layout.战斗.Damage);
-                armorMelee = layout.战斗.组件.Get(id, layout.战斗.ArmorMelee);
-                armorPierce = layout.战斗.组件.Get(id, layout.战斗.ArmorPierce);
-                armorSiege = layout.战斗.组件.Get(id, layout.战斗.ArmorSiege);
-                rangeMin = layout.战斗.组件.Get(id, layout.战斗.RangeMin);
-                rangeMax = layout.战斗.组件.Get(id, layout.战斗.RangeMax);
-                cooldown = layout.战斗.组件.Get(id, layout.战斗.Cooldown);
-            }
-            long speed = layout.移动.组件.Has(id)
-                ? layout.移动.组件.Get(id, layout.移动.Speed)
-                : 0;
-            long nodeType = 0;
-            long nodeSubtype = 0;
-            long nodeRemaining = 0;
-            if (layout.资源节点.组件.Has(id))
-            {
-                nodeType = layout.资源节点.组件.Get(id, layout.资源节点.NodeType);
-                nodeSubtype = layout.资源节点.组件.Get(id, layout.资源节点.Subtype);
-                nodeRemaining = layout.资源节点.组件.Get(id, layout.资源节点.Remaining);
-            }
-            else if (layout.猎物.组件.Has(id))
-            {
-                nodeSubtype = layout.猎物.组件.Get(id, layout.猎物.Species);
-            }
-            long gatherState = 0;
-            long carryType = 0;
-            long carryAmount = 0;
-            if (kind == EntityKind.Villager)
-            {
-                gatherState = layout.采集.组件.Get(id, layout.采集.GatherState);
-                carryType = layout.采集.组件.Get(id, layout.采集.CarryType);
-                carryAmount = layout.采集.组件.Get(id, layout.采集.CarryAmount);
-            }
-            long buildingType = 0;
-            long width = 0;
-            long height = 0;
-            long buildingState = 0;
-            long buildingProgress = 0;
-            long buildingMaxProgress = 0;
-            long garrisonCount = 0;
-            long garrisonCapacity = 0;
-            long repairState = 0;
-            long repairTarget = -1;
-            long gateState = BuildingSystem.GateClosed;
-            long prodUnitType = ProductionSystem.None;
-            long prodTicksLeft = 0;
-            long prodTicksTotal = 0;
-            long prodQueueCount = 0;
-            long prodRepeat = 0;
-            long transportCount = 0;
-            long transportCapacity = 0;
-            long trebuchetState = 0;
-            long researchKind = ResearchSystem.KindNone;
-            long researchTarget = 0;
-            long researchProgress = 0;
-            long researchMaxProgress = 0;
-            long towerLevel = 0;
-            long rallyX = -1;
-            long rallyY = -1;
-            long rallyTarget = -1;
-            long moving = layout.移动.组件.Has(id)
-                ? layout.移动.组件.Get(id, layout.移动.Active)
-                : 0;
-            long constructing = layout.施工.组件.Has(id) ? 1 : 0;
-            long idle = 0;
-            if (kind == EntityKind.Unit
-                && moving == 0
-                && constructing == 0
-                && !layout.攻击目标.组件.Has(id)
-                && !layout.交战.组件.Has(id)
-                && (!layout.指令.组件.Has(id)
-                    || layout.指令.组件.Get(id, layout.指令.OrderType) == OrderSystem.TypeNone))
-            {
-                idle = 1;
-            }
-            if (layout.投石机.组件.Has(id))
-            {
-                trebuchetState = layout.投石机.组件.Get(id, layout.投石机.State);
-            }
-            if (kind == EntityKind.Villager && layout.修理.组件.Has(id))
-            {
-                repairState = layout.修理.组件.Get(id, layout.修理.State);
-                repairTarget = layout.修理.组件.Get(id, layout.修理.TargetBase);
-            }
-            if (kind == EntityKind.Building)
-            {
-                buildingType = layout.建筑.组件.Get(id, layout.建筑.BuildingType);
-                width = layout.建筑.组件.Get(id, layout.建筑.SizeWidth);
-                height = layout.建筑.组件.Get(id, layout.建筑.SizeHeight);
-                buildingState = layout.建筑.组件.Get(id, layout.建筑.State);
-                buildingProgress = layout.建筑.组件.Get(id, layout.建筑.Progress);
-                buildingMaxProgress = layout.建筑.组件.Get(id, layout.建筑.MaxProgress);
-                if (BuildingTypes.IsGate(buildingType))
-                {
-                    gateState = layout.建筑.组件.Get(id, layout.建筑.GateState);
-                }
-                if (buildingType == BuildingTypes.Tower)
-                {
-                    towerLevel = layout.建筑.组件.Get(id, layout.建筑.TowerLevel);
-                }
-                if (layout.驻军.组件.Has(id))
-                {
-                    garrisonCount = layout.驻军.组件.Get(id, layout.驻军.Count);
-                    garrisonCapacity = layout.驻军.组件.Get(id, layout.驻军.Capacity);
-                }
-                if (layout.生产.组件.Has(id))
-                {
-                    prodUnitType = layout.生产.组件.Get(id, layout.生产.ProdCurrent);
-                    prodTicksLeft = layout.生产.组件.Get(id, layout.生产.ProdTicksLeft);
-                    prodTicksTotal = layout.生产.组件.Get(id, layout.生产.ProdTicksTotal);
-                    prodQueueCount = layout.生产.组件.Get(id, layout.生产.ProdQueueCount);
-                    prodRepeat = layout.生产.组件.Get(id, layout.生产.ProdRepeat);
-                }
-                // 每建筑研究进度随实体快照下发，客户端可据此并行展示各建筑研究。
-                if (layout.研究槽.组件.Has(id))
-                {
-                    researchKind = layout.研究槽.组件.Get(id, layout.研究槽.ResearchKind);
-                    researchTarget = layout.研究槽.组件.Get(id, layout.研究槽.ResearchTarget);
-                    researchProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchProgress);
-                    researchMaxProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchMaxProgress);
-                }
-            }
-            if (layout.集结点.组件.Has(id))
-            {
-                long storedTarget = layout.集结点.组件.Get(id, layout.集结点.RallyTarget);
-                // 目标实体已消失时不再下发集结点：表现层据此清除失效旗帜。
-                if (storedTarget < 0 || world.IsAlive(storedTarget))
-                {
-                    rallyX = layout.集结点.组件.Get(id, layout.集结点.RallyX);
-                    rallyY = layout.集结点.组件.Get(id, layout.集结点.RallyY);
-                    rallyTarget = storedTarget;
-                }
-            }
-            if (layout.运输.组件.Has(id))
-            {
-                transportCount = layout.运输.组件.Get(id, layout.运输.Count);
-                transportCapacity = layout.运输.组件.Get(id, layout.运输.Capacity);
-            }
-            // 最终视野半径与 VisionSystem 共用同源计算，含科技加成；无队伍实体（资源/弹道/尸体等）不下发。
-            long sight = 0;
-            if (layout.阵营.组件.Has(id))
-            {
-                bool isBuildingEntity = layout.建筑.组件.Has(id);
-                bool isCombatEntity = layout.战斗.组件.Has(id);
-                bool isMonkEntity = layout.僧侣.组件.Has(id);
-                long armorClass = isCombatEntity
-                    ? layout.战斗.组件.Get(id, layout.战斗.ArmorClass)
-                    : UnitArmorClass.Infantry;
-                sight = VisionSystem.SightRadius(
-                    world, team, isBuildingEntity, buildingType, isCombatEntity, unitType, armorClass, isMonkEntity);
-            }
-            long stance = layout.战斗.组件.Has(id)
-                ? layout.战斗.组件.Get(id, layout.战斗.Stance)
-                : CombatStance.Aggressive;
-            entities.Add(new EntitySnapshot(
-                id,
-                layout.位置.组件.Get(id, layout.位置.X),
-                layout.位置.组件.Get(id, layout.位置.Y),
-                team,
-                kind,
-                hp,
-                nodeType,
-                nodeSubtype,
-                nodeRemaining,
-                gatherState,
-                carryType,
-                carryAmount,
-                buildingType,
-                width,
-                height,
-                buildingState,
-                buildingProgress,
-                buildingMaxProgress,
-                garrisonCount,
-                garrisonCapacity,
-                repairState,
-                repairTarget,
-                gateState,
-                unitType,
-                maxHp,
-                prodUnitType,
-                prodTicksLeft,
-                prodTicksTotal,
-                prodQueueCount,
-                prodRepeat,
-                transportCount,
-                transportCapacity,
-                trebuchetState,
-                damage,
-                armorMelee,
-                armorPierce,
-                armorSiege,
-                rangeMin,
-                rangeMax,
-                cooldown,
-                speed,
-                researchKind,
-                researchTarget,
-                researchProgress,
-                researchMaxProgress,
-                towerLevel,
-                moving,
-                constructing,
-                rallyX,
-                rallyY,
-                rallyTarget,
-                idle,
-                sight,
-                stance));
+            entities.Add(ProjectEntity(id, world, layout));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
@@ -389,94 +201,476 @@ public sealed partial class SnapshotFrame
         }
         if (match != null)
         {
-            frame.Phase = match.Phase;
-            frame.WinnerTeam = match.WinnerTeam;
-            frame.Reason = match.Reason;
-            frame.EndTick = match.EndTick;
-            frame.RuleMask = (long)match.Config.Rules;
-            frame.WonderHoldTicks = match.Config.WonderHoldTicks;
-            frame.RelicHoldTicks = match.Config.RelicHoldTicks;
-            frame.ScoreTickLimit = match.Config.ScoreTickLimit;
-            var players = new PlayerSnapshot[match.PlayerCount];
-            for (long team = 0; team < match.PlayerCount; team++)
-            {
-                PlayerState player = match.Player(team);
-                long progressEntity = PlayerProgress.FindEntity(world, team);
-                long age = progressEntity >= 0
-                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.Age)
-                    : TechCatalog.AgeDark;
-                long research = progressEntity >= 0
-                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.Research)
-                    : 0;
-                long researchHigh = progressEntity >= 0
-                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.ResearchHigh)
-                    : 0;
-                long autoReseed = progressEntity >= 0
-                    ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.AutoReseed)
-                    : 0;
-                // 玩家级研究态取该玩家第一项进行中的研究，供旧 HUD 单槽展示；每建筑细节见实体快照。
-                ResearchSystem.TryGetActive(
-                    world,
-                    team,
-                    out long researchKind,
-                    out long researchTarget,
-                    out long researchProgress,
-                    out long researchMaxProgress);
-                long wood = 0;
-                long food = 0;
-                long gold = 0;
-                long stone = 0;
-                if (inventories.TryGetValue(team, out long inventory))
-                {
-                    wood = layout.资源.组件.Get(inventory, layout.资源.Wood);
-                    food = layout.资源.组件.Get(inventory, layout.资源.Food);
-                    gold = layout.资源.组件.Get(inventory, layout.资源.Gold);
-                    stone = layout.资源.组件.Get(inventory, layout.资源.Stone);
-                }
-                players[team] = new PlayerSnapshot
-                {
-                    Team = team,
-                    Defeated = player.Defeated ? 1 : 0,
-                    Winner = player.Winner ? 1 : 0,
-                    Score = player.Score,
-                    Participants = player.Participants,
-                    Age = age,
-                    Research = research,
-                    ResearchHigh = researchHigh,
-                    ResearchKind = researchKind,
-                    ResearchTarget = researchTarget,
-                    ResearchProgress = researchProgress,
-                    ResearchMaxProgress = researchMaxProgress,
-                    Wood = wood,
-                    Food = food,
-                    Gold = gold,
-                    Stone = stone,
-                    MarketWood = MarketSystem.Rate(world, team, GameSim.ResourceWood),
-                    MarketFood = MarketSystem.Rate(world, team, GameSim.ResourceFood),
-                    MarketGold = MarketSystem.Rate(world, team, GameSim.ResourceGold),
-                    MarketStone = MarketSystem.Rate(world, team, GameSim.ResourceStone),
-                    PopulationUsed = PopulationSystem.Used(world, team),
-                    PopulationCap = PopulationSystem.Cap(world, team),
-                    Kills = match.Kills[team],
-                    Losses = match.Losses[team],
-                    Gathered = match.Gathered[team],
-                    ScoreMilitary = match.MilitaryScore[team],
-                    ScoreEconomy = match.EconomyScore[team],
-                    ScoreTech = match.TechScore[team],
-                    WonderHold = player.WonderHold,
-                    RelicHold = player.RelicHold,
-                    KingAlive = kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
-                    HadKing = player.HadKing ? 1 : 0,
-                    AutoReseed = autoReseed != 0 ? 1 : 0,
-                    PopulationCapMax = match.Config.PopulationCapMax,
-                };
-            }
-            frame.Players = players;
-            frame.HasHistory = match.HistoryTicks.Count > 0;
-            frame.HistoryTicks = match.HistoryTicks.ToArray();
-            frame.HistoryScores = match.HistoryScores.ToArray();
+            FillMatch(frame, world, match, layout, inventories, kingsAlive);
         }
         return frame;
+    }
+
+    /// <summary>
+    /// 构建一个 tick 的共享基座：与观察者无关的全量实体投影、物品栏、玩家/队伍/关系与历史曲线
+    /// 只遍历一次世界，随后 <see cref="FromBase"/> 可按各队伍视野裁剪而不重扫世界。
+    /// </summary>
+    internal static SnapshotBase BuildBase(SimWorld world, long turn, MatchState? match)
+    {
+        var layout = new SnapshotLayout(world);
+        List<EntitySnapshot> entities = _entityBuffer ??= new List<EntitySnapshot>();
+        entities.Clear();
+        List<EntityVisibility> visibility = _visibilityBuffer ??= new List<EntityVisibility>();
+        visibility.Clear();
+        Dictionary<long, long> inventories = _inventoryBuffer ??= new Dictionary<long, long>();
+        inventories.Clear();
+        bool[] kingsAlive = match != null ? new bool[match.PlayerCount] : System.Array.Empty<bool>();
+        foreach (long id in world.Entities())
+        {
+            bool hasTeam = layout.阵营.组件.Has(id);
+            if (layout.资源.组件.Has(id) && hasTeam)
+            {
+                inventories[layout.阵营.组件.Get(id, layout.阵营.TeamId)] = id;
+            }
+            if (!layout.位置.组件.Has(id))
+            {
+                continue;
+            }
+            RecordKing(id, layout, kingsAlive);
+            long team = layout.阵营.组件.Get(id, layout.阵营.TeamId);
+            bool structure = layout.建筑.组件.Has(id)
+                || layout.奇观.组件.Has(id)
+                || layout.圣物槽.组件.Has(id);
+            entities.Add(ProjectEntity(id, world, layout));
+            visibility.Add(new EntityVisibility(team, hasTeam, structure));
+        }
+        var sharedBase = new SnapshotBase
+        {
+            Tick = world.Tick,
+            Turn = turn,
+            Layout = layout,
+            Entities = entities.ToArray(),
+            Visibility = visibility.ToArray(),
+        };
+        sharedBase.PlayerTeams = world.Teams.Snapshot();
+        sharedBase.PlayerRelations = world.Teams.SnapshotRelations();
+        if (match != null)
+        {
+            FillMatch(sharedBase, world, match, layout, inventories, kingsAlive);
+        }
+        return sharedBase;
+    }
+
+    /// <summary>
+    /// 从共享基座产出一个观察者的快照：只按视野过滤已投影好的实体并附上该观察者的视野位图，
+    /// 队伍/关系/玩家/历史等共享数组直接复用（只读，不修改）。
+    /// </summary>
+    internal static SnapshotFrame FromBase(SnapshotBase shared, VisionGrid? vision, long viewerTeam)
+    {
+        List<EntitySnapshot> entities = _entityBuffer ??= new List<EntitySnapshot>();
+        entities.Clear();
+        EntitySnapshot[] all = shared.Entities;
+        EntityVisibility[] visibilities = shared.Visibility;
+        for (int index = 0; index < all.Length; index++)
+        {
+            if (vision != null && viewerTeam >= 0 && !ShouldInclude(visibilities[index], all[index], vision, viewerTeam))
+            {
+                continue;
+            }
+            entities.Add(all[index]);
+        }
+        var frame = new SnapshotFrame { Tick = shared.Tick, Turn = shared.Turn, Entities = entities.ToArray() };
+        frame.PlayerTeams = shared.PlayerTeams;
+        frame.PlayerRelations = shared.PlayerRelations;
+        if (vision != null)
+        {
+            frame.VisionWidth = vision.Width;
+            frame.VisionHeight = vision.Height;
+            frame.VisionStates = vision.States();
+            frame.HasVision = true;
+        }
+        if (shared.HasMatch)
+        {
+            frame.Phase = shared.Phase;
+            frame.WinnerTeam = shared.WinnerTeam;
+            frame.Reason = shared.Reason;
+            frame.EndTick = shared.EndTick;
+            frame.RuleMask = shared.RuleMask;
+            frame.WonderHoldTicks = shared.WonderHoldTicks;
+            frame.RelicHoldTicks = shared.RelicHoldTicks;
+            frame.ScoreTickLimit = shared.ScoreTickLimit;
+            frame.Players = shared.Players;
+            frame.HasHistory = shared.HasHistory;
+            frame.HistoryTicks = shared.HistoryTicks;
+            frame.HistoryScores = shared.HistoryScores;
+        }
+        return frame;
+    }
+
+    private static void RecordKing(long id, in SnapshotLayout layout, bool[] kingsAlive)
+    {
+        if (kingsAlive.Length > 0 && layout.国王.组件.Has(id) && layout.阵营.组件.Has(id))
+        {
+            long kingOwner = layout.阵营.组件.Get(id, layout.阵营.TeamId);
+            if (kingOwner >= 0 && kingOwner < kingsAlive.Length)
+            {
+                kingsAlive[kingOwner] = true;
+            }
+        }
+    }
+
+    private static EntitySnapshot ProjectEntity(long id, SimWorld world, in SnapshotLayout layout)
+    {
+        long kind = ClassifyEntity(id, layout);
+        long team = layout.阵营.组件.Get(id, layout.阵营.TeamId);
+        long hp = layout.生命.组件.Get(id, layout.生命.Hp);
+        long maxHp = layout.生命.组件.Has(id)
+            ? layout.生命.组件.Get(id, layout.生命.MaxHp)
+            : hp;
+        long unitType = ResolveUnitType(id, layout);
+        // 战斗与移动属性取实体上的生效值（已叠加文明/时代/科技加成），与模拟层结算一致。
+        long damage = 0;
+        long armorMelee = 0;
+        long armorPierce = 0;
+        long armorSiege = 0;
+        long rangeMin = 0;
+        long rangeMax = 0;
+        long cooldown = 0;
+        if (layout.战斗.组件.Has(id))
+        {
+            damage = layout.战斗.组件.Get(id, layout.战斗.Damage);
+            armorMelee = layout.战斗.组件.Get(id, layout.战斗.ArmorMelee);
+            armorPierce = layout.战斗.组件.Get(id, layout.战斗.ArmorPierce);
+            armorSiege = layout.战斗.组件.Get(id, layout.战斗.ArmorSiege);
+            rangeMin = layout.战斗.组件.Get(id, layout.战斗.RangeMin);
+            rangeMax = layout.战斗.组件.Get(id, layout.战斗.RangeMax);
+            cooldown = layout.战斗.组件.Get(id, layout.战斗.Cooldown);
+        }
+        long speed = layout.移动.组件.Has(id)
+            ? layout.移动.组件.Get(id, layout.移动.Speed)
+            : 0;
+        long nodeType = 0;
+        long nodeSubtype = 0;
+        long nodeRemaining = 0;
+        if (layout.资源节点.组件.Has(id))
+        {
+            nodeType = layout.资源节点.组件.Get(id, layout.资源节点.NodeType);
+            nodeSubtype = layout.资源节点.组件.Get(id, layout.资源节点.Subtype);
+            nodeRemaining = layout.资源节点.组件.Get(id, layout.资源节点.Remaining);
+        }
+        else if (layout.猎物.组件.Has(id))
+        {
+            nodeSubtype = layout.猎物.组件.Get(id, layout.猎物.Species);
+        }
+        long gatherState = 0;
+        long carryType = 0;
+        long carryAmount = 0;
+        if (kind == EntityKind.Villager)
+        {
+            gatherState = layout.采集.组件.Get(id, layout.采集.GatherState);
+            carryType = layout.采集.组件.Get(id, layout.采集.CarryType);
+            carryAmount = layout.采集.组件.Get(id, layout.采集.CarryAmount);
+        }
+        long buildingType = 0;
+        long width = 0;
+        long height = 0;
+        long buildingState = 0;
+        long buildingProgress = 0;
+        long buildingMaxProgress = 0;
+        long garrisonCount = 0;
+        long garrisonCapacity = 0;
+        long repairState = 0;
+        long repairTarget = -1;
+        long gateState = BuildingSystem.GateClosed;
+        long prodUnitType = ProductionSystem.None;
+        long prodTicksLeft = 0;
+        long prodTicksTotal = 0;
+        long prodQueueCount = 0;
+        long prodRepeat = 0;
+        long transportCount = 0;
+        long transportCapacity = 0;
+        long trebuchetState = 0;
+        long researchKind = ResearchSystem.KindNone;
+        long researchTarget = 0;
+        long researchProgress = 0;
+        long researchMaxProgress = 0;
+        long towerLevel = 0;
+        long rallyX = -1;
+        long rallyY = -1;
+        long rallyTarget = -1;
+        long moving = layout.移动.组件.Has(id)
+            ? layout.移动.组件.Get(id, layout.移动.Active)
+            : 0;
+        long constructing = layout.施工.组件.Has(id) ? 1 : 0;
+        long idle = 0;
+        if (kind == EntityKind.Unit
+            && moving == 0
+            && constructing == 0
+            && !layout.攻击目标.组件.Has(id)
+            && !layout.交战.组件.Has(id)
+            && (!layout.指令.组件.Has(id)
+                || layout.指令.组件.Get(id, layout.指令.OrderType) == OrderSystem.TypeNone))
+        {
+            idle = 1;
+        }
+        if (layout.投石机.组件.Has(id))
+        {
+            trebuchetState = layout.投石机.组件.Get(id, layout.投石机.State);
+        }
+        if (kind == EntityKind.Villager && layout.修理.组件.Has(id))
+        {
+            repairState = layout.修理.组件.Get(id, layout.修理.State);
+            repairTarget = layout.修理.组件.Get(id, layout.修理.TargetBase);
+        }
+        if (kind == EntityKind.Building)
+        {
+            buildingType = layout.建筑.组件.Get(id, layout.建筑.BuildingType);
+            width = layout.建筑.组件.Get(id, layout.建筑.SizeWidth);
+            height = layout.建筑.组件.Get(id, layout.建筑.SizeHeight);
+            buildingState = layout.建筑.组件.Get(id, layout.建筑.State);
+            buildingProgress = layout.建筑.组件.Get(id, layout.建筑.Progress);
+            buildingMaxProgress = layout.建筑.组件.Get(id, layout.建筑.MaxProgress);
+            if (BuildingTypes.IsGate(buildingType))
+            {
+                gateState = layout.建筑.组件.Get(id, layout.建筑.GateState);
+            }
+            if (buildingType == BuildingTypes.Tower)
+            {
+                towerLevel = layout.建筑.组件.Get(id, layout.建筑.TowerLevel);
+            }
+            if (layout.驻军.组件.Has(id))
+            {
+                garrisonCount = layout.驻军.组件.Get(id, layout.驻军.Count);
+                garrisonCapacity = layout.驻军.组件.Get(id, layout.驻军.Capacity);
+            }
+            if (layout.生产.组件.Has(id))
+            {
+                prodUnitType = layout.生产.组件.Get(id, layout.生产.ProdCurrent);
+                prodTicksLeft = layout.生产.组件.Get(id, layout.生产.ProdTicksLeft);
+                prodTicksTotal = layout.生产.组件.Get(id, layout.生产.ProdTicksTotal);
+                prodQueueCount = layout.生产.组件.Get(id, layout.生产.ProdQueueCount);
+                prodRepeat = layout.生产.组件.Get(id, layout.生产.ProdRepeat);
+            }
+            // 每建筑研究进度随实体快照下发，客户端可据此并行展示各建筑研究。
+            if (layout.研究槽.组件.Has(id))
+            {
+                researchKind = layout.研究槽.组件.Get(id, layout.研究槽.ResearchKind);
+                researchTarget = layout.研究槽.组件.Get(id, layout.研究槽.ResearchTarget);
+                researchProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchProgress);
+                researchMaxProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchMaxProgress);
+            }
+        }
+        if (layout.集结点.组件.Has(id))
+        {
+            long storedTarget = layout.集结点.组件.Get(id, layout.集结点.RallyTarget);
+            // 目标实体已消失时不再下发集结点：表现层据此清除失效旗帜。
+            if (storedTarget < 0 || world.IsAlive(storedTarget))
+            {
+                rallyX = layout.集结点.组件.Get(id, layout.集结点.RallyX);
+                rallyY = layout.集结点.组件.Get(id, layout.集结点.RallyY);
+                rallyTarget = storedTarget;
+            }
+        }
+        if (layout.运输.组件.Has(id))
+        {
+            transportCount = layout.运输.组件.Get(id, layout.运输.Count);
+            transportCapacity = layout.运输.组件.Get(id, layout.运输.Capacity);
+        }
+        // 最终视野半径与 VisionSystem 共用同源计算，含科技加成；无队伍实体（资源/弹道/尸体等）不下发。
+        long sight = 0;
+        if (layout.阵营.组件.Has(id))
+        {
+            bool isBuildingEntity = layout.建筑.组件.Has(id);
+            bool isCombatEntity = layout.战斗.组件.Has(id);
+            bool isMonkEntity = layout.僧侣.组件.Has(id);
+            long armorClass = isCombatEntity
+                ? layout.战斗.组件.Get(id, layout.战斗.ArmorClass)
+                : UnitArmorClass.Infantry;
+            sight = VisionSystem.SightRadius(
+                world, team, isBuildingEntity, buildingType, isCombatEntity, unitType, armorClass, isMonkEntity);
+        }
+        long stance = layout.战斗.组件.Has(id)
+            ? layout.战斗.组件.Get(id, layout.战斗.Stance)
+            : CombatStance.Aggressive;
+        return new EntitySnapshot(
+            id,
+            layout.位置.组件.Get(id, layout.位置.X),
+            layout.位置.组件.Get(id, layout.位置.Y),
+            team,
+            kind,
+            hp,
+            nodeType,
+            nodeSubtype,
+            nodeRemaining,
+            gatherState,
+            carryType,
+            carryAmount,
+            buildingType,
+            width,
+            height,
+            buildingState,
+            buildingProgress,
+            buildingMaxProgress,
+            garrisonCount,
+            garrisonCapacity,
+            repairState,
+            repairTarget,
+            gateState,
+            unitType,
+            maxHp,
+            prodUnitType,
+            prodTicksLeft,
+            prodTicksTotal,
+            prodQueueCount,
+            prodRepeat,
+            transportCount,
+            transportCapacity,
+            trebuchetState,
+            damage,
+            armorMelee,
+            armorPierce,
+            armorSiege,
+            rangeMin,
+            rangeMax,
+            cooldown,
+            speed,
+            researchKind,
+            researchTarget,
+            researchProgress,
+            researchMaxProgress,
+            towerLevel,
+            moving,
+            constructing,
+            rallyX,
+            rallyY,
+            rallyTarget,
+            idle,
+            sight,
+            stance);
+    }
+
+    private static void FillMatch(
+        SnapshotFrame frame,
+        SimWorld world,
+        MatchState match,
+        in SnapshotLayout layout,
+        Dictionary<long, long> inventories,
+        bool[] kingsAlive)
+    {
+        frame.Phase = match.Phase;
+        frame.WinnerTeam = match.WinnerTeam;
+        frame.Reason = match.Reason;
+        frame.EndTick = match.EndTick;
+        frame.RuleMask = (long)match.Config.Rules;
+        frame.WonderHoldTicks = match.Config.WonderHoldTicks;
+        frame.RelicHoldTicks = match.Config.RelicHoldTicks;
+        frame.ScoreTickLimit = match.Config.ScoreTickLimit;
+        frame.Players = BuildPlayers(world, match, layout, inventories, kingsAlive);
+        frame.HasHistory = match.HistoryTicks.Count > 0;
+        frame.HistoryTicks = match.HistoryTicks.ToArray();
+        frame.HistoryScores = match.HistoryScores.ToArray();
+    }
+
+    private static void FillMatch(
+        SnapshotBase shared,
+        SimWorld world,
+        MatchState match,
+        SnapshotLayout layout,
+        Dictionary<long, long> inventories,
+        bool[] kingsAlive)
+    {
+        shared.HasMatch = true;
+        shared.Phase = match.Phase;
+        shared.WinnerTeam = match.WinnerTeam;
+        shared.Reason = match.Reason;
+        shared.EndTick = match.EndTick;
+        shared.RuleMask = (long)match.Config.Rules;
+        shared.WonderHoldTicks = match.Config.WonderHoldTicks;
+        shared.RelicHoldTicks = match.Config.RelicHoldTicks;
+        shared.ScoreTickLimit = match.Config.ScoreTickLimit;
+        shared.Players = BuildPlayers(world, match, layout, inventories, kingsAlive);
+        shared.HasHistory = match.HistoryTicks.Count > 0;
+        shared.HistoryTicks = match.HistoryTicks.ToArray();
+        shared.HistoryScores = match.HistoryScores.ToArray();
+    }
+
+    private static PlayerSnapshot[] BuildPlayers(
+        SimWorld world,
+        MatchState match,
+        in SnapshotLayout layout,
+        Dictionary<long, long> inventories,
+        bool[] kingsAlive)
+    {
+        var players = new PlayerSnapshot[match.PlayerCount];
+        for (long team = 0; team < match.PlayerCount; team++)
+        {
+            PlayerState player = match.Player(team);
+            long progressEntity = PlayerProgress.FindEntity(world, team);
+            long age = progressEntity >= 0
+                ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.Age)
+                : TechCatalog.AgeDark;
+            long research = progressEntity >= 0
+                ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.Research)
+                : 0;
+            long researchHigh = progressEntity >= 0
+                ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.ResearchHigh)
+                : 0;
+            long autoReseed = progressEntity >= 0
+                ? layout.玩家进度.组件.Get(progressEntity, layout.玩家进度.AutoReseed)
+                : 0;
+            // 玩家级研究态取该玩家第一项进行中的研究，供旧 HUD 单槽展示；每建筑细节见实体快照。
+            ResearchSystem.TryGetActive(
+                world,
+                team,
+                out long researchKind,
+                out long researchTarget,
+                out long researchProgress,
+                out long researchMaxProgress);
+            long wood = 0;
+            long food = 0;
+            long gold = 0;
+            long stone = 0;
+            if (inventories.TryGetValue(team, out long inventory))
+            {
+                wood = layout.资源.组件.Get(inventory, layout.资源.Wood);
+                food = layout.资源.组件.Get(inventory, layout.资源.Food);
+                gold = layout.资源.组件.Get(inventory, layout.资源.Gold);
+                stone = layout.资源.组件.Get(inventory, layout.资源.Stone);
+            }
+            players[team] = new PlayerSnapshot
+            {
+                Team = team,
+                Defeated = player.Defeated ? 1 : 0,
+                Winner = player.Winner ? 1 : 0,
+                Score = player.Score,
+                Participants = player.Participants,
+                Age = age,
+                Research = research,
+                ResearchHigh = researchHigh,
+                ResearchKind = researchKind,
+                ResearchTarget = researchTarget,
+                ResearchProgress = researchProgress,
+                ResearchMaxProgress = researchMaxProgress,
+                Wood = wood,
+                Food = food,
+                Gold = gold,
+                Stone = stone,
+                MarketWood = MarketSystem.Rate(world, team, GameSim.ResourceWood),
+                MarketFood = MarketSystem.Rate(world, team, GameSim.ResourceFood),
+                MarketGold = MarketSystem.Rate(world, team, GameSim.ResourceGold),
+                MarketStone = MarketSystem.Rate(world, team, GameSim.ResourceStone),
+                PopulationUsed = PopulationSystem.Used(world, team),
+                PopulationCap = PopulationSystem.Cap(world, team),
+                Kills = match.Kills[team],
+                Losses = match.Losses[team],
+                Gathered = match.Gathered[team],
+                ScoreMilitary = match.MilitaryScore[team],
+                ScoreEconomy = match.EconomyScore[team],
+                ScoreTech = match.TechScore[team],
+                WonderHold = player.WonderHold,
+                RelicHold = player.RelicHold,
+                KingAlive = kingsAlive.Length > 0 && kingsAlive[team] ? 1 : 0,
+                HadKing = player.HadKing ? 1 : 0,
+                AutoReseed = autoReseed != 0 ? 1 : 0,
+                PopulationCapMax = match.Config.PopulationCapMax,
+            };
+        }
+        return players;
     }
 
     /// <summary>
@@ -575,6 +769,26 @@ public sealed partial class SnapshotFrame
             || layout.奇观.组件.Has(id)
             || layout.圣物槽.组件.Has(id);
         if (structure)
+        {
+            return vision.IsExplored(tileX, tileY);
+        }
+        return vision.VisibleAt(tileX, tileY);
+    }
+
+    /// <summary>用共享基座里预存的分类裁剪实体，避免再读组件列。</summary>
+    internal static bool ShouldInclude(in EntityVisibility visibility, in EntitySnapshot entity, VisionGrid vision, long viewerTeam)
+    {
+        int tileX = (int)Fixed.ToInt(entity.X);
+        int tileY = (int)Fixed.ToInt(entity.Y);
+        if (visibility.HasTeam && visibility.Team == viewerTeam)
+        {
+            return true;
+        }
+        if (!visibility.HasTeam)
+        {
+            return vision.IsExplored(tileX, tileY);
+        }
+        if (visibility.IsStructure)
         {
             return vision.IsExplored(tileX, tileY);
         }
