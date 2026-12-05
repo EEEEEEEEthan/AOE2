@@ -166,6 +166,79 @@ func game_mode_preset(mode: int) -> Dictionary:
 	return GAME_MODE_PRESETS.get(mode, GAME_MODE_PRESETS[GAME_MODE_STANDARD])
 
 
+## 以下「配置值 → 档位下标/显示名」是纯函数，加载页与设置对话框统一调用，
+## 表现层不再各自遍历预设数组，避免数组顺序调整时多处漏改。
+## 反查下标未知时返回 -1，由调用方决定降级；显示名则内置既有降级文案。
+
+## 按宽高反查地图尺寸档位下标，未知返回 -1。
+func 尺寸下标(width: int, height: int) -> int:
+	for index in MAP_SIZES.size():
+		var size: Vector2i = MAP_SIZES[index]
+		if size.x == width and size.y == height:
+			return index
+	return -1
+
+
+## 地图尺寸显示名，未知档位回退「宽×高」。
+func 尺寸名称(width: int, height: int) -> String:
+	var index := 尺寸下标(width, height)
+	return tr(MAP_SIZE_NAMES[index]) if index >= 0 else "%d×%d" % [width, height]
+
+
+## 按木食金石四值反查起始资源档位下标，未知返回 -1。
+func 起始资源下标值(wood: int, food: int, gold: int, stone: int) -> int:
+	for index in STARTING_RESOURCE_PRESETS.size():
+		var preset: Array = STARTING_RESOURCE_PRESETS[index]
+		if int(preset[0]) == wood and int(preset[1]) == food \
+				and int(preset[2]) == gold and int(preset[3]) == stone:
+			return index
+	return -1
+
+
+## 从对局配置反查起始资源档位下标，未知返回 -1。
+func 起始资源下标(config: Dictionary) -> int:
+	return 起始资源下标值(
+		int(config.get("starting_wood", DEFAULT_STARTING_WOOD)),
+		int(config.get("starting_food", DEFAULT_STARTING_FOOD)),
+		int(config.get("starting_gold", DEFAULT_STARTING_GOLD)),
+		int(config.get("starting_stone", DEFAULT_STARTING_STONE)))
+
+
+## 起始资源显示名，未知档位回退自定义数值。
+func 起始资源名称(config: Dictionary) -> String:
+	var index := 起始资源下标(config)
+	if index >= 0:
+		return tr(STARTING_RESOURCE_NAMES[index])
+	return tr("自定义（木%d 食%d 金%d 石%d）") % [
+		int(config.get("starting_wood", DEFAULT_STARTING_WOOD)),
+		int(config.get("starting_food", DEFAULT_STARTING_FOOD)),
+		int(config.get("starting_gold", DEFAULT_STARTING_GOLD)),
+		int(config.get("starting_stone", DEFAULT_STARTING_STONE)),
+	]
+
+
+## 按起始时代值反查档位下标，未知返回 -1。
+func 起始时代下标(age: int) -> int:
+	return STARTING_AGES.find(age)
+
+
+## 起始时代显示名，未知档位回退首项。
+func 起始时代名称(age: int) -> String:
+	var index := 起始时代下标(age)
+	return tr(STARTING_AGE_NAMES[index]) if index >= 0 else tr(STARTING_AGE_NAMES[0])
+
+
+## 按显示地图（可见性）值反查档位下标，未知返回 -1。
+func 显示地图下标(visibility: int) -> int:
+	return VISIBILITIES.find(visibility)
+
+
+## 显示地图（可见性）显示名，未知档位回退首项。
+func 显示地图名称(visibility: int) -> String:
+	var index := 显示地图下标(visibility)
+	return tr(VISIBILITY_NAMES[index]) if index >= 0 else tr(VISIBILITY_NAMES[0])
+
+
 ## 读档入口：记录待加载的对局存档路径，由对局场景在启动时消费。
 func set_pending_save(path: String) -> void:
 	_pending_save_path = path

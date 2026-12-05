@@ -274,11 +274,11 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	_map_option.disabled = not host
 	var width := int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH))
 	var height := int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))
-	var size_index := _matching_index_of_sizes(width, height)
-	_size_option.select(size_index)
+	var size_index := MatchSetup.尺寸下标(width, height)
+	_size_option.select(size_index if size_index >= 0 else 1)
 	_size_option.disabled = not host
 	var visibility := int(room.get("visibility", MatchSetup.VISIBILITY_NORMAL))
-	var visibility_index := MatchSetup.VISIBILITIES.find(visibility)
+	var visibility_index := MatchSetup.显示地图下标(visibility)
 	_visibility_option.select(visibility_index if visibility_index >= 0 else 0)
 	_visibility_option.disabled = not host
 	var population_cap := int(room.get("population_cap_max", MatchSetup.默认人口上限))
@@ -290,12 +290,12 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	_speed_option.disabled = not host
 	_lock_teams_check.set_pressed_no_signal(int(room.get("lock_teams", 0)) != 0)
 	_lock_teams_check.disabled = not host
-	_resource_option.select(_resource_index(int(room.get("starting_wood", -1)),
-		int(room.get("starting_food", -1)), int(room.get("starting_gold", -1)),
-		int(room.get("starting_stone", -1))))
+	_resource_option.select(maxi(MatchSetup.起始资源下标值(
+		int(room.get("starting_wood", -1)), int(room.get("starting_food", -1)),
+		int(room.get("starting_gold", -1)), int(room.get("starting_stone", -1))), 0))
 	_resource_option.disabled = not host
 	var age := int(room.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))
-	var age_index := MatchSetup.STARTING_AGES.find(age)
+	var age_index := MatchSetup.起始时代下标(age)
 	_age_option.select(age_index if age_index >= 0 else 0)
 	_age_option.disabled = not host
 	var seed := int(room.get("seed", MatchSetup.DEFAULT_SEED))
@@ -307,23 +307,6 @@ func _refresh_host_settings(room: Dictionary) -> void:
 		var check: CheckButton = _rule_checks[index]
 		check.set_pressed_no_signal((rule_mask & int(_rule_ids[index])) != 0)
 		check.disabled = not host
-
-
-func _matching_index_of_sizes(width: int, height: int) -> int:
-	for index in MatchSetup.MAP_SIZES.size():
-		var size: Vector2i = MatchSetup.MAP_SIZES[index]
-		if size.x == width and size.y == height:
-			return index
-	return 1
-
-
-func _resource_index(wood: int, food: int, gold: int, stone: int) -> int:
-	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
-		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
-		if int(preset[0]) == wood and int(preset[1]) == food \
-			and int(preset[2]) == gold and int(preset[3]) == stone:
-			return index
-	return 0
 
 
 func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxContainer:

@@ -128,9 +128,9 @@ func _build_ui() -> void:
 	_starting_resources = _option_row(content, "起始资源", "ResourcesRow", "ResourcesOption", MatchSetup.STARTING_RESOURCE_NAMES)
 	_starting_resources.select(_resource_index())
 	_starting_age = _option_row(content, "起始时代", "AgeRow", "AgeOption", MatchSetup.STARTING_AGE_NAMES)
-	_starting_age.select(_matching_index(MatchSetup.STARTING_AGES, int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
+	_starting_age.select(maxi(MatchSetup.起始时代下标(int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))), 0))
 	_visibility = _option_row(content, "显示地图", "VisibilityRow", "VisibilityOption", MatchSetup.VISIBILITY_NAMES)
-	_visibility.select(_matching_index(MatchSetup.VISIBILITIES, int(MatchSetup.config.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
+	_visibility.select(maxi(MatchSetup.显示地图下标(int(MatchSetup.config.get("visibility", MatchSetup.VISIBILITY_NORMAL))), 0))
 	_population_cap = _option_row(content, "人口上限", "PopulationCapRow", "PopulationCapOption", MatchSetup.人口上限档位)
 	_population_cap.select(_matching_index(MatchSetup.人口上限档位, int(MatchSetup.config.get("population_cap", MatchSetup.默认人口上限))))
 
@@ -250,7 +250,7 @@ func _rebuild_civ_rows() -> void:
 func _on_game_mode_selected(index: int) -> void:
 	var preset: Dictionary = MatchSetup.game_mode_preset(MatchSetup.GAME_MODES[index])
 	_starting_resources.select(int(preset["资源档位"]))
-	_starting_age.select(_matching_index(MatchSetup.STARTING_AGES, int(preset["起始时代"])))
+	_starting_age.select(maxi(MatchSetup.起始时代下标(int(preset["起始时代"])), 0))
 	var victory_value := int(preset["胜利条件"])
 	_victory.select(0 if victory_value < 0 else _matching_index(_victory_rules, victory_value))
 
@@ -315,25 +315,17 @@ func _seed_value() -> int:
 	return MatchSetup.DEFAULT_SEED
 
 
+## 地图尺寸回显下标，未知档位回退「中」档（与既有行为一致）。
 func _size_index() -> int:
-	for index in MatchSetup.MAP_SIZES.size():
-		var width := int(MatchSetup.config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH))
-		var height := int(MatchSetup.config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))
-		if MatchSetup.MAP_SIZES[index].x == width and MatchSetup.MAP_SIZES[index].y == height:
-			return index
-	return 1
+	var index := MatchSetup.尺寸下标(
+		int(MatchSetup.config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
+		int(MatchSetup.config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)))
+	return index if index >= 0 else 1
 
 
+## 起始资源回显下标，未知档位回退首项（自定义不单独成项，与既有行为一致）。
 func _resource_index() -> int:
-	var wood := int(MatchSetup.config.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
-	var food := int(MatchSetup.config.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
-	var gold := int(MatchSetup.config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
-	var stone := int(MatchSetup.config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
-	for index in MatchSetup.STARTING_RESOURCE_PRESETS.size():
-		var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[index]
-		if preset[0] == wood and preset[1] == food and preset[2] == gold and preset[3] == stone:
-			return index
-	return 0
+	return maxi(MatchSetup.起始资源下标(MatchSetup.config), 0)
 
 
 func _matching_index(values: Array, target: int) -> int:
