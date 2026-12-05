@@ -153,382 +153,64 @@ public static class UnitDefs
         _ => 0,
     };
 
-    private static readonly UnitDef[] Table =
-    {
-        new UnitDef
-        {
-            MaxHp = 60, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 55, AttackDamage = 6, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 40, AttackDamage = 5, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 100, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.12, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 45, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 65, AttackDamage = 9, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 70, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 75, AttackDamage = 11, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 65, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 6,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 45, AttackDamage = 6, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 45, AttackDamage = 4, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 5, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 6, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.14, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 90, AttackDamage = 7, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.14, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 120, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.12, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 140, AttackDamage = 14, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.12, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 110, AttackDamage = 9, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.12, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 175, AttackDamage = 5, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 2,
-        },
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 25, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.06, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 15, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 16.0, SpeedTilesPerTick = 0.045, Cooldown = 12,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 35, AttackDamage = 17, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 40, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 10.0, SpeedTilesPerTick = 0.05, Cooldown = 12,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 150, AttackDamage = 35, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.10, Cooldown = 12,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 40, AttackDamage = 12, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.08, Cooldown = 4,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 55, AttackDamage = 16, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.08, Cooldown = 4,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 6, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 160, AttackDamage = 14, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 7.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 5, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 200, AttackDamage = 17, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 6, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 120, AttackDamage = 14, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.13, Cooldown = 4,
-            ArmorMelee = 0, ArmorPierce = 2, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 220, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 100, AttackDamage = 280, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        // 文明独特单位
-        new UnitDef
-        {
-            MaxHp = 55, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 4.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 70, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.10, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 4, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 60, AttackDamage = 7, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 100, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 6,
-            ArmorMelee = 4, ArmorPierce = 2, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 110, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
-        },
-        // 破坏者：基础攻击偏低、对建筑由 BonusDamage 追加高额攻城加成，近身后自爆。
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 25, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.09, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        // 冲车升级线：装甲冲车、攻城冲车。
-        new UnitDef
-        {
-            MaxHp = 200, AttackDamage = 10, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 4,
-        },
-        new UnitDef
-        {
-            MaxHp = 270, AttackDamage = 15, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 6,
-        },
-        // 投石车升级线：中型投石车、重型投石车。
-        new UnitDef
-        {
-            MaxHp = 60, AttackDamage = 30, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.06, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 2,
-        },
-        new UnitDef
-        {
-            MaxHp = 70, AttackDamage = 35, AttackClass = UnitAttackClass.Siege, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 3.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.055, Cooldown = 10,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 3,
-        },
-        // 翼骑兵：轻骑兵的最终形态，机动与骚扰更强，生命与护甲小幅提高。
-        new UnitDef
-        {
-            MaxHp = 100, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.15, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        // 精锐独特单位：在基础独特单位之上提升生命、攻击与射程/护甲。
-        new UnitDef
-        {
-            MaxHp = 50, AttackDamage = 8, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Archer,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 8.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 65, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 5.0, SpeedTilesPerTick = 0.09, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 80, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.10, Cooldown = 6,
-            ArmorMelee = 1, ArmorPierce = 6, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 70, AttackDamage = 9, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.CavalryArcher,
-            IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.13, Cooldown = 8,
-            ArmorMelee = 0, ArmorPierce = 1, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 120, AttackDamage = 14, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Infantry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.07, Cooldown = 6,
-            ArmorMelee = 5, ArmorPierce = 3, ArmorSiege = 0,
-        },
-        new UnitDef
-        {
-            MaxHp = 150, AttackDamage = 12, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Cavalry,
-            IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.11, Cooldown = 6,
-            ArmorMelee = 2, ArmorPierce = 2, ArmorSiege = 0,
-        },
-    };
-
-    /// <summary>三档基础舰船走负编号专用入口，不占正编号表；数值与升级档位同源维护。</summary>
-    private static readonly UnitDef WarshipDef = new()
-    {
-        MaxHp = 140, AttackDamage = 12, AttackClass = UnitAttackClass.Pierce, ArmorClass = UnitArmorClass.Ship,
-        IsRanged = true, MinRangeTiles = 1.0, MaxRangeTiles = 6.0, SpeedTilesPerTick = 0.11, Cooldown = 8,
-        ArmorMelee = 0, ArmorPierce = 4, ArmorSiege = 0,
-    };
-
-    private static readonly UnitDef FireShipDef = new()
-    {
-        MaxHp = 100, AttackDamage = 10, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
-        IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.13, Cooldown = 4,
-        ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-    };
-
-    private static readonly UnitDef DemolitionShipDef = new()
-    {
-        MaxHp = 60, AttackDamage = 160, AttackClass = UnitAttackClass.Melee, ArmorClass = UnitArmorClass.Ship,
-        IsRanged = false, MinRangeTiles = 1.0, MaxRangeTiles = 1.0, SpeedTilesPerTick = 0.16, Cooldown = 10,
-        ArmorMelee = 0, ArmorPierce = 0, ArmorSiege = 0,
-    };
 
     /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
     public const double VillagerSightTiles = 4.0;
     public const double MonkSightTiles = 6.0;
 
+    /// <summary>内嵌兵种表按编号索引的战斗定义；负编号专用单位各有单独条目。</summary>
+    private static readonly UnitDef[] Table;
+    private static readonly UnitDef WarshipDef;
+    private static readonly UnitDef FireShipDef;
+    private static readonly UnitDef DemolitionShipDef;
+
     static UnitDefs()
     {
-        for (long unitType = 0; unitType < Count; unitType++)
+        var 映射 = new System.Collections.Generic.Dictionary<long, 兵种记录>();
+        foreach (兵种记录 记录 in 目录数据.读取兵种表())
         {
-            Table[(int)unitType].SightTiles = SightTilesFor(unitType);
+            if (映射.ContainsKey(记录.编号))
+            {
+                throw new System.InvalidOperationException($"兵种编号重复：{记录.编号}");
+            }
+            if (记录.最大生命 <= 0 || 记录.攻击力 < 0 || 记录.冷却 <= 0
+                || 记录.速度 <= 0 || 记录.最小射程 <= 0 || 记录.最大射程 < 记录.最小射程)
+            {
+                throw new System.InvalidOperationException($"兵种 {记录.编号} 的战斗数值不合法");
+            }
+            映射[记录.编号] = 记录;
         }
-        WarshipDef.SightTiles = 5.0;
-        FireShipDef.SightTiles = 4.0;
-        DemolitionShipDef.SightTiles = 3.0;
+        Table = new UnitDef[Count];
+        for (long 编号 = 0; 编号 < Count; 编号++)
+        {
+            Table[(int)编号] = 转换为定义(读取记录(映射, 编号));
+        }
+        WarshipDef = 转换为定义(读取记录(映射, Warship));
+        FireShipDef = 转换为定义(读取记录(映射, FireShip));
+        DemolitionShipDef = 转换为定义(读取记录(映射, DemolitionShip));
     }
 
-    /// <summary>
-    /// 按兵种设定视野半径（格）：侦察/轻骑兵最远，弓箭与骑射居中，步兵、攻城与爆破船较近。
-    /// 与原作一致，侦察骑兵明显大于村民，用于探图；数值只在这里维护，避免逐项漏填。
-    /// </summary>
-    private static double SightTilesFor(long unitType) => unitType switch
+    private static 兵种记录 读取记录(
+        System.Collections.Generic.Dictionary<long, 兵种记录> 映射, long 编号) =>
+        映射.TryGetValue(编号, out 兵种记录? 记录)
+            ? 记录
+            : throw new System.InvalidOperationException($"兵种编号缺失：{编号}");
+
+    private static UnitDef 转换为定义(兵种记录 记录) => new()
     {
-        Archer or Crossbowman or Arbalest
-            or Skirmisher or EliteSkirmisher or Longbowman or EliteLongbowman => 6.0,
-        Scout or LightCavalry or Hussar => 7.0,
-        Knight or Cavalier or Paladin or Camel or Cataphract or EliteCataphract => 5.0,
-        ThrowingAxeman or EliteThrowingAxeman => 5.0,
-        Mangonel or Onager or SiegeOnager or Scorpion or HeavyScorpion or BombardCannon => 5.0,
-        Trebuchet or HandCannoneer or CannonGalleon
-            or CavalryArcher or HeavyCavalryArcher or Mangudai or EliteMangudai => 6.0,
-        WarGalley or Galleon => 5.0,
-        DemolitionShipUpgraded or HeavyDemolitionShip => 3.0,
-        _ => 4.0,
+        MaxHp = 记录.最大生命,
+        AttackDamage = 记录.攻击力,
+        AttackClass = 记录.攻击类型,
+        ArmorClass = 记录.护甲类型,
+        IsRanged = 记录.是否远程,
+        MinRangeTiles = 记录.最小射程,
+        MaxRangeTiles = 记录.最大射程,
+        SpeedTilesPerTick = 记录.速度,
+        SightTiles = 记录.视野,
+        Cooldown = 记录.冷却,
+        ArmorMelee = 记录.近战护甲,
+        ArmorPierce = 记录.远程护甲,
+        ArmorSiege = 记录.攻城护甲,
     };
 
     public const long Villager = -1;

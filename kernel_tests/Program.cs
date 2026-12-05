@@ -31,6 +31,7 @@ public static class Program
             ("Hunting", AOE2Framework.HuntingSelfTest.Run),
             ("Civilization", AOE2Framework.CivilizationSelfTest.Run),
             ("TechTree", AOE2Framework.TechTreeSelfTest.Run),
+            ("CatalogData", AOE2Framework.CatalogDataSelfTest.Run),
             ("Replay", AOE2Framework.ReplaySelfTest.Run),
             ("MatchSave", AOE2Framework.MatchSaveSelfTest.Run),
             ("GameMode", AOE2Framework.GameModeSelfTest.Run),
