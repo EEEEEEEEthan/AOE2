@@ -27,6 +27,7 @@ func run() -> void:
 	_hud_tech_menu_follows_building()
 	_hud_multi_selection_shows_icon_array()
 	_hud_villager_shows_task_and_carry()
+	_聊天快捷键与屏上消息()
 
 
 func _selection_deduplicates_and_prunes() -> void:
@@ -696,3 +697,45 @@ func _minimap_idle_military_button_tracks_count() -> void:
 	bridge.queue_free()
 	empty_bridge.queue_free()
 	scene.queue_free()
+
+
+func _聊天快捷键与屏上消息() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var controller = scene.get_node("BattleController")
+	var settings = get_node("/root/Settings")
+	check_true(InputMap.has_action("chat_open"), "chat hotkey action is registered")
+	var 默认键: Array = settings.default_bindings().get("chat_open", [])
+	var 绑定回车 := false
+	for binding: Dictionary in 默认键:
+		if int(binding.get("keycode", 0)) == KEY_ENTER:
+			绑定回车 = true
+	check_true(绑定回车, "chat hotkey defaults to Enter")
+	var panel: Control = scene.get_node("%ChatPanel")
+	var input: LineEdit = scene.get_node("%ChatInput")
+	check_true(not panel.visible, "chat panel starts collapsed")
+	controller._on_key(_按键事件(KEY_ENTER))
+	check_true(panel.visible, "Enter opens the chat panel")
+	check_true(input.has_focus(), "Enter focuses the chat input")
+	controller._on_key(_按键事件(KEY_ESCAPE))
+	check_true(not panel.visible, "Esc closes the chat panel")
+	var 屏上消息: Control = scene.get_node("%ChatMessages")
+	var 起始数 := 屏上消息.get_child_count()
+	hud.push_chat_line("[你][全体] 集结", 0)
+	hud.push_chat_line("[你][队伍] 北面", 1)
+	check_eq(屏上消息.get_child_count(), 起始数 + 2, "new chat appears on screen without opening the panel")
+	var 队伍消息 := 屏上消息.get_child(屏上消息.get_child_count() - 1) as Label
+	check_true(队伍消息 != null and 队伍消息.get_theme_color("font_color") == Color("5dade2"),
+		"team chat uses the team color")
+	var log: RichTextLabel = scene.get_node("%ChatLog")
+	check_true(log.get_parsed_text().contains("北面"), "chat log still records every message")
+	scene.queue_free()
+
+
+func _按键事件(keycode: int) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = keycode
+	event.keycode = keycode
+	event.pressed = true
+	return event

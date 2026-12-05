@@ -330,9 +330,15 @@ func _on_key(event: InputEventKey) -> void:
 		return
 	if _handle_command_hotkey(event):
 		return
+	if InputMap.has_action("chat_open") and event.is_action_pressed("chat_open", false, true):
+		hud.打开聊天()
+		get_viewport().set_input_as_handled()
+		return
 	var key := event.keycode
 	if key == KEY_ESCAPE:
-		if 指令.有待命动作():
+		if hud.聊天面板打开():
+			hud.关闭聊天()
+		elif 指令.有待命动作():
 			指令.取消待命动作()
 		elif 建造.正在放置():
 			建造.取消放置()

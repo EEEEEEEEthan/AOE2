@@ -117,6 +117,11 @@ const ACTION_DEFINITIONS := [
 		"label": "镜头拖拽平移",
 		"bindings": [{"type": "mouse", "button": MOUSE_BUTTON_MIDDLE}],
 	},
+	{
+		"action": "chat_open",
+		"label": "打开聊天",
+		"bindings": [{"type": "key", "keycode": KEY_ENTER}],
+	},
 ]
 
 ## 命令热键：避开镜头 WASD / 方向键与编队数字，建造按 7×3 网格排布，其余按功能分组。

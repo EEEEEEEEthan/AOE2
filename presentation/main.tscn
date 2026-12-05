@@ -295,6 +295,19 @@ offset_bottom = 128.0
 text = "放置模式：左键确认，右键或 Esc 取消"
 horizontal_alignment = 1
 
+[node name="ChatMessages" type="VBoxContainer" parent="Hud"]
+unique_name_in_owner = true
+anchor_top = 0.75
+anchor_right = 0.45
+anchor_bottom = 0.75
+offset_left = 16.0
+offset_top = -212.0
+offset_bottom = -8.0
+grow_vertical = 0
+mouse_filter = 2
+alignment = 2
+theme_override_constants/separation = 2
+
 [node name="MinimapPanel" type="PanelContainer" parent="Hud"]
 anchor_top = 0.75
 anchor_bottom = 1.0

@@ -6,6 +6,13 @@ const TOOLTIP_MARGIN := 8.0
 const WAR_CRIES := ["为了帝国！", "冲啊！", "集合队伍！", "看我的！", "敌人来了！"]
 const 显示上限 := 8
 const 分类名称 := ["军事", "经济", "外交", "聊天"]
+const 聊天常驻秒数 := 6.0
+const 聊天常驻上限 := 8
+## 屏上临时聊天按频道着色：0 全体、1 队伍，其余（系统/未知）用灰色。
+const 聊天频道颜色 := {
+	0: Color("f5f5f5"),
+	1: Color("5dade2"),
+}
 
 var _hud
 var _notice_serial = 0
@@ -51,11 +58,38 @@ func 推送事件(text: String, 分类编号: int = 事件日志.分类.经济, 
 	_重绘通知流()
 
 
-func 推送聊天(text: String) -> void:
+func 推送聊天(text: String, 频道: int = -1) -> void:
 	var log = _hud.get_node("%ChatLog") as RichTextLabel
 	log.add_text("%s\n" % text)
 	log.scroll_to_line(maxi(0, log.get_line_count() - 1))
 	推送事件(text, 事件日志.分类.聊天)
+	_追加常驻聊天(text, 频道)
+
+
+## 屏上常驻带：新聊天以半透明文字显示在画面左下角，数秒后自动消失，不强制弹面板。
+func _追加常驻聊天(text: String, 频道: int) -> void:
+	var 容器 = _hud.get_node_or_null("%ChatMessages") as Control
+	if 容器 == null:
+		return
+	var 标签 := Label.new()
+	标签.text = text
+	标签.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	标签.add_theme_font_size_override("font_size", 14)
+	标签.add_theme_color_override("font_color", 聊天频道颜色.get(频道, Color("bdc3c7")))
+	标签.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	标签.add_theme_constant_override("outline_size", 4)
+	容器.add_child(标签)
+	while 容器.get_child_count() > 聊天常驻上限:
+		var 最旧 = 容器.get_child(0)
+		容器.remove_child(最旧)
+		最旧.queue_free()
+	_定时清除常驻聊天(容器, 标签)
+
+
+func _定时清除常驻聊天(容器: Control, 标签: Label) -> void:
+	await _hud.get_tree().create_timer(聊天常驻秒数).timeout
+	if is_instance_valid(标签) and 标签.get_parent() == 容器:
+		标签.queue_free()
 
 
 ## 切换通知流分类筛选，-1 表示全部。
@@ -187,24 +221,43 @@ func 关闭暂停菜单() -> void:
 func 聊天提交(text: String) -> void:
 	var trimmed = text.strip_edges()
 	if trimmed.is_empty():
+		关闭聊天()
 		return
 	var channel = _hud.get_node("%ChatChannelOption") as OptionButton
 	_hud.chat_submitted.emit(channel.get_selected_id(), trimmed)
 	(_hud.get_node("%ChatInput") as LineEdit).text = ""
+	关闭聊天()
 
 
 func 发送聊天() -> void:
 	聊天提交((_hud.get_node("%ChatInput") as LineEdit).text)
+
+
+func 聊天面板打开() -> bool:
+	return (_hud.get_node("%ChatPanel") as Control).visible
+
+
+## 打开聊天：显示面板、让出选择面板并聚焦输入框，键盘可直接开始打字。
+func 打开聊天() -> void:
+	var chat: PanelContainer = _hud.get_node("%ChatPanel")
+	chat.visible = true
+	(_hud.get_node("%SelectionPanel") as PanelContainer).visible = false
 	(_hud.get_node("%ChatInput") as LineEdit).grab_focus()
 
 
-func 切换聊天面板() -> void:
+## 关闭聊天：收起面板、恢复选择面板并交还键盘焦点给游戏。
+func 关闭聊天() -> void:
 	var chat: PanelContainer = _hud.get_node("%ChatPanel")
-	var open = not chat.visible
-	chat.visible = open
-	(_hud.get_node("%SelectionPanel") as PanelContainer).visible = not open
-	if open:
-		(_hud.get_node("%ChatInput") as LineEdit).grab_focus()
+	chat.visible = false
+	(_hud.get_node("%SelectionPanel") as PanelContainer).visible = true
+	(_hud.get_node("%ChatInput") as LineEdit).release_focus()
+
+
+func 切换聊天面板() -> void:
+	if 聊天面板打开():
+		关闭聊天()
+	else:
+		打开聊天()
 
 
 func _on_war_cry_pressed() -> void:
