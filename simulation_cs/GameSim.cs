@@ -17,7 +17,15 @@ public sealed partial class GameSim
     public const long GaiaTeam = -1;
 
     public const double DefaultSightTiles = 4.0;
+
+    /// <summary>流场缓存容量的请求上限；实际容量再按地图面积与内存预算收敛，见 FlowFieldCache.计算容量。</summary>
     public const int DefaultFieldCacheCapacity = 128;
+
+    /// <summary>
+    /// 流场缓存常驻内存预算。流场是派生数据、可淘汰可重建，把总常驻内存约束在预算内，
+    /// 避免固定 128 容量在最大 256×256 地图下膨胀到约百 MB。
+    /// </summary>
+    public const long DefaultFieldCacheMemoryBudget = 16L * 1024 * 1024;
 
     public SimWorld World { get; }
     public NavGrid Grid { get; }
@@ -43,6 +51,17 @@ public sealed partial class GameSim
     public int FieldCacheCount => _fieldCache.Count;
 
     public int FieldCacheCapacity => _fieldCache.Capacity;
+
+    /// <summary>当前流场缓存占用的常驻字节估算，供内存上界回归测试断言。</summary>
+    public long FieldCacheEstimatedBytes => _fieldCache.估计常驻字节;
+
+    /// <summary>累计按目标格取流场次数，供命中率统计。</summary>
+    public long FieldCacheLookupsTotal => _fieldCache.LookupsTotal;
+
+    /// <summary>累计直接命中的取流场次数。</summary>
+    public long FieldCacheHitsTotal => _fieldCache.HitsTotal;
+
+    public double FieldCacheHitRate => _fieldCache.HitRate;
 
     /// <summary>本 tick 新建的流场数；每次 SimulateTick 开始时清零，不进校验和。</summary>
     public int FieldsCreatedThisTick => _fieldCache.CreatedThisTick;

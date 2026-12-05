@@ -221,6 +221,74 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
+    /// 大地图内存上界：固定 128 容量在 256×256 地图下单张约 768KB、合计约百 MB；
+    /// 方向改为单字节编码后单张约 320KB，容量再按内存预算收敛，总常驻字节必须落在预算内。
+    /// 同时校验命中率指标随命中增长、淘汰重建后方向结果与原流场逐格一致。
+    /// </summary>
+    private static void CheckFlowFieldMemoryBounds(List<string> failures)
+    {
+        var large = new GameSim(new NavGrid(256, 256), 9101, 1, 6);
+        Expect(failures, FlowField.估算常驻字节(256, 256) < 256 * 256 * 3 * 4,
+            "byte-direction field is smaller than three int arrays");
+        Expect(failures, large.FieldCacheCapacity < GameSim.DefaultFieldCacheCapacity,
+            $"256×256 cache capacity {large.FieldCacheCapacity} should converge below the fixed upper bound");
+        for (int index = 0; index < 200; index++)
+        {
+            large.FieldFor(40 + index % 160, 40 + index / 160 * 40);
+        }
+        Expect(failures, large.FieldCacheEstimatedBytes <= GameSim.DefaultFieldCacheMemoryBudget,
+            $"256×256 resident flow fields {large.FieldCacheEstimatedBytes} exceed budget {GameSim.DefaultFieldCacheMemoryBudget}");
+        Expect(failures, large.FieldCacheCount == large.FieldCacheCapacity,
+            "cache fills to its computed capacity");
+
+        // 命中率指标：重复取同一目标只增命中，不新建。
+        var hits = new GameSim(new NavGrid(48, 48), 9102, 1, 6);
+        hits.FieldFor(24, 24);
+        long created = hits.FieldsCreatedTotal;
+        for (int index = 0; index < 5; index++)
+        {
+            hits.FieldFor(24, 24);
+        }
+        Expect(failures, hits.FieldsCreatedTotal == created, "cache hit creates no field");
+        Expect(failures, hits.FieldCacheHitsTotal >= 5 && hits.FieldCacheHitRate > 0.0,
+            "cache records hit metrics");
+
+        // 淘汰重建后方向结果与原流场逐格一致，证明缩容只影响重建频率、不影响路径。
+        var small = new GameSim(new NavGrid(20, 20), 9103, 1, 6, null, null, 2);
+        FlowField original = small.FieldFor(18, 2);
+        var snapshot = new GridDirection[20 * 20];
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 20; x++)
+            {
+                snapshot[y * 20 + x] = original.DirectionAt(x, y);
+            }
+        }
+        small.FieldFor(2, 18);
+        small.FieldFor(10, 10);
+        FlowField rebuilt = small.FieldFor(18, 2);
+        bool identical = true;
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 20; x++)
+            {
+                // 目标格代价为 0、方向不被重写（契约：仅在代价 > 0 时读取方向），跳过比较。
+                if (rebuilt.CostAt(x, y) <= 0)
+                {
+                    continue;
+                }
+                GridDirection direction = rebuilt.DirectionAt(x, y);
+                GridDirection expected = snapshot[y * 20 + x];
+                if (direction.X != expected.X || direction.Y != expected.Y)
+                {
+                    identical = false;
+                }
+            }
+        }
+        Expect(failures, identical, "evicted flow field rebuilds identical directions");
+    }
+
+    /// <summary>
     /// 编队移动必须整队共享一张锚点流场：100+ 单位一次编队移动，新建流场数应为常数级，
     /// 不随单位数线性增长，且槽位仍由模拟层按阵型展开为互不相同的格。
     /// </summary>

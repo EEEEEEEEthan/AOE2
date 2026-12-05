@@ -23,12 +23,37 @@ internal sealed class FlowFieldCache
         }
         _grid = grid;
         _terrain = terrain;
-        Capacity = capacity;
+        Capacity = 计算容量(grid.Width, grid.Height, capacity);
+    }
+
+    /// <summary>
+    /// 容量按地图面积与常驻内存预算动态收敛：请求的 128 只是上限，实际容量取
+    /// 「内存预算 / 单张流场常驻字节」。小图单张小、容量仍可达上限；最大地图单张约 320KB，
+    /// 容量被压到约 50，使总常驻内存稳定在预算内，而不再随固定 128 膨胀到上百 MB。
+    /// 流场是可淘汰可重建的派生数据，缩容只影响重建频率，不影响路径结果。
+    /// </summary>
+    private static int 计算容量(int width, int height, int 请求容量)
+    {
+        long 单张字节 = FlowField.估算常驻字节(width, height);
+        long 预算可容纳 = GameSim.DefaultFieldCacheMemoryBudget / 单张字节;
+        long 容量 = System.Math.Min(请求容量, 预算可容纳);
+        return (int)System.Math.Max(1, 容量);
     }
 
     public int Count => _fields.Count;
 
     public int Capacity { get; }
+
+    /// <summary>累计按目标格取流场次数，不含淘汰/清空。</summary>
+    public long LookupsTotal { get; private set; }
+
+    /// <summary>累计直接命中的取用次数；命中率 = 命中 / 取用。</summary>
+    public long HitsTotal { get; private set; }
+
+    public double HitRate => LookupsTotal == 0 ? 0.0 : (double)HitsTotal / LookupsTotal;
+
+    /// <summary>当前缓存条目占用的常驻字节估算，供内存上界回归测试断言。</summary>
+    public long 估计常驻字节 => (long)Count * FlowField.估算常驻字节(_grid.Width, _grid.Height);
 
     /// <summary>本 tick 新建的流场数；每 tick 开始时由 <see cref="ResetTick"/> 清零，不进校验和。</summary>
     public int CreatedThisTick { get; private set; }
@@ -117,8 +142,10 @@ internal sealed class FlowFieldCache
     public FlowField Get(int targetX, int targetY, long domain)
     {
         long key = ((long)targetX << 40) ^ ((long)targetY << 16) ^ (domain & 0xFFFFL);
+        LookupsTotal += 1;
         if (_fields.TryGetValue(key, out FlowField? field))
         {
+            HitsTotal += 1;
             LinkedListNode<long> node = _fieldNodes[key];
             _fieldRecency.Remove(node);
             _fieldRecency.AddLast(node);
