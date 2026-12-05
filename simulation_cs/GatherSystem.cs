@@ -41,6 +41,11 @@ public static class GatherSystem
 
     public const long GatherRangeSq = 147456;
 
+    /// <summary>节点耗尽后自动转采同类的搜索半径（格）。</summary>
+    public const long TransferRangeCells = 12;
+
+    public const long TransferRangeSq = TransferRangeCells * TransferRangeCells;
+
     public static void Step(
         SimWorld world,
         Func<long, long> inventoryProvider,
@@ -74,13 +79,13 @@ public static class GatherSystem
         long node = l.采集.组件.Get(id, l.采集.NodeEntity);
         if (!IsGatherable(world, l, node))
         {
-            LeaveGathering(world, l, id);
+            DepletedStep(world, l, id, node);
             return;
         }
         long remaining = NodeRemaining(l, node);
         if (remaining <= 0)
         {
-            LeaveGathering(world, l, id);
+            DepletedStep(world, l, id, node);
             return;
         }
         if (!InRange(world, l, id, node))
@@ -172,8 +177,119 @@ public static class GatherSystem
         }
         else
         {
-            l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
+            if (!TryRetarget(world, l, id, node))
+            {
+                l.采集.组件.Set(id, l.采集.GatherState, GatherStateIdle);
+            }
         }
+    }
+
+    /// <summary>采集途中节点失效或耗尽：空手则就近转采同类，否则先回运再转采。</summary>
+    private static void DepletedStep(SimWorld world, in GatherLayout l, long id, long node)
+    {
+        if (!TryRetarget(world, l, id, node))
+        {
+            LeaveGathering(world, l, id);
+        }
+    }
+
+    /// <summary>空手时在附近寻找同类可采集节点续采；找到则更新节点与状态并返回 true。</summary>
+    private static bool TryRetarget(SimWorld world, in GatherLayout l, long id, long node)
+    {
+        if (l.采集.组件.Get(id, l.采集.CarryAmount) > 0)
+        {
+            return false;
+        }
+        long replacement = FindReplacementNode(world, l, id, node);
+        if (replacement < 0)
+        {
+            return false;
+        }
+        l.采集.组件.Set(id, l.采集.NodeEntity, replacement);
+        l.采集.组件.Set(id, l.采集.GatherState, GatherStateGathering);
+        l.采集.组件.Set(id, l.采集.Progress, 0);
+        return true;
+    }
+
+    /// <summary>
+    /// 在 <see cref="TransferRangeCells"/> 格内按资源种类、格距离平方、实体 id 确定性
+    /// 选取最近的可采集同类节点；搜索中心优先取原节点位置，使村民回到原资源成片处续采。
+    /// </summary>
+    private static long FindReplacementNode(SimWorld world, in GatherLayout l, long villager, long exhaustedNode)
+    {
+        long kind = NodeKindForTransfer(l, exhaustedNode, villager);
+        (long originX, long originY) = SearchOrigin(l, villager, exhaustedNode);
+        long bestId = -1;
+        long bestDistance = long.MaxValue;
+        foreach (long id in l.资源节点.组件.Store.ActiveIds())
+        {
+            ConsiderReplacement(world, l, id, kind, originX, originY, exhaustedNode, ref bestId, ref bestDistance);
+        }
+        foreach (long id in l.猎物.组件.Store.ActiveIds())
+        {
+            ConsiderReplacement(world, l, id, kind, originX, originY, exhaustedNode, ref bestId, ref bestDistance);
+        }
+        return bestId;
+    }
+
+    private static void ConsiderReplacement(
+        SimWorld world,
+        in GatherLayout l,
+        long id,
+        long kind,
+        long originX,
+        long originY,
+        long exclude,
+        ref long bestId,
+        ref long bestDistance)
+    {
+        if (id == exclude || !IsGatherable(world, l, id) || NodeRemaining(l, id) <= 0)
+        {
+            return;
+        }
+        if (NodeKindForTransfer(l, id, -1) != kind)
+        {
+            return;
+        }
+        long x = Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        long y = Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+        long deltaX = x - originX;
+        long deltaY = y - originY;
+        long distance = deltaX * deltaX + deltaY * deltaY;
+        if (distance > TransferRangeSq)
+        {
+            return;
+        }
+        if (distance < bestDistance || (distance == bestDistance && (bestId < 0 || id < bestId)))
+        {
+            bestDistance = distance;
+            bestId = id;
+        }
+    }
+
+    /// <summary>转采口径按资源种类对齐：静态节点取 NodeType，活体猎物归食物。</summary>
+    private static long NodeKindForTransfer(in GatherLayout l, long node, long villager)
+    {
+        if (l.资源节点.组件.Has(node))
+        {
+            return l.资源节点.组件.Get(node, l.资源节点.NodeType);
+        }
+        if (l.猎物.组件.Has(node))
+        {
+            return GameSim.ResourceFood;
+        }
+        if (villager >= 0 && l.采集.组件.Has(villager))
+        {
+            return l.采集.组件.Get(villager, l.采集.CarryType);
+        }
+        return GameSim.ResourceFood;
+    }
+
+    private static (long, long) SearchOrigin(in GatherLayout l, long villager, long exhaustedNode)
+    {
+        long reference = l.位置.组件.Has(exhaustedNode) ? exhaustedNode : villager;
+        return (Fixed.ToInt(l.位置.组件.Get(reference, l.位置.X)),
+                Fixed.ToInt(l.位置.组件.Get(reference, l.位置.Y)));
     }
 
     private static void LeaveGathering(SimWorld world, in GatherLayout l, long id)
