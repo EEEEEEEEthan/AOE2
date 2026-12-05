@@ -21,6 +21,12 @@ var _占地宽列 := PackedInt32Array()
 var _占地高列 := PackedInt32Array()
 var _建筑状态列 := PackedInt32Array()
 var _塔等级列 := PackedInt32Array()
+var _采集状态列 := PackedInt32Array()
+var _携带类型列 := PackedInt32Array()
+var _携带量列 := PackedInt32Array()
+var _携带上限列 := PackedInt32Array()
+var _移动列 := PackedInt32Array()
+var _施工列 := PackedInt32Array()
 var _建造进度列 := PackedFloat32Array()
 var _建造总进度列 := PackedFloat32Array()
 var _运输数量列 := PackedInt32Array()
@@ -97,6 +103,12 @@ func 设置批次(批次: Dictionary) -> void:
 	_占地高列 = 批次.get("height", PackedInt32Array())
 	_建筑状态列 = 批次.get("building_state", PackedInt32Array())
 	_塔等级列 = 批次.get("tower_level", PackedInt32Array())
+	_采集状态列 = 批次.get("gather_state", PackedInt32Array())
+	_携带类型列 = 批次.get("carry_type", PackedInt32Array())
+	_携带量列 = 批次.get("carry_amount", PackedInt32Array())
+	_携带上限列 = 批次.get("carry_capacity", PackedInt32Array())
+	_移动列 = 批次.get("moving", PackedInt32Array())
+	_施工列 = 批次.get("constructing", PackedInt32Array())
 	_建造进度列 = 批次.get("building_progress", PackedFloat32Array())
 	_建造总进度列 = 批次.get("building_max_progress", PackedFloat32Array())
 	_运输数量列 = 批次.get("transport_count", PackedInt32Array())
@@ -208,6 +220,30 @@ func 建造进度(下标: int) -> float:
 
 func 建造总进度(下标: int) -> float:
 	return _建造总进度列[下标]
+
+
+func 采集状态(下标: int) -> int:
+	return _采集状态列[下标] if 下标 < _采集状态列.size() else 0
+
+
+func 携带类型(下标: int) -> int:
+	return _携带类型列[下标] if 下标 < _携带类型列.size() else -1
+
+
+func 携带量(下标: int) -> int:
+	return _携带量列[下标] if 下标 < _携带量列.size() else 0
+
+
+func 携带上限(下标: int) -> int:
+	return _携带上限列[下标] if 下标 < _携带上限列.size() else 0
+
+
+func 移动中(下标: int) -> int:
+	return _移动列[下标] if 下标 < _移动列.size() else 0
+
+
+func 施工中(下标: int) -> int:
+	return _施工列[下标] if 下标 < _施工列.size() else 0
 
 
 func 运输数量(下标: int) -> int:
@@ -347,6 +383,12 @@ func 条目(下标: int) -> Dictionary:
 		"height": _占地高列[下标],
 		"building_state": _建筑状态列[下标],
 		"tower_level": 塔等级(下标),
+		"gather_state": 采集状态(下标),
+		"carry_type": 携带类型(下标),
+		"carry_amount": 携带量(下标),
+		"carry_capacity": 携带上限(下标),
+		"moving": 移动中(下标),
+		"constructing": 施工中(下标),
 		"building_progress": _建造进度列[下标],
 		"building_max_progress": _建造总进度列[下标],
 		"transport_count": _运输数量列[下标],

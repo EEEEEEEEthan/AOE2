@@ -14,7 +14,54 @@ public static class ProjectionSelfTest
     {
         var failures = new List<string>();
         CheckResearchProjection(failures);
+        CheckVillagerCarryProjection(failures);
         return failures;
+    }
+
+    private static void CheckVillagerCarryProjection(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 713, 2, 6);
+        long villager = sim.SpawnVillager(5, 5, 0, 0.2, 20, 1.0);
+        sim.World.SetValue(villager, SimComponents.Gather, SimComponents.CarryType, GameSim.ResourceWood);
+        sim.World.SetValue(villager, SimComponents.Gather, SimComponents.CarryAmount, 14);
+        sim.World.SetValue(villager, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateGathering);
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+
+        var projector = new SnapshotProjector();
+        Godot.Collections.Dictionary batch = projector.ProjectBatch(frame);
+        long[] ids = batch["ids"].AsInt64Array();
+        long[] gatherStates = batch["gather_state"].AsInt64Array();
+        long[] carryTypes = batch["carry_type"].AsInt64Array();
+        long[] carryAmounts = batch["carry_amount"].AsInt64Array();
+        long[] carryCapacities = batch["carry_capacity"].AsInt64Array();
+        int index = System.Array.IndexOf(ids, villager);
+        Expect(failures, index >= 0, "projection: villager present in batch");
+        if (index >= 0)
+        {
+            Expect(failures,
+                gatherStates[index] == GatherSystem.GatherStateGathering
+                && carryTypes[index] == GameSim.ResourceWood
+                && carryAmounts[index] == 14
+                && carryCapacities[index] == 20,
+                "projection: batch carries villager gather and carry columns");
+        }
+
+        Godot.Collections.Array<Godot.Collections.Dictionary> entities = projector.Project(frame);
+        bool found = false;
+        foreach (Godot.Collections.Dictionary entity in entities)
+        {
+            if (entity["id"].AsInt64() != villager)
+            {
+                continue;
+            }
+            found = true;
+            Expect(failures,
+                entity["carry_type"].AsInt64() == GameSim.ResourceWood
+                && entity["carry_amount"].AsInt64() == 14
+                && entity["carry_capacity"].AsInt64() == 20,
+                "projection: single entity carries villager carry fields");
+        }
+        Expect(failures, found, "projection: villager present in single pass");
     }
 
     private static void CheckResearchProjection(List<string> failures)

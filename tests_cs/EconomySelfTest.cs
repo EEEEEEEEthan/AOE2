@@ -101,8 +101,10 @@ public static class EconomySelfTest
         Expect(failures,
             villagerRestored.CarryAmount == villagerSnapshot.CarryAmount
             && villagerRestored.CarryType == villagerSnapshot.CarryType
+            && villagerRestored.CarryCapacity == villagerSnapshot.CarryCapacity
             && villagerRestored.GatherState == villagerSnapshot.GatherState,
             "snapshot roundtrip keeps villager gather fields");
+        Expect(failures, villagerSnapshot.CarryCapacity == 10, "snapshot carries villager carry capacity");
         Expect(failures,
             decoded.Players[0].Stone == frame.Players[0].Stone && frame.Players[0].Stone == 7,
             "snapshot roundtrip keeps player inventory");
