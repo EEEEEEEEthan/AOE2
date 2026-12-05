@@ -50,6 +50,7 @@ public static class PresentationCatalog
         UnitDefs.Cavalier => "res://assets/vox/骑兵.vox",
         UnitDefs.Paladin => "res://assets/vox/圣骑士.vox",
         UnitDefs.Camel => "res://assets/vox/骆驼兵.vox",
+        UnitDefs.HeavyCamel => "res://assets/vox/骆驼兵.vox",
         UnitDefs.BatteringRam => "res://assets/vox/冲车.vox",
         UnitDefs.CappedRam => "res://assets/vox/冲车.vox",
         UnitDefs.SiegeRam => "res://assets/vox/冲车.vox",

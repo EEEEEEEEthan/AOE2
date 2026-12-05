@@ -12,6 +12,7 @@ public static partial class KernelSelfTest
         CheckInfantryUpgrade(failures);
         CheckArcherUpgrade(failures);
         CheckCavalryUpgrade(failures);
+        CheckCamelLine(failures);
         CheckScoutLine(failures);
         CheckTrainingMapping(failures);
         CheckCounterMatrix(failures);
@@ -569,6 +570,68 @@ public static partial class KernelSelfTest
             sim.World.GetValue(knight, SimComponents.Combat, SimComponents.UnitType)
                 == UnitDefs.Cavalier,
             "knight upgraded to cavalier");
+    }
+
+    private static void CheckCamelLine(List<string> failures)
+    {
+        var sim = NewUpgradeSim(719, TechCatalog.AgeImperial);
+        long stable = SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
+        long camel = sim.SpawnUnit(2, 2, 0, UnitDefs.Camel);
+
+        Expect(failures,
+            TechCatalog.RequiredAge(TechCatalog.TechHeavyCamel) == TechCatalog.AgeImperial,
+            "heavy camel is an imperial age tech");
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechHeavyCamel) == BuildingTypes.Stable,
+            "heavy camel is researched at the stable");
+        Expect(failures,
+            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.HeavyCamel),
+            "heavy camel is not directly trainable");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechHeavyCamel), "heavy camel upgrade starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyCamel) + 1);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechHeavyCamel), "heavy camel upgrade completes");
+        Expect(failures,
+            camel >= 0
+                && sim.World.GetValue(camel, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.HeavyCamel,
+            "existing camel upgraded to heavy camel in place");
+        Expect(failures,
+            UnitDefs.Get(UnitDefs.HeavyCamel).MaxHp > UnitDefs.Get(UnitDefs.Camel).MaxHp
+            && UnitDefs.Get(UnitDefs.HeavyCamel).AttackDamage > UnitDefs.Get(UnitDefs.Camel).AttackDamage,
+            "heavy camel out-stats camel");
+        Expect(failures,
+            UnitDefs.BonusDamage(UnitDefs.HeavyCamel, UnitArmorClass.Cavalry)
+                > UnitDefs.BonusDamage(UnitDefs.Camel, UnitArmorClass.Cavalry),
+            "heavy camel counters cavalry harder than camel");
+        Expect(failures,
+            UnitFamilies.FamilyOf(UnitDefs.Camel) == UnitFamilies.FamilyOf(UnitDefs.HeavyCamel)
+            && UnitFamilies.LevelOf(UnitDefs.HeavyCamel) == 1,
+            "heavy camel is the second camel family level");
+
+        long before = CountUnitType(sim, 0, UnitDefs.HeavyCamel);
+        Expect(failures, sim.Train(stable, UnitDefs.Camel), "stable still queues base camel");
+        AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Camel) + 1);
+        Expect(failures,
+            CountUnitType(sim, 0, UnitDefs.HeavyCamel) == before + 1,
+            "trained camel spawns at current heavy camel level");
+
+        Expect(failures, CamelLineChecksum(true) == CamelLineChecksum(true),
+            "heavy camel upgrade run deterministic");
+    }
+
+    private static long CamelLineChecksum(bool upgrade)
+    {
+        var sim = NewUpgradeSim(719, TechCatalog.AgeImperial);
+        SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
+        sim.SpawnUnit(2, 2, 0, UnitDefs.Camel);
+        if (upgrade)
+        {
+            sim.Research(0, TechCatalog.TechHeavyCamel);
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechHeavyCamel) + 1);
+        }
+        AdvanceTicks(sim, 20);
+        return sim.World.Checksum();
     }
 
     private static void CheckScoutLine(List<string> failures)

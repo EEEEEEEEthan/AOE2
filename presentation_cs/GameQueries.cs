@@ -278,6 +278,7 @@ internal static class GameQueries
             AoeSim.UnitDefs.Hussar,
             AoeSim.UnitDefs.Knight,
             AoeSim.UnitDefs.Camel,
+            AoeSim.UnitDefs.HeavyCamel,
             AoeSim.UnitDefs.TransportShip,
             AoeSim.UnitDefs.FishingShip,
             AoeSim.UnitDefs.Warship,
