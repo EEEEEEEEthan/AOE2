@@ -490,7 +490,7 @@ func _command_panel_follows_selection_context() -> void:
 	scene.queue_free()
 
 
-## 命令卡是固定 5 列 × 3 行的 15 槽网格，已移除纵向滚动条；增补与翻页都不改变槽位数量。
+## 命令卡是固定 3 列 × 5 行的 15 槽竖排网格，已移除纵向滚动条；增补与翻页都不改变槽位数量。
 func _command_grid_is_fixed_3x5_with_paging() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
@@ -505,7 +505,7 @@ func _command_grid_is_fixed_3x5_with_paging() -> void:
 	var 村民 := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
 	hud.refresh(player, [村民], 0)
 	var 网格: GridContainer = hud._命令网格
-	check_eq(网格.columns, 5, "command grid has five columns")
+	check_eq(网格.columns, 3, "command grid has three columns")
 	check_eq(网格.get_child_count(), 15, "command grid always shows fifteen slots")
 	var 首页名称: String = hud._当前页名称
 	check_true(hud.命令页可用("建造"), "villager opens on the build page set")
@@ -518,8 +518,8 @@ func _command_grid_is_fixed_3x5_with_paging() -> void:
 	check_eq(槽位.size(), 15, "first build page fills all fifteen cells")
 	check_eq(int((槽位[0] as Button).get_meta("building_type", -1)), 1,
 			"town center keeps the first stable slot")
-	check_eq(int((槽位[4] as Button).get_meta("building_type", -1)), 5,
-			"tower keeps its stable slot")
+	check_eq(int((槽位[12] as Button).get_meta("building_type", -1)), 5,
+			"tower keeps its first-column stable slot")
 	scene.queue_free()
 
 
