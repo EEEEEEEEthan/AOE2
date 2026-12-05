@@ -8,6 +8,9 @@ namespace AoeSim;
 public static class MapSetup
 {
     public const int StartingVillagers = 3;
+    /// <summary>标准开局每名玩家附带的侦察骑兵数量，与原作一致。</summary>
+    public const int StartingScouts = 1;
+    public const long StartingScoutPopulation = 1;
     public const long StartingWood = 500;
     public const long StartingFood = 200;
     public const long StartingGold = 100;
@@ -125,7 +128,28 @@ public static class MapSetup
 
         foreach (PlayerStart start in map.Starts)
         {
+            SpawnScouts(sim, start);
             SpawnVillagers(sim, map, start);
+        }
+    }
+
+    /// <summary>
+    /// 在城镇中心旁生成开局侦察骑兵。出生格沿用村民的搜索逻辑，各玩家相对
+    /// 城镇中心的偏移一致，出生点随城镇中心沿中轴对称。
+    /// </summary>
+    private static void SpawnScouts(GameSim sim, PlayerStart start)
+    {
+        int centerX = start.X + BuildingTypes.SizeWidth(BuildingTypes.TownCenter) / 2;
+        int centerY = start.Y + BuildingTypes.SizeHeight(BuildingTypes.TownCenter) / 2;
+        for (int index = 0; index < StartingScouts; index++)
+        {
+            if (!TryFindSpawnCell(sim, centerX, centerY, 3, out int spawnX, out int spawnY))
+            {
+                continue;
+            }
+            sim.SpawnUnit(
+                spawnX, spawnY, start.Team, UnitDefs.Scout,
+                CombatStance.Aggressive, StartingScoutPopulation);
         }
     }
 
