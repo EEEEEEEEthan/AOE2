@@ -36,7 +36,7 @@ func 收集按钮() -> void:
 		_hud.get_node("%GateOpenButton"), _hud.get_node("%GateCloseButton"), _hud.get_node("%GateLockButton"),
 		_hud.get_node("%UnloadButton"), _hud.get_node("%GarrisonReleaseButton"), _hud.get_node("%CancelPlacementButton"),
 	]
-	快捷按钮 = [_hud.get_node("%IdleVillagerButton"), _hud.get_node("%TownBellButton"), _hud.get_node("%AutoReseedButton")]
+	快捷按钮 = [_hud.get_node("%TownBellButton"), _hud.get_node("%AutoReseedButton")]
 	for 按钮 in 全部按钮():
 		按钮.custom_minimum_size = _辅助.命令按钮最小尺寸
 		按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -63,12 +63,10 @@ func _建命令页(名称: String, 按钮: Array) -> Dictionary:
 	return {"名称": 名称, "按钮": 按钮}
 
 
-## 快捷区随归属出现：闲置村民按钮归村民，城镇警钟与自动重播归己方城镇中心。
+## 快捷区随归属出现：城镇警钟与自动重播归己方城镇中心。
 func 更新快捷区(context: Dictionary) -> void:
-	var show_idle = bool(context["has_own_villager"])
 	var town_center: Dictionary = context["own_town_center"]
 	var show_bell = not town_center.is_empty()
-	(_hud.get_node("%IdleVillagerButton") as Button).visible = show_idle
 	(_hud.get_node("%TownBellButton") as Button).visible = show_bell
 	(_hud.get_node("%AutoReseedButton") as Button).visible = show_bell
 	if show_bell:
@@ -76,9 +74,8 @@ func 更新快捷区(context: Dictionary) -> void:
 		var reseed = _hud.get_node("%AutoReseedButton") as Button
 		reseed.set_pressed_no_signal(auto_enabled)
 		reseed.text = tr("自动重播：开") if auto_enabled else tr("自动重播：关")
-	var row_visible = show_idle or show_bell
-	(_hud.get_node("%UtilityTitle") as Control).visible = row_visible
-	(_hud.get_node("%UtilityRow") as Control).visible = row_visible
+	(_hud.get_node("%UtilityTitle") as Control).visible = show_bell
+	(_hud.get_node("%UtilityRow") as Control).visible = show_bell
 
 
 func 更新行动(selection: Array, my_team: int) -> void:

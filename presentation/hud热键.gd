@@ -54,9 +54,6 @@ func 装饰命令卡() -> void:
 	装饰带文字按钮(_hud.get_node("%GateCloseButton"), 实体图标.图标种类.指令, 实体图标.指令.关闭城门)
 	装饰带文字按钮(_hud.get_node("%GateLockButton"), 实体图标.图标种类.指令, 实体图标.指令.上锁)
 	装饰带文字按钮(_hud.get_node("%CancelPlacementButton"), 实体图标.图标种类.指令, 实体图标.指令.取消放置)
-	var idle = _hud.find_child("IdleVillagerButton", true, false) as Button
-	if idle != null:
-		装饰带文字按钮(idle, 实体图标.图标种类.指令, 实体图标.指令.闲置村民)
 
 
 ## 命令按钮与 SettingsStore 的动作一一对应；按钮角标与设置页重绑定共用同一绑定表。
@@ -92,9 +89,9 @@ func 映射热键按钮() -> void:
 	绑定热键(_hud.get_node("%GateLockButton"), "command_gate_lock")
 	绑定热键(_hud.get_node("%CancelPlacementButton"), "command_cancel_placement")
 	绑定热键(_hud.get_node("%TownBellButton"), "command_town_bell")
-	var idle_button = _hud.find_child("IdleVillagerButton", true, false) as Button
-	if idle_button != null:
-		绑定热键(idle_button, "command_idle_villager")
+	var 定位闲置村民 = _hud.get_node_or_null("%LocateIdleVillagerButton") as Button
+	if 定位闲置村民 != null:
+		绑定热键(定位闲置村民, "command_idle_villager")
 	var 定位闲置军事 = _hud.get_node_or_null("%定位闲置军事") as Button
 	if 定位闲置军事 != null:
 		绑定热键(定位闲置军事, "command_idle_military")

@@ -427,7 +427,6 @@ func _command_panel_follows_selection_context() -> void:
 		"wood": 0, "food": 0, "gold": 0, "stone": 0,
 		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
 	}
-	var idle_button: Button = scene.get_node("%IdleVillagerButton")
 	var town_bell_button: Button = scene.get_node("%TownBellButton")
 	var auto_reseed_button: Button = scene.get_node("%AutoReseedButton")
 	var stop_button: Button = scene.get_node("%StopButton")
@@ -436,7 +435,7 @@ func _command_panel_follows_selection_context() -> void:
 	var villager := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
 	hud.refresh(player, [villager], 0)
 	check_true(hud.命令页可用("建造"), "villager selection shows build page")
-	check_true(idle_button.visible, "villager selection shows idle villager")
+	check_true(not hud.命令页可用("快捷"), "villager selection hides utility page")
 	check_true(not town_bell_button.visible, "villager selection hides town bell")
 	check_true(not auto_reseed_button.visible, "villager selection hides auto reseed")
 	check_true(stop_button.visible, "villager selection shows stop")
@@ -462,7 +461,6 @@ func _command_panel_follows_selection_context() -> void:
 	check_true(not hud.命令页可用("建造"), "building selection hides build page")
 	check_true(town_bell_button.visible, "town center selection shows town bell")
 	check_true(auto_reseed_button.visible, "town center selection shows auto reseed")
-	check_true(not idle_button.visible, "town center selection hides idle villager")
 	check_true(hud.命令页可用("生产"), "own building selection shows training")
 	check_true(hud.命令页可用("科技"), "own building selection shows research")
 	check_true(hud.命令页可用("升时代"), "town center selection shows age up")

@@ -236,7 +236,6 @@ func _连接界面信号() -> void:
 	hud.tribute_requested.connect(经济.进贡)
 	hud.diplomacy_relation_requested.connect(经济.设置外交关系)
 	hud.transport_unload_requested.connect(指令.卸下运输船)
-	hud.idle_villager_requested.connect(社交.选择下一个闲置村民)
 	hud.town_bell_toggled.connect(社交.切换城镇钟)
 	hud.auto_reseed_toggled.connect(经济.设置自动补种)
 	hud.garrison_release_requested.connect(指令.释放驻军)
