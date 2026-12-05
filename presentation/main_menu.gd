@@ -8,6 +8,7 @@ const LOAD_GAME_SCENE := "res://presentation/load_game.tscn"
 const LOBBY_SCENE := "res://presentation/lobby.tscn"
 const OPTIONS_SCENE := "res://presentation/options.tscn"
 const MATCH_SETUP_SCENE := "res://presentation/match_setup_dialog.tscn"
+const PROFILE_SCENE := "res://presentation/个人资料.tscn"
 const TECH_TREE_SCENE := "res://presentation/科技树.tscn"
 const CIVILOPEDIA_SCENE := "res://presentation/文明百科.tscn"
 const CAMPAIGN_SCENE := "res://presentation/战役.tscn"
@@ -19,6 +20,7 @@ var _tech_tree: 科技树
 var _tech_tree_bridge: GameBridge
 var _文明百科: 文明百科
 var _文明百科桥: GameBridge
+var _个人资料: 个人资料
 
 
 func _ready() -> void:
@@ -144,6 +146,14 @@ func _on_tutorial_pressed() -> void:
 func _on_options_pressed() -> void:
 	var options: Node = load(OPTIONS_SCENE).instantiate()
 	add_child(options)
+
+
+## 个人资料：展示长期对局统计并提供玩家名编辑，复用同一份「玩家档案」持久化。
+func _on_profile_pressed() -> void:
+	if _个人资料 == null:
+		_个人资料 = load(PROFILE_SCENE).instantiate() as 个人资料
+		add_child(_个人资料)
+	_个人资料.打开()
 
 
 func _on_quit_pressed() -> void:

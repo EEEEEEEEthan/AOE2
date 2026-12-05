@@ -21,6 +21,7 @@ var bridge: GameBridge
 var _last_tick := -1
 var _result_built_tick := -1
 var _result_hidden := false
+var _profile_recorded := false
 
 
 func _ready() -> void:
@@ -53,6 +54,8 @@ func _ready() -> void:
 func _load_pending_save() -> void:
 	var path := MatchSetup.take_pending_save()
 	if bridge.LoadMatch(path):
+		# 存档若已是结束局，原局早该记过一次，读档不再重复累加。
+		_profile_recorded = bridge.MatchEnded()
 		return
 	%UnavailableDialog.dialog_text = tr("读取存档失败：%s") % bridge.LastMatchError
 	%UnavailableDialog.popup_centered()
@@ -184,6 +187,7 @@ func _set_play_hud_visible(visible_state: bool) -> void:
 
 
 func _build_result() -> void:
+	_记录对局结果()
 	%ResultBannerLabel.text = _result_title()
 	var winner := bridge.MatchWinnerTeam()
 	var banner_color := Color(0.3, 0.34, 0.42, 0.95) if winner < 0 else _team_color(winner)
@@ -305,6 +309,46 @@ func _result_title() -> String:
 	if winner < 0:
 		return tr("平局")
 	return tr("%s 胜利") % PlayerColors.name_of(winner)
+
+
+## 对局结束时把本地/自身玩家一方的结果写进「玩家档案」，每局只记一次。
+## 录像不计入统计；读档已结束的局由 _load_pending_save 预先标记跳过，避免重复累加。
+func _记录对局结果() -> void:
+	if _profile_recorded:
+		return
+	_profile_recorded = true
+	if bridge == null or bridge.IsReplay:
+		return
+	var 档案 := get_node_or_null("/root/Profile") as 玩家档案
+	var 我方: int = bridge.MyTeam
+	if 档案 == null or 我方 < 0:
+		return
+	var 文明名 := "通用"
+	for player: Dictionary in bridge.PlayerStates():
+		if int(player.get("team", -1)) == 我方:
+			文明名 = str(player.get("civ_name", "通用"))
+			break
+	var 胜利: bool = bridge.MatchWinnerTeam() >= 0 and bridge.MatchWinnerTeam() == 我方
+	var 时长秒: int = maxi(0, int(bridge.MatchEndTick())) / 30
+	档案.记录对局(文明名, 胜利, 时长秒, _对手难度文本())
+
+
+## 对手难度取自开局参数快照；联机/录像没有本地难度，回落为「无」。
+func _对手难度文本() -> String:
+	var 难度 := -1
+	var 参数: Dictionary = bridge.RestartConfig
+	if not 参数.is_empty():
+		难度 = int(参数.get("ai_difficulty", -1))
+	else:
+		难度 = int(MatchSetup.config.get("ai_difficulty", -1))
+	match 难度:
+		0:
+			return "简单"
+		1:
+			return "普通"
+		2:
+			return "困难"
+	return "无"
 
 
 func _player_state_text(player: Dictionary) -> String:
