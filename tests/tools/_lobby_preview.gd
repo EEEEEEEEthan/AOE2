@@ -31,6 +31,9 @@ func _capture() -> void:
 	guest.SetReady(true)
 	# 演示新增的队伍/文明编辑与房主地图设置：客人并入队伍 1、选不列颠，房主改用岛屿地图。
 	guest.SetSeat(1, 0, 1)
+	# 演示本次新增的座位类型：空位 3 设为困难电脑，空位 4 关闭。
+	lobby._network.SetSeatType(2, 1, 2)
+	lobby._network.SetSeatType(3, 2, 0)
 	lobby._map_option.select(1)
 	lobby._map_option.item_selected.emit(1)
 	# 演示本次新增的房主设置：大地图、高资源、封建时代与固定种子。
