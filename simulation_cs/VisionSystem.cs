@@ -6,7 +6,8 @@ namespace AoeSim;
 /// 增量视野：只为「本 tick 位置/队伍/视距变化」的实体更新视野贡献，静止实体沿用上一 tick 的结果。
 /// 每个实体缓存自己揭示过的格子列表，移动时先把旧贡献从同队各玩家网格撤销，再写入新贡献；
 /// 同一格由多个实体覆盖时用每格覆盖计数区分，避免撤销一个实体的贡献时误熄仍被他人覆盖的格子。
-/// 视野网格仍按玩家持有；同队玩家共享揭示结果，各自保留独立的已探索记录。
+/// 视野网格仍按玩家持有；研究制图学后同队玩家共享揭示结果（各自保留独立的已探索记录），
+/// 未研究前仅揭示自己网格。
 /// 候选实体取「有队伍」组件的实体集合（单位/建筑/哨塔），跳过资源、弹道、尸体等。
 /// 视距按实体区分：作战单位读取 <see cref="UnitDefs"/> 的兵种视野，建筑以基础视野叠加科技，
 /// 村民/贸易/运输等非战斗单位沿用基础视野，僧侣单独给定。
@@ -43,6 +44,12 @@ public sealed class VisionSystem
     private int _generation;
     private bool _initialized;
     private long _relationVersion = -1;
+
+    /// <summary>
+    /// 本 tick 每名玩家所属队伍是否已研究制图学。研究进度按玩家存储，制图学是队伍级门槛，
+    /// 队伍内任一成员研究后全队共享；变化时整表失效重建，保证静止实体的增量贡献同步扩大。
+    /// </summary>
+    private bool[] _cartographySnapshot = System.Array.Empty<bool>();
 
     /// <summary>最近一次 <see cref="Step"/> 中实际重新揭示的实体数，供增量维护的回归测试断言。</summary>
     public int LastRevealedEntities { get; private set; }
@@ -88,6 +95,36 @@ public sealed class VisionSystem
         _teamResearch[entityTeam] = mask;
         return mask;
     }
+
+    /// <summary>
+    /// 刷新每名玩家所属队伍的制图学研究状态；返回本 tick 是否发生队伍可见范围变化。
+    /// 首次调用会填充快照，与外交关系首帧重建同路径清空缓存。
+    /// </summary>
+    private bool RefreshCartographySnapshot(SimWorld world, TeamAlliance teams)
+    {
+        int count = teams.PlayerCount;
+        if (_cartographySnapshot.Length != count)
+        {
+            _cartographySnapshot = new bool[count];
+        }
+        bool changed = false;
+        for (int player = 0; player < count; player++)
+        {
+            bool has = TechCatalog.AnyTeamMemberResearched(
+                world, teams, teams.TeamOf(player), TechCatalog.TechCartography);
+            if (_cartographySnapshot[player] != has)
+            {
+                _cartographySnapshot[player] = has;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>某玩家所属队伍是否已研究制图学；越界视为未研究。</summary>
+    private bool CartographyFor(long player) =>
+        player >= 0 && player < _cartographySnapshot.Length
+        && _cartographySnapshot[(int)player];
 
     /// <summary>按已读出的研究位图计算最终视野半径，供 <see cref="Step"/> 用队伍快照复用。</summary>
     private static long 按研究计算视距(
@@ -165,8 +202,10 @@ public sealed class VisionSystem
             _gridTeams[player] = teams.TeamOf(player);
         }
 
-        // 首帧（含读档后第一帧）或外交关系变动时，网格里的可见贡献按旧关系展开，需整体清空重建。
-        if (!_initialized || teams.Version != _relationVersion)
+        bool cartographyChanged = RefreshCartographySnapshot(world, teams);
+        // 首帧（含读档后第一帧）、外交关系变动或制图学研究状态变动时，网格里的可见贡献按旧规则展开，
+        // 需整体清空重建。
+        if (!_initialized || teams.Version != _relationVersion || cartographyChanged)
         {
             for (int player = 0; player < grids.Count; player++)
             {
@@ -243,7 +282,7 @@ public sealed class VisionSystem
             // 先撤销旧贡献，再按新参数重算并写入；同一实体旧新圆重叠的格子净变化为 0。
             if (entry.CellCount > 0)
             {
-                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount);
+                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount, CartographyFor(entry.OwnerPlayer));
             }
             if (entry.SpyMask != 0 && entry.SpyCell >= 0)
             {
@@ -259,7 +298,7 @@ public sealed class VisionSystem
             entry.SpyMask = spyMask;
             entry.SpyCell = spyCell;
             entry.Generation = _generation;
-            RevealOnFriendlyGrids(grids, teams, ownerPlayer, entry.Cells, entry.CellCount);
+            RevealOnFriendlyGrids(grids, teams, ownerPlayer, entry.Cells, entry.CellCount, CartographyFor(ownerPlayer));
             if (spyMask != 0)
             {
                 RevealSpyCellOnTeams(grids, spyMask, spyCell);
@@ -282,7 +321,7 @@ public sealed class VisionSystem
             EntityVision entry = _cache[id];
             if (entry.CellCount > 0)
             {
-                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount);
+                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount, CartographyFor(entry.OwnerPlayer));
             }
             if (entry.SpyMask != 0 && entry.SpyCell >= 0)
             {
@@ -383,29 +422,41 @@ public sealed class VisionSystem
         }
     }
 
-    /// <summary>把一组格子的覆盖加到与该实体所属玩家友好的每个玩家网格（含自己）。</summary>
+    /// <summary>
+    /// 把一组格子的覆盖加到该实体揭示到的玩家网格：自己永远可见；同队队友仅在本队已研究
+    /// 制图学时共享（且仍须彼此友好，避免同队内战仍共享视野）。异队盟友即使外交结盟也不共享。
+    /// </summary>
     private void RevealOnFriendlyGrids(
-        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer, int[] cells, int count)
+        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer,
+        int[] cells, int count, bool cartography)
     {
         for (int player = 0; player < grids.Count; player++)
         {
-            if (teams.IsFriendly(ownerPlayer, player))
+            if (SharesVision(teams, ownerPlayer, player, cartography))
             {
                 grids[player].AddCoverage(cells, count);
             }
         }
     }
 
-    /// <summary>把一组格子的覆盖从与该实体所属玩家友好的每个玩家网格撤销。</summary>
+    /// <summary>撤销 <see cref="RevealOnFriendlyGrids"/> 写入的覆盖，判定条件保持一致。</summary>
     private void ClearOnFriendlyGrids(
-        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer, int[] cells, int count)
+        IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long ownerPlayer,
+        int[] cells, int count, bool cartography)
     {
         for (int player = 0; player < grids.Count; player++)
         {
-            if (teams.IsFriendly(ownerPlayer, player))
+            if (SharesVision(teams, ownerPlayer, player, cartography))
             {
                 grids[player].RemoveCoverage(cells, count);
             }
         }
     }
+
+    /// <summary>某实体是否把视野披露给指定玩家：自己始终可见，同队共享需已研究制图学。</summary>
+    private static bool SharesVision(
+        TeamAlliance teams, long ownerPlayer, int viewerPlayer, bool cartography) =>
+        viewerPlayer == ownerPlayer
+        || (cartography && teams.SameTeam(ownerPlayer, viewerPlayer)
+            && teams.IsFriendly(ownerPlayer, viewerPlayer));
 }

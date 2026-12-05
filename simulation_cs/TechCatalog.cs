@@ -180,7 +180,11 @@ public static class TechCatalog
     // 追加在末尾、不改旧 id。
     public const long TechHeresy = 106;
 
-    public const long TechCount = 107;
+    // 市场科技「制图学」（AOE-320）：封建时代由市场研究，研究后同队玩家共享视野。
+    // 无属性效果，仅作为视野系统判定的研究标记；追加在末尾、不改旧 id。
+    public const long TechCartography = 107;
+
+    public const long TechCount = 108;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -637,6 +641,32 @@ public static class TechCatalog
             return false;
         }
         return IsResearched(ReadResearch(world, entity), techId);
+    }
+
+    /// <summary>
+    /// 队伍内是否已有任一成员研究该科技。研究进度按玩家存储，制图学这类队伍共享科技
+    /// 需要跨队员聚合，不能只看单个玩家。
+    /// </summary>
+    public static bool AnyTeamMemberResearched(
+        SimWorld world, TeamAlliance teams, long team, long techId)
+    {
+        if (team < 0)
+        {
+            return false;
+        }
+        for (int player = 0; player < teams.PlayerCount; player++)
+        {
+            if (teams.TeamOf(player) != team)
+            {
+                continue;
+            }
+            if (world.TryGetPlayerEntity(SimComponents.PlayerProgress, player, out long entity)
+                && IsResearched(ReadResearch(world, entity), techId))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>从玩家进度实体读取两段研究位图。</summary>
