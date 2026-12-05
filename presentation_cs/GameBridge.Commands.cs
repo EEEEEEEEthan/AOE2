@@ -115,7 +115,10 @@ public partial class GameBridge
         {
             return false;
         }
-        return AoeSim.GarrisonSystem.CanGarrison(_session.Server.Sim.World, unit, building);
+        AoeSim.SimWorld world = _session.Server.Sim.World;
+        return AoeSim.RamGarrisonSystem.IsRamCarrier(world, building)
+            ? AoeSim.RamGarrisonSystem.CanGarrison(world, unit, building)
+            : AoeSim.GarrisonSystem.CanGarrison(world, unit, building);
     }
 
     /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>

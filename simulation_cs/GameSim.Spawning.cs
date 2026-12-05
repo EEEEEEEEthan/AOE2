@@ -69,6 +69,10 @@ public sealed partial class GameSim
             World.SetValue(id, SimComponents.Trebuchet, SimComponents.SetupTicksLeft, 0);
         }
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, UnitMoveSpeed(team, def, target));
+        if (UnitDefs.IsRam(unitType))
+        {
+            RamGarrisonSystem.EnsureRamGarrison(World, id, unitType);
+        }
         return id;
     }
 
@@ -404,6 +408,10 @@ public sealed partial class GameSim
         if (World.HasComponent(id, SimComponents.Move))
         {
             World.SetValue(id, SimComponents.Move, SimComponents.Speed, UnitMoveSpeed(team, def, target));
+        }
+        if (UnitDefs.IsRam(unitType))
+        {
+            RamGarrisonSystem.RefreshAfterUpgrade(World, id, unitType);
         }
     }
 

@@ -163,8 +163,9 @@ func 更新驻军放出(selection: Array, my_team: int) -> void:
 	if selection.size() != 1:
 		return
 	var entry: Dictionary = selection[0]
-	if int(entry["kind"]) != _hud._kind_building or int(entry["team"]) != my_team:
+	if int(entry["team"]) != my_team:
 		return
+	# 可驻军建筑与冲车都带驻军容量；冲车在快照里仍是单位种类。
 	if int(entry.get("garrison_capacity", 0)) <= 0:
 		return
 	_selected_garrison_building_id = int(entry["id"])

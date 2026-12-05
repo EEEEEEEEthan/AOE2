@@ -257,6 +257,10 @@ public static class UnitDefs
     public static bool IsDemolitionShip(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.ShipDemolition;
 
+    /// <summary>是否属于冲车家族：三档冲车都可搭载步兵并随驻军提速。</summary>
+    public static bool IsRam(long unitType) =>
+        UnitFamilies.FamilyOf(unitType) == UnitFamilies.Ram;
+
     /// <summary>
     /// 是否为军事单位：村民、僧侣、贸易车/船、运输船、渔船属于非军事单位，
     /// 征兵只缩短军事单位的生产耗时。

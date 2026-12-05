@@ -435,11 +435,6 @@ public sealed partial class SnapshotFrame
             {
                 towerLevel = layout.建筑.组件.Get(id, layout.建筑.TowerLevel);
             }
-            if (layout.驻军.组件.Has(id))
-            {
-                garrisonCount = layout.驻军.组件.Get(id, layout.驻军.Count);
-                garrisonCapacity = layout.驻军.组件.Get(id, layout.驻军.Capacity);
-            }
             if (layout.生产.组件.Has(id))
             {
                 prodUnitType = layout.生产.组件.Get(id, layout.生产.ProdCurrent);
@@ -456,6 +451,12 @@ public sealed partial class SnapshotFrame
                 researchProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchProgress);
                 researchMaxProgress = layout.研究槽.组件.Get(id, layout.研究槽.ResearchMaxProgress);
             }
+        }
+        // 驻军账本既用于可驻军建筑，也用于可搭载步兵的冲车，统一按存在与否下发人数与容量。
+        if (layout.驻军.组件.Has(id))
+        {
+            garrisonCount = layout.驻军.组件.Get(id, layout.驻军.Count);
+            garrisonCapacity = layout.驻军.组件.Get(id, layout.驻军.Capacity);
         }
         if (layout.集结点.组件.Has(id))
         {
