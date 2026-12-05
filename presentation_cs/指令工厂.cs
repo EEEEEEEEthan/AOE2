@@ -4,7 +4,7 @@ namespace AOE2Framework;
 /// 把表现层操作翻译成锁步指令的唯一出口。纯函数：只按入参构造 <see cref="AoeSim.LockstepCommand"/>，
 /// 不接触任何会话状态，玩家归属与合法性仍由模拟层校验。
 /// </summary>
-internal static class CommandFactory
+internal static class 指令工厂
 {
     private static AoeSim.LockstepCommand[] PerEntity(
         long[] ids, System.Func<long, AoeSim.LockstepCommand> build)

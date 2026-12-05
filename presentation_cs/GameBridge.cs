@@ -10,7 +10,7 @@ namespace AOE2Framework;
 /// <c>GameBridge.Match</c>（开局）/ <c>.Save</c>（存读档）/ <c>.Replay</c>（录像）/
 /// <c>.Network</c>（联机接入）/ <c>.Commands</c>（指令封装）/ <c>.Queries</c>（查询）/
 /// <c>.Snapshot</c>（快照投影）。纯数据变换进一步委托给
-/// <see cref="CommandFactory"/>、<see cref="GameQueries"/>、<see cref="SnapshotProjector"/>。
+/// <see cref="指令工厂"/>、<see cref="GameQueries"/>、<see cref="SnapshotProjector"/>。
 /// </remarks>
 [GlobalClass]
 public partial class GameBridge : Node, 对局服务上下文

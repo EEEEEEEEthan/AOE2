@@ -170,21 +170,21 @@ public static partial class KernelSelfTest
             "gold generation stacks linearly with relics");
     }
 
-    /// <summary>表现层指令工厂：治疗/招降/拾取/存放四条指令都应构造正确并落到模拟层。</summary>
+    /// <summary>表现层经内核纯数据构造的治疗/招降/拾取/存放四条指令都应落到模拟层。</summary>
     private static void CheckMonkCommands(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(16, 16), 301);
         long monk = sim.SpawnMonk(5, 5, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
         long patient = sim.SpawnUnit(5, 6, 0, 100, 0, 0.0, 0.0, 0.0);
         sim.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 40);
-        ApplyCommands(sim, CommandFactory.Heal(0, new[] { monk }, patient));
+        ApplyCommands(sim, new[] { new AoeSim.LockstepCommand(0, AoeSim.LockstepCommand.KindHeal, monk, 0, 0, patient) });
         sim.SimulateTick();
         Expect(failures,
             sim.World.GetValue(patient, SimComponents.Health, SimComponents.Hp) == 50,
             "command factory heal reaches simulation");
 
         long foe = sim.SpawnUnit(6, 5, 1, 100, 0, 0.0, 0.0, 0.0);
-        ApplyCommands(sim, CommandFactory.Convert(0, new[] { monk }, foe));
+        ApplyCommands(sim, new[] { new AoeSim.LockstepCommand(0, AoeSim.LockstepCommand.KindConvert, monk, 0, 0, foe) });
         for (int tick = 0; tick < 4; tick++)
         {
             sim.SimulateTick();
@@ -194,7 +194,7 @@ public static partial class KernelSelfTest
             "command factory convert reaches simulation");
 
         long relic = sim.SpawnRelic(6, 6);
-        ApplyCommands(sim, CommandFactory.PickupRelic(0, new[] { monk }, relic));
+        ApplyCommands(sim, new[] { new AoeSim.LockstepCommand(0, AoeSim.LockstepCommand.KindPickupRelic, monk, 0, 0, relic) });
         for (int tick = 0; tick < 6; tick++)
         {
             sim.SimulateTick();
@@ -204,7 +204,7 @@ public static partial class KernelSelfTest
             "command factory pickup relic reaches simulation");
 
         long slot = sim.SpawnRelicSlot(6, 5, 0, 1, 5);
-        ApplyCommands(sim, CommandFactory.DepositRelic(0, new[] { monk }, slot));
+        ApplyCommands(sim, new[] { new AoeSim.LockstepCommand(0, AoeSim.LockstepCommand.KindDepositRelic, monk, 0, 0, slot) });
         for (int tick = 0; tick < 6; tick++)
         {
             sim.SimulateTick();
