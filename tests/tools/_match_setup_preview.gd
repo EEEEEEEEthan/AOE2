@@ -35,6 +35,10 @@ func _capture() -> void:
 	var visibility := dialog.get_node("Center/Panel/Margin/Content/VisibilityRow/VisibilityOption") as OptionButton
 	if visibility != null:
 		visibility.select(2)
+	var population_cap := dialog.get_node(
+			"Center/Panel/Margin/Content/PopulationCapRow/PopulationCapOption") as OptionButton
+	if population_cap != null:
+		population_cap.select(MatchSetup.人口上限档位.find(75))
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	await _save("match_setup_civs.png")

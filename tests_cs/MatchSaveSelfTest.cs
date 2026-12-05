@@ -18,6 +18,7 @@ public static class MatchSaveSelfTest
         CheckSaveRoundTrip(failures);
         CheckServerRoundTrip(failures);
         CheckMarketRoundTrip(failures);
+        CheckPopulationCapRoundTrip(failures);
         CheckTamperedBodyChecksumRejected(failures);
         CheckCorruptedSaveRejected(failures);
         return failures;
@@ -119,6 +120,39 @@ public static class MatchSaveSelfTest
                 failures.Add($"AI match diverged at continued tick {tick}: {expected} vs {actual}; "
                     + FirstDifference(sim, restoredSim));
                 break;
+            }
+        }
+    }
+
+    /// <summary>对局设置的人口上限随存档往返，读档后账本上限仍为所选档位。</summary>
+    private static void CheckPopulationCapRoundTrip(List<string> failures)
+    {
+        MapData map = MapGenerator.Generate(MapType.Arabia, Seed, PlayerCount);
+        GameSim original = MapSetup.BuildGeneratedMatch(
+            map, Seed, PlayerCount, 6, new MatchConfig
+            {
+                Rules = MatchConfig.Standard.Rules,
+                PopulationCapMax = 125,
+            });
+        MatchSaveData data = MatchSaveData.Build(original, map, "人口上限存档", 1);
+        Expect(failures, data.Config.PopulationCapMax == 125, "save carries the population cap setting");
+
+        string path = Path.Combine(
+            Path.GetTempPath(), $"aoe2_match_cap_{System.Guid.NewGuid():N}.aoe2match");
+        try
+        {
+            data.Save(path);
+            GameSim restored = MatchSaveData.Load(path).Restore();
+            Expect(failures, restored.Match?.Config.PopulationCapMax == 125,
+                "restored match keeps the population cap setting");
+            Expect(failures, PopulationSystem.CapMax(restored.World, 0) == 125,
+                "restored ledger keeps the configured population cap");
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
             }
         }
     }

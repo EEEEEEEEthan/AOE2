@@ -39,6 +39,8 @@ public struct PlayerSnapshot
     public long HadKing;
     /// <summary>玩家级自动重播开关：1 开启 / 0 关闭，供表现层显示按钮状态。</summary>
     public long AutoReseed;
+    /// <summary>本局人口上限档位，供表现层提示当前档位；未配置对局时为 0。</summary>
+    public long PopulationCapMax;
 }
 
 /// <summary>
@@ -85,6 +87,7 @@ internal static class 玩家快照编解码
         (static (in PlayerSnapshot 快照) => 快照.KingAlive, static (ref PlayerSnapshot 快照, long 值) => 快照.KingAlive = 值),
         (static (in PlayerSnapshot 快照) => 快照.HadKing, static (ref PlayerSnapshot 快照, long 值) => 快照.HadKing = 值),
         (static (in PlayerSnapshot 快照) => 快照.AutoReseed, static (ref PlayerSnapshot 快照, long 值) => 快照.AutoReseed = 值),
+        (static (in PlayerSnapshot 快照) => 快照.PopulationCapMax, static (ref PlayerSnapshot 快照, long 值) => 快照.PopulationCapMax = 值),
     };
 
     public static void 写入(BinaryWriter writer, in PlayerSnapshot 快照)

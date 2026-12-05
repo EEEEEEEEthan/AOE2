@@ -105,7 +105,7 @@ public partial class GameBridge
         long seed, int playerCount, AoeSim.MapType mapType, int aiDifficulty, int[]? civIds,
         int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        int startingAge, int visibilityMode)
+        int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax)
     {
         StopPlayback();
         AoeSim.MapData map =
@@ -123,7 +123,7 @@ public partial class GameBridge
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
-        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode);
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode, populationCapMax);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
             startingResources, startingAge);
@@ -170,7 +170,7 @@ public partial class GameBridge
     public bool StartFromMapWithVision(
         string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
-        int startingAge, int visibilityMode)
+        int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax)
     {
         StopPlayback();
         AoeSim.MapData map;
@@ -198,7 +198,7 @@ public partial class GameBridge
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
-        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode);
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode, populationCapMax);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
             startingResources, startingAge);
@@ -874,6 +874,11 @@ public partial class GameBridge
                 {
                     "visibility",
                     (int)(_session.Server.Sim.Match?.Config.Visibility ?? AoeSim.VisionMode.Normal)
+                },
+                {
+                    "population_cap",
+                    _session.Server.Sim.Match?.Config.PopulationCapMax
+                        ?? AoeSim.PopulationSystem.DefaultCapMax
                 },
             };
         }

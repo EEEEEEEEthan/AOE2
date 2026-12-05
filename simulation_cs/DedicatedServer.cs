@@ -390,6 +390,7 @@ public sealed class DedicatedServer
                     Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
                     游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
                     锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
+                    PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                     Started = true,
                     HostSeat = 0,
                 }.Encode());
@@ -868,6 +869,10 @@ public sealed class DedicatedServer
         {
             _lobbyRules.锁定队伍 = message.锁定队伍 != 0;
         }
+        if (message.PopulationCapMax > 0)
+        {
+            _lobbyRules.PopulationCapMax = PopulationSystem.NormalizeCapMax(message.PopulationCapMax);
+        }
         error = "";
         return true;
     }
@@ -915,7 +920,12 @@ public sealed class DedicatedServer
             };
             sim = MapSetup.BuildGeneratedMatch(
                 _lobbyRules.Map, _lobbyRules.Seed, playerCount, 6,
-                new MatchConfig { Rules = _lobbyRules.Rules, Visibility = _lobbyRules.Visibility },
+                new MatchConfig
+                {
+                    Rules = _lobbyRules.Rules,
+                    Visibility = _lobbyRules.Visibility,
+                    PopulationCapMax = _lobbyRules.PopulationCapMax,
+                },
                 _lobbyRules.MapWidth, _lobbyRules.MapHeight, civs, teams,
                 startingResources, _lobbyRules.StartingAge);
         }
@@ -948,6 +958,7 @@ public sealed class DedicatedServer
             Visibility = (long)_lobbyRules.Visibility,
             游戏速度档位 = _lobbyRules.游戏速度档位,
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
+            PopulationCapMax = _lobbyRules.PopulationCapMax,
             Started = true,
             HostSeat = 0,
         };
@@ -1010,6 +1021,7 @@ public sealed class DedicatedServer
                 Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
                 游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
+                PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 Slots = slots,

@@ -176,6 +176,7 @@ internal static class GameQueries
                 { "market_stone", player.MarketStone },
                 { "population_used", player.PopulationUsed },
                 { "population_cap", player.PopulationCap },
+                { "population_cap_max", player.PopulationCapMax },
                 { "kills", player.Kills },
                 { "losses", player.Losses },
                 { "gathered", player.Gathered },

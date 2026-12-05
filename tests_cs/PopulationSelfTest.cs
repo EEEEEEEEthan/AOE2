@@ -20,6 +20,8 @@ public static class PopulationSelfTest
         CheckHouseCompletionCap(failures);
         CheckRuinReleasesCap(failures);
         CheckMapSetupStartingCap(failures);
+        CheckConfigurableCapMax(failures);
+        CheckConfigurableCapReject(failures);
         CheckDemoLedgers(failures);
         CheckLedgerHiddenFromSnapshot(failures);
         CheckDeterminism(failures);
@@ -139,6 +141,40 @@ public static class PopulationSelfTest
                 sim.PopulationCap(start.Team) == expected,
                 $"starting town center seeds the cap for team {start.Team}");
         }
+    }
+
+    /// <summary>配置人口上限后，房屋与城镇中心的上限累加封顶到所选档位，不再固定为默认值。</summary>
+    private static void CheckConfigurableCapMax(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24), 411, 2, 6, new MatchConfig { PopulationCapMax = 125 });
+        Expect(failures, sim.AddPopulationCap(0, 200) == 125, "cap clamps to the configured limit");
+        Expect(failures, PopulationSystem.CapMax(sim.World, 0) == 125, "ledger records the configured limit");
+        sim.AddPopulationCap(0, -200);
+        for (int house = 0; house < 40; house++)
+        {
+            sim.AddPopulationCap(0, BuildingTypes.PopulationCap(BuildingTypes.House));
+        }
+        Expect(failures, sim.PopulationCap(0) == 125, "houses accumulate only up to the configured limit");
+
+        var invalid = new GameSim(
+            new NavGrid(16, 16), 412, 2, 6, new MatchConfig { PopulationCapMax = 999 });
+        Expect(failures,
+            invalid.AddPopulationCap(0, 200) == PopulationSystem.DefaultCapMax,
+            "unknown limit falls back to the default");
+    }
+
+    /// <summary>低人口档位下，达到上限的训练被拒绝，未达上限仍可训练。</summary>
+    private static void CheckConfigurableCapReject(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(16, 16), 413, 2, 6, new MatchConfig { PopulationCapMax = 75 });
+        sim.AddPopulationCap(0, 200);
+        long full = sim.SpawnUnit(4, 4, 0, 50, 5, 1.0, 1.0, 0.0, popCost: 75);
+        long rejected = sim.SpawnUnit(5, 5, 0, 50, 5, 1.0, 1.0, 0.0, popCost: 1);
+        Expect(failures, full >= 0, "unit filling the 75 cap spawns");
+        Expect(failures, rejected == -1, "spawn beyond the configured limit is rejected");
+        Expect(failures, sim.PopulationUsed(0) == 75, "rejected spawn keeps usage at the limit");
     }
 
     private static void CheckDemoLedgers(List<string> failures)

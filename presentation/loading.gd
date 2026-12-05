@@ -82,6 +82,7 @@ func _run_loading() -> void:
 	var starting_stone := int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
 	var victory_rules := int(config.get("victory_rules", MatchSetup.standard_victory_rules()))
 	var visibility := int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL))
+	var population_cap := int(config.get("population_cap", MatchSetup.默认人口上限))
 	if not tutorial_id.is_empty():
 		_bridge.StartTutorial(tutorial_id)
 	elif map_path.is_empty():
@@ -100,7 +101,8 @@ func _run_loading() -> void:
 			starting_gold,
 			starting_stone,
 			starting_age,
-			visibility)
+			visibility,
+			population_cap)
 	else:
 		_bridge.StartFromMapWithVision(
 			map_path,
@@ -113,7 +115,8 @@ func _run_loading() -> void:
 			starting_gold,
 			starting_stone,
 			starting_age,
-			visibility)
+			visibility,
+			population_cap)
 
 	if not _bridge.HasSession or _bridge.TerrainWidth <= 0 or _bridge.TerrainHeight <= 0:
 		_fail(tr("生成地图失败：%s") % _map_error_text())

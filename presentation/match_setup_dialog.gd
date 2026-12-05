@@ -38,6 +38,7 @@ var _victory: OptionButton
 var _starting_resources: OptionButton
 var _starting_age: OptionButton
 var _visibility: OptionButton
+var _population_cap: OptionButton
 var _civ_rows: VBoxContainer
 
 
@@ -126,6 +127,8 @@ func _build_ui() -> void:
 	_starting_age.select(_matching_index(MatchSetup.STARTING_AGES, int(MatchSetup.config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
 	_visibility = _option_row(content, "显示地图", "VisibilityRow", "VisibilityOption", MatchSetup.VISIBILITY_NAMES)
 	_visibility.select(_matching_index(MatchSetup.VISIBILITIES, int(MatchSetup.config.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
+	_population_cap = _option_row(content, "人口上限", "PopulationCapRow", "PopulationCapOption", MatchSetup.人口上限档位)
+	_population_cap.select(_matching_index(MatchSetup.人口上限档位, int(MatchSetup.config.get("population_cap", MatchSetup.默认人口上限))))
 
 	var count_row := HBoxContainer.new()
 	count_row.name = "PlayerCountRow"
@@ -279,6 +282,7 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["starting_stone"] = resources[3]
 	MatchSetup.config["starting_age"] = MatchSetup.STARTING_AGES[_starting_age.selected]
 	MatchSetup.config["visibility"] = MatchSetup.VISIBILITIES[_visibility.selected]
+	MatchSetup.config["population_cap"] = MatchSetup.人口上限档位[_population_cap.selected]
 	if String(MatchSetup.config.get("map_path", "")).is_empty():
 		MatchSetup.config["map_type"] = MAP_TYPES[_map_type.selected]
 		MatchSetup.config["map_name"] = MAP_TYPE_NAMES[_map_type.selected]
