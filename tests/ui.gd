@@ -646,13 +646,14 @@ func _player_resource(bridge: GameBridge, team: int, resource: int) -> int:
 	return -1
 
 
-## 小地图必须具备地形 / 外交 / 经济三视图与四种快捷定位按钮。
+## 小地图必须具备地形 / 军事 / 经济 / 外交四视图与四种快捷定位按钮。
 func _minimap_exposes_mode_and_locate_controls() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
 	var minimap: Control = scene.get_node("%Minimap")
 	var 模式按钮: Array[String] = [
-		"MapModeTerrainButton", "MapModeDiplomacyButton", "MapModeEconomyButton"]
+		"MapModeTerrainButton", "MapModeMilitaryButton", "MapModeEconomyButton",
+		"MapModeDiplomacyButton"]
 	for 节点名 in 模式按钮:
 		var 按钮 := scene.get_node_or_null("%" + 节点名) as Button
 		check_true(按钮 != null, "%s exists" % 节点名)
@@ -666,6 +667,8 @@ func _minimap_exposes_mode_and_locate_controls() -> void:
 	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.外交, "minimap switches to diplomacy view")
 	minimap.设置地图模式(MINIMAP.地图模式.经济)
 	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.经济, "minimap switches to economy view")
+	minimap.设置地图模式(MINIMAP.地图模式.军事)
+	check_eq(minimap.获取地图模式(), MINIMAP.地图模式.军事, "minimap switches to military view")
 	check_true(minimap.受袭记录() is Array, "minimap exposes attack event history")
 	scene.queue_free()
 

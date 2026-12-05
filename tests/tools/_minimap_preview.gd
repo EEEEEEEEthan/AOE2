@@ -1,5 +1,5 @@
 extends Node
-## 抓取小地图三视图（地形/外交/经济）与迷雾、实体显示，供性能改造后的截图回归。
+## 抓取小地图四视图（地形/军事/经济/外交）与迷雾、实体显示，供性能改造后的截图回归。
 
 const 地图边长 := 96
 const 窗口尺寸 := Vector2i(680, 680)
@@ -28,15 +28,19 @@ func _capture() -> void:
 	小地图.position = Vector2((窗口尺寸.x - 控件边长) * 0.5, (窗口尺寸.y - 控件边长) * 0.5)
 	根.add_child(小地图)
 	_准备数据(小地图)
-	for 模式 in [Minimap.地图模式.地形, Minimap.地图模式.外交, Minimap.地图模式.经济]:
+	for 模式 in [Minimap.地图模式.地形, Minimap.地图模式.军事, Minimap.地图模式.经济, Minimap.地图模式.外交]:
 		小地图.设置地图模式(模式)
 		for frame in 3:
 			await get_tree().process_frame
 		await _保存("minimap_mode_%d.png" % 模式)
+	if 小地图._bridge != null:
+		小地图._bridge.free()
+	await get_tree().process_frame
 	get_tree().quit(0)
 
 
 func _准备数据(小地图: Minimap) -> void:
+	小地图._bridge = GameBridge.new()
 	小地图._kind_unit = 1
 	小地图._kind_villager = 2
 	小地图._kind_resource_node = 3
@@ -76,24 +80,24 @@ func _准备数据(小地图: Minimap) -> void:
 	var 队伍: Array = []
 	var 种类: Array = []
 	var 建筑类型: Array = []
-	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 40, 40, 0, 小地图._kind_building, 1)
-	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 44, 36, 0, 小地图._kind_building, 2)
-	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 36, 45, 0, 小地图._kind_building, 3)
-	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 48, 44, 0, 小地图._kind_building, 4)
+	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 34, 34, 0, 小地图._kind_building, 1)
+	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 42, 34, 0, 小地图._kind_building, 2)
+	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 34, 42, 0, 小地图._kind_building, 3)
+	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 42, 42, 0, 小地图._kind_building, 5)
 	for 序号 in 12:
 		var 夹角 := float(序号) / 12.0 * TAU
 		_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型,
-			44.0 + cos(夹角) * 8.0, 44.0 + sin(夹角) * 8.0, 0, 小地图._kind_unit, 0)
+			60.0 + cos(夹角) * 8.0, 30.0 + sin(夹角) * 8.0, 0, 小地图._kind_unit, 0)
 	for 序号 in 6:
 		_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型,
-			20.0 + 序号 * 3.0, 70.0 + (序号 % 3) * 3.0, 0, 小地图._kind_villager, 0)
+			52.0 + 序号 * 3.0, 62.0 + (序号 % 3) * 3.0, 0, 小地图._kind_villager, 0)
 	for 序号 in 10:
 		_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型,
-			60.0 + 序号 % 5 * 2.0, 60.0 + 序号 / 5 * 3.0, 0, 小地图._kind_resource_node, 0)
+			70.0 + 序号 % 5 * 2.0, 70.0 + 序号 / 5 * 3.0, 0, 小地图._kind_resource_node, 0)
 	for 序号 in 8:
 		_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型,
-			62.0 + 序号 % 4 * 2.0, 62.0 + 序号 / 4 * 3.0, 1, 小地图._kind_unit, 0)
-	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 62, 62, 1, 小地图._kind_building, 1)
+			70.0 + 序号 % 4 * 2.0, 50.0 + 序号 / 4 * 3.0, 1, 小地图._kind_unit, 0)
+	_加入实体(编号, 横坐标, 纵坐标, 队伍, 种类, 建筑类型, 66, 42, 1, 小地图._kind_building, 3)
 	var 批次 := {
 		"ids": PackedInt64Array(编号),
 		"x": PackedFloat32Array(横坐标),

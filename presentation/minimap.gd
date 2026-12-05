@@ -7,7 +7,7 @@ signal order_requested(world_position: Vector2)
 ## 受袭事件记录（新建或合并更新）后派发，供通知流生成可点击定位条目。
 signal 受袭事件(world_x: float, world_y: float, event_time: int, entity_id: int)
 
-enum 地图模式 { 地形, 外交, 经济 }
+enum 地图模式 { 地形, 外交, 经济, 军事 }
 
 const NEUTRAL_COLOR := Color(0.65, 0.58, 0.42)
 const RESOURCE_COLOR := Color(0.46, 0.36, 0.22)
@@ -32,6 +32,11 @@ const 经济地形底色 := Color(0.07, 0.09, 0.07)
 const 经济资源色 := Color(0.96, 0.82, 0.24)
 const 经济建筑色 := Color(0.36, 0.92, 0.56)
 const 经济淡化色 := Color(0.42, 0.46, 0.42, 0.32)
+const 军事地形底色 := Color(0.03, 0.035, 0.045)
+const 己方军事色 := Color(0.34, 0.95, 0.5)
+const 敌方军事色 := Color(1.0, 0.3, 0.24)
+const 中立军事色 := Color(0.92, 0.84, 0.46)
+const 军事淡化色 := Color(0.42, 0.45, 0.44, 0.2)
 const 受袭历史上限 := 32
 
 # 实体种类由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
@@ -115,8 +120,8 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	queue_redraw()
 
 
-func 设置地图模式(mode: int) -> void:
-	_地图模式 = clampi(mode, 地图模式.地形, 地图模式.经济)
+func 设置地图模式(模式: int) -> void:
+	_地图模式 = clampi(模式, 地图模式.地形, 地图模式.军事)
 	_地形纹理脏 = true
 	_实体纹理脏 = true
 	queue_redraw()
@@ -344,6 +349,9 @@ func _绘制实体到图像(index: int, origin: Vector2, cell_size: float) -> vo
 		if _地图模式 == 地图模式.经济:
 			var 经济边长 := maxf(1.5, cell_size * 0.8)
 			_填充实体方块(point + Vector2.ONE * 经济边长 * 0.5, 经济边长, 经济资源色)
+		elif _地图模式 == 地图模式.军事:
+			var 军事资源边长 := maxf(1.0, cell_size * 0.4)
+			_填充实体方块(point + Vector2.ONE * 军事资源边长 * 0.5, 军事资源边长, 军事淡化色)
 		else:
 			var 资源边长 := maxf(1.0, cell_size * 0.5)
 			_填充实体方块(point + Vector2.ONE * 资源边长 * 0.5, 资源边长, RESOURCE_COLOR)
@@ -352,6 +360,11 @@ func _绘制实体到图像(index: int, origin: Vector2, cell_size: float) -> vo
 		return
 	var team: int = _teams[index]
 	var extent := 2.0 if kind == _kind_unit or kind == _kind_villager or kind == _kind_transport_ship or kind == _kind_trade_ship else 3.5
+	if _地图模式 == 地图模式.军事:
+		if _是军事实体(index, kind):
+			extent = maxf(extent, cell_size * (0.9 if kind == _kind_building else 0.6))
+		else:
+			extent = minf(extent, 2.0)
 	var color := _实体颜色(index, kind, team)
 	if color.a <= 0.0:
 		return
@@ -367,12 +380,14 @@ func _填充实体方块(center: Vector2, extent: float, color: Color) -> void:
 		_实体图像.fill_rect(区域, color)
 
 
-## 外交视图压暗地形、经济视图换成暗底，让关系色与资源高亮更醒目。
+## 外交视图压暗地形、经济视图换成暗底，军事视图进一步压暗地形让军队更醒目。
 func _地图底色(base: Color) -> Color:
 	if _地图模式 == 地图模式.外交:
 		return base.darkened(0.38)
 	if _地图模式 == 地图模式.经济:
 		return 经济地形底色
+	if _地图模式 == 地图模式.军事:
+		return 军事地形底色
 	return base
 
 
@@ -387,12 +402,33 @@ func _实体颜色(index: int, kind: int, team: int) -> Color:
 		if team == _my_team:
 			return 经济淡化色
 		return Color(0.0, 0.0, 0.0, 0.0)
+	if _地图模式 == 地图模式.军事:
+		if not _是军事实体(index, kind):
+			return 军事淡化色
+		if team < 0:
+			return 中立军事色
+		return 己方军事色 if team == _my_team else 敌方军事色
 	var color := NEUTRAL_COLOR
 	if team >= 0:
 		color = PlayerColors.color_of(team)
 	if team == _my_team:
 		color = color.lightened(0.2)
 	return color
+
+
+## 军事视图只高亮战斗单位与军事建筑，村民、贸易等非军事实体淡化。
+func _是军事实体(index: int, kind: int) -> bool:
+	if kind == _kind_unit:
+		return true
+	if kind == _kind_building:
+		return _是军事建筑(index)
+	return false
+
+
+func _是军事建筑(index: int) -> bool:
+	if _bridge == null or index >= _building_types.size():
+		return false
+	return _bridge.BuildingIsMilitary(int(_building_types[index]))
 
 
 func _是经济建筑(index: int) -> bool:
