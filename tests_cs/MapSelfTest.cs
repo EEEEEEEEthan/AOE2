@@ -22,6 +22,7 @@ public static class MapSelfTest
         CheckStartsAndResources(failures);
         CheckJsonRoundtrip(failures);
         CheckSpawnedMatch(failures);
+        CheckStartingScouts(failures);
         CheckPlayerSettings(failures);
         CheckConfigurableMatch(failures);
         CheckAdditionalMapVariants(failures);
@@ -358,6 +359,89 @@ public static class MapSelfTest
         Expect(failures, resourceNodes == map.Resources.Count, "generated match spawns every resource point");
         Expect(failures, animals == map.Animals.Count, "generated match spawns every hunting animal");
         Expect(failures, sim.Grid.Width == Size && sim.Grid.Height == Size, "generated match uses map grid");
+    }
+
+    /// <summary>标准开局每名玩家 3 村民 + 1 侦察骑兵，出生点相对城镇中心偏移一致，可移动并进入快照。</summary>
+    private static void CheckStartingScouts(List<string> failures)
+    {
+        MapData map = Generate();
+        GameSim sim = MapSetup.BuildGeneratedMatch(map, Seed, 2);
+
+        var scoutIds = new List<long>();
+        var scoutOffsets = new List<(long X, long Y)>();
+        for (int team = 0; team < 2; team++)
+        {
+            int villagers = 0;
+            int scouts = 0;
+            foreach (long id in sim.World.Entities())
+            {
+                if (!sim.World.IsAlive(id)
+                    || sim.World.HasComponent(id, SimComponents.Building)
+                    || !sim.World.HasComponent(id, SimComponents.Team)
+                    || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+                {
+                    continue;
+                }
+                if (sim.World.HasComponent(id, SimComponents.Gather))
+                {
+                    villagers++;
+                    continue;
+                }
+                if (!sim.World.HasComponent(id, SimComponents.Combat)
+                    || sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType)
+                        != UnitDefs.Scout)
+                {
+                    continue;
+                }
+                scouts++;
+                scoutIds.Add(id);
+                long positionX = Fixed.ToInt(
+                    sim.World.GetValue(id, SimComponents.Position, SimComponents.X));
+                long positionY = Fixed.ToInt(
+                    sim.World.GetValue(id, SimComponents.Position, SimComponents.Y));
+                PlayerStart start = map.Starts[team];
+                scoutOffsets.Add((positionX - start.X, positionY - start.Y));
+            }
+            Expect(failures, villagers == MapSetup.StartingVillagers,
+                $"team {team} starts with {MapSetup.StartingVillagers} villagers (got {villagers})");
+            Expect(failures, scouts == MapSetup.StartingScouts,
+                $"team {team} starts with {MapSetup.StartingScouts} scout cavalry (got {scouts})");
+        }
+
+        Expect(failures, scoutIds.Count == 2 * MapSetup.StartingScouts, "each player has a starting scout");
+        bool mirrored = scoutOffsets.Count >= 2;
+        for (int index = 1; index < scoutOffsets.Count; index++)
+        {
+            mirrored &= scoutOffsets[index] == scoutOffsets[0];
+        }
+        Expect(failures, mirrored, "starting scouts keep the same offset from each town center");
+
+        long scout = scoutIds.Count > 0 ? scoutIds[0] : -1;
+        if (scout >= 0)
+        {
+            long beforeX = Fixed.ToInt(sim.World.GetValue(scout, SimComponents.Position, SimComponents.X));
+            long beforeY = Fixed.ToInt(sim.World.GetValue(scout, SimComponents.Position, SimComponents.Y));
+            sim.IssueMove(scout, map.Width / 2, map.Height / 2);
+            Expect(failures,
+                sim.World.GetValue(scout, SimComponents.Move, SimComponents.Active) != 0,
+                "starting scout accepts a move order");
+            for (int tick = 0; tick < 20; tick++)
+            {
+                sim.SimulateTick();
+            }
+            long afterX = Fixed.ToInt(sim.World.GetValue(scout, SimComponents.Position, SimComponents.X));
+            long afterY = Fixed.ToInt(sim.World.GetValue(scout, SimComponents.Position, SimComponents.Y));
+            Expect(failures, afterX != beforeX || afterY != beforeY, "starting scout moves on its order");
+
+            SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+            Expect(failures, ContainsEntity(frame, scout), "starting scout is included in the snapshot");
+        }
+
+        GameSim first = MapSetup.BuildGeneratedMatch(map, Seed, 2);
+        GameSim second = MapSetup.BuildGeneratedMatch(map, Seed, 2);
+        Expect(failures,
+            first.World.Checksum() == second.World.Checksum(),
+            "starting scouts keep the match checksum deterministic");
     }
 
     private static void CheckPlayerSettings(List<string> failures)
