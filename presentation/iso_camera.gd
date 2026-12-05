@@ -33,11 +33,23 @@ func _ready() -> void:
 	refresh_view()
 
 func _process(delta: float) -> void:
+	if _键盘输入被占用():
+		return
 	var velocity := _keyboard_velocity() + _edge_scroll_velocity()
 	if velocity == Vector3.ZERO:
 		return
 	focus += velocity * delta
 	refresh_view()
+
+
+## 聊天输入框获得焦点或聊天面板打开时，键盘/边缘平移都应让位给打字，避免 WASD 拼音输入带动镜头。
+func _键盘输入被占用() -> bool:
+	var viewport := get_viewport()
+	if viewport != null and viewport.gui_get_focus_owner() is LineEdit:
+		return true
+	var parent := get_parent()
+	var ui := parent.get_node_or_null("Hud") if parent != null else null
+	return ui != null and ui.has_method("聊天面板打开") and bool(ui.聊天面板打开())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if InputMap.has_action(ACTION_DRAG_PAN):

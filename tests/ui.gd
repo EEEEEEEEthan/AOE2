@@ -718,6 +718,13 @@ func _聊天快捷键与屏上消息() -> void:
 	controller._on_key(_按键事件(KEY_ENTER))
 	check_true(panel.visible, "Enter opens the chat panel")
 	check_true(input.has_focus(), "Enter focuses the chat input")
+	var camera := scene.get_node("Camera3D") as IsoCamera
+	camera.focus = Vector3(10.0, 0.0, 10.0)
+	Input.action_press("camera_pan_left")
+	camera._process(0.1)
+	Input.action_release("camera_pan_left")
+	check_true(camera.focus.is_equal_approx(Vector3(10.0, 0.0, 10.0)),
+		"focused chat input blocks camera keyboard pan")
 	controller._on_key(_按键事件(KEY_ESCAPE))
 	check_true(not panel.visible, "Esc closes the chat panel")
 	var 屏上消息: Control = scene.get_node("%ChatMessages")
