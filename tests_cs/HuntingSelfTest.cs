@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 陆地自然资源与狩猎竖切自测：地图子类型与动物成簇、击杀转尸体、

@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 电脑玩家自测：经济采集、房屋/兵营建造、出兵、进攻、两档难度可区分，

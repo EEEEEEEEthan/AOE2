@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>游戏模式的自测：默认身份、存档/录像往返与大厅协议携带，确保模式随各条链路存活。</summary>
 public static class GameModeSelfTest

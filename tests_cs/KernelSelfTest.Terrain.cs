@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>地形高度、悬崖对寻路、建筑放置与地图序列化的影响。</summary>
 public static partial class KernelSelfTest

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>人口账本与生成校验的语义断言；返回空列表表示全过。</summary>
 public static class PopulationSelfTest

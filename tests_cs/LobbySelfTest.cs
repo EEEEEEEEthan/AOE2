@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.Threading;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 多人大厅闭环：建房 → 第二客户端加入 → 未准备时拒绝开局 → 准备后房主开始 →

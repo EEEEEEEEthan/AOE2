@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>教程关的目标判定与胜负语义自测。</summary>
 public static class TutorialSelfTest

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using AoeSim;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 生产队列 C# 内核自测：入队扣费、资源不足拒绝、计时出生、队列顺序、取消退款、摧毁丢队列、

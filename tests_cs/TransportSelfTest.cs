@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using AoeSim;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 运输船自测：装船→航行→卸船后位置与校验和一致、未靠岸卸载被拒、超载/非法乘员被拒、

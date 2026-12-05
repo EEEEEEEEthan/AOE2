@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Threading;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 服务器权威自测：多连接各拿自己的 observer team 与视野快照；连接身份绑定覆盖客户端自报玩家；

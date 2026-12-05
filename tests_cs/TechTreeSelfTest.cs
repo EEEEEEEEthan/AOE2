@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>科技树只读数据的语义断言：目录完整性、文明裁剪与造价来源。</summary>
 public static class TechTreeSelfTest

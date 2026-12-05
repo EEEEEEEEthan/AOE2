@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 水上玩法竖切自测：群岛地图与鱼群、陆/水通行域、码头临水放置、
