@@ -504,7 +504,7 @@ func 切换战斗姿态() -> void:
 	var 军事单位 := _选择军事单位()
 	if 军事单位.is_empty():
 		return
-	var 首单位下标 := 控制器.实体.编号下标(军事单位[0])
+	var 首单位下标: int = 控制器.实体.编号下标(军事单位[0])
 	var 当前姿态 := clampi(
 		int(控制器.实体.条目(首单位下标).get("stance", 0)), 0, STANCE_NAMES.size() - 1)
 	var 下一姿态 := (当前姿态 + 1) % STANCE_NAMES.size()
