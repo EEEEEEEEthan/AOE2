@@ -162,6 +162,7 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%AttackMoveButton") as Button).visible, "combat selection shows attack move")
 	check_true((scene.get_node("%PatrolButton") as Button).visible, "combat selection shows patrol")
 	check_true((scene.get_node("%GuardButton") as Button).visible, "combat selection shows guard")
+	check_true((scene.get_node("%StanceButton") as Button).visible, "combat selection shows stance")
 	check_true(not (scene.get_node("%RepairButton") as Button).visible, "combat selection hides repair")
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "combat selection shows delete")
 	check_true(hud.命令页可用("阵型"), "combat selection shows formations")
@@ -170,6 +171,7 @@ func _action_buttons_follow_selection() -> void:
 	check_true((scene.get_node("%DeleteButton") as Button).visible, "villager selection shows delete")
 	check_true((scene.get_node("%ReturnWorkButton") as Button).visible, "villager selection shows return to work")
 	check_true(not (scene.get_node("%AttackMoveButton") as Button).visible, "villager selection hides attack move")
+	check_true(not (scene.get_node("%StanceButton") as Button).visible, "villager selection hides stance")
 	check_true(not hud.命令页可用("阵型"), "villager selection hides formations")
 	hud.refresh(player, [{"id": -1, "name": "房屋", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
 		"building_type": -1, "building_state": 1, "building_progress": 1, "building_max_progress": 1}], 0)

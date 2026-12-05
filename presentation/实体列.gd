@@ -50,6 +50,7 @@ var _研究总进度列 := PackedInt64Array()
 var _集结X列 := PackedInt64Array()
 var _集结Y列 := PackedInt64Array()
 var _集结目标列 := PackedInt64Array()
+var _姿态列 := PackedInt32Array()
 
 var _上次编号列 := PackedInt64Array()
 var _编号到下标: Dictionary = {}
@@ -125,6 +126,7 @@ func 设置批次(批次: Dictionary) -> void:
 	_集结X列 = 批次.get("rally_x", PackedInt64Array())
 	_集结Y列 = 批次.get("rally_y", PackedInt64Array())
 	_集结目标列 = 批次.get("rally_target", PackedInt64Array())
+	_姿态列 = 批次.get("stance", PackedInt32Array())
 	if _编号列 != _上次编号列 or _编号到下标.size() != _数量:
 		_上次编号列 = _编号列.duplicate()
 		_重建编号索引()
@@ -316,6 +318,10 @@ func 集结目标(下标: int) -> int:
 	return int(_集结目标列[下标]) if 下标 < _集结目标列.size() else -1
 
 
+func 战斗姿态(下标: int) -> int:
+	return _姿态列[下标] if 下标 < _姿态列.size() else 0
+
+
 func 条目创建次数() -> int:
 	return _条目创建次数
 
@@ -370,6 +376,7 @@ func 条目(下标: int) -> Dictionary:
 		"rally_x": 集结X(下标),
 		"rally_y": 集结Y(下标),
 		"rally_target": 集结目标(下标),
+		"stance": 战斗姿态(下标),
 	}
 
 

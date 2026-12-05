@@ -6,6 +6,7 @@ var _hud
 var _辅助
 var _网格
 var _热键
+const STANCE_NAMES := ["进攻", "防御", "坚守", "不还击"]
 var 阵型按钮: Array[Button] = []
 var 行动按钮: Array[Button] = []
 var 快捷按钮: Array[Button] = []
@@ -28,7 +29,8 @@ func 收集按钮() -> void:
 		if 按钮 != null:
 			阵型按钮.append(按钮)
 	行动按钮 = [
-		_hud.get_node("%AttackMoveButton"), _hud.get_node("%PatrolButton"), _hud.get_node("%GuardButton"), _hud.get_node("%RepairButton"),
+		_hud.get_node("%AttackMoveButton"), _hud.get_node("%PatrolButton"), _hud.get_node("%GuardButton"), _hud.get_node("%StanceButton"),
+		_hud.get_node("%RepairButton"),
 		_hud.get_node("%AttackGroundButton"), _hud.get_node("%HealButton"), _hud.get_node("%ConvertButton"), _hud.get_node("%PickupRelicButton"),
 		_hud.get_node("%DepositRelicButton"), _hud.get_node("%StopButton"), _hud.get_node("%ReturnWorkButton"), _hud.get_node("%DeleteButton"),
 		_hud.get_node("%GateOpenButton"), _hud.get_node("%GateCloseButton"), _hud.get_node("%GateLockButton"),
@@ -110,6 +112,10 @@ func 更新行动(selection: Array, my_team: int) -> void:
 	(_hud.get_node("%AttackMoveButton") as Button).visible = has_combat
 	(_hud.get_node("%PatrolButton") as Button).visible = has_combat
 	(_hud.get_node("%GuardButton") as Button).visible = has_combat
+	var 姿态按钮 := _hud.get_node("%StanceButton") as Button
+	姿态按钮.visible = has_combat
+	if has_combat:
+		姿态按钮.tooltip_text = tr("战斗姿态：%s（点击循环切换）") % _当前姿态名(selection, my_team)
 	(_hud.get_node("%RepairButton") as Button).visible = has_villager
 	(_hud.get_node("%AttackGroundButton") as Button).visible = has_siege
 	(_hud.get_node("%HealButton") as Button).visible = has_monk
@@ -126,6 +132,16 @@ func 更新行动(selection: Array, my_team: int) -> void:
 	(_hud.get_node("%StopButton") as Button).visible = has_unit
 	for button in 阵型按钮:
 		button.visible = has_combat
+
+
+## 取首个己方军事单位的当前姿态作为循环起点；无军事单位时按进攻显示。
+func _当前姿态名(selection: Array, my_team: int) -> String:
+	for entry: Dictionary in selection:
+		if int(entry.get("kind", -1)) != _hud._kind_unit or int(entry.get("team", -1)) != my_team:
+			continue
+		var 姿态 := clampi(int(entry.get("stance", 0)), 0, STANCE_NAMES.size() - 1)
+		return tr(STANCE_NAMES[姿态])
+	return tr(STANCE_NAMES[0])
 
 
 func 更新运输卸载(selection: Array, my_team: int) -> void:
