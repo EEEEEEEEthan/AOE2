@@ -3,6 +3,7 @@ extends TestBase
 const SELECTION_MODEL := preload("res://presentation/selection_model.gd")
 const WORLD_VIEW := preload("res://presentation/world_view.gd")
 const MINIMAP := preload("res://presentation/minimap.gd")
+const EVENT_LOG := preload("res://presentation/事件日志.gd")
 const MAIN_SCENE := preload("res://presentation/main.tscn")
 const KIND_BUILDING := 8
 
@@ -12,6 +13,7 @@ func run() -> void:
 	_groups_keep_their_own_copy()
 	_world_view_draws_selection_rings()
 	_hud_periphery_frameworks()
+	_通知流可点击定位与分类筛选()
 	_hud_band_keeps_panels_inside()
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
@@ -76,9 +78,9 @@ func _hud_periphery_frameworks() -> void:
 	add_child(scene)
 	var hud: GameHud = scene.get_node("Hud")
 	var feed: VBoxContainer = scene.get_node("%NoticeFeed")
-	var notifications_before := feed.get_child_count()
+	var notifications_before := _通知条目数(feed)
 	hud.push_notification("测试通知")
-	check_eq(feed.get_child_count(), notifications_before + 1, "notification feed appends events")
+	check_eq(_通知条目数(feed), notifications_before + 1, "notification feed appends events")
 	var chat_log: RichTextLabel = scene.get_node("%ChatLog")
 	var chat_before := chat_log.get_parsed_text().length()
 	hud.push_chat_line("测试聊天")
@@ -119,6 +121,51 @@ func _hud_periphery_frameworks() -> void:
 	check_eq(assignments.size(), 2, "group assignments map every member")
 	check_eq(int(assignments[11]), 2, "group assignments keep the control group number")
 	scene.queue_free()
+
+
+## 通知流：带坐标的条目可点击定位，按分类筛选只显示对应类别，同类事件合并计数。
+func _通知流可点击定位与分类筛选() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var feed: VBoxContainer = scene.get_node("%NoticeFeed")
+	hud.推送事件通知("基地受袭", EVENT_LOG.分类.军事, Vector2(12.0, 8.0), "受袭_1")
+	hud.推送事件通知("基地受袭", EVENT_LOG.分类.军事, Vector2(13.0, 9.0), "受袭_1")
+	hud.推送事件通知("进贡 100", EVENT_LOG.分类.经济)
+	hud.推送事件通知("盟友来信", EVENT_LOG.分类.外交, Vector2(3.0, 4.0), "信号")
+	check_eq(_通知条目数(feed), 3, "同类军事事件合并后共三条事件")
+	var 跳转: Array = []
+	hud.notice_jump_requested.connect(func(位置: Vector2) -> void: 跳转.append(位置))
+	var 受袭按钮 := _找到通知按钮(feed, "基地受袭")
+	check_true(受袭按钮 != null, "军事事件生成可点击条目")
+	if 受袭按钮 != null:
+		check_true(受袭按钮.text.contains("×2"), "同类受袭合并计数")
+		check_true(受袭按钮.tooltip_text.contains("定位"), "可定位条目提示点击定位")
+		受袭按钮.pressed.emit()
+	check_eq(跳转.size(), 1, "点击条目发出一次跳转")
+	if 跳转.size() == 1:
+		check_true(跳转[0] == Vector2(13.0, 9.0), "跳转目标为最近一次事件世界坐标")
+	var 进贡按钮 := _找到通知按钮(feed, "进贡 100")
+	check_true(进贡按钮 != null, "经济事件进入通知流")
+	if 进贡按钮 != null:
+		check_true(not 进贡按钮.has_meta("位置"), "无坐标条目不绑定定位目标")
+	hud.筛选通知(EVENT_LOG.分类.军事)
+	check_eq(_通知条目数(feed), 1, "军事筛选只留军事事件")
+	check_true(_找到通知按钮(feed, "基地受袭") != null, "筛选后仍显示军事事件")
+	hud.筛选通知(EVENT_LOG.分类.经济)
+	check_eq(_通知条目数(feed), 1, "经济筛选只留经济事件")
+	hud.筛选通知(-1)
+	check_eq(_通知条目数(feed), 3, "切回全部恢复三条事件")
+	var 定位事件: Array = hud.定位事件记录()
+	check_eq(定位事件.size(), 2, "只有带坐标的事件参与定位循环")
+	scene.queue_free()
+
+
+func _找到通知按钮(feed: Node, 文本: String) -> Button:
+	for child in feed.get_children():
+		if child is Button and str(child.text).contains(文本):
+			return child
+	return null
 
 
 ## 建造菜单必须覆盖 1..24 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
@@ -189,22 +236,30 @@ func _hud_top_bar_shows_resources_clock_score() -> void:
 func _验证人口三档警示(scene: Node, hud: GameHud) -> void:
 	var 人口: Label = scene.get_node("%人口数值")
 	var 通知栏: Node = scene.get_node("%NoticeFeed")
-	var 初始通知数 := 通知栏.get_child_count()
+	var 初始通知数 := _通知条目数(通知栏)
 	check_true(not 人口.has_theme_color_override("font_color"), "人口正常档不覆盖颜色")
-	check_eq(通知栏.get_child_count(), 初始通知数, "人口正常档无提示")
+	check_eq(_通知条目数(通知栏), 初始通知数, "人口正常档无提示")
 	hud._更新顶栏({"population_used": 21, "population_cap": 25, "age": 1}, 0)
 	check_true(人口.has_theme_color_override("font_color"), "接近上限覆盖黄色")
 	check_true(人口.get_theme_color("font_color") == Color("f2c14e"), "接近上限为黄色")
-	check_eq(通知栏.get_child_count(), 初始通知数, "接近上限不弹通知")
+	check_eq(_通知条目数(通知栏), 初始通知数, "接近上限不弹通知")
 	hud._更新顶栏({"population_used": 25, "population_cap": 25, "age": 1}, 0)
 	check_true(人口.get_theme_color("font_color") == Color("e74c3c"), "达到上限为红色")
-	check_eq(通知栏.get_child_count(), 初始通知数 + 1, "达到上限弹出一次通知")
+	check_eq(_通知条目数(通知栏), 初始通知数 + 1, "达到上限弹出一次通知")
 	hud._更新顶栏({"population_used": 25, "population_cap": 25, "age": 1}, 0)
-	check_eq(通知栏.get_child_count(), 初始通知数 + 1, "持续满人口不重复刷屏")
+	check_eq(_通知条目数(通知栏), 初始通知数 + 1, "持续满人口不重复刷屏")
 	hud._更新顶栏({"population_used": 19, "population_cap": 25, "age": 1}, 0)
 	check_true(not 人口.has_theme_color_override("font_color"), "人口回落恢复正常色")
 	hud._更新顶栏({"population_used": 26, "population_cap": 25, "age": 1}, 0)
-	check_eq(通知栏.get_child_count(), 初始通知数 + 2, "再次达到上限重新提醒")
+	check_eq(_通知条目数(通知栏), 初始通知数 + 2, "再次达到上限重新提醒")
+
+
+func _通知条目数(feed: Node) -> int:
+	var 数量 := 0
+	for child in feed.get_children():
+		if child is Button:
+			数量 += 1
+	return 数量
 
 
 ## 玩家列表：菜单可呼出，覆盖全部玩家、展示分数对比并按总分降序。

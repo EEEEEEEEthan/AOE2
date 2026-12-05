@@ -4,6 +4,8 @@ extends Control
 signal jump_requested(world_position: Vector2)
 ## 右键派发：携带点击处的世界格坐标，由控制器解析为移动或攻击。
 signal order_requested(world_position: Vector2)
+## 受袭事件记录（新建或合并更新）后派发，供通知流生成可点击定位条目。
+signal 受袭事件(world_x: float, world_y: float, event_time: int, entity_id: int)
 
 enum 地图模式 { 地形, 外交, 经济 }
 
@@ -168,10 +170,12 @@ func _记录受袭(id: int, 位置: Vector2, now: int) -> void:
 			末条["x"] = 位置.x
 			末条["y"] = 位置.y
 			末条["time"] = now
+			受袭事件.emit(位置.x, 位置.y, now, id)
 			return
 	_受袭历史.append({"id": id, "x": 位置.x, "y": 位置.y, "time": now})
 	while _受袭历史.size() > 受袭历史上限:
 		_受袭历史.pop_front()
+	受袭事件.emit(位置.x, 位置.y, now, id)
 
 
 func _alert_center_x(index: int, widths: PackedInt32Array) -> float:

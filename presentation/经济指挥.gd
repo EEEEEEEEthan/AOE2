@@ -60,11 +60,13 @@ func 市场出售(resource: int, amount: int) -> void:
 func 进贡(target: int, resource: int, amount: int) -> void:
 	控制器.bridge.Tribute(target, resource, amount)
 	控制器.hud.set_notice("已下达进贡指令")
+	控制器.hud.推送事件通知("已向玩家 %d 进贡 %d" % [target + 1, amount], 事件日志.分类.经济)
 
 
 func 设置外交关系(target: int, relation: int) -> void:
 	控制器.bridge.SetDiplomacyRelation(target, relation)
 	控制器.hud.set_notice("已更新与玩家 %d 的外交关系" % (target + 1))
+	控制器.hud.推送事件通知("与玩家 %d 的关系变更" % (target + 1), 事件日志.分类.外交)
 
 
 ## 自动重播开关：开启后己方空田在木材足够时自动续种，关闭后恢复手动。
