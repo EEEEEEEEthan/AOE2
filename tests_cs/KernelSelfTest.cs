@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>
 /// 把原 GDScript 用例的语义断言移植到 C# 内核；返回空列表表示全过。

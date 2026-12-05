@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>驻守语义：城镇中心/箭塔容量、驻军加成与城镇警钟。</summary>
 public static partial class KernelSelfTest

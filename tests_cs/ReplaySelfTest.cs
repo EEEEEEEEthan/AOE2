@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>录像录制与回放的语义断言：往返校验和一致、损坏文件被拒、被拒指令不入录像。</summary>
 public static class ReplaySelfTest

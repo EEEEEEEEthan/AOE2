@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>地图生成器的确定性、对称性、可建性与落地驱动自测。</summary>
 public static class MapSelfTest

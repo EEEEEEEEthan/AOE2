@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>移动与寻路语义：流场、缓存、占位、射程与格距。</summary>
 public static partial class KernelSelfTest

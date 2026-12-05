@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>兵种升级线与克制矩阵：扣费耗时、现存/队列/新造单位替换、附加伤害与决定性。</summary>
 public static partial class KernelSelfTest

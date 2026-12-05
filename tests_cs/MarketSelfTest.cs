@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>市场买卖、进贡与陆路贸易车的语义、校验和、快照与确定性自测；返回空列表表示全过。</summary>
 public static class MarketSelfTest

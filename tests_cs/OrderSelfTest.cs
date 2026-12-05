@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>指令状态机语义断言；返回空列表表示全过。</summary>
 public static class OrderSelfTest

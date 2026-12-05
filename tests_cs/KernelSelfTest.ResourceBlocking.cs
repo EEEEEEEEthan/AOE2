@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>资源节点（树木/矿脉/浆果等）占格阻挡通行与建造、采空后放行的语义。</summary>
 public static partial class KernelSelfTest

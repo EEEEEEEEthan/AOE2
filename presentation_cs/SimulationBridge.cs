@@ -6,53 +6,53 @@ namespace AOE2Framework;
 public partial class SimulationBridge : Node
 {
 #if DEBUG
-    public Godot.Collections.Array<string> KernelSelfTest() => ToGodotArray(AOE2Framework.KernelSelfTest.Run());
+    public Godot.Collections.Array<string> KernelSelfTest() => ToGodotArray(AoeSim.SelfTests.KernelSelfTest.Run());
 
     public Godot.Collections.Array<string> ProjectionSelfTest() => ToGodotArray(AOE2Framework.ProjectionSelfTest.Run());
 
-    public Godot.Collections.Array<string> ServerTeamsSelfTest() => ToGodotArray(AOE2Framework.ServerSelfTest.Run());
+    public Godot.Collections.Array<string> ServerTeamsSelfTest() => ToGodotArray(AoeSim.SelfTests.ServerSelfTest.Run());
 
-    public Godot.Collections.Array<string> LobbySelfTest() => ToGodotArray(AOE2Framework.LobbySelfTest.Run());
+    public Godot.Collections.Array<string> LobbySelfTest() => ToGodotArray(AoeSim.SelfTests.LobbySelfTest.Run());
 
-    public Godot.Collections.Array<string> MatchSelfTest() => ToGodotArray(AOE2Framework.MatchSelfTest.Run());
+    public Godot.Collections.Array<string> MatchSelfTest() => ToGodotArray(AoeSim.SelfTests.MatchSelfTest.Run());
 
-    public Godot.Collections.Array<string> OrderSelfTest() => ToGodotArray(AOE2Framework.OrderSelfTest.Run());
+    public Godot.Collections.Array<string> OrderSelfTest() => ToGodotArray(AoeSim.SelfTests.OrderSelfTest.Run());
 
     public Godot.Collections.Array<string> EconomySelfTest() =>
-        ToGodotArray(AOE2Framework.EconomySelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.EconomySelfTest.Run());
 
     public Godot.Collections.Array<string> MarketSelfTest() =>
-        ToGodotArray(AOE2Framework.MarketSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.MarketSelfTest.Run());
 
-    public Godot.Collections.Array<string> PopulationSelfTest() => ToGodotArray(AOE2Framework.PopulationSelfTest.Run());
+    public Godot.Collections.Array<string> PopulationSelfTest() => ToGodotArray(AoeSim.SelfTests.PopulationSelfTest.Run());
 
-    public Godot.Collections.Array<string> BuildingSelfTest() => ToGodotArray(AOE2Framework.BuildingSelfTest.Run());
+    public Godot.Collections.Array<string> BuildingSelfTest() => ToGodotArray(AoeSim.SelfTests.BuildingSelfTest.Run());
 
-    public Godot.Collections.Array<string> ProductionSelfTest() => ToGodotArray(AOE2Framework.ProductionSelfTest.Run());
+    public Godot.Collections.Array<string> ProductionSelfTest() => ToGodotArray(AoeSim.SelfTests.ProductionSelfTest.Run());
 
     public Godot.Collections.Array<string> ComputerPlayerSelfTest() =>
-        ToGodotArray(AOE2Framework.ComputerPlayerSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.ComputerPlayerSelfTest.Run());
 
-    public Godot.Collections.Array<string> MapSelfTest() => ToGodotArray(AOE2Framework.MapSelfTest.Run());
+    public Godot.Collections.Array<string> MapSelfTest() => ToGodotArray(AoeSim.SelfTests.MapSelfTest.Run());
 
     public Godot.Collections.Array<string> TutorialSelfTest() =>
-        ToGodotArray(AOE2Framework.TutorialSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.TutorialSelfTest.Run());
 
-    public Godot.Collections.Array<string> WaterSelfTest() => ToGodotArray(AOE2Framework.WaterSelfTest.Run());
+    public Godot.Collections.Array<string> WaterSelfTest() => ToGodotArray(AoeSim.SelfTests.WaterSelfTest.Run());
 
-    public Godot.Collections.Array<string> HuntingSelfTest() => ToGodotArray(AOE2Framework.HuntingSelfTest.Run());
+    public Godot.Collections.Array<string> HuntingSelfTest() => ToGodotArray(AoeSim.SelfTests.HuntingSelfTest.Run());
 
     public Godot.Collections.Array<string> CivilizationSelfTest() =>
-        ToGodotArray(AOE2Framework.CivilizationSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.CivilizationSelfTest.Run());
 
     public Godot.Collections.Array<string> TechTreeSelfTest() =>
-        ToGodotArray(AOE2Framework.TechTreeSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.TechTreeSelfTest.Run());
 
     public Godot.Collections.Array<string> ReplaySelfTest() =>
-        ToGodotArray(AOE2Framework.ReplaySelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.ReplaySelfTest.Run());
 
     public Godot.Collections.Array<string> SaveSelfTest() =>
-        ToGodotArray(AOE2Framework.MatchSaveSelfTest.Run());
+        ToGodotArray(AoeSim.SelfTests.MatchSaveSelfTest.Run());
 
     public long RngDigest(long seed, long count) => AoeSim.DeterminismScenarios.RngDigest(seed, count);
 

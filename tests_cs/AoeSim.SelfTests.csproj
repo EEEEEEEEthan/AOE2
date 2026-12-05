@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>AOE2Framework</RootNamespace>
+    <RootNamespace>AoeSim.SelfTests</RootNamespace>
     <AssemblyName>AoeSim.SelfTests</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

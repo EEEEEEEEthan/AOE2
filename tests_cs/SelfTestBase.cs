@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using AoeSim;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>自测共用底座：断言与跨用例的校验辅助，供各 *SelfTest 复用。</summary>
 public static class SelfTestBase

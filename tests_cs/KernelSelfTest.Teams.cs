@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using AoeSim;
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>队伍/同盟语义：同队免伤、共享视野、按队伍判胜负与确定性。</summary>
 public static partial class KernelSelfTest

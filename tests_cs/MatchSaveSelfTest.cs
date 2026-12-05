@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using AoeSim;
 
-using static AOE2Framework.SelfTestBase;
+using static AoeSim.SelfTests.SelfTestBase;
 
-namespace AOE2Framework;
+namespace AoeSim.SelfTests;
 
 /// <summary>对局存档语义断言：往返校验和一致、继续推演仍一致、元信息可读、损坏文件被拒。</summary>
 public static class MatchSaveSelfTest
