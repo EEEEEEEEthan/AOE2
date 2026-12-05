@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -261,6 +261,7 @@ public sealed class MatchSaveData
         writer.Write(Config.RelicHoldTicks);
         writer.Write(Config.ScoreTickLimit);
         writer.Write((int)Config.Visibility);
+        writer.Write(Config.PopulationCapMax);
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
         writer.Write(SavedChecksum);
@@ -504,6 +505,7 @@ public sealed class MatchSaveData
         long relic = reader.ReadInt64();
         long score = reader.ReadInt64();
         var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
+        long populationCapMax = format >= 7 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -511,6 +513,7 @@ public sealed class MatchSaveData
             RelicHoldTicks = relic,
             ScoreTickLimit = score,
             Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
+            PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
         };
         data.AiDifficulty = reader.ReadInt32();
         data.SavedTick = reader.ReadInt64();
@@ -628,6 +631,7 @@ public sealed class MatchSaveData
             sim.Teams.RestoreRelations(PlayerRelations);
         }
         SimWorld world = sim.World;
+        world.PopulationCapMax = Config.PopulationCapMax;
         world.Tick = Tick;
         world.NextEntity = NextEntity;
         world.Rng.State = RngState;

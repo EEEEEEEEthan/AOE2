@@ -19,6 +19,12 @@ public sealed class SimWorld
     /// </summary>
     public TeamAlliance Teams { get; set; } = new(1);
 
+    /// <summary>
+    /// 本局选定的人口上限档位，新建人口账本时写入其 CapMax；之后房屋与城镇中心仍在其上累加，
+    /// 但不会突破该值。缺省为标准档位，未配置对局时行为与旧版一致。
+    /// </summary>
+    public long PopulationCapMax { get; set; } = PopulationSystem.DefaultCapMax;
+
     private readonly List<bool> _alive = new();
     private readonly List<ComponentStore> _stores = new();
     private readonly Dictionary<string, int> _storeIds = new(StringComparer.Ordinal);

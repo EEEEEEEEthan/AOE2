@@ -12,7 +12,7 @@ namespace AoeSim;
 public sealed class ReplayData
 {
     public const string Magic = "AOE2REPLAY";
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
 
     public string Name = "对局录像";
     public long CreatedUnix;
@@ -83,6 +83,7 @@ public sealed class ReplayData
         writer.Write(Config.RelicHoldTicks);
         writer.Write(Config.ScoreTickLimit);
         writer.Write((int)Config.Visibility);
+        writer.Write(Config.PopulationCapMax);
         writer.Write(MapJson);
         var turns = new List<long>(Commands.Keys);
         turns.Sort();
@@ -219,6 +220,7 @@ public sealed class ReplayData
                 ? visibility
                 : VisionMode.Normal;
         }
+        long populationCapMax = format >= 6 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -226,6 +228,7 @@ public sealed class ReplayData
             RelicHoldTicks = relic,
             ScoreTickLimit = score,
             Visibility = data.Visibility,
+            PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
         };
         data.MapJson = reader.ReadString();
         if (string.IsNullOrEmpty(data.MapJson))

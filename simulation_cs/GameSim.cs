@@ -72,6 +72,8 @@ public sealed partial class GameSim
         _fieldCache = new FlowFieldCache(Grid, Terrain, fieldCacheCapacity);
         World = new SimWorld(seed);
         World.Teams = new TeamAlliance(playerCount, playerTeams);
+        World.PopulationCapMax = PopulationSystem.NormalizeCapMax(
+            matchConfig?.PopulationCapMax ?? PopulationSystem.DefaultCapMax);
         Spatial = new SpatialHash(4);
         Occupancy = new OccupancyMap(grid.Width, grid.Height);
         Lockstep = new Lockstep(playerCount, ticksPerTurn);

@@ -34,6 +34,7 @@ var _civ_names := PackedStringArray()
 var _map_option: OptionButton
 var _size_option: OptionButton
 var _visibility_option: OptionButton
+var _population_cap_option: OptionButton
 var _speed_option: OptionButton
 var _lock_teams_check: CheckButton
 var _resource_option: OptionButton
@@ -103,6 +104,14 @@ func _build_host_settings() -> void:
 	for index in MatchSetup.VISIBILITY_NAMES.size():
 		_visibility_option.add_item(str(MatchSetup.VISIBILITY_NAMES[index]), index)
 	type_row.add_child(_visibility_option)
+	var population_caption := Label.new()
+	population_caption.text = "人口上限"
+	type_row.add_child(population_caption)
+	_population_cap_option = OptionButton.new()
+	for index in MatchSetup.人口上限档位.size():
+		_population_cap_option.add_item(str(MatchSetup.人口上限档位[index]), index)
+	_population_cap_option.select(MatchSetup.人口上限档位.find(MatchSetup.默认人口上限))
+	type_row.add_child(_population_cap_option)
 
 	var economy_row := HBoxContainer.new()
 	economy_row.add_theme_constant_override("separation", 12)
@@ -170,6 +179,7 @@ func _build_host_settings() -> void:
 	_map_option.item_selected.connect(_on_settings_changed)
 	_size_option.item_selected.connect(_on_settings_changed)
 	_visibility_option.item_selected.connect(_on_settings_changed)
+	_population_cap_option.item_selected.connect(_on_settings_changed)
 	_speed_option.item_selected.connect(_on_settings_changed)
 	_lock_teams_check.toggled.connect(_on_settings_changed)
 	_resource_option.item_selected.connect(_on_settings_changed)
@@ -257,6 +267,10 @@ func _refresh_host_settings(room: Dictionary) -> void:
 	var visibility_index := MatchSetup.VISIBILITIES.find(visibility)
 	_visibility_option.select(visibility_index if visibility_index >= 0 else 0)
 	_visibility_option.disabled = not host
+	var population_cap := int(room.get("population_cap_max", MatchSetup.默认人口上限))
+	var population_cap_index := MatchSetup.人口上限档位.find(population_cap)
+	_population_cap_option.select(population_cap_index if population_cap_index >= 0 else 0)
+	_population_cap_option.disabled = not host
 	var speed := int(room.get("game_speed", 1))
 	_speed_option.select(clampi(speed, 0, SettingsStore.GAME_SPEED_LABELS.size() - 1))
 	_speed_option.disabled = not host
@@ -424,12 +438,13 @@ func _push_rules() -> void:
 	var preset: Array = MatchSetup.STARTING_RESOURCE_PRESETS[_resource_option.selected]
 	var age: int = MatchSetup.STARTING_AGES[_age_option.selected]
 	var visibility: int = MatchSetup.VISIBILITIES[_visibility_option.selected]
+	var population_cap: int = MatchSetup.人口上限档位[_population_cap_option.selected]
 	var game_speed := _speed_option.selected
 	var lock_teams := 1 if _lock_teams_check.button_pressed else 0
 	_network.SetRules(
 		map_type, mask, size.x, size.y, _seed_value(),
 		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
-		game_speed, lock_teams)
+		population_cap, game_speed, lock_teams)
 
 
 func _on_ready_toggled(pressed: bool) -> void:

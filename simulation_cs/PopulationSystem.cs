@@ -9,6 +9,13 @@ public static class PopulationSystem
 {
     public const long DefaultCapMax = 200;
 
+    /// <summary>对局可选的人口上限档位，沿用原作标准选项。</summary>
+    public static readonly long[] 可选档位 = { 75, 125, 150, 200, 250, 300, 500 };
+
+    /// <summary>把外来人口上限归一到合法档位：命中档位原样返回，否则回退默认值。</summary>
+    public static long NormalizeCapMax(long value) =>
+        System.Array.IndexOf(可选档位, value) >= 0 ? value : DefaultCapMax;
+
     public static long EnsurePlayer(SimWorld world, long team)
     {
         long existing = FindLedger(world, team);
@@ -22,7 +29,7 @@ public static class PopulationSystem
         world.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
         world.SetValue(id, SimComponents.Population, SimComponents.Used, 0);
         world.SetValue(id, SimComponents.Population, SimComponents.Cap, 0);
-        world.SetValue(id, SimComponents.Population, SimComponents.CapMax, DefaultCapMax);
+        world.SetValue(id, SimComponents.Population, SimComponents.CapMax, world.PopulationCapMax);
         world.RegisterPlayerEntity(SimComponents.Population, team, id);
         return id;
     }

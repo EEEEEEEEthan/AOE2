@@ -139,7 +139,8 @@ func _start_session() -> void:
 		int(config.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD)),
 		int(config.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
 		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
-		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)))
+		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
+		int(config.get("population_cap", MatchSetup.默认人口上限)))
 
 
 func _process(delta: float) -> void:
@@ -449,6 +450,7 @@ func _store_restart_config() -> void:
 		"starting_stone": int(restart.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE)),
 		"starting_age": int(restart.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
 		"visibility": int(restart.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
+		"population_cap": int(restart.get("population_cap", MatchSetup.默认人口上限)),
 	}
 
 

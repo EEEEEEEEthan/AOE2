@@ -32,6 +32,9 @@ public sealed class LobbyRules
     /// <summary>本局「显示地图」档位，房主可在大厅调整，开局时同步给全房间。</summary>
     public VisionMode Visibility = VisionMode.Normal;
 
+    /// <summary>本局人口上限档位，房主可在大厅调整，开局时写入各玩家人口账本。</summary>
+    public long PopulationCapMax = MatchConfig.Standard.PopulationCapMax;
+
     /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
     public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
 
@@ -146,6 +149,9 @@ public sealed class LobbyMessage
     /// <summary>KindRules 的锁定队伍开关；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
     public long 锁定队伍 = -1;
 
+    /// <summary>KindRules 的人口上限档位；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long PopulationCapMax = -1;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -185,6 +191,7 @@ public sealed class LobbyMessage
             }
             writer.Write(游戏速度档位);
             writer.Write(锁定队伍);
+            writer.Write(PopulationCapMax);
         }
         return stream.ToArray();
     }
@@ -231,6 +238,10 @@ public sealed class LobbyMessage
         {
             message.游戏速度档位 = reader.ReadInt64();
             message.锁定队伍 = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.PopulationCapMax = reader.ReadInt64();
         }
         return message;
     }

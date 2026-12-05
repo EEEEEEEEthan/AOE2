@@ -28,7 +28,11 @@ public static class ReplaySelfTest
     private static void CheckMatchSettingsRoundTrip(List<string> failures)
     {
         MapData map = MapGenerator.Generate(MapType.Arabia, Seed + 2, PlayerCount);
-        var config = new MatchConfig { Rules = VictoryCondition.Wonder };
+        var config = new MatchConfig
+        {
+            Rules = VictoryCondition.Wonder,
+            PopulationCapMax = 125,
+        };
         long[] teams = { 0, 0 };
         long[] resources = { 1000, 600, 300, 200 };
         GameSim sim = MapSetup.BuildGeneratedMatch(
@@ -64,6 +68,10 @@ public static class ReplaySelfTest
                 "replay restores the player teams");
             Expect(failures, replay.Server.Sim.Match?.Config.Rules == config.Rules,
                 "replay restores the victory rules");
+            Expect(failures, loaded.Config.PopulationCapMax == 125,
+                "loaded replay keeps the population cap setting");
+            Expect(failures, PopulationSystem.CapMax(replay.Server.Sim.World, 0) == 125,
+                "replay restores the configured population cap");
             int guard = (int)loaded.FinalTick + 30;
             while (!replay.Finished && guard-- > 0)
             {

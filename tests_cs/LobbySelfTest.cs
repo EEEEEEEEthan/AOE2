@@ -80,6 +80,7 @@ public static class LobbySelfTest
                 StartingStone = 400,
                 StartingAge = TechCatalog.AgeCastle,
                 Visibility = (long)VisionMode.Full,
+                PopulationCapMax = 125,
                 游戏速度档位 = 3,
             });
             Expect(failures, WaitUntil(
@@ -87,7 +88,8 @@ public static class LobbySelfTest
                 () => SlotTeam(host.Room, 1) == 0
                     && SlotCiv(host.Room, 1) == 1
                     && host.Room?.MapType == (long)MapType.Islands
-                    && host.Room?.RuleMask == (long)chosenRules,
+                    && host.Room?.RuleMask == (long)chosenRules
+                    && host.Room?.PopulationCapMax == 125,
                 3000), "guest seat, host map and victory conditions reach the room state");
             Expect(failures, host.Room?.MapName == "岛屿",
                 "host-selected map name is carried in room state");
@@ -174,6 +176,8 @@ public static class LobbySelfTest
                 "guest civilization takes effect in the match");
             Expect(failures, server.MatchSim?.Match?.Config.Visibility == VisionMode.Full,
                 "host-selected visibility takes effect in the match");
+            Expect(failures, server.MatchSim?.Match?.Config.PopulationCapMax == 125,
+                "host-selected population cap takes effect in the match");
             Expect(failures,
                 host.PlayerTeams.Length == 2 && host.PlayerTeams[0] == 0 && host.PlayerTeams[1] == 0,
                 "client welcome carries the configured team mapping");

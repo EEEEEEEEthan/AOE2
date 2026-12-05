@@ -53,6 +53,10 @@ public sealed class MatchConfig
 
     /// <summary>本局显示地图档位，开局时决定各玩家视野网格的揭示程度。</summary>
     public VisionMode Visibility { get; init; } = VisionMode.Normal;
+
+    /// <summary>本局人口上限档位，开局时写入各玩家人口账本的 CapMax，房屋与城镇中心在其上累加。</summary>
+    public long PopulationCapMax { get; init; } = PopulationSystem.DefaultCapMax;
+
     public long WonderHoldTicks { get; init; } = 900;
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;

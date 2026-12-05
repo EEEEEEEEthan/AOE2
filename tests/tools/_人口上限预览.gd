@@ -39,19 +39,21 @@ func _capture() -> void:
 		if int(条目["team"]) == bridge.MyTeam:
 			player = 条目.duplicate()
 	var 接近上限 := player.duplicate()
-	接近上限["population_used"] = 20
-	接近上限["population_cap"] = 25
+	接近上限["population_used"] = 70
+	接近上限["population_cap"] = 75
+	接近上限["population_cap_max"] = 75
 	hud.call("_更新顶栏", 接近上限, 3750)
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
-	await _save("population_near.png")
+	await _save("population_cap_near.png")
 	var 已满 := player.duplicate()
-	已满["population_used"] = 25
-	已满["population_cap"] = 25
+	已满["population_used"] = 75
+	已满["population_cap"] = 75
+	已满["population_cap_max"] = 75
 	hud.call("_更新顶栏", 已满, 3750)
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
-	await _save("population_full.png")
+	await _save("population_cap_full.png")
 	get_tree().quit(0)
 
 
