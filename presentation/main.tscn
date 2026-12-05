@@ -1498,6 +1498,11 @@ unique_name_in_owner = true
 title = "开发中"
 dialog_text = "该功能正在开发中，敬请期待。"
 
+[node name="AchievementDialog" type="AcceptDialog" parent="Hud"]
+unique_name_in_owner = true
+title = "成就解锁"
+dialog_text = "达成成就"
+
 [node name="科技树" parent="." instance=ExtResource("4_tech")]
 unique_name_in_owner = true
 

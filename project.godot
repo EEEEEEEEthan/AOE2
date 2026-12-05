@@ -11,6 +11,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Settings="*res://presentation/settings_store.gd"
+Achievements="*res://presentation/成就存储.gd"
 TestEntry="*res://tests/tools/_test_entry.gd"
 MatchSetup="*res://presentation/match_setup.gd"
 
