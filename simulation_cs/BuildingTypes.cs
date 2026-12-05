@@ -1,3 +1,5 @@
+using System;
+
 namespace AoeSim;
 
 /// <summary>一期建筑类型表：占地、血量与施工耗时全部走固定整数，保证跨端一致。</summary>
@@ -66,6 +68,50 @@ public static class BuildingTypes
     /// <summary>修道院圣物槽产金周期（tick）；每周期按存放圣物数量结算。</summary>
     public const long MonasteryGoldPeriod = 150;
 
+    /// <summary>内嵌数据表载入的建筑记录，按编号索引；编号 0 为空占位。</summary>
+    private static readonly 建筑记录?[] 记录表 = 载入记录();
+
+    private static 建筑记录?[] 载入记录()
+    {
+        建筑记录[] 记录 = 目录数据.读取建筑表();
+        var 表 = new 建筑记录?[MaxKnown + 1];
+        foreach (建筑记录 条目 in 记录)
+        {
+            if (条目.编号 < TownCenter || 条目.编号 > MaxKnown)
+            {
+                throw new InvalidOperationException($"建筑编号越界：{条目.编号}");
+            }
+            if (表[条目.编号] != null)
+            {
+                throw new InvalidOperationException($"建筑编号重复：{条目.编号}");
+            }
+            if (条目.宽 <= 0 || 条目.高 <= 0 || 条目.最大生命 <= 0 || 条目.建造耗时 <= 0)
+            {
+                throw new InvalidOperationException($"建筑 {条目.编号} 的占地/血量/耗时不合法");
+            }
+            if (条目.木材 < 0 || 条目.食物 < 0 || 条目.黄金 < 0 || 条目.石料 < 0)
+            {
+                throw new InvalidOperationException($"建筑 {条目.编号} 造价为负");
+            }
+            if (条目.时代 < 0 || 条目.时代 > TechCatalog.MaxAge || 条目.名称.Length == 0)
+            {
+                throw new InvalidOperationException($"建筑 {条目.编号} 的时代或名称不合法");
+            }
+            表[条目.编号] = 条目;
+        }
+        for (long 编号 = TownCenter; 编号 <= MaxKnown; 编号++)
+        {
+            if (表[编号] == null)
+            {
+                throw new InvalidOperationException($"建筑编号缺失：{编号}");
+            }
+        }
+        return 表;
+    }
+
+    private static 建筑记录? 查询(long type) =>
+        type >= TownCenter && type <= MaxKnown ? 记录表[type] : null;
+
     public static bool IsKnown(long type) => type >= TownCenter && type <= MaxKnown;
 
     /// <summary>军事建筑：小地图「军事建筑」定位按此分类循环。</summary>
@@ -81,34 +127,7 @@ public static class BuildingTypes
         || type == FishTrap || type == Outpost;
 
     /// <summary>建筑中文名，供科技树等只读界面展示分组；未知类型返回空串。</summary>
-    public static string DisplayName(long type) => type switch
-    {
-        TownCenter => "城镇中心",
-        House => "房屋",
-        Barracks => "兵营",
-        Wall => "石墙",
-        Tower => "箭塔",
-        Market => "市场",
-        Farm => "农田",
-        Dock => "码头",
-        LumberCamp => "伐木场",
-        Mill => "磨坊",
-        MiningCamp => "采矿营",
-        PalisadeWall => "木栅栏",
-        Gate => "城门",
-        FortifiedWall => "加固墙",
-        ArcheryRange => "靶场",
-        Stable => "马厩",
-        Blacksmith => "铁匠铺",
-        Monastery => "修道院",
-        University => "大学",
-        Castle => "城堡",
-        SiegeWorkshop => "攻城武器工厂",
-        Wonder => "奇观",
-        FishTrap => "捕鱼陷阱",
-        Outpost => "哨站",
-        _ => "",
-    };
+    public static string DisplayName(long type) => 查询(type)?.名称 ?? "";
 
     /// <summary>是否属于城墙体系（木栅栏/石墙/城门/加固墙），共享 1×1 占地与封闭语义。</summary>
     public static bool IsWallLike(long type) =>
@@ -117,209 +136,39 @@ public static class BuildingTypes
     public static bool IsGate(long type) => type == Gate;
 
     /// <summary>建筑所属时代：升城堡/帝国时统计上一时代的已完成建筑数量。</summary>
-    public static long AgeOf(long type) => type switch
-    {
-        TownCenter => TechCatalog.AgeDark,
-        House => TechCatalog.AgeDark,
-        Barracks => TechCatalog.AgeDark,
-        Wall => TechCatalog.AgeFeudal,
-        Tower => TechCatalog.AgeFeudal,
-        Market => TechCatalog.AgeFeudal,
-        Farm => TechCatalog.AgeDark,
-        Dock => TechCatalog.AgeDark,
-        LumberCamp => TechCatalog.AgeDark,
-        Mill => TechCatalog.AgeDark,
-        MiningCamp => TechCatalog.AgeDark,
-        PalisadeWall => TechCatalog.AgeDark,
-        Gate => TechCatalog.AgeFeudal,
-        FortifiedWall => TechCatalog.AgeCastle,
-        ArcheryRange => TechCatalog.AgeFeudal,
-        Stable => TechCatalog.AgeFeudal,
-        Blacksmith => TechCatalog.AgeFeudal,
-        Monastery => TechCatalog.AgeCastle,
-        University => TechCatalog.AgeCastle,
-        Castle => TechCatalog.AgeCastle,
-        SiegeWorkshop => TechCatalog.AgeCastle,
-        Wonder => TechCatalog.AgeCastle,
-        FishTrap => TechCatalog.AgeFeudal,
-        Outpost => TechCatalog.AgeDark,
-        _ => TechCatalog.AgeDark,
-    };
+    public static long AgeOf(long type) => 查询(type)?.时代 ?? TechCatalog.AgeDark;
 
-    public static int SizeWidth(long type) => type switch
-    {
-        TownCenter => 4,
-        House => 2,
-        Barracks => 3,
-        Wall => 1,
-        Tower => 1,
-        Market => 4,
-        Farm => 3,
-        Dock => 3,
-        LumberCamp => 2,
-        Mill => 2,
-        MiningCamp => 2,
-        PalisadeWall => 1,
-        Gate => 1,
-        FortifiedWall => 1,
-        ArcheryRange => 3,
-        Stable => 3,
-        Blacksmith => 3,
-        Monastery => 4,
-        University => 4,
-        Castle => 5,
-        SiegeWorkshop => 3,
-        Wonder => 5,
-        FishTrap => 1,
-        Outpost => 1,
-        _ => 0,
-    };
+    public static int SizeWidth(long type) => 查询(type)?.宽 ?? 0;
 
-    public static int SizeHeight(long type) => type switch
-    {
-        TownCenter => 4,
-        House => 2,
-        Barracks => 3,
-        Wall => 1,
-        Tower => 1,
-        Market => 3,
-        Farm => 3,
-        Dock => 3,
-        LumberCamp => 2,
-        Mill => 2,
-        MiningCamp => 2,
-        PalisadeWall => 1,
-        Gate => 1,
-        FortifiedWall => 1,
-        ArcheryRange => 3,
-        Stable => 3,
-        Blacksmith => 3,
-        Monastery => 4,
-        University => 4,
-        Castle => 5,
-        SiegeWorkshop => 3,
-        Wonder => 5,
-        FishTrap => 1,
-        Outpost => 1,
-        _ => 0,
-    };
+    public static int SizeHeight(long type) => 查询(type)?.高 ?? 0;
 
-    public static long MaxHp(long type) => type switch
-    {
-        TownCenter => 2400,
-        House => 550,
-        Barracks => 1200,
-        Wall => 500,
-        Tower => 1000,
-        Market => 1500,
-        Farm => 480,
-        Dock => 1500,
-        LumberCamp => 600,
-        Mill => 600,
-        MiningCamp => 600,
-        PalisadeWall => 250,
-        Gate => 800,
-        FortifiedWall => 1200,
-        ArcheryRange => 1500,
-        Stable => 1500,
-        Blacksmith => 1500,
-        Monastery => 2100,
-        University => 2100,
-        Castle => 4800,
-        SiegeWorkshop => 1500,
-        Wonder => 4800,
-        FishTrap => 250,
-        Outpost => 500,
-        _ => 0,
-    };
+    public static long MaxHp(long type) => 查询(type)?.最大生命 ?? 0;
 
-    public static long BuildTicks(long type) => type switch
-    {
-        TownCenter => 240,
-        House => 60,
-        Barracks => 150,
-        Wall => 24,
-        Tower => 120,
-        Market => 180,
-        Farm => 90,
-        Dock => 120,
-        LumberCamp => 60,
-        Mill => 60,
-        MiningCamp => 60,
-        PalisadeWall => 16,
-        Gate => 48,
-        FortifiedWall => 36,
-        ArcheryRange => 150,
-        Stable => 150,
-        Blacksmith => 150,
-        Monastery => 180,
-        University => 180,
-        Castle => 300,
-        SiegeWorkshop => 150,
-        Wonder => 600,
-        FishTrap => 60,
-        Outpost => 60,
-        _ => 0,
-    };
+    public static long BuildTicks(long type) => 查询(type)?.建造耗时 ?? 0;
 
     /// <summary>完工后提供的人口上限：城镇中心与房屋提供，其余建筑不占人口额度。</summary>
-    public static long PopulationCap(long type) => type switch
-    {
-        TownCenter => 5,
-        House => 5,
-        _ => 0,
-    };
+    public static long PopulationCap(long type) => 查询(type)?.人口上限 ?? 0;
 
     /// <summary>按资源种类给出造价：城镇中心与塔含石料，城墙按石料计价。</summary>
-    public static ResourceCost Cost(long type) => type switch
+    public static ResourceCost Cost(long type)
     {
-        TownCenter => new ResourceCost(wood: 275, food: 0, gold: 0, stone: 100),
-        House => new ResourceCost(wood: 25, food: 0, gold: 0, stone: 0),
-        Barracks => new ResourceCost(wood: 175, food: 0, gold: 0, stone: 0),
-        Wall => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 5),
-        Tower => new ResourceCost(wood: 25, food: 0, gold: 0, stone: 125),
-        Market => new ResourceCost(wood: 175, food: 0, gold: 0, stone: 0),
-        Farm => new ResourceCost(wood: 60, food: 0, gold: 0, stone: 0),
-        Dock => new ResourceCost(wood: 150, food: 0, gold: 0, stone: 0),
-        LumberCamp => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
-        Mill => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
-        MiningCamp => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
-        PalisadeWall => new ResourceCost(wood: 3, food: 0, gold: 0, stone: 0),
-        Gate => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 30),
-        FortifiedWall => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 8),
-        ArcheryRange => new ResourceCost(wood: 175, food: 0, gold: 0, stone: 0),
-        Stable => new ResourceCost(wood: 175, food: 0, gold: 0, stone: 0),
-        Blacksmith => new ResourceCost(wood: 150, food: 0, gold: 0, stone: 0),
-        Monastery => new ResourceCost(wood: 175, food: 0, gold: 0, stone: 0),
-        University => new ResourceCost(wood: 200, food: 0, gold: 0, stone: 0),
-        Castle => new ResourceCost(wood: 0, food: 0, gold: 0, stone: 650),
-        SiegeWorkshop => new ResourceCost(wood: 200, food: 0, gold: 0, stone: 0),
-        Wonder => new ResourceCost(wood: 1000, food: 0, gold: 1000, stone: 1000),
-        FishTrap => new ResourceCost(wood: 100, food: 0, gold: 0, stone: 0),
-        Outpost => new ResourceCost(wood: 25, food: 0, gold: 0, stone: 5),
-        _ => default,
-    };
+        建筑记录? 条目 = 查询(type);
+        return 条目 == null
+            ? default
+            : new ResourceCost(条目.木材, 条目.食物, 条目.黄金, 条目.石料);
+    }
 
     /// <summary>
     /// 建筑自身的基础视野半径（格）：哨站作为早期预警建筑显著高于普通建筑，
     /// 其余建筑沿用 <see cref="GameSim.DefaultSightTiles"/>，科技加成在其上叠加。
     /// </summary>
-    public static double SightTiles(long type) =>
-        type == Outpost ? 10.0 : GameSim.DefaultSightTiles;
+    public static double SightTiles(long type) => 查询(type)?.视野 ?? GameSim.DefaultSightTiles;
 
     /// <summary>
     /// 完工后挂载的投放能力位掩码：城镇中心收全部资源，伐木场只收木材，磨坊只收食物，
     /// 采矿营收金、石。0 表示该建筑不提供投放点。
     /// </summary>
-    public static long DropMask(long type) => type switch
-    {
-        TownCenter => 0b1111,
-        Dock => 0b1111,
-        LumberCamp => 1L << (int)GameSim.ResourceWood,
-        Mill => 1L << (int)GameSim.ResourceFood,
-        MiningCamp => (1L << (int)GameSim.ResourceGold) | (1L << (int)GameSim.ResourceStone),
-        _ => 0,
-    };
+    public static long DropMask(long type) => 查询(type)?.投放掩码 ?? 0;
 
     public static bool ProvidesDropSite(long type) => DropMask(type) != 0;
 
@@ -328,38 +177,14 @@ public static class BuildingTypes
         type == TownCenter || type == Tower || type == Castle;
 
     /// <summary>驻军容量：城镇中心 15、塔楼 5、城堡 20，与占地的规模一致。</summary>
-    public static long GarrisonCapacity(long type) => type switch
-    {
-        TownCenter => 15,
-        Tower => 5,
-        Castle => 20,
-        _ => 0,
-    };
+    public static long GarrisonCapacity(long type) => 查询(type)?.驻军容量 ?? 0;
 
     /// <summary>无驻军时的基础攻击射程（格）：城镇中心 6、塔楼 8、城堡 8。</summary>
-    public static long AttackRange(long type) => type switch
-    {
-        TownCenter => 6,
-        Tower => 8,
-        Castle => 8,
-        _ => 0,
-    };
+    public static long AttackRange(long type) => 查询(type)?.攻击射程 ?? 0;
 
-    public static long AttackDamage(long type) => type switch
-    {
-        TownCenter => 3,
-        Tower => 5,
-        Castle => 11,
-        _ => 0,
-    };
+    public static long AttackDamage(long type) => 查询(type)?.攻击力 ?? 0;
 
-    public static long AttackCooldown(long type) => type switch
-    {
-        TownCenter => 12,
-        Tower => 8,
-        Castle => 8,
-        _ => 0,
-    };
+    public static long AttackCooldown(long type) => 查询(type)?.攻击冷却 ?? 0;
 
     /// <summary>塔等级上限：0 箭塔 → 1 警戒塔 → 2 大型箭塔 → 3 要塞。</summary>
     public const long TowerLevelMax = 3;

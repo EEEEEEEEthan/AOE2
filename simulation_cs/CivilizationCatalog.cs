@@ -58,113 +58,65 @@ public static class CivilizationCatalog
     /// <summary>造价百分比加成：正值为涨价、负值为折扣；100 表示原价。仅对目标兵种生效。</summary>
     public const long StatCostPercent = 100;
 
-    private static readonly CivilizationDef[] Table =
+    /// <summary>内嵌文明表，按文明 id 索引；数据在 数据/文明表.json。</summary>
+    private static readonly CivilizationDef[] Table = 载入文明();
+
+    private static CivilizationDef[] 载入文明()
     {
-        new CivilizationDef
+        文明记录[] 记录 = 目录数据.读取文明表();
+        if (记录.Length != Count)
         {
-            Id = Generic,
-            Name = "通用",
-            UniqueUnit = -1,
-            TeamBonus = "无",
-            History = "",
-            DisabledTechMask = 0,
-        },
-        new CivilizationDef
+            throw new System.InvalidOperationException(
+                $"文明条数 {记录.Length} 与 Count {Count} 不一致");
+        }
+        var 表 = new CivilizationDef[Count];
+        for (int 下标 = 0; 下标 < 记录.Length; 下标++)
         {
-            Id = Longbow,
-            Name = "不列颠",
-            UniqueUnit = UnitDefs.Longbowman,
-            // 原作步行弓兵射程城堡 +1、帝王 +2；此处取静态 +1 近似，只作用于弓兵。
-            Bonuses = new[]
+            文明记录 条目 = 记录[下标];
+            if (条目.编号 != 下标)
             {
-                new CivilizationBonus(TechCatalog.StatRangeMax, TechCatalog.TargetArcher, 1),
-            },
-            TeamBonus = "靶场工作速度 +20%",
-            History = "不列颠人世代居住在英格兰与威尔士，以长弓手闻名。英法百年战争中，长弓曾在克雷西与阿金库尔等地重创敌军。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechScaleMail),
-        },
-        new CivilizationDef
-        {
-            Id = Franks,
-            Name = "法兰克",
-            UniqueUnit = UnitDefs.ThrowingAxeman,
-            // 原作骑兵生命 +20%；整数管线以 +20 固定生命近似，只作用于骑兵。
-            Bonuses = new[]
+                throw new System.InvalidOperationException($"文明编号错位：{条目.编号} != {下标}");
+            }
+            if (条目.名称.Length == 0 || 条目.独特兵种 < -1 || 条目.折扣百分比 <= 0)
             {
-                new CivilizationBonus(TechCatalog.StatMaxHp, TechCatalog.TargetCavalry, 20),
-            },
-            TeamBonus = "骑士视野 +2",
-            History = "法兰克王国由克洛维一世建立，查理曼时期版图横跨西欧，成为中世纪早期欧洲最强大的政权之一。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
-        },
-        new CivilizationDef
-        {
-            Id = Goths,
-            Name = "哥特",
-            UniqueUnit = UnitDefs.Huskarl,
-            // 原作步兵造价 -35%、兵营训练更快；只作用于步兵，不再波及全民。
-            Bonuses = new[]
+                throw new System.InvalidOperationException($"文明 {下标} 基础字段不合法");
+            }
+            var 加成 = new CivilizationBonus[条目.加成.Length];
+            for (int 序 = 0; 序 < 加成.Length; 序++)
             {
-                new CivilizationBonus(StatCostPercent, TechCatalog.TargetInfantry, -35),
-                new CivilizationBonus(TechCatalog.StatTrainingSpeed, TechCatalog.TargetInfantry, Fixed.FromFloat(0.20)),
-            },
-            TeamBonus = "兵营工作速度 +20%",
-            History = "哥特人源自斯堪的纳维亚，分为东哥特与西哥特两支，曾屡次南侵罗马帝国并于其衰亡后建立王国。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechPlateArmor),
-        },
-        new CivilizationDef
-        {
-            Id = Mongols,
-            Name = "蒙古",
-            UniqueUnit = UnitDefs.Mangudai,
-            // 原作骑射手射速更快；以攻击间隔 -1 近似，只作用于骑射手。
-            Bonuses = new[]
+                文明加成记录 位 = 条目.加成[序];
+                if (位.属性 < 0 || 位.对象 < TechCatalog.TargetAll
+                    || 位.对象 > TechCatalog.TargetInfantryCavalry)
+                {
+                    throw new System.InvalidOperationException($"文明 {下标} 加成越界");
+                }
+                加成[序] = new CivilizationBonus(位.属性, 位.对象, 位.数值);
+            }
+            研究位图 禁用 = 研究位图.空;
+            foreach (long 科技 in 条目.禁用科技)
             {
-                new CivilizationBonus(TechCatalog.StatCooldown, TechCatalog.TargetCavalryArcher, -1),
-            },
-            TeamBonus = "侦察骑兵视野 +2",
-            History = "蒙古帝国由成吉思汗于十三世纪崛起，凭借机动骑兵迅速扩张，形成横跨欧亚的庞大帝国。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechMasonry),
-        },
-        new CivilizationDef
-        {
-            Id = Teutons,
-            Name = "条顿",
-            UniqueUnit = UnitDefs.TeutonicKnight,
-            // 原作步兵近战护甲城堡 +1、帝王 +2；取静态 +2 近似，只作用于步兵。
-            Bonuses = new[]
+                if (科技 < 0 || 科技 >= TechCatalog.TechCount)
+                {
+                    throw new System.InvalidOperationException($"文明 {下标} 禁用科技越界：{科技}");
+                }
+                禁用 = 禁用.置位(科技);
+            }
+            表[下标] = new CivilizationDef
             {
-                new CivilizationBonus(TechCatalog.StatArmorMelee, TechCatalog.TargetInfantry, 2),
-            },
-            TeamBonus = "单位抗招降能力提升",
-            History = "条顿骑士团于十二世纪末成立，以军事修会身份活跃于东欧，建立了骑士团国。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBracer),
-        },
-        new CivilizationDef
-        {
-            Id = Byzantines,
-            Name = "拜占庭",
-            UniqueUnit = UnitDefs.Cataphract,
-            // 原作建筑生命提升与散兵/长枪/骆驼造价降低；建筑以 +200 生命近似。
-            Bonuses = new[]
-            {
-                new CivilizationBonus(TechCatalog.StatMaxHp, TechCatalog.TargetBuilding, 200),
-            },
-            CheapUnitTypes = new[]
-            {
-                UnitDefs.Skirmisher,
-                UnitDefs.EliteSkirmisher,
-                UnitDefs.Spearman,
-                UnitDefs.Pikeman,
-                UnitDefs.Halberdier,
-                UnitDefs.Camel,
-            },
-            CheapUnitPercent = 75,
-            TeamBonus = "僧侣治疗速度 +50%",
-            History = "拜占庭帝国承袭东罗马，以君士坦丁堡为都延续逾千年，是地中海世界文化与商贸的重镇。",
-            DisabledTechMask = TechCatalog.ResearchBit(TechCatalog.TechBlastFurnace),
-        },
-    };
+                Id = 条目.编号,
+                Name = 条目.名称,
+                UniqueUnit = 条目.独特兵种,
+                Bonuses = 加成,
+                CheapUnitTypes = 条目.折扣兵种,
+                CheapUnitPercent = 条目.折扣百分比,
+                TeamBonus = 条目.团队加成,
+                TeamBonusImplemented = 条目.团队加成已实现,
+                History = 条目.历史,
+                DisabledTechMask = 禁用,
+            };
+        }
+        return 表;
+    }
 
     public static bool IsValid(long civ) => civ >= 0 && civ < Count;
 

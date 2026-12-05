@@ -238,298 +238,68 @@ public static class TechCatalog
     // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
     public const long TargetInfantryCavalry = 13;
 
-    private static readonly long[] TechRequiredAge =
-    {
-        AgeFeudal, AgeFeudal, AgeCastle,
-        AgeFeudal, AgeCastle, AgeImperial, AgeImperial,
-        AgeFeudal, AgeCastle,
-        AgeCastle, AgeImperial,
-        AgeCastle,
-        AgeCastle, AgeImperial,
-        AgeCastle,
-        // 经济
-        AgeFeudal, AgeCastle, AgeImperial,
-        AgeFeudal, AgeFeudal, AgeCastle,
-        AgeFeudal, AgeCastle,
-        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle,
-        // 铁匠铺
-        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        AgeFeudal, AgeCastle, AgeFeudal, AgeCastle, AgeFeudal, AgeImperial,
-        // 大学
-        AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        // 修道院
-        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeImperial,
-        // 攻城武器工厂
-        AgeImperial,
-        // 塔升级
-        AgeFeudal, AgeCastle, AgeImperial,
-        // 骑射手升级
-        AgeCastle,
-        // 文明独特科技
-        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        // 海军升级
-        AgeCastle, AgeImperial,
-        // 码头经济科技
-        AgeCastle, AgeCastle, AgeImperial, AgeImperial,
-        // 大学补充科技
-        AgeCastle, AgeCastle, AgeCastle,
-        // 五文明城堡独特科技
-        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
-        // 城堡通用科技
-        AgeImperial, AgeCastle, AgeImperial, AgeImperial, AgeCastle,
-        // 攻城武器升级
-        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        // 翼骑兵最终阶
-        AgeImperial,
-        // 市场进贡科技与市场贸易科技
-        AgeCastle, AgeImperial, AgeCastle, AgeImperial,
-        // 护甲补齐三阶：弓兵环甲帝王，骑兵锁子甲城堡。
-        AgeImperial, AgeCastle,
-        // 精锐独特单位升级：城堡时代、城堡研究。
-        AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle, AgeCastle,
-        // 核心军事科技：血统/育种/步兵操练/追踪封建，拇指环/帕提亚战术城堡，攻城工程师帝王。
-        AgeFeudal, AgeFeudal, AgeFeudal, AgeCastle, AgeCastle, AgeImperial, AgeFeudal,
-    };
+    /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
+    private static readonly 科技记录[] 科技记录表 = 载入科技记录();
 
-    /// <summary>
-    /// 每项科技所属的文明：-1 表示通用科技，任何文明都可研究；否则仅该文明可研究。
-    /// 与全局禁用、文明缺科技位图叠加，共同决定 <see cref="IsAvailable"/>。
-    /// </summary>
-    private static readonly long[] TechRequiredCiv =
+    private static 科技记录[] 载入科技记录()
     {
-        -1, -1, -1,
-        -1, -1, -1, -1,
-        -1, -1,
-        -1, -1,
-        -1,
-        -1, -1,
-        -1,
-        // 经济
-        -1, -1, -1,
-        -1, -1, -1,
-        -1, -1,
-        -1, -1, -1, -1,
-        // 铁匠铺
-        -1, -1, -1, -1,
-        -1, -1, -1, -1,
-        -1, -1,
-        // 大学
-        -1, -1, -1, -1, -1, -1, -1,
-        // 修道院
-        -1, -1, -1, -1, -1, -1, -1, -1, -1,
-        // 攻城武器工厂
-        -1,
-        // 塔升级
-        -1, -1, -1,
-        // 骑射手升级
-        -1,
-        // 文明独特科技
-        CivilizationCatalog.Generic, CivilizationCatalog.Generic,
-        CivilizationCatalog.Longbow, CivilizationCatalog.Longbow,
-        // 海军升级
-        -1, -1,
-        // 码头经济科技
-        -1, -1, -1, -1,
-        // 大学补充科技
-        -1, -1, -1,
-        // 五文明城堡独特科技
-        CivilizationCatalog.Franks, CivilizationCatalog.Goths, CivilizationCatalog.Mongols,
-        CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
-        // 城堡通用科技：任何文明都可研究。
-        -1, -1, -1, -1, -1,
-        // 攻城武器升级
-        -1, -1, -1, -1,
-        // 翼骑兵最终阶
-        -1,
-        // 市场进贡科技与市场贸易科技：通用科技。
-        -1, -1, -1, -1,
-        // 护甲补齐三阶：通用科技。
-        -1, -1,
-        // 精锐独特单位升级：仅所属文明可研究。
-        CivilizationCatalog.Longbow, CivilizationCatalog.Franks, CivilizationCatalog.Goths,
-        CivilizationCatalog.Mongols, CivilizationCatalog.Teutons, CivilizationCatalog.Byzantines,
-        // 核心军事科技：通用科技。
-        -1, -1, -1, -1, -1, -1, -1,
-    };
-
-    /// <summary>每项科技的单一效果属性；升级类科技为 StatNone。</summary>
-    private static readonly long[] TechEffectStat =
-    {
-        StatDamage, StatArmorMelee, StatDamage,
-        StatNone, StatNone, StatNone, StatNone,
-        StatNone, StatNone,
-        StatNone, StatNone,
-        StatNone,
-        StatNone, StatNone,
-        StatNone,
-        // 经济
-        StatGatherRate, StatGatherRate, StatGatherRate,
-        StatFarmFoodAmount, StatFarmFoodAmount, StatFarmFoodAmount,
-        StatSpeed, StatSpeed,
-        StatGatherRate, StatGatherRate, StatGatherRate, StatGatherRate,
-        // 铁匠铺
-        StatDamage, StatDamage, StatDamage, StatDamage,
-        StatArmorMelee, StatArmorMelee, StatArmorPierce, StatArmorPierce,
-        StatArmorMelee, StatArmorMelee,
-        // 大学
-        StatBallistics, StatMaxHp, StatMaxHp, StatSightRange, StatDamage, StatDamageVsShip, StatNone,
-        // 修道院
-        StatNone, StatConvertRate, StatMaxHp, StatSpeed, StatConversionResistance,
-        StatHealRate, StatConvertRate, StatConvertRate, StatConvertRate,
-        // 攻城武器工厂
-        StatNone,
-        // 塔升级
-        StatNone, StatNone, StatNone,
-        // 骑射手升级
-        StatNone,
-        // 文明独特科技
-        StatDamage, StatMaxHp, StatRangeMax, StatDamage,
-        // 海军升级
-        StatNone, StatNone,
-        // 码头经济科技
-        StatGatherRate, StatArmorMelee, StatSpeed, StatNone,
-        // 大学补充科技
-        StatSightRange, StatMinRange, StatBuildSpeed,
-        // 五文明城堡独特科技
-        StatRangeMax, StatDamage, StatDamage, StatArmorMelee, StatDamage,
-        // 城堡通用科技
-        StatTrainingSpeed, StatBonusVsBuilding, StatBonusVsBuilding, StatMaxHp, StatNone,
-        // 攻城武器升级
-        StatNone, StatNone, StatNone, StatNone,
-        // 翼骑兵最终阶
-        StatNone,
-        // 市场进贡科技与市场贸易科技
-        StatNone, StatNone, StatTradeSpeed, StatTradeGold,
-        // 护甲补齐三阶：弓兵环甲加远程护甲，骑兵锁子甲加近战护甲。
-        StatArmorPierce, StatArmorMelee,
-        // 精锐独特单位升级：纯升级科技，效果由家族等级承载。
-        StatNone, StatNone, StatNone, StatNone, StatNone, StatNone,
-        // 核心军事科技：加血、按比例加移速、射速、骑射手近战护甲、攻城射程与追加建筑伤害、单位视野。
-        StatMaxHp, StatSpeedPercent, StatSpeedPercent, StatCooldown,
-        StatArmorMelee, StatRangeMax, StatSightRange,
-    };
-
-    /// <summary>每项科技的单一效果作用对象。</summary>
-    private static readonly long[] TechEffectTarget =
-    {
-        TargetMeleeInfantryCavalry, TargetInfantry, TargetArcher,
-        TargetAll, TargetAll, TargetAll, TargetAll,
-        TargetAll, TargetAll,
-        TargetAll, TargetAll,
-        TargetAll,
-        TargetAll, TargetAll,
-        TargetAll,
-        // 经济
-        TargetVillager, TargetVillager, TargetVillager,
-        TargetBuilding, TargetBuilding, TargetBuilding,
-        TargetVillager, TargetVillager,
-        TargetVillager, TargetVillager, TargetVillager, TargetVillager,
-        // 铁匠铺
-        TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
-        TargetInfantry, TargetInfantry, TargetArcher, TargetArcher,
-        TargetCavalry, TargetCavalry,
-        // 大学
-        TargetArcher, TargetBuilding, TargetBuilding, TargetBuilding, TargetAll, TargetBuilding, TargetBuilding,
-        // 修道院
-        TargetMonk, TargetMonk, TargetMonk, TargetMonk, TargetMonk,
-        TargetMonk, TargetMonk, TargetMonk, TargetMonk,
-        // 攻城武器工厂
-        TargetAll,
-        // 塔升级
-        TargetBuilding, TargetBuilding, TargetBuilding,
-        // 骑射手升级
-        TargetAll,
-        // 文明独特科技
-        TargetInfantry, TargetBuilding, TargetArcher, TargetArcher,
-        // 海军升级
-        TargetAll, TargetAll,
-        // 码头经济科技
-        TargetFishingShip, TargetShip, TargetShip, TargetShip,
-        // 大学补充科技
-        TargetBuilding, TargetBuilding, TargetBuilding,
-        // 五文明城堡独特科技
-        TargetInfantry, TargetInfantry, TargetCavalryArcher, TargetInfantry, TargetCavalry,
-        // 城堡通用科技
-        TargetAll, TargetInfantry, TargetVillager, TargetCastle, TargetAll,
-        // 攻城武器升级
-        TargetAll, TargetAll, TargetAll, TargetAll,
-        // 翼骑兵最终阶
-        TargetAll,
-        // 市场进贡科技与市场贸易科技
-        TargetAll, TargetAll, TargetAll, TargetAll,
-        // 护甲补齐三阶：弓兵环甲作用弓兵，骑兵锁子甲作用骑兵。
-        TargetArcher, TargetCavalry,
-        // 精锐独特单位升级
-        TargetAll, TargetAll, TargetAll, TargetAll, TargetAll, TargetAll,
-        // 核心军事科技：血统/育种作用于骑兵，步兵操练作用于步兵，拇指环作用于弓兵，
-        // 帕提亚战术作用于骑射手，攻城工程师作用于攻城武器，追踪作用于步兵与骑兵的视野。
-        TargetCavalry, TargetCavalry, TargetInfantry, TargetArcher,
-        TargetCavalryArcher, TargetSiege, TargetInfantryCavalry,
-    };
-
-    /// <summary>每项科技的效果数值；采集速度/移速用定点单位。</summary>
-    private static readonly long[] TechEffectAmount =
-    {
-        1, 1, 1,
-        0, 0, 0, 0,
-        0, 0,
-        0, 0,
-        0,
-        0, 0,
-        0,
-        // 经济
-        Fixed.FromFloat(0.03), Fixed.FromFloat(0.04), Fixed.FromFloat(0.05),
-        BuildingTypes.FarmFoodHorseCollarBonus,
-        BuildingTypes.FarmFoodHeavyPlowBonus,
-        BuildingTypes.FarmFoodCropRotationBonus,
-        Fixed.FromFloat(0.10), Fixed.FromFloat(0.10),
-        Fixed.FromFloat(0.05), Fixed.FromFloat(0.06), Fixed.FromFloat(0.05), Fixed.FromFloat(0.06),
-        // 铁匠铺
-        1, 2, 1, 1,
-        1, 1, 1, 1,
-        1, 1,
-        // 大学
-        1, 200, 300, Fixed.FromFloat(4), 1, 2, 1,
-        // 修道院
-        0, 1, 15, Fixed.FromFloat(0.02), 2, 2, 1, 1, 1,
-        // 攻城武器工厂
-        0,
-        // 塔升级
-        0, 0, 0,
-        // 骑射手升级
-        0,
-        // 文明独特科技
-        2, 500, 1, 2,
-        // 海军升级
-        0, 0,
-        // 码头经济科技
-        Fixed.FromFloat(0.1125), 1, Fixed.FromFloat(0.015), 0,
-        // 大学补充科技
-        Fixed.FromFloat(4), -1, Fixed.FromFloat(0.2),
-        // 五文明城堡独特科技
-        1, 1, 1, 2, 2,
-        // 城堡通用科技
-        Fixed.FromFloat(0.33), 2, 15, 1000, 0,
-        // 攻城武器升级
-        0, 0, 0, 0,
-        // 翼骑兵最终阶
-        0,
-        // 市场进贡科技与市场贸易科技
-        0, 0, Fixed.FromFloat(0.50), Fixed.FromFloat(1.0 / 3.0),
-        // 护甲补齐三阶：每阶护甲 +1。
-        1, 1,
-        // 精锐独特单位升级
-        0, 0, 0, 0, 0, 0,
-        // 核心军事科技：血统 +20 生命；育种/步兵操练基础移速 +10%；拇指环冷却 -1；
-        // 帕提亚战术近战护甲 +1；攻城工程师射程 +1 格；追踪视野 +2 格。
-        20, Fixed.FromFloat(0.10), Fixed.FromFloat(0.10), -1,
-        1, 1, Fixed.FromFloat(2),
-    };
+        科技记录[] 记录 = 目录数据.读取科技表();
+        if (记录.Length != TechCount)
+        {
+            throw new System.InvalidOperationException(
+                $"科技条数 {记录.Length} 与 TechCount {TechCount} 不一致");
+        }
+        for (int 下标 = 0; 下标 < 记录.Length; 下标++)
+        {
+            科技记录 条目 = 记录[下标];
+            if (条目.编号 != 下标)
+            {
+                throw new System.InvalidOperationException($"科技编号错位：{条目.编号} != {下标}");
+            }
+            if (条目.时代 < AgeDark || 条目.时代 > MaxAge)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 时代越界");
+            }
+            if (条目.承载建筑 < BuildingTypes.TownCenter || 条目.承载建筑 > BuildingTypes.MaxKnown)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 承载建筑未知");
+            }
+            if (条目.文明 < -1 || 条目.文明 >= CivilizationCatalog.Count)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 文明越界");
+            }
+            if (条目.食物 < 0 || 条目.黄金 < 0 || 条目.研究耗时 <= 0)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 造价或耗时不合法");
+            }
+            if (条目.效果属性 < StatNone || 条目.效果属性 >= StatCount)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 效果属性越界");
+            }
+            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetInfantryCavalry)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 效果对象越界");
+            }
+            if (条目.名称.Length == 0 || 条目.说明.Length == 0)
+            {
+                throw new System.InvalidOperationException($"科技 {下标} 缺少名称或说明");
+            }
+            foreach (科技效果记录 附加 in 条目.效果条目)
+            {
+                if (附加.效果属性 < 0 || 附加.效果属性 >= StatCount
+                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetInfantryCavalry)
+                {
+                    throw new System.InvalidOperationException($"科技 {下标} 附加效果越界");
+                }
+            }
+        }
+        return 记录;
+    }
 
     /// <summary>
     /// 附加效果条目：主表每项科技只承载一条效果，锥形箭这类同时加攻击与射程的科技在这里补第二条。
     /// </summary>
-    private readonly struct ExtraEffect
+    internal readonly struct ExtraEffect
     {
         public readonly long Stat;
         public readonly long Target;
@@ -543,26 +313,22 @@ public static class TechCatalog
         }
     }
 
-    private static readonly ExtraEffect[][] TechExtraEffects = BuildExtraEffects();
+    internal static readonly ExtraEffect[][] TechExtraEffects = 构建附加效果();
 
-    private static ExtraEffect[][] BuildExtraEffects()
+    private static ExtraEffect[][] 构建附加效果()
     {
-        var extra = new ExtraEffect[TechCount][];
-        extra[TechFletching] = new[] { new ExtraEffect(StatRangeMax, TargetArcher, 1) };
-        extra[TechDockCareening] = new[] { new ExtraEffect(StatArmorPierce, TargetShip, 1) };
-        extra[TechWheelbarrow] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 3) };
-        extra[TechHandCart] = new[] { new ExtraEffect(StatCarryCapacity, TargetVillager, 4) };
-        // 拇指环：骑射手射速与弓兵同步提升。
-        extra[TechThumbRing] = new[] { new ExtraEffect(StatCooldown, TargetCavalryArcher, -1) };
-        // 帕提亚战术：骑射手远程护甲 +2，并对长枪兵家族追加 2 点攻击。
-        extra[TechParthianTactics] = new[]
+        var 表 = new ExtraEffect[TechCount][];
+        for (int 下标 = 0; 下标 < TechCount; 下标++)
         {
-            new ExtraEffect(StatArmorPierce, TargetCavalryArcher, 2),
-            new ExtraEffect(StatBonusVsSpear, TargetCavalryArcher, 2),
-        };
-        // 攻城工程师：对建筑追加 20 点伤害，与主表的射程 +1 共同生效。
-        extra[TechSiegeEngineers] = new[] { new ExtraEffect(StatBonusVsBuilding, TargetSiege, 20) };
-        return extra;
+            科技效果记录[] 条目 = 科技记录表[下标].效果条目;
+            var 效果 = new ExtraEffect[条目.Length];
+            for (int 序 = 0; 序 < 条目.Length; 序++)
+            {
+                效果[序] = new ExtraEffect(条目[序].效果属性, 条目[序].效果对象, 条目[序].效果数值);
+            }
+            表[下标] = 效果;
+        }
+        return 表;
     }
 
     /// <summary>
@@ -651,424 +417,6 @@ public static class TechCatalog
     private static readonly long[] AgeGoldCost = { 0, 0, 200, 800 };
     private static readonly long[] AgeResearchTicks = { 0, 180, 240, 300 };
 
-    private static readonly long[] TechFoodCost =
-    {
-        150, 100, 100,
-        100, 150, 300, 450,
-        125, 250,
-        125, 350,
-        230,
-        300, 500,
-        150,
-        // 经济
-        100, 150, 300,
-        75, 125, 250,
-        175, 300,
-        100, 200, 100, 200,
-        // 铁匠铺
-        220, 275, 200, 300,
-        100, 200, 100, 150, 150, 250,
-        // 大学
-        300, 175, 300, 100, 300, 200, 400,
-        // 修道院
-        200, 150, 150, 150, 250, 150, 200, 200, 250,
-        // 攻城武器工厂
-        300,
-        // 塔升级
-        100, 150, 200,
-        // 骑射手升级
-        200,
-        // 文明独特科技
-        200, 300, 250, 300,
-        // 海军升级
-        250, 400,
-        // 码头经济科技
-        250, 350, 300, 400,
-        // 大学补充科技
-        300, 200, 300,
-        // 五文明城堡独特科技
-        250, 250, 250, 300, 300,
-        // 城堡通用科技
-        300, 150, 250, 200, 100,
-        // 攻城武器升级
-        300, 500, 400, 800,
-        // 翼骑兵最终阶
-        400,
-        // 市场进贡科技与市场贸易科技
-        100, 200, 200, 300,
-        // 护甲补齐三阶
-        300, 200,
-        // 精锐独特单位升级
-        600, 600, 600, 600, 600, 600,
-        // 核心军事科技
-        100, 100, 100, 200, 150, 400, 75,
-    };
-
-    private static readonly long[] TechGoldCost =
-    {
-        0, 0, 50,
-        40, 65, 100, 200,
-        40, 100,
-        75, 200,
-        100,
-        200, 350,
-        100,
-        // 经济
-        0, 100, 200,
-        0, 40, 100,
-        0, 100,
-        75, 150, 75, 150,
-        // 铁匠铺
-        120, 225, 100, 200,
-        0, 100, 0, 100, 0, 150,
-        // 大学
-        175, 150, 200, 0, 200, 100, 300,
-        // 修道院
-        150, 100, 100, 100, 200, 100, 150, 150, 200,
-        // 攻城武器工厂
-        400,
-        // 塔升级
-        100, 150, 200,
-        // 骑射手升级
-        150,
-        // 文明独特科技
-        100, 200, 150, 250,
-        // 海军升级
-        150, 300,
-        // 码头经济科技
-        150, 200, 250, 300,
-        // 大学补充科技
-        100, 100, 200,
-        // 五文明城堡独特科技
-        150, 150, 200, 200, 250,
-        // 城堡通用科技
-        200, 50, 100, 250, 200,
-        // 攻城武器升级
-        0, 300, 300, 500,
-        // 翼骑兵最终阶
-        400,
-        // 市场进贡科技与市场贸易科技
-        100, 200, 200, 300,
-        // 护甲补齐三阶
-        200, 100,
-        // 精锐独特单位升级
-        400, 400, 400, 400, 400, 400,
-        // 核心军事科技
-        50, 0, 0, 100, 200, 300, 0,
-    };
-
-    private static readonly long[] TechResearchTicks =
-    {
-        90, 90, 120,
-        100, 130, 160, 180,
-        110, 150,
-        120, 170,
-        140,
-        150, 180,
-        120,
-        // 经济
-        60, 70, 80,
-        60, 70, 80,
-        75, 80,
-        60, 75, 60, 75,
-        // 铁匠铺
-        100, 130, 100, 130,
-        80, 100, 80, 100, 80, 110,
-        // 大学
-        120, 100, 130, 80, 120, 100, 140,
-        // 修道院
-        100, 90, 90, 90, 120, 90, 110, 110, 120,
-        // 攻城武器工厂
-        150,
-        // 塔升级
-        90, 110, 130,
-        // 骑射手升级
-        150,
-        // 文明独特科技
-        120, 150, 130, 160,
-        // 海军升级
-        150, 200,
-        // 码头经济科技
-        120, 150, 160, 180,
-        // 大学补充科技
-        100, 60, 100,
-        // 五文明城堡独特科技
-        130, 130, 140, 150, 150,
-        // 城堡通用科技
-        150, 100, 140, 160, 120,
-        // 攻城武器升级
-        150, 160, 160, 200,
-        // 翼骑兵最终阶
-        170,
-        // 市场进贡科技与市场贸易科技
-        100, 130, 150, 200,
-        // 护甲补齐三阶
-        130, 100,
-        // 精锐独特单位升级
-        120, 120, 120, 120, 120, 120,
-        // 核心军事科技
-        100, 80, 80, 120, 120, 150, 70,
-    };
-
-    private static readonly string[] TechDisplayNames =
-    {
-        "锻造", "鳞甲", "锥形箭",
-        "装甲步兵", "长剑士", "双手剑士", "冠军剑士",
-        "长戟兵", "戟兵",
-        "弩手", "劲弩手",
-        "精锐散兵",
-        "重装骑士", "圣骑士",
-        "轻骑兵",
-        // 经济
-        "双刃斧", "弓锯", "二人锯",
-        "挽具", "重犁", "作物轮作",
-        "手推车", "大粮车",
-        "金矿开采", "矿井开采", "石矿开采", "露天石矿",
-        // 铁匠铺
-        "铸铁", "高炉", "锥头箭", "护腕",
-        "锁甲", "板甲", "射手皮甲", "射手锁甲",
-        "骑兵鳞甲", "骑兵板甲",
-        // 大学
-        "弹道学", "石匠", "建筑学", "城镇瞭望", "化学", "加热射击", "炮塔",
-        // 修道院
-        "救赎", "赎罪", "圣洁", "狂热", "信念", "草药", "神权", "启发", "印刷术",
-        // 攻城武器工厂
-        "重型弩炮",
-        // 塔升级
-        "警戒塔", "大型箭塔", "要塞",
-        // 骑射手升级
-        "重装骑射手",
-        // 文明独特科技
-        "民兵操练", "城防工事", "自耕农", "狼牙棒",
-        // 海军升级
-        "船体加固", "龙骨强化",
-        // 码头经济科技
-        "刺网", "倾覆维修", "干船坞", "造船匠",
-        // 大学补充科技
-        "城镇巡逻", "射击孔", "踏轮起重机",
-        // 五文明城堡独特科技
-        "胡须斧", "无政府状态", "操练", "铁壁", "后勤学",
-        // 城堡通用科技
-        "征兵", "纵火", "工兵", "加固工事", "间谍",
-        // 攻城武器升级
-        "装甲冲车", "攻城冲车", "中型投石车", "重型投石车",
-        // 翼骑兵最终阶
-        "翼骑兵",
-        // 市场进贡科技与市场贸易科技
-        "铸币", "银行", "商队", "行会",
-        // 护甲补齐三阶
-        "射手环甲", "骑兵锁子甲",
-        // 精锐独特单位升级
-        "精锐长弓兵", "精锐掷斧兵", "精锐近卫军", "精锐蒙古骑射手", "精锐条顿武士", "精锐甲胄骑兵",
-        // 核心军事科技
-        "血统", "育种", "步兵操练", "拇指环", "帕提亚战术", "攻城工程师", "追踪",
-    };
-
-    private static readonly string[] TechEffectTexts =
-    {
-        "步兵与近战骑兵近战攻击 +1。",
-        "步兵近战护甲 +1。",
-        "弓兵攻击 +1、射程 +1。",
-        "剑士升级为装甲步兵。",
-        "装甲步兵升级为长剑士。",
-        "长剑士升级为双手剑士。",
-        "双手剑士升级为冠军剑士。",
-        "长枪兵升级为长戟兵。",
-        "长戟兵升级为戟兵。",
-        "弓兵升级为弩手。",
-        "弩手升级为劲弩手。",
-        "散兵升级为精锐散兵。",
-        "骑士升级为重装骑士。",
-        "重装骑士升级为圣骑士。",
-        "侦察骑兵升级为轻骑兵。",
-        // 经济
-        "村民木材采集速度提升。",
-        "村民木材采集速度进一步提升。",
-        "村民木材采集速度大幅提升。",
-        "农田食物储量 +75。",
-        "农田食物储量 +125。",
-        "农田食物储量 +175。",
-        "手推车：村民移动速度提升、携带量 +3。",
-        "大粮车：村民移动速度进一步提升、携带量 +4。",
-        "村民金矿采集速度提升。",
-        "村民金矿采集速度进一步提升。",
-        "村民石矿采集速度提升。",
-        "村民石矿采集速度进一步提升。",
-        // 铁匠铺
-        "步兵近战攻击 +1。",
-        "步兵近战攻击 +2。",
-        "弓兵攻击 +1。",
-        "弓兵攻击 +1。",
-        "步兵近战护甲 +1。",
-        "步兵近战护甲 +1。",
-        "弓兵远程护甲 +1。",
-        "弓兵远程护甲 +1。",
-        "骑兵近战护甲 +1。",
-        "骑兵近战护甲 +1。",
-        // 大学
-        "弓兵弹道预判，箭矢飞行更快。",
-        "建筑最大生命 +200。",
-        "建筑最大生命 +300。",
-        "建筑视野 +4。",
-        "所有单位攻击 +1。",
-        "建筑对船只攻击 +2。",
-        "暂不可研究：本项目暂无火炮塔。",
-        // 修道院
-        "解锁僧侣招降敌方建筑。",
-        "僧侣转化速度 +1。",
-        "僧侣最大生命 +15。",
-        "僧侣移动速度提升。",
-        "僧侣转化抗性 +2。",
-        "僧侣治疗速度 +2。",
-        "僧侣转化速度 +1。",
-        "僧侣转化速度 +1。",
-        "僧侣转化速度 +1。",
-        // 攻城武器工厂
-        "弩炮升级为重型弩炮。",
-        // 塔升级
-        "箭塔升级为警戒塔。",
-        "警戒塔升级为大型箭塔。",
-        "大型箭塔升级为要塞。",
-        // 骑射手升级
-        "骑射手升级为重装骑射手。",
-        // 文明独特科技
-        "步兵近战攻击 +2（通用独特科技）。",
-        "建筑最大生命 +500（通用独特科技）。",
-        "弓兵射程 +1（不列颠独特科技）。",
-        "弓兵攻击 +2（不列颠独特科技）。",
-        // 海军升级
-        "桨帆船升级为战船，火船升级为快速火船，爆破筏升级为爆破船。",
-        "战船升级为盖伦，爆破船升级为重型爆破船。",
-        // 码头经济科技
-        "渔船捕鱼速度提升。",
-        "舰船近战与远程护甲各 +1。",
-        "舰船移动速度提升。",
-        "船只造价降低。",
-        // 大学补充科技
-        "建筑视野 +4。",
-        "箭塔与城堡可攻击贴身单位。",
-        "村民建造速度 +20%。",
-        // 五文明城堡独特科技
-        "步兵射程 +1（法兰克独特科技）。",
-        "步兵近战攻击 +1（哥特独特科技）。",
-        "骑射手攻击 +1（蒙古独特科技）。",
-        "步兵近战护甲 +2（条顿独特科技）。",
-        "骑兵攻击 +2（拜占庭独特科技）。",
-        // 城堡通用科技
-        "军事单位训练速度大幅提升。",
-        "步兵攻击建筑时造成额外伤害。",
-        "村民攻击建筑时造成额外伤害。",
-        "城堡最大生命 +1000。",
-        "持续揭示敌方单位与建筑的位置。",
-        // 攻城武器升级
-        "冲车升级为装甲冲车。",
-        "装甲冲车升级为攻城冲车。",
-        "投石车升级为中型投石车。",
-        "中型投石车升级为重型投石车。",
-        // 翼骑兵最终阶
-        "轻骑兵升级为翼骑兵。",
-        // 市场进贡科技与市场贸易科技
-        "进贡手续费由 30% 降至 20%。",
-        "进贡手续费降至 0%。",
-        "贸易车与贸易船移动速度 +50%。",
-        "贸易到站黄金收益 +33%。",
-        // 护甲补齐三阶
-        "弓兵远程护甲 +1。",
-        "骑兵近战护甲 +1。",
-        // 精锐独特单位升级
-        "长弓兵升级为精锐长弓兵。",
-        "掷斧兵升级为精锐掷斧兵。",
-        "近卫军升级为精锐近卫军。",
-        "蒙古骑射手升级为精锐蒙古骑射手。",
-        "条顿武士升级为精锐条顿武士。",
-        "甲胄骑兵升级为精锐甲胄骑兵。",
-        // 核心军事科技
-        "骑兵最大生命 +20。",
-        "骑兵移动速度 +10%。",
-        "步兵移动速度 +10%。",
-        "弓兵与骑射手射速提升（本作无命中率，仅加快射击）。",
-        "骑射手近战护甲 +1、远程护甲 +2，对长枪兵附加伤害 +2。",
-        "攻城武器射程 +1，对建筑附加伤害 +20。",
-        "步兵与骑兵视野 +2。",
-    };
-
-    /// <summary>科技承载建筑：经济科技在对应采集营地/城镇中心，攻防在铁匠铺/马厩，大学与修道院各归其建筑。</summary>
-    private static readonly long[] TechRequiredBuilding =
-    {
-        BuildingTypes.Blacksmith,
-        BuildingTypes.Blacksmith,
-        BuildingTypes.ArcheryRange,
-        BuildingTypes.Barracks,
-        BuildingTypes.Barracks,
-        BuildingTypes.Barracks,
-        BuildingTypes.Barracks,
-        BuildingTypes.Barracks,
-        BuildingTypes.Barracks,
-        BuildingTypes.ArcheryRange,
-        BuildingTypes.ArcheryRange,
-        BuildingTypes.ArcheryRange,
-        BuildingTypes.Stable,
-        BuildingTypes.Stable,
-        BuildingTypes.Stable,
-        // 经济
-        BuildingTypes.LumberCamp, BuildingTypes.LumberCamp, BuildingTypes.LumberCamp,
-        BuildingTypes.Mill, BuildingTypes.Mill, BuildingTypes.Mill,
-        BuildingTypes.TownCenter, BuildingTypes.TownCenter,
-        BuildingTypes.MiningCamp, BuildingTypes.MiningCamp,
-        BuildingTypes.MiningCamp, BuildingTypes.MiningCamp,
-        // 铁匠铺
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        // 大学
-        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
-        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
-        BuildingTypes.University,
-        // 修道院
-        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
-        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
-        BuildingTypes.Monastery, BuildingTypes.Monastery, BuildingTypes.Monastery,
-        // 攻城武器工厂
-        BuildingTypes.SiegeWorkshop,
-        // 塔升级
-        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
-        // 骑射手升级
-        BuildingTypes.ArcheryRange,
-        // 文明独特科技：城堡独特科技，承载建筑为城堡。
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
-        // 海军升级：码头承载。
-        BuildingTypes.Dock, BuildingTypes.Dock,
-        // 码头经济科技：码头承载。
-        BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock, BuildingTypes.Dock,
-        // 大学补充科技：大学承载。
-        BuildingTypes.University, BuildingTypes.University, BuildingTypes.University,
-        // 五文明城堡独特科技：城堡承载。
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
-        BuildingTypes.Castle, BuildingTypes.Castle,
-        // 城堡通用科技：城堡承载。
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
-        BuildingTypes.Castle, BuildingTypes.Castle,
-        // 攻城武器升级：攻城武器工厂承载。
-        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
-        BuildingTypes.SiegeWorkshop, BuildingTypes.SiegeWorkshop,
-        // 翼骑兵最终阶：马厩承载。
-        BuildingTypes.Stable,
-        // 市场进贡科技与市场贸易科技：市场承载。
-        BuildingTypes.Market, BuildingTypes.Market,
-        BuildingTypes.Market, BuildingTypes.Market,
-        // 护甲补齐三阶：铁匠铺承载。
-        BuildingTypes.Blacksmith, BuildingTypes.Blacksmith,
-        // 精锐独特单位升级：城堡承载。
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
-        BuildingTypes.Castle, BuildingTypes.Castle, BuildingTypes.Castle,
-        // 核心军事科技：血统/育种在马厩，步兵操练/追踪在兵营，拇指环/帕提亚战术在靶场，攻城工程师在大学。
-        BuildingTypes.Stable, BuildingTypes.Stable,
-        BuildingTypes.Barracks, BuildingTypes.ArcheryRange, BuildingTypes.ArcheryRange,
-        BuildingTypes.University, BuildingTypes.Barracks,
-    };
-
     private static readonly string[] AgeDisplayNames =
     {
         "黑暗时代",
@@ -1082,10 +430,10 @@ public static class TechCatalog
     public static bool IsValidTech(long techId) => techId >= 0 && techId < TechCount;
 
     public static string TechName(long techId) =>
-        IsValidTech(techId) ? TechDisplayNames[(int)techId] : "";
+        IsValidTech(techId) ? 科技记录表[(int)techId].名称 : "";
 
     public static string TechDescription(long techId) =>
-        IsValidTech(techId) ? TechEffectTexts[(int)techId] : "";
+        IsValidTech(techId) ? 科技记录表[(int)techId].说明 : "";
 
     public static string AgeName(long age) => IsValidAge(age) ? AgeDisplayNames[(int)age] : "";
 
@@ -1096,7 +444,7 @@ public static class TechCatalog
 
     /// <summary>该科技所属文明：-1 表示通用科技，否则仅该文明可研究。</summary>
     public static long RequiredCiv(long techId) =>
-        IsValidTech(techId) ? TechRequiredCiv[(int)techId] : -1;
+        IsValidTech(techId) ? 科技记录表[(int)techId].文明 : -1;
 
     /// <summary>是否为文明独特科技（有明确所属文明）。</summary>
     public static bool IsCivUnique(long techId) => RequiredCiv(techId) >= 0;
@@ -1108,9 +456,9 @@ public static class TechCatalog
         return civ >= 0 ? CivilizationCatalog.Name(civ) : "";
     }
 
-    public static long RequiredAge(long techId) => TechRequiredAge[techId];
+    public static long RequiredAge(long techId) => 科技记录表[(int)techId].时代;
 
-    public static long RequiredBuilding(long techId) => TechRequiredBuilding[techId];
+    public static long RequiredBuilding(long techId) => 科技记录表[(int)techId].承载建筑;
 
     /// <summary>建筑在科技结算中的效果对象：城堡用专属对象，其余建筑用 TargetBuilding。</summary>
     public static long BuildingEffectTarget(long buildingType) =>
@@ -1165,15 +513,15 @@ public static class TechCatalog
 
     /// <summary>该科技修改的属性；升级类科技返回 StatNone。</summary>
     public static long EffectStatOf(long techId) =>
-        IsValidTech(techId) ? TechEffectStat[(int)techId] : StatNone;
+        IsValidTech(techId) ? 科技记录表[(int)techId].效果属性 : StatNone;
 
     /// <summary>该科技效果作用的对象。</summary>
     public static long EffectTargetOf(long techId) =>
-        IsValidTech(techId) ? TechEffectTarget[(int)techId] : TargetAll;
+        IsValidTech(techId) ? 科技记录表[(int)techId].效果对象 : TargetAll;
 
     /// <summary>该科技的效果数值（采集/移速为定点）。</summary>
     public static long EffectAmountOf(long techId) =>
-        IsValidTech(techId) ? TechEffectAmount[(int)techId] : 0;
+        IsValidTech(techId) ? 科技记录表[(int)techId].效果数值 : 0;
 
     /// <summary>目标分类的可读名称，供展示层列举文明定向加成。</summary>
     public static string TargetName(long target) => target switch
@@ -1229,11 +577,11 @@ public static class TechCatalog
 
     public static long AgeResearchTicksFor(long targetAge) => AgeResearchTicks[targetAge];
 
-    public static long TechFoodCostOf(long techId) => TechFoodCost[techId];
+    public static long TechFoodCostOf(long techId) => 科技记录表[(int)techId].食物;
 
-    public static long TechGoldCostOf(long techId) => TechGoldCost[techId];
+    public static long TechGoldCostOf(long techId) => 科技记录表[(int)techId].黄金;
 
-    public static long TechResearchTicksFor(long techId) => TechResearchTicks[techId];
+    public static long TechResearchTicksFor(long techId) => 科技记录表[(int)techId].研究耗时;
 
     /// <summary>造船匠后船只按原价的此百分比计价；非船只与未研究时保持原价。</summary>
     public const long ShipwrightCostPercent = 80;
