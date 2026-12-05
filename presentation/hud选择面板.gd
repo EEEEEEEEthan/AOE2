@@ -10,6 +10,7 @@ const TICKS_PER_SECOND := 30.0
 const TREBUCHET_STATE_UNPACKING := 1
 const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
+const STANCE_NAMES := ["进攻", "防御", "坚守", "不还击"]
 
 var _hud
 var _selection_icons_signature = ""
@@ -37,6 +38,9 @@ func 显示选择(selection: Array) -> void:
 		elif int(entry["kind"]) == _hud._kind_transport_ship:
 			lines.append(_运输船乘员文本(entry))
 		lines.append_array(_属性文本(entry))
+		var 姿态文本 := _姿态文本(entry)
+		if not 姿态文本.is_empty():
+			lines.append(姿态文本)
 		(_hud.get_node("%SelectionDetail") as Label).text = "\n".join(lines)
 		return
 	var counts: Dictionary = {}
@@ -181,6 +185,14 @@ func _属性文本(entry: Dictionary) -> PackedStringArray:
 	return lines
 
 
+## 仅作战单位展示战斗姿态；村民、僧侣与非战斗实体不显示。
+func _姿态文本(entry: Dictionary) -> String:
+	if int(entry.get("kind", -1)) != _hud._kind_unit:
+		return ""
+	var 姿态 := clampi(int(entry.get("stance", 0)), 0, STANCE_NAMES.size() - 1)
+	return tr("战斗姿态：%s") % tr(STANCE_NAMES[姿态])
+
+
 func _射程文本(range_min: int, range_max: int) -> String:
 	if range_min > 1 and range_min < range_max:
 		return "%d-%d" % [range_min, range_max]
@@ -216,4 +228,7 @@ func 构建提示(entry: Dictionary) -> String:
 	elif int(entry.get("unit_type", -1)) == _hud._unit_trebuchet:
 		lines.append(_投石机状态文本(entry))
 	lines.append_array(_属性文本(entry))
+	var 姿态文本 := _姿态文本(entry)
+	if not 姿态文本.is_empty():
+		lines.append(姿态文本)
 	return "\n".join(lines)

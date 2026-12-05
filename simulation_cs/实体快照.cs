@@ -61,6 +61,9 @@ public readonly struct EntitySnapshot
     /// <summary>实体当前最终视野半径（Fixed 定点，含科技加成）；无队伍实体（资源/弹道/尸体等）为 0。</summary>
     public readonly long Sight;
 
+    /// <summary>战斗单位当前交战姿态（见 <see cref="CombatStance"/>）；无战斗组件实体为 0。</summary>
+    public readonly long Stance;
+
     public EntitySnapshot(
         long id,
         long x,
@@ -114,7 +117,8 @@ public readonly struct EntitySnapshot
         long rallyY,
         long rallyTarget,
         long idle,
-        long sight)
+        long sight,
+        long stance)
     {
         Id = id;
         X = x;
@@ -169,6 +173,7 @@ public readonly struct EntitySnapshot
         RallyTarget = rallyTarget;
         Idle = idle;
         Sight = sight;
+        Stance = stance;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -225,5 +230,6 @@ public readonly struct EntitySnapshot
         && RallyY == other.RallyY
         && RallyTarget == other.RallyTarget
         && Idle == other.Idle
-        && Sight == other.Sight;
+        && Sight == other.Sight
+        && Stance == other.Stance;
 }

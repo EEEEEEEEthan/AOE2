@@ -67,6 +67,10 @@ public partial class GameBridge
 
     public void StopUnits(long[] ids) => SubmitCommands(指令工厂.Stop(MyTeam, ids));
 
+    /// <summary>切换选中单位战斗姿态：进攻 / 防御 / 坚守 / 不还击，由模拟层校验并随快照回传。</summary>
+    public void SetStance(long[] ids, long stance) =>
+        SubmitCommands(指令工厂.SetStance(MyTeam, ids, stance));
+
     public void AttackMoveUnits(long[] ids, long cellX, long cellY) =>
         SubmitCommands(指令工厂.AttackMove(MyTeam, ids, cellX, cellY));
 

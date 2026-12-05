@@ -318,6 +318,9 @@ public sealed partial class SnapshotFrame
                 sight = VisionSystem.SightRadius(
                     world, team, isBuildingEntity, buildingType, isCombatEntity, unitType, armorClass, isMonkEntity);
             }
+            long stance = layout.战斗.组件.Has(id)
+                ? layout.战斗.组件.Get(id, layout.战斗.Stance)
+                : CombatStance.Aggressive;
             entities.Add(new EntitySnapshot(
                 id,
                 layout.位置.组件.Get(id, layout.位置.X),
@@ -371,7 +374,8 @@ public sealed partial class SnapshotFrame
                 rallyY,
                 rallyTarget,
                 idle,
-                sight));
+                sight,
+                stance));
         }
         var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
         frame.PlayerTeams = world.Teams.Snapshot();
