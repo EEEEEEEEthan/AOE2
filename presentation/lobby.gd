@@ -29,7 +29,7 @@ const MAP_NAMES := [
 const SEAT_OPEN := 0
 const SEAT_COMPUTER := 1
 const SEAT_CLOSED := 2
-const SEAT_KIND_NAMES := ["开放", "电脑", "关闭"]
+const SEAT_KIND_NAMES := ["开放", "电脑", "关闭座位"]
 const AI_DIFFICULTY_NAMES := ["简单", "普通", "困难"]
 
 var _network: MultiplayerSession
@@ -60,12 +60,56 @@ func _ready() -> void:
 	%RoomPanel.hide()
 	%RoomError.hide()
 	%StartButton.hide()
+	_localize_static_ui()
 	for index in COLOR_NAMES.size():
-		%ColorOption.add_item(COLOR_NAMES[index], index)
+		%ColorOption.add_item(tr(COLOR_NAMES[index]), index)
+	_bind_option_items(%ColorOption, COLOR_NAMES)
 	_civ_names = _load_civ_names()
 	_build_host_settings()
-	_set_status("输入名称后创建房间，或填写房主地址加入。")
-	%NameEdit.text = "玩家"
+	_set_status(tr("输入名称后创建房间，或填写房主地址加入。"))
+	%NameEdit.text = tr("玩家")
+
+
+## 把场景内静态控件绑定到翻译键，语言变化时由 Settings 统一刷新。
+func _localize_static_ui() -> void:
+	var bindings := {
+		"Margin/Content/Title": "多人联机",
+		"Margin/Content/Subtitle": "创建房间作为房主，或填入房主地址加入同一房间。",
+		"Margin/Content/ConnectionRow/NameCaption": "名称",
+		"Margin/Content/ConnectionRow/AddressCaption": "地址",
+		"Margin/Content/ConnectionRow/PortCaption": "端口",
+		"Margin/Content/ActionRow/HostButton": "创建房间",
+		"Margin/Content/ActionRow/JoinButton": "加入房间",
+		"Margin/Content/ActionRow/BackButton": "返回主菜单",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomTitle": "房间",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ColorCaption": "颜色",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ReadyCheck": "准备",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/StartButton": "开始对局",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/LeaveButton": "离开房间",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/聊天区/聊天边距/聊天内容/聊天标题": "聊天",
+		"Margin/Content/RoomPanel/RoomMargin/RoomContent/聊天区/聊天边距/聊天内容/聊天输入行/聊天发送": "发送",
+	}
+	for path: String in bindings:
+		var control = get_node_or_null(path)
+		if control != null:
+			_bind(control, bindings[path])
+	%RoomInfo.text = tr("地图：阿拉伯")
+	%聊天记录.text = tr("[系统] 进入房间，可在此交流。")
+	%聊天输入.placeholder_text = tr("输入消息…")
+
+
+func _bind(control: Control, key: String) -> void:
+	var settings = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.bind_text(control, key)
+	else:
+		control.text = tr(key)
+
+
+func _bind_option_items(option: OptionButton, keys: Array) -> void:
+	var settings = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.bind_option_items(option, keys)
 
 
 func _load_civ_names() -> PackedStringArray:
@@ -82,7 +126,7 @@ func _load_civ_names() -> PackedStringArray:
 func _build_host_settings() -> void:
 	var room_content := %SlotsList.get_parent()
 	var title := Label.new()
-	title.text = "房主设置"
+	_bind(title, "房主设置")
 	room_content.add_child(title)
 	room_content.move_child(title, %SlotsList.get_index() + 1)
 
@@ -91,36 +135,36 @@ func _build_host_settings() -> void:
 	room_content.add_child(type_row)
 	room_content.move_child(type_row, title.get_index() + 1)
 	var mode_caption := Label.new()
-	mode_caption.text = "游戏模式"
+	_bind(mode_caption, "游戏模式")
 	type_row.add_child(mode_caption)
 	_game_mode_option = OptionButton.new()
 	for index in MatchSetup.GAME_MODE_NAMES.size():
-		_game_mode_option.add_item(str(MatchSetup.GAME_MODE_NAMES[index]), index)
+		_game_mode_option.add_item(tr(str(MatchSetup.GAME_MODE_NAMES[index])), index)
 	type_row.add_child(_game_mode_option)
 	var map_caption := Label.new()
-	map_caption.text = "地图"
+	_bind(map_caption, "地图")
 	type_row.add_child(map_caption)
 	_map_option = OptionButton.new()
 	for index in MAP_IDS.size():
-		_map_option.add_item(MAP_NAMES[index], MAP_IDS[index])
+		_map_option.add_item(tr(MAP_NAMES[index]), MAP_IDS[index])
 	type_row.add_child(_map_option)
 	var size_caption := Label.new()
-	size_caption.text = "尺寸"
+	_bind(size_caption, "尺寸")
 	type_row.add_child(size_caption)
 	_size_option = OptionButton.new()
 	for index in MatchSetup.MAP_SIZE_NAMES.size():
-		_size_option.add_item(str(MatchSetup.MAP_SIZE_NAMES[index]), index)
+		_size_option.add_item(tr(str(MatchSetup.MAP_SIZE_NAMES[index])), index)
 	_size_option.select(1)
 	type_row.add_child(_size_option)
 	var visibility_caption := Label.new()
-	visibility_caption.text = "显示地图"
+	_bind(visibility_caption, "显示地图")
 	type_row.add_child(visibility_caption)
 	_visibility_option = OptionButton.new()
 	for index in MatchSetup.VISIBILITY_NAMES.size():
-		_visibility_option.add_item(str(MatchSetup.VISIBILITY_NAMES[index]), index)
+		_visibility_option.add_item(tr(str(MatchSetup.VISIBILITY_NAMES[index])), index)
 	type_row.add_child(_visibility_option)
 	var population_caption := Label.new()
-	population_caption.text = "人口上限"
+	_bind(population_caption, "人口上限")
 	type_row.add_child(population_caption)
 	_population_cap_option = OptionButton.new()
 	for index in MatchSetup.人口上限档位.size():
@@ -133,28 +177,28 @@ func _build_host_settings() -> void:
 	room_content.add_child(economy_row)
 	room_content.move_child(economy_row, type_row.get_index() + 1)
 	var resource_caption := Label.new()
-	resource_caption.text = "起始资源"
+	_bind(resource_caption, "起始资源")
 	economy_row.add_child(resource_caption)
 	_resource_option = OptionButton.new()
 	for index in MatchSetup.STARTING_RESOURCE_NAMES.size():
-		_resource_option.add_item(str(MatchSetup.STARTING_RESOURCE_NAMES[index]), index)
+		_resource_option.add_item(tr(str(MatchSetup.STARTING_RESOURCE_NAMES[index])), index)
 	economy_row.add_child(_resource_option)
 	var age_caption := Label.new()
-	age_caption.text = "起始时代"
+	_bind(age_caption, "起始时代")
 	economy_row.add_child(age_caption)
 	_age_option = OptionButton.new()
 	for index in MatchSetup.STARTING_AGE_NAMES.size():
-		_age_option.add_item(str(MatchSetup.STARTING_AGE_NAMES[index]), index)
+		_age_option.add_item(tr(str(MatchSetup.STARTING_AGE_NAMES[index])), index)
 	economy_row.add_child(_age_option)
 	var seed_caption := Label.new()
-	seed_caption.text = "种子"
+	_bind(seed_caption, "种子")
 	economy_row.add_child(seed_caption)
 	_seed_edit = LineEdit.new()
 	_seed_edit.text = str(MatchSetup.DEFAULT_SEED)
 	_seed_edit.custom_minimum_size = Vector2(140, 0)
 	economy_row.add_child(_seed_edit)
 	var seed_button := Button.new()
-	seed_button.text = "随机"
+	_bind(seed_button, "随机")
 	seed_button.pressed.connect(_on_random_seed_pressed)
 	economy_row.add_child(seed_button)
 
@@ -163,7 +207,7 @@ func _build_host_settings() -> void:
 	room_content.add_child(pace_row)
 	room_content.move_child(pace_row, economy_row.get_index() + 1)
 	var speed_caption := Label.new()
-	speed_caption.text = "游戏速度"
+	_bind(speed_caption, "游戏速度")
 	pace_row.add_child(speed_caption)
 	_speed_option = OptionButton.new()
 	for index in SettingsStore.GAME_SPEED_LABELS.size():
@@ -171,7 +215,7 @@ func _build_host_settings() -> void:
 	_speed_option.select(1)
 	pace_row.add_child(_speed_option)
 	_lock_teams_check = CheckButton.new()
-	_lock_teams_check.text = "锁定队伍"
+	_bind(_lock_teams_check, "锁定队伍")
 	_lock_teams_check.set_pressed_no_signal(false)
 	pace_row.add_child(_lock_teams_check)
 
@@ -180,13 +224,13 @@ func _build_host_settings() -> void:
 	room_content.add_child(rule_row)
 	room_content.move_child(rule_row, economy_row.get_index() + 1)
 	var rule_caption := Label.new()
-	rule_caption.text = "胜利条件"
+	_bind(rule_caption, "胜利条件")
 	rule_row.add_child(rule_caption)
 	_rule_ids = MatchSetup.可达胜利条件()
 	var rule_names: Array = MatchSetup.可达胜利条件名称()
 	for index in _rule_ids.size():
 		var check := CheckButton.new()
-		check.text = str(rule_names[index])
+		_bind(check, str(rule_names[index]))
 		check.set_pressed_no_signal(true)
 		rule_row.add_child(check)
 		_rule_checks.append(check)
@@ -224,7 +268,7 @@ func _process(_delta: float) -> void:
 
 func _enter_match() -> void:
 	_handing_off = true
-	_set_status("对局开始，正在载入…")
+	_set_status(tr("对局开始，正在载入…"))
 	_network.PrepareHandoff()
 	MatchSetup.set_network(_network)
 	remove_child(_network)
@@ -243,9 +287,9 @@ func _refresh_room(room: Dictionary) -> void:
 	for slot: Dictionary in slots:
 		if int(slot["seat"]) == host_seat:
 			host_name = str(slot["name"])
-	%RoomInfo.text = "模式：%s　　地图：%s（%d×%d）　　房主：%s　　玩家：%d 人" % [
-		MatchSetup.game_mode_name(int(room.get("game_mode", MatchSetup.GAME_MODE_STANDARD))),
-		str(room.get("map_name", "阿拉伯")),
+	%RoomInfo.text = tr("模式：%s　　地图：%s（%d×%d）　　房主：%s　　玩家：%d 人") % [
+		tr(MatchSetup.game_mode_name(int(room.get("game_mode", MatchSetup.GAME_MODE_STANDARD)))),
+		tr(str(room.get("map_name", "阿拉伯"))),
 		int(room.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(room.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
 		host_name, int(room.get("player_count", slots.size()))]
@@ -272,7 +316,7 @@ func _refresh_room(room: Dictionary) -> void:
 	%StartButton.visible = _network.IsHost
 	%StartButton.disabled = not all_ready
 	_update_own_controls(slots, int(room.get("my_seat", -1)))
-	_set_status("已连接到房间，等待房主开始。" if not _network.IsHost else "房间已创建，等待其他玩家准备。")
+	_set_status(tr("已连接到房间，等待房主开始。") if not _network.IsHost else tr("房间已创建，等待其他玩家准备。"))
 
 
 func _refresh_host_settings(room: Dictionary) -> void:
@@ -331,7 +375,7 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	var seat := Label.new()
-	seat.text = "玩家 %d" % (seat_id + 1)
+	seat.text = tr("玩家 %d") % (seat_id + 1)
 	seat.custom_minimum_size = Vector2(80, 0)
 	row.add_child(seat)
 
@@ -344,22 +388,22 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 	var state := Label.new()
 	if kind == SEAT_CLOSED:
 		var closed_label := Label.new()
-		closed_label.text = "空位（已关闭，不参战）"
+		closed_label.text = tr("空位（已关闭，不参战）")
 		closed_label.custom_minimum_size = Vector2(260, 0)
 		row.add_child(closed_label)
 	elif kind == SEAT_COMPUTER and not occupied:
 		var computer_label := Label.new()
-		computer_label.text = "电脑玩家"
+		computer_label.text = tr("电脑玩家")
 		computer_label.custom_minimum_size = Vector2(120, 0)
 		row.add_child(computer_label)
 	else:
 		var name_label := Label.new()
-		name_label.text = str(slot["name"]) if occupied else "空位"
+		name_label.text = str(slot["name"]) if occupied else tr("空位")
 		name_label.custom_minimum_size = Vector2(130, 0)
 		row.add_child(name_label)
 		var team_count := maxi(player_count, int(slot["team"]) + 1)
 		for team in team_count:
-			team_option.add_item("队伍 %d" % (team + 1), team)
+			team_option.add_item(tr("队伍 %d") % (team + 1), team)
 		team_option.select(int(slot["team"]))
 		team_option.disabled = not editable_human or (locked_teams and not _network.IsHost)
 		team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
@@ -372,13 +416,13 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		row.add_child(civ_option)
 		swatch.color = COLOR_VALUES[int(slot["color"]) % COLOR_VALUES.size()]
 		row.add_child(swatch)
-		state.text = "已准备" if bool(slot["ready"]) else ("未准备" if occupied else "空位")
+		state.text = tr("已准备") if bool(slot["ready"]) else (tr("未准备") if occupied else tr("空位"))
 		row.add_child(state)
 
 	var kind_option := OptionButton.new()
 	kind_option.custom_minimum_size = Vector2(90, 0)
 	for index in SEAT_KIND_NAMES.size():
-		kind_option.add_item(SEAT_KIND_NAMES[index], index)
+		kind_option.add_item(tr(SEAT_KIND_NAMES[index]), index)
 	kind_option.select(clampi(kind, 0, SEAT_KIND_NAMES.size() - 1))
 	kind_option.disabled = not is_host or occupied
 	kind_option.item_selected.connect(_on_slot_kind_selected.bind(seat_id))
@@ -388,7 +432,7 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		var difficulty_option := OptionButton.new()
 		difficulty_option.custom_minimum_size = Vector2(90, 0)
 		for index in AI_DIFFICULTY_NAMES.size():
-			difficulty_option.add_item(AI_DIFFICULTY_NAMES[index], index)
+			difficulty_option.add_item(tr(AI_DIFFICULTY_NAMES[index]), index)
 		difficulty_option.select(clampi(
 			int(_slot_difficulties.get(seat_id, 1)), 0, AI_DIFFICULTY_NAMES.size() - 1))
 		difficulty_option.disabled = not is_host
@@ -397,9 +441,9 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 
 	var tags: PackedStringArray = []
 	if bool(slot["host"]):
-		tags.append("房主")
+		tags.append(tr("房主"))
 	if bool(slot["mine"]):
-		tags.append("我")
+		tags.append(tr("我"))
 	var tag_label := Label.new()
 	tag_label.text = " ".join(tags)
 	row.add_child(tag_label)
@@ -423,18 +467,18 @@ func _show_room() -> void:
 
 func _on_host_pressed() -> void:
 	if _network.HostRoom(int(%PortSpin.value), _player_name()):
-		_set_status("房间已创建，等待其他玩家加入。")
+		_set_status(tr("房间已创建，等待其他玩家加入。"))
 		_show_room()
 	else:
-		_show_room_error("无法创建房间：%s" % _network.LastError)
+		_show_room_error(tr("无法创建房间：%s") % _network.LastError)
 
 
 func _on_join_pressed() -> void:
 	if _network.JoinRoom(%AddressEdit.text.strip_edges(), int(%PortSpin.value), _player_name()):
-		_set_status("连接成功，等待房主开始。")
+		_set_status(tr("连接成功，等待房主开始。"))
 		_show_room()
 	else:
-		_show_room_error("连接失败：%s" % _network.LastError)
+		_show_room_error(tr("连接失败：%s") % _network.LastError)
 
 
 func _on_color_selected(index: int) -> void:
@@ -541,7 +585,7 @@ func _on_back_pressed() -> void:
 
 func _排空聊天() -> void:
 	for 消息: Dictionary in _network.DrainChat():
-		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
+		var 频道 := tr("队伍") if int(消息["channel"]) == 1 else tr("全体")
 		_追加聊天行("[%s][%s] %s" % [str(消息["sender_name"]), 频道, str(消息["text"])])
 
 
@@ -555,7 +599,7 @@ func _发送聊天(文本: String) -> void:
 	if 内容.is_empty():
 		return
 	_network.SendChat(0, 内容)
-	_追加聊天行("[你][全体] %s" % 内容)
+	_追加聊天行(tr("[你][全体] %s") % 内容)
 	%聊天输入.clear()
 
 
@@ -566,7 +610,7 @@ func _按下发送() -> void:
 
 func _player_name() -> String:
 	var player_name: String = %NameEdit.text.strip_edges()
-	return player_name if not player_name.is_empty() else "玩家"
+	return player_name if not player_name.is_empty() else tr("玩家")
 
 
 func _set_status(text: String) -> void:
