@@ -89,6 +89,73 @@ public static partial class KernelSelfTest
         Expect(failures, costMonotonic, "unit flow-field cost never increases");
     }
 
+    /// <summary>
+    /// 流场重算不再整图清零 DirX/DirY：以「可达才读方向」为不变式守护——
+    /// 未可达格代价恒为 -1，可达非目标格方向必被有效重写；同一实例改目标复用后方向仍正确。
+    /// 目标格本身不可通行时整图不可达，Compute 返回 false。
+    /// </summary>
+    private static void CheckFlowFieldStaleDirections(List<string> failures)
+    {
+        var grid = new NavGrid(12, 12);
+        for (int wallY = 0; wallY < 12; wallY++)
+        {
+            grid.SetBlocked(6, wallY, true);
+        }
+        var field = new FlowField(grid);
+        Expect(failures, field.Compute(grid, 2, 2), "stale-direction field builds on open side");
+        bool rightUnreachable = true;
+        for (int x = 7; x < 12; x++)
+        {
+            for (int y = 0; y < 12; y++)
+            {
+                if (field.CostAt(x, y) >= 0)
+                {
+                    rightUnreachable = false;
+                }
+            }
+        }
+        Expect(failures, rightUnreachable, "cells behind wall stay unreachable (cost -1)");
+        Expect(failures, ReachableDirectionsValid(field, 0, 6),
+            "reachable cell direction points to a lower-cost neighbor");
+
+        // 复用同一实例，目标换到墙右侧：代价整图重置，方向数组未整图清零，
+        // 但右侧可达格会被重新写入，方向仍必须有效。
+        Expect(failures, field.Compute(grid, 10, 10), "reused field builds on far side");
+        Expect(failures, field.CostAt(2, 2) < 0, "old side becomes unreachable after retarget");
+        Expect(failures, ReachableDirectionsValid(field, 7, 12),
+            "reused field rewrites directions for reachable cells");
+
+        var blockedGoal = new NavGrid(8, 8);
+        blockedGoal.SetBlocked(3, 3, true);
+        var blockedField = new FlowField(blockedGoal);
+        Expect(failures, !blockedField.Compute(blockedGoal, 3, 3),
+            "impassable target returns false");
+        Expect(failures, blockedField.CostAt(3, 3) < 0, "impassable target stays unreachable");
+    }
+
+    /// <summary>检查 [xStart, xEnd) 范围内所有可达非目标格方向都指向代价严格更小的邻格。</summary>
+    private static bool ReachableDirectionsValid(FlowField field, int xStart, int xEnd)
+    {
+        for (int x = xStart; x < xEnd; x++)
+        {
+            for (int y = 0; y < field.Height; y++)
+            {
+                int cost = field.CostAt(x, y);
+                if (cost <= 0)
+                {
+                    continue;
+                }
+                GridDirection direction = field.DirectionAt(x, y);
+                int neighborCost = field.CostAt(x + direction.X, y + direction.Y);
+                if (neighborCost < 0 || neighborCost >= cost)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static void CheckFlowFieldCache(List<string> failures)
     {
         var shared = new GameSim(new NavGrid(32, 32), 901, 1, 6);
