@@ -40,6 +40,9 @@ internal sealed class NameIdCache
 
 public sealed class ComponentStore
 {
+    /// <summary>扩容时按该块大小对齐，避免逐实体精确扩容。</summary>
+    private const int 容量增长对齐 = 64;
+
     private readonly List<long[]> _columns = new();
     private readonly Dictionary<string, int> _columnIds = new(StringComparer.Ordinal);
     private readonly NameIdCache _columnCache = new(256);
@@ -113,7 +116,7 @@ public sealed class ComponentStore
         long[] values = _columns[columnId];
         if (values.Length <= id)
         {
-            Array.Resize(ref values, (int)id + 1);
+            Array.Resize(ref values, 下一档容量(values.Length, (int)id + 1));
             _columns[columnId] = values;
         }
         values[(int)id] = value;
@@ -209,25 +212,61 @@ public sealed class ComponentStore
         }
     }
 
+    /// <summary>
+    /// 把容量预留到至少指定实体数。批量生成前调用一次，避免逐实体精确扩容导致整列反复拷贝；
+    /// 只影响缓冲区大小，不改变存活标记、实体计数与校验和。
+    /// </summary>
+    public void Reserve(int capacity)
+    {
+        if (capacity <= 0)
+        {
+            return;
+        }
+        EnsureCapacity(capacity - 1);
+    }
+
     private void EnsureCapacity(long id)
     {
         if (id < 0)
         {
             return;
         }
-        if (_active.Count <= id)
+        if (id > int.MaxValue - 1)
         {
-            int newCount = (int)id + 1;
-            while (_active.Count < newCount)
+            throw new InvalidOperationException($"实体 id {id} 超过数组可寻址上限。");
+        }
+        int needed = (int)id + 1;
+        if (_active.Count >= needed)
+        {
+            return;
+        }
+        int newCount = 下一档容量(_active.Count, needed);
+        while (_active.Count < newCount)
+        {
+            _active.Add(false);
+        }
+        for (int index = 0; index < _columns.Count; index++)
+        {
+            long[] values = _columns[index];
+            if (values.Length < newCount)
             {
-                _active.Add(false);
-            }
-            for (int index = 0; index < _columns.Count; index++)
-            {
-                long[] values = _columns[index];
                 Array.Resize(ref values, newCount);
                 _columns[index] = values;
             }
         }
+    }
+
+    /// <summary>
+    /// 按块对齐并倍增出不小于需求量的新容量：空列先抬到对齐下限，之后每次翻倍，
+    /// 把「每新增一个实体就全列精确扩 1」的平方级累计拷贝降为摊还线性。
+    /// </summary>
+    private static int 下一档容量(int 当前容量, int 需求量)
+    {
+        int 容量 = 当前容量 > 容量增长对齐 ? 当前容量 : 容量增长对齐;
+        while (容量 < 需求量)
+        {
+            容量 = 容量 > int.MaxValue / 2 ? int.MaxValue : 容量 * 2;
+        }
+        return 容量;
     }
 }

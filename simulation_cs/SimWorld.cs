@@ -37,6 +37,7 @@ public sealed class SimWorld
     private readonly Dictionary<long, (string Component, long Team)> _playerEntityOwner = new();
     private ComponentStore? _positionStore;
     private ComponentStore? _footprintStore;
+    private int _reservedEntityCapacity;
 
     /// <summary>
     /// 位置或 footprint 变化的实体会同时记入占位层与空间哈希各自的脏集合：两者在不同的时点同步
@@ -51,6 +52,28 @@ public sealed class SimWorld
     public SimWorld(long seed = 1)
     {
         Rng = new SimRng(seed);
+    }
+
+    /// <summary>
+    /// 批量生成实体前一次性预留存活标记与各组件列容量，避免逐实体精确扩容触发整列反复拷贝。
+    /// 预留到的槽位全部为未存活/零值，不改变实体计数与校验和；之后新建的组件也会沿用该预留下限。
+    /// </summary>
+    public void ReserveEntityCapacity(long capacity)
+    {
+        if (capacity <= 0)
+        {
+            return;
+        }
+        int target = capacity > int.MaxValue ? int.MaxValue : (int)capacity;
+        _reservedEntityCapacity = Math.Max(_reservedEntityCapacity, target);
+        while (_alive.Count < target)
+        {
+            _alive.Add(false);
+        }
+        for (int index = 0; index < _stores.Count; index++)
+        {
+            _stores[index].Reserve(target);
+        }
     }
 
     public long Spawn()
@@ -201,6 +224,10 @@ public sealed class SimWorld
         componentId = _stores.Count;
         var store = new ComponentStore();
         _stores.Add(store);
+        if (_reservedEntityCapacity > 0)
+        {
+            store.Reserve(_reservedEntityCapacity);
+        }
         _storeIds.Add(component, componentId);
         _storeCache.Set(component, componentId);
         _sortedComponentNames = null;
