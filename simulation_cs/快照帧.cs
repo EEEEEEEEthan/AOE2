@@ -20,7 +20,29 @@ public sealed partial class SnapshotFrame
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
-    public byte[] VisionStates = System.Array.Empty<byte>();
+
+    private byte[] _visionStates = System.Array.Empty<byte>();
+
+    /// <summary>
+    /// 视野位图按需生成：构建时只记下来源与版本，真正需要编码或读取时才逐格物化，
+    /// 避免每个观察者每帧无差别分配整张位图。
+    /// </summary>
+    public byte[] VisionStates
+    {
+        get
+        {
+            if (_visionStates.Length == 0 && HasVision && VisionSource != null)
+            {
+                _visionStates = VisionSource.States();
+            }
+            return _visionStates;
+        }
+        set => _visionStates = value;
+    }
+
+    internal VisionGrid? VisionSource;
+    internal long VisionVersion;
+
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
 
     /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍配色。</summary>
@@ -46,6 +68,9 @@ public sealed partial class SnapshotFrame
     [System.ThreadStatic] private static List<EntityVisibility>? _visibilityBuffer;
     [System.ThreadStatic] private static Dictionary<long, long>? _inventoryBuffer;
     [System.ThreadStatic] private static MemoryStream? _encodeStream;
+    [System.ThreadStatic] private static EntitySnapshot[]? _baseEntityArray;
+    [System.ThreadStatic] private static EntityVisibility[]? _baseVisibilityArray;
+    [System.ThreadStatic] private static Dictionary<long, EntitySnapshot[]>? _teamEntityArrays;
 
     /// <summary>
     /// 单次 tick 内与观察者无关部分的共享基座：全量实体投影、物品栏映射、玩家/队伍/关系、
@@ -244,8 +269,8 @@ public sealed partial class SnapshotFrame
             Tick = world.Tick,
             Turn = turn,
             Layout = layout,
-            Entities = entities.ToArray(),
-            Visibility = visibility.ToArray(),
+            Entities = CopyToReusableArray(entities, ref _baseEntityArray),
+            Visibility = CopyToReusableArray(visibility, ref _baseVisibilityArray),
         };
         sharedBase.PlayerTeams = world.Teams.Snapshot();
         sharedBase.PlayerRelations = world.Teams.SnapshotRelations();
@@ -274,14 +299,20 @@ public sealed partial class SnapshotFrame
             }
             entities.Add(all[index]);
         }
-        var frame = new SnapshotFrame { Tick = shared.Tick, Turn = shared.Turn, Entities = entities.ToArray() };
+        var frame = new SnapshotFrame
+        {
+            Tick = shared.Tick,
+            Turn = shared.Turn,
+            Entities = CopyToTeamArray(viewerTeam, entities),
+        };
         frame.PlayerTeams = shared.PlayerTeams;
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
             frame.VisionWidth = vision.Width;
             frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
+            frame.VisionSource = vision;
+            frame.VisionVersion = vision.Version;
             frame.HasVision = true;
         }
         if (shared.HasMatch)
@@ -300,6 +331,30 @@ public sealed partial class SnapshotFrame
             frame.HistoryScores = shared.HistoryScores;
         }
         return frame;
+    }
+
+    private static T[] CopyToReusableArray<T>(List<T> source, ref T[]? cache)
+    {
+        if (cache == null || cache.Length != source.Count)
+        {
+            cache = new T[source.Count];
+        }
+        source.CopyTo(cache);
+        return cache;
+    }
+
+    /// <summary>每个观察者保留一份实体数组缓冲：同一连接下一帧直接覆盖，避免逐帧新建全量数组。</summary>
+    private static EntitySnapshot[] CopyToTeamArray(long viewerTeam, List<EntitySnapshot> source)
+    {
+        _teamEntityArrays ??= new Dictionary<long, EntitySnapshot[]>();
+        if (!_teamEntityArrays.TryGetValue(viewerTeam, out EntitySnapshot[]? cache)
+            || cache.Length != source.Count)
+        {
+            cache = new EntitySnapshot[source.Count];
+            _teamEntityArrays[viewerTeam] = cache;
+        }
+        source.CopyTo(cache);
+        return cache;
     }
 
     private static void RecordKing(long id, in SnapshotLayout layout, bool[] kingsAlive)

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
@@ -127,11 +128,15 @@ public sealed class DedicatedServer
         {
             public readonly byte Type;
             public readonly byte[] Payload;
+            public readonly int Length;
+            public readonly bool Pooled;
 
-            public Outgoing(byte type, byte[] payload)
+            public Outgoing(byte type, byte[] payload, int length = -1, bool pooled = false)
             {
                 Type = type;
                 Payload = payload;
+                Length = length >= 0 ? length : payload.Length;
+                Pooled = pooled;
             }
         }
 
@@ -147,10 +152,37 @@ public sealed class DedicatedServer
                 return true;
             }
             // 队列满说明客户端跟不上：清空积压，绝不阻塞模拟线程；增量帧有依赖，必须由调用方改发关键帧。
-            while (_outbound.TryTake(out _))
-            {
-            }
+            DrainQueue();
             return false;
+        }
+
+        /// <summary>快照入队：从缓冲池取与有效长度等大的载荷，避免每帧新建大数组；写线程用完归还。</summary>
+        public bool EnqueueSnapshot(byte[] source, int length)
+        {
+            if (!Alive)
+            {
+                return true;
+            }
+            byte[] payload = ArrayPool<byte>.Shared.Rent(length);
+            Buffer.BlockCopy(source, 0, payload, 0, length);
+            if (_outbound.TryAdd(new Outgoing(NetFrameType.Snapshot, payload, length, pooled: true)))
+            {
+                return true;
+            }
+            DrainQueue();
+            ArrayPool<byte>.Shared.Return(payload);
+            return false;
+        }
+
+        private void DrainQueue()
+        {
+            while (_outbound.TryTake(out Outgoing dropped))
+            {
+                if (dropped.Pooled)
+                {
+                    ArrayPool<byte>.Shared.Return(dropped.Payload);
+                }
+            }
         }
 
         public void Complete() => _outbound.CompleteAdding();
@@ -505,9 +537,19 @@ public sealed class DedicatedServer
         {
             foreach (ClientChannel.Outgoing outgoing in channel.TakeAll())
             {
-                lock (channel.WriteGate)
+                try
                 {
-                    NetFraming.WriteFrame(channel.Stream, outgoing.Type, outgoing.Payload);
+                    lock (channel.WriteGate)
+                    {
+                        NetFraming.WriteFrame(channel.Stream, outgoing.Type, outgoing.Payload, outgoing.Length);
+                    }
+                }
+                finally
+                {
+                    if (outgoing.Pooled)
+                    {
+                        ArrayPool<byte>.Shared.Return(outgoing.Payload);
+                    }
                 }
             }
         }
@@ -585,7 +627,8 @@ public sealed class DedicatedServer
                     {
                         ClientChannel channel = alive[index];
                         SnapshotFrame outgoing = channel.Delta.Build(frames[index]);
-                        if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
+                        byte[] encoded = outgoing.EncodeToBuffer(out int encodedLength);
+                        if (!channel.EnqueueSnapshot(encoded, encodedLength))
                         {
                             // 丢帧后客户端状态不再连续：本帧丢弃，下一次重置并重发关键帧。
                             channel.Delta.Reset();

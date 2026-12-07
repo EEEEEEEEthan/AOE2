@@ -21,6 +21,7 @@ public static partial class KernelSelfTest
         CheckMovingCombatTickAllocation(failures);
         CheckChaseFieldChurn(failures);
         检查大单位规模Tick耗时(failures);
+        CheckSnapshotPathCost(failures);
         CheckPathfinding(failures);
         CheckFlowFieldStaleDirections(failures);
         CheckFlowFieldCache(failures);

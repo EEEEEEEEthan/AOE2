@@ -1,10 +1,13 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace AoeSim;
 
 /// <summary>
 /// 每条连接一份的增量编码器：首次下发关键帧，其后只下发新增/变化实体（按字段掩码）、消失实体 id，
 /// 视野位图仅在内容变化时附带。变化检测只做整数比较，不改变模拟状态。
+/// 输出数组在下一帧复用以减少每次快照的托管分配，调用方须在下次 <see cref="Build"/> 前完成编码。
 /// </summary>
 public sealed class SnapshotDelta
 {
@@ -16,7 +19,14 @@ public sealed class SnapshotDelta
     private readonly List<EntitySnapshot> _changed = new();
     private readonly List<ulong> _masks = new();
     private readonly List<long> _removed = new();
+    private EntitySnapshot[] _changedArray = System.Array.Empty<EntitySnapshot>();
+    private ulong[] _masksArray = System.Array.Empty<ulong>();
+    private long[] _removedArray = System.Array.Empty<long>();
+    private PlayerSnapshot[] _previousPlayers = System.Array.Empty<PlayerSnapshot>();
+    private long[] _previousTeams = System.Array.Empty<long>();
+    private long[] _previousRelations = System.Array.Empty<long>();
     private byte[]? _vision;
+    private long _visionVersion = -1;
     private int _historyCount = -1;
     private long _historyLastTick = -1;
 
@@ -24,7 +34,11 @@ public sealed class SnapshotDelta
     public void Reset()
     {
         _previous.Clear();
+        _previousPlayers = System.Array.Empty<PlayerSnapshot>();
+        _previousTeams = System.Array.Empty<long>();
+        _previousRelations = System.Array.Empty<long>();
         _vision = null;
+        _visionVersion = -1;
         _historyCount = -1;
         _historyLastTick = -1;
     }
@@ -50,10 +64,10 @@ public sealed class SnapshotDelta
                 _changed.Add(entity);
                 _masks.Add(AllFields);
             }
-            else if (!previous.SameAs(entity))
+            else if (previous.TryDiff(entity, out ulong mask))
             {
                 _changed.Add(entity);
-                _masks.Add(DiffMask(previous, entity));
+                _masks.Add(mask);
             }
         }
         if (!keyframe)
@@ -74,11 +88,48 @@ public sealed class SnapshotDelta
         {
             _previous.Remove(id);
         }
-        bool visionChanged = current.HasVision
-            && (keyframe || _vision == null || !SameBytes(_vision, current.VisionStates));
-        if (visionChanged)
+        bool playersChanged = keyframe || !SamePlayers(_previousPlayers, current.Players);
+        if (playersChanged)
         {
-            _vision = current.VisionStates;
+            _previousPlayers = (PlayerSnapshot[])current.Players.Clone();
+        }
+        bool teamsChanged = keyframe || !SameLongs(_previousTeams, current.PlayerTeams);
+        if (teamsChanged)
+        {
+            _previousTeams = (long[])current.PlayerTeams.Clone();
+        }
+        bool relationsChanged = keyframe || !SameLongs(_previousRelations, current.PlayerRelations);
+        if (relationsChanged)
+        {
+            _previousRelations = (long[])current.PlayerRelations.Clone();
+        }
+        bool visionChanged = false;
+        byte[] visionStates = System.Array.Empty<byte>();
+        if (current.HasVision)
+        {
+            if (current.VisionSource != null)
+            {
+                visionChanged = keyframe
+                    || _vision == null
+                    || _visionVersion != current.VisionVersion;
+                if (visionChanged)
+                {
+                    visionStates = current.VisionSource.States();
+                    _vision = visionStates;
+                    _visionVersion = current.VisionVersion;
+                }
+            }
+            else
+            {
+                visionChanged = keyframe
+                    || _vision == null
+                    || !SameBytes(_vision, current.VisionStates);
+                if (visionChanged)
+                {
+                    visionStates = current.VisionStates;
+                    _vision = visionStates;
+                }
+            }
         }
         long historyLastTick = current.HistoryTicks.Length > 0
             ? current.HistoryTicks[current.HistoryTicks.Length - 1]
@@ -103,82 +154,39 @@ public sealed class SnapshotDelta
             WonderHoldTicks = current.WonderHoldTicks,
             RelicHoldTicks = current.RelicHoldTicks,
             ScoreTickLimit = current.ScoreTickLimit,
-            Players = current.Players,
-            PlayerTeams = current.PlayerTeams,
-            PlayerRelations = current.PlayerRelations,
+            Players = playersChanged ? current.Players : System.Array.Empty<PlayerSnapshot>(),
+            PlayerTeams = teamsChanged ? current.PlayerTeams : System.Array.Empty<long>(),
+            PlayerRelations = relationsChanged ? current.PlayerRelations : System.Array.Empty<long>(),
             HasHistory = historyChanged,
             HistoryTicks = historyChanged ? current.HistoryTicks : System.Array.Empty<long>(),
             HistoryScores = historyChanged ? current.HistoryScores : System.Array.Empty<long[]>(),
             Delta = !keyframe,
-            Entities = _changed.ToArray(),
-            EntityMasks = _masks.ToArray(),
-            RemovedEntities = _removed.ToArray(),
+            Entities = CopyToReusableArray(_changed, ref _changedArray),
+            EntityMasks = CopyToReusableArray(_masks, ref _masksArray),
+            RemovedEntities = CopyToReusableArray(_removed, ref _removedArray),
             VisionWidth = current.VisionWidth,
             VisionHeight = current.VisionHeight,
             HasVision = visionChanged,
-            VisionStates = visionChanged ? _vision! : System.Array.Empty<byte>(),
+            VisionStates = visionStates,
         };
     }
 
-    private static ulong DiffMask(in EntitySnapshot previous, in EntitySnapshot current)
+    private static T[] CopyToReusableArray<T>(List<T> source, ref T[] cache)
     {
-        ulong mask = 0;
-        if (current.X != previous.X) mask |= 1ul;
-        if (current.Y != previous.Y) mask |= 1ul << 1;
-        if (current.Team != previous.Team) mask |= 1ul << 2;
-        if (current.Kind != previous.Kind) mask |= 1ul << 3;
-        if (current.Hp != previous.Hp) mask |= 1ul << 4;
-        if (current.NodeType != previous.NodeType) mask |= 1ul << 5;
-        if (current.NodeSubtype != previous.NodeSubtype) mask |= 1ul << 6;
-        if (current.NodeRemaining != previous.NodeRemaining) mask |= 1ul << 7;
-        if (current.GatherState != previous.GatherState) mask |= 1ul << 8;
-        if (current.CarryType != previous.CarryType) mask |= 1ul << 9;
-        if (current.CarryAmount != previous.CarryAmount) mask |= 1ul << 10;
-        if (current.BuildingType != previous.BuildingType) mask |= 1ul << 11;
-        if (current.Width != previous.Width) mask |= 1ul << 12;
-        if (current.Height != previous.Height) mask |= 1ul << 13;
-        if (current.BuildingState != previous.BuildingState) mask |= 1ul << 14;
-        if (current.BuildingProgress != previous.BuildingProgress) mask |= 1ul << 15;
-        if (current.BuildingMaxProgress != previous.BuildingMaxProgress) mask |= 1ul << 16;
-        if (current.GarrisonCount != previous.GarrisonCount) mask |= 1ul << 17;
-        if (current.GarrisonCapacity != previous.GarrisonCapacity) mask |= 1ul << 18;
-        if (current.RepairState != previous.RepairState) mask |= 1ul << 19;
-        if (current.RepairTarget != previous.RepairTarget) mask |= 1ul << 20;
-        if (current.GateState != previous.GateState) mask |= 1ul << 21;
-        if (current.UnitType != previous.UnitType) mask |= 1ul << 22;
-        if (current.MaxHp != previous.MaxHp) mask |= 1ul << 23;
-        if (current.ProdUnitType != previous.ProdUnitType) mask |= 1ul << 24;
-        if (current.ProdTicksLeft != previous.ProdTicksLeft) mask |= 1ul << 25;
-        if (current.ProdTicksTotal != previous.ProdTicksTotal) mask |= 1ul << 26;
-        if (current.ProdQueueCount != previous.ProdQueueCount) mask |= 1ul << 27;
-        if (current.ProdRepeat != previous.ProdRepeat) mask |= 1ul << 28;
-        if (current.TransportCount != previous.TransportCount) mask |= 1ul << 29;
-        if (current.TransportCapacity != previous.TransportCapacity) mask |= 1ul << 30;
-        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1ul << 31;
-        if (current.Damage != previous.Damage) mask |= 1ul << 32;
-        if (current.ArmorMelee != previous.ArmorMelee) mask |= 1ul << 33;
-        if (current.ArmorPierce != previous.ArmorPierce) mask |= 1ul << 34;
-        if (current.ArmorSiege != previous.ArmorSiege) mask |= 1ul << 35;
-        if (current.RangeMin != previous.RangeMin) mask |= 1ul << 36;
-        if (current.RangeMax != previous.RangeMax) mask |= 1ul << 37;
-        if (current.Cooldown != previous.Cooldown) mask |= 1ul << 38;
-        if (current.Speed != previous.Speed) mask |= 1ul << 39;
-        if (current.ResearchKind != previous.ResearchKind) mask |= 1ul << 40;
-        if (current.ResearchTarget != previous.ResearchTarget) mask |= 1ul << 41;
-        if (current.ResearchProgress != previous.ResearchProgress) mask |= 1ul << 42;
-        if (current.ResearchMaxProgress != previous.ResearchMaxProgress) mask |= 1ul << 43;
-        if (current.TowerLevel != previous.TowerLevel) mask |= 1ul << 44;
-        if (current.Moving != previous.Moving) mask |= 1ul << 45;
-        if (current.Constructing != previous.Constructing) mask |= 1ul << 46;
-        if (current.RallyX != previous.RallyX) mask |= 1ul << 47;
-        if (current.RallyY != previous.RallyY) mask |= 1ul << 48;
-        if (current.RallyTarget != previous.RallyTarget) mask |= 1ul << 49;
-        if (current.Idle != previous.Idle) mask |= 1ul << 50;
-        if (current.Sight != previous.Sight) mask |= 1ul << 51;
-        if (current.Stance != previous.Stance) mask |= 1ul << 52;
-        if (current.CarryCapacity != previous.CarryCapacity) mask |= 1ul << 53;
-        return mask;
+        if (cache.Length != source.Count)
+        {
+            cache = new T[source.Count];
+        }
+        source.CopyTo(cache);
+        return cache;
     }
+
+    private static bool SameLongs(long[] left, long[] right) =>
+        left.AsSpan().SequenceEqual(right);
+
+    private static bool SamePlayers(PlayerSnapshot[] left, PlayerSnapshot[] right) =>
+        left.Length == right.Length
+        && MemoryMarshal.AsBytes(left.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(right.AsSpan()));
 
     private static bool SameBytes(byte[] left, byte[] right)
     {

@@ -181,60 +181,70 @@ public readonly struct EntitySnapshot
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
-    public bool SameAs(in EntitySnapshot other) =>
-        Id == other.Id
-        && X == other.X
-        && Y == other.Y
-        && Team == other.Team
-        && Kind == other.Kind
-        && Hp == other.Hp
-        && NodeType == other.NodeType
-        && NodeSubtype == other.NodeSubtype
-        && NodeRemaining == other.NodeRemaining
-        && GatherState == other.GatherState
-        && CarryType == other.CarryType
-        && CarryAmount == other.CarryAmount
-        && CarryCapacity == other.CarryCapacity
-        && BuildingType == other.BuildingType
-        && Width == other.Width
-        && Height == other.Height
-        && BuildingState == other.BuildingState
-        && BuildingProgress == other.BuildingProgress
-        && BuildingMaxProgress == other.BuildingMaxProgress
-        && GarrisonCount == other.GarrisonCount
-        && GarrisonCapacity == other.GarrisonCapacity
-        && RepairState == other.RepairState
-        && RepairTarget == other.RepairTarget
-        && GateState == other.GateState
-        && UnitType == other.UnitType
-        && MaxHp == other.MaxHp
-        && ProdUnitType == other.ProdUnitType
-        && ProdTicksLeft == other.ProdTicksLeft
-        && ProdTicksTotal == other.ProdTicksTotal
-        && ProdQueueCount == other.ProdQueueCount
-        && ProdRepeat == other.ProdRepeat
-        && TransportCount == other.TransportCount
-        && TransportCapacity == other.TransportCapacity
-        && TrebuchetState == other.TrebuchetState
-        && Damage == other.Damage
-        && ArmorMelee == other.ArmorMelee
-        && ArmorPierce == other.ArmorPierce
-        && ArmorSiege == other.ArmorSiege
-        && RangeMin == other.RangeMin
-        && RangeMax == other.RangeMax
-        && Cooldown == other.Cooldown
-        && Speed == other.Speed
-        && ResearchKind == other.ResearchKind
-        && ResearchTarget == other.ResearchTarget
-        && ResearchProgress == other.ResearchProgress
-        && ResearchMaxProgress == other.ResearchMaxProgress
-        && TowerLevel == other.TowerLevel
-        && Moving == other.Moving
-        && Constructing == other.Constructing
-        && RallyX == other.RallyX
-        && RallyY == other.RallyY
-        && RallyTarget == other.RallyTarget
-        && Idle == other.Idle
-        && Sight == other.Sight
-        && Stance == other.Stance;
+    public bool SameAs(in EntitySnapshot other) => !TryDiff(other, out _);
+
+    /// <summary>
+    /// 一次遍历同时判断是否变化并产出字段掩码，避免增量编码对每实体先比较再重扫一遍。
+    /// Id 不属于掩码（线上恒写），但 Id 不同同样视为变化。
+    /// </summary>
+    public bool TryDiff(in EntitySnapshot other, out ulong mask)
+    {
+        mask = 0;
+        bool changed = Id != other.Id;
+        if (X != other.X) { mask |= 1ul; changed = true; }
+        if (Y != other.Y) { mask |= 1ul << 1; changed = true; }
+        if (Team != other.Team) { mask |= 1ul << 2; changed = true; }
+        if (Kind != other.Kind) { mask |= 1ul << 3; changed = true; }
+        if (Hp != other.Hp) { mask |= 1ul << 4; changed = true; }
+        if (NodeType != other.NodeType) { mask |= 1ul << 5; changed = true; }
+        if (NodeSubtype != other.NodeSubtype) { mask |= 1ul << 6; changed = true; }
+        if (NodeRemaining != other.NodeRemaining) { mask |= 1ul << 7; changed = true; }
+        if (GatherState != other.GatherState) { mask |= 1ul << 8; changed = true; }
+        if (CarryType != other.CarryType) { mask |= 1ul << 9; changed = true; }
+        if (CarryAmount != other.CarryAmount) { mask |= 1ul << 10; changed = true; }
+        if (BuildingType != other.BuildingType) { mask |= 1ul << 11; changed = true; }
+        if (Width != other.Width) { mask |= 1ul << 12; changed = true; }
+        if (Height != other.Height) { mask |= 1ul << 13; changed = true; }
+        if (BuildingState != other.BuildingState) { mask |= 1ul << 14; changed = true; }
+        if (BuildingProgress != other.BuildingProgress) { mask |= 1ul << 15; changed = true; }
+        if (BuildingMaxProgress != other.BuildingMaxProgress) { mask |= 1ul << 16; changed = true; }
+        if (GarrisonCount != other.GarrisonCount) { mask |= 1ul << 17; changed = true; }
+        if (GarrisonCapacity != other.GarrisonCapacity) { mask |= 1ul << 18; changed = true; }
+        if (RepairState != other.RepairState) { mask |= 1ul << 19; changed = true; }
+        if (RepairTarget != other.RepairTarget) { mask |= 1ul << 20; changed = true; }
+        if (GateState != other.GateState) { mask |= 1ul << 21; changed = true; }
+        if (UnitType != other.UnitType) { mask |= 1ul << 22; changed = true; }
+        if (MaxHp != other.MaxHp) { mask |= 1ul << 23; changed = true; }
+        if (ProdUnitType != other.ProdUnitType) { mask |= 1ul << 24; changed = true; }
+        if (ProdTicksLeft != other.ProdTicksLeft) { mask |= 1ul << 25; changed = true; }
+        if (ProdTicksTotal != other.ProdTicksTotal) { mask |= 1ul << 26; changed = true; }
+        if (ProdQueueCount != other.ProdQueueCount) { mask |= 1ul << 27; changed = true; }
+        if (ProdRepeat != other.ProdRepeat) { mask |= 1ul << 28; changed = true; }
+        if (TransportCount != other.TransportCount) { mask |= 1ul << 29; changed = true; }
+        if (TransportCapacity != other.TransportCapacity) { mask |= 1ul << 30; changed = true; }
+        if (TrebuchetState != other.TrebuchetState) { mask |= 1ul << 31; changed = true; }
+        if (Damage != other.Damage) { mask |= 1ul << 32; changed = true; }
+        if (ArmorMelee != other.ArmorMelee) { mask |= 1ul << 33; changed = true; }
+        if (ArmorPierce != other.ArmorPierce) { mask |= 1ul << 34; changed = true; }
+        if (ArmorSiege != other.ArmorSiege) { mask |= 1ul << 35; changed = true; }
+        if (RangeMin != other.RangeMin) { mask |= 1ul << 36; changed = true; }
+        if (RangeMax != other.RangeMax) { mask |= 1ul << 37; changed = true; }
+        if (Cooldown != other.Cooldown) { mask |= 1ul << 38; changed = true; }
+        if (Speed != other.Speed) { mask |= 1ul << 39; changed = true; }
+        if (ResearchKind != other.ResearchKind) { mask |= 1ul << 40; changed = true; }
+        if (ResearchTarget != other.ResearchTarget) { mask |= 1ul << 41; changed = true; }
+        if (ResearchProgress != other.ResearchProgress) { mask |= 1ul << 42; changed = true; }
+        if (ResearchMaxProgress != other.ResearchMaxProgress) { mask |= 1ul << 43; changed = true; }
+        if (TowerLevel != other.TowerLevel) { mask |= 1ul << 44; changed = true; }
+        if (Moving != other.Moving) { mask |= 1ul << 45; changed = true; }
+        if (Constructing != other.Constructing) { mask |= 1ul << 46; changed = true; }
+        if (RallyX != other.RallyX) { mask |= 1ul << 47; changed = true; }
+        if (RallyY != other.RallyY) { mask |= 1ul << 48; changed = true; }
+        if (RallyTarget != other.RallyTarget) { mask |= 1ul << 49; changed = true; }
+        if (Idle != other.Idle) { mask |= 1ul << 50; changed = true; }
+        if (Sight != other.Sight) { mask |= 1ul << 51; changed = true; }
+        if (Stance != other.Stance) { mask |= 1ul << 52; changed = true; }
+        if (CarryCapacity != other.CarryCapacity) { mask |= 1ul << 53; changed = true; }
+        return changed;
+    }
 }
