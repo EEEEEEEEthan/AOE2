@@ -445,7 +445,7 @@ public static class CombatSystem
     /// 本次 tick 是否轮到该单位重扫敌情：相位由实体 id 混合世界 tick 得到，
     /// 纯整数、不引入额外列，跨端与重放一致。
     /// </summary>
-    private static bool AcquireDue(SimWorld world, long id)
+    internal static bool AcquireDue(SimWorld world, long id)
     {
         uint phase = (uint)id;
         phase ^= phase >> 16;

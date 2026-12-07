@@ -58,7 +58,6 @@ public sealed partial class GameSim
 
     private void ResolveDeaths(List<long> dead)
     {
-        bool fieldsChanged = false;
         foreach (long id in dead)
         {
             if (!World.IsAlive(id))
@@ -74,7 +73,7 @@ public sealed partial class GameSim
             {
                 GarrisonSystem.ReleaseAll(World, Grid, Terrain, id);
                 BuildingSystem.Ruin(World, Grid, id);
-                fieldsChanged = true;
+                InvalidateFieldsForUnblockedBuilding(id);
                 continue;
             }
             if (World.HasComponent(id, SimComponents.Transport))
@@ -88,10 +87,21 @@ public sealed partial class GameSim
             PopulationSystem.Release(World, id);
             World.Despawn(id);
         }
-        if (fieldsChanged)
+    }
+
+    /// <summary>建筑倒塌后按占地矩形局部失效流场，避免整张共享缓存归零引发多张全图 BFS。</summary>
+    private void InvalidateFieldsForUnblockedBuilding(long id)
+    {
+        if (!World.HasComponent(id, SimComponents.Building)
+            || !World.HasComponent(id, SimComponents.Position))
         {
-            InvalidateFields();
+            return;
         }
+        int originX = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.X));
+        int originY = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.Y));
+        int width = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
+        int height = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
+        _fieldCache.InvalidateForUnblockedRect(originX, originY, width, height);
     }
 
     /// <summary>把本 tick 的击杀归属并入对局统计；同一目标被多次致死结算只记一次。</summary>
@@ -143,6 +153,9 @@ public sealed partial class GameSim
 
     internal void InvalidateFieldsForBlockedRect(int originX, int originY, int width, int height) =>
         _fieldCache.InvalidateForBlockedRect(originX, originY, width, height);
+
+    internal void InvalidateFieldsForUnblockedRect(int originX, int originY, int width, int height) =>
+        _fieldCache.InvalidateForUnblockedRect(originX, originY, width, height);
 
     private FlowField FieldProvider(int targetX, int targetY, long domain) =>
         _fieldCache.Get(targetX, targetY, domain);

@@ -93,6 +93,57 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
+    /// <summary>
+    /// 攻击移动同样按 id/tick 相位错峰索敌：大批单位攻击移动、周围无敌时，半径查询次数应约为
+    /// 「单位数 × tick / 间隔」，而不是每 tick 每单位各查一次；且单位仍须真正向目标推进。
+    /// </summary>
+    private static void CheckAttackMoveThrottle(List<string> failures)
+    {
+        const int unitCount = 32;
+        var sim = new GameSim(new NavGrid(64, 64), 601);
+        var ids = new List<long>();
+        for (int index = 0; index < unitCount; index++)
+        {
+            long id = sim.SpawnUnit(2 + index % 8, 2 + index / 8, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+            ids.Add(id);
+            sim.IssueAttackMove(id, 58, 58);
+        }
+        sim.Spatial.ResetRadiusQueryCount();
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        long queries = sim.Spatial.RadiusQueryCount;
+        Expect(failures, queries > 0, "attack-move still scans for enemies periodically");
+        Expect(failures, queries <= unitCount * 12,
+            $"attack-move acquire throttled near one scan per interval (queries={queries})");
+        Expect(failures, queries * 2 < unitCount * 40,
+            "attack-move acquire scans well below the every-tick baseline");
+
+        long first = ids[0];
+        long firstX = Fixed.ToInt(sim.World.GetValue(first, SimComponents.Position, SimComponents.X));
+        Expect(failures, firstX > 2, "attack-move unit advances toward its target");
+
+        Expect(failures, AttackMoveThrottleChecksum() == AttackMoveThrottleChecksum(),
+            "throttled attack-move acquire lockstep deterministic");
+    }
+
+    private static long AttackMoveThrottleChecksum()
+    {
+        var sim = new GameSim(new NavGrid(48, 48), 602, 2, 6);
+        for (int index = 0; index < 24; index++)
+        {
+            long id = sim.SpawnUnit(2 + index % 8, 2 + index / 8, 0, UnitDefs.Swordsman);
+            sim.IssueAttackMove(id, 44, 44);
+        }
+        sim.SpawnUnit(30, 30, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckUnitTypes(List<string> failures)
     {
         var armored = new GameSim(new NavGrid(12, 12), 401);

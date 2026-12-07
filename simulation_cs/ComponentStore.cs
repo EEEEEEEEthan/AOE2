@@ -49,7 +49,8 @@ public sealed class ComponentStore
     private List<bool> _active = new();
     private List<string>? _sortedColumnNames;
     private int[] _sortedColumnIds = Array.Empty<int>();
-    private long[] _activeIds = Array.Empty<long>();
+    private long[] _activeIdsBuffer = Array.Empty<long>();
+    private int _activeIdsCount;
     private bool _activeIdsDirty = true;
 
     public int Count { get; private set; }
@@ -58,24 +59,41 @@ public sealed class ComponentStore
 
     /// <summary>
     /// 该组件当前挂载的实体 id 升序快照。Add/Remove 置脏，下次访问重建一次；
-    /// 系统遍历候选实体用它代替「全实体扫描 + Has(id)」。
+    /// 系统遍历候选实体用它代替「全实体扫描 + Has(id)」。脏后重建复用常驻缓冲，
+    /// 把每 tick 的 <c>new List</c> + <c>ToArray</c> 分配压掉，只在容量不足时扩容。
     /// </summary>
     public ReadOnlySpan<long> ActiveIds()
     {
         if (_activeIdsDirty)
         {
-            var ids = new List<long>(Count);
+            EnsureActiveIdsCapacity(Count);
+            int write = 0;
             for (int id = 0; id < _active.Count; id++)
             {
                 if (_active[id])
                 {
-                    ids.Add(id);
+                    _activeIdsBuffer[write] = id;
+                    write += 1;
                 }
             }
-            _activeIds = ids.ToArray();
+            _activeIdsCount = write;
             _activeIdsDirty = false;
         }
-        return _activeIds;
+        return _activeIdsBuffer.AsSpan(0, _activeIdsCount);
+    }
+
+    private void EnsureActiveIdsCapacity(int capacity)
+    {
+        if (_activeIdsBuffer.Length >= capacity)
+        {
+            return;
+        }
+        int next = _activeIdsBuffer.Length == 0 ? 64 : _activeIdsBuffer.Length;
+        while (next < capacity)
+        {
+            next *= 2;
+        }
+        _activeIdsBuffer = new long[next];
     }
 
     public void Add(long id)

@@ -218,6 +218,26 @@ public static partial class KernelSelfTest
         Expect(failures, regional.FieldCacheCount == 0, "full invalidation clears the cache");
         Expect(failures, regional.FieldFor(2, 2).Reachable(2, 3),
             "invalidated goal rebuilds on demand");
+
+        // 拆除阻挡改为按矩形局部失效：被静态墙隔开、且离拆除点一派不通的目标流场应保留。
+        var unblockGrid = new NavGrid(16, 16);
+        for (int wallY = 0; wallY < 16; wallY++)
+        {
+            unblockGrid.SetBlocked(8, wallY, true);
+        }
+        var demolition = new GameSim(unblockGrid, 905, 1, 6);
+        demolition.AddResource(0, GameSim.ResourceWood, 200);
+        FlowField leftKeep = demolition.FieldFor(2, 2);
+        demolition.FieldFor(14, 14);
+        long house = demolition.IssuePlaceBuilding(BuildingTypes.House, 12, 12, 0);
+        Expect(failures, house >= 0, "house placed on the right bank before demolition");
+        demolition.FieldFor(14, 14);
+        long createdBeforeDelete = demolition.FieldsCreatedTotal;
+        Expect(failures, demolition.DeleteEntity(house), "placed house can be deleted to reopen its cells");
+        Expect(failures, ReferenceEquals(leftKeep, demolition.FieldFor(2, 2)),
+            "demolition keeps the disconnected goal's cached flow field");
+        Expect(failures, demolition.FieldsCreatedTotal == createdBeforeDelete,
+            "demolition does not force rebuilding the disconnected goal");
     }
 
     /// <summary>

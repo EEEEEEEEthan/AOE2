@@ -122,6 +122,79 @@ internal sealed class FlowFieldCache
         return false;
     }
 
+    /// <summary>
+    /// 解除阻挡（建筑倒塌/拆除、开城门）只作废真正受影响的流场：阻挡被移除后格可达性只会变好，
+    /// 新路径若要穿过该矩形，必须从矩形外侧某个「旧流场已可达」的邻格进入。因此只要矩形内有格
+    /// 的八邻域存在可达格，或目标本身落在矩形内（原先被挡住的落点恢复可站），该流场才可能变化；
+    /// 其余流场路径不变，直接保留，避免团战拆建筑时整表 BFS 重算。
+    /// </summary>
+    public void InvalidateForUnblockedRect(int originX, int originY, int width, int height)
+    {
+        if (_fields.Count == 0)
+        {
+            return;
+        }
+        List<long>? dirty = null;
+        foreach (KeyValuePair<long, FlowField> entry in _fields)
+        {
+            if (FieldTouchesUnblockedRect(entry.Value, originX, originY, width, height))
+            {
+                (dirty ??= new List<long>()).Add(entry.Key);
+            }
+        }
+        if (dirty == null)
+        {
+            return;
+        }
+        foreach (long key in dirty)
+        {
+            RemoveField(key);
+        }
+    }
+
+    private static bool FieldTouchesUnblockedRect(FlowField field, int originX, int originY, int width, int height)
+    {
+        if (field.GoalX >= originX && field.GoalX < originX + width
+            && field.GoalY >= originY && field.GoalY < originY + height)
+        {
+            return true;
+        }
+        int minX = System.Math.Max(originX, 0);
+        int minY = System.Math.Max(originY, 0);
+        int maxX = System.Math.Min(originX + width, field.Width);
+        int maxY = System.Math.Min(originY + height, field.Height);
+        for (int y = minY; y < maxY; y++)
+        {
+            for (int x = minX; x < maxX; x++)
+            {
+                if (HasReachableNeighbor(field, x, y))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool HasReachableNeighbor(FlowField field, int x, int y)
+    {
+        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        {
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            {
+                if (offsetX == 0 && offsetY == 0)
+                {
+                    continue;
+                }
+                if (field.CostAt(x + offsetX, y + offsetY) >= 0)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void RemoveField(long key)
     {
         if (!_fields.Remove(key, out FlowField? field))

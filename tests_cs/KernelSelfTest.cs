@@ -28,6 +28,7 @@ public static partial class KernelSelfTest
         CheckFormationMove(failures);
         CheckCombat(failures);
         CheckAcquireThrottle(failures);
+        CheckAttackMoveThrottle(failures);
         CheckUnitTypes(failures);
         CheckSnapshotCombatStats(failures);
         CheckSiege(failures);              
