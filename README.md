@@ -55,8 +55,11 @@
 - 寻路与建造按坡度判定：`FlowField` 与 `MovementSystem` 通过 `TerrainGrid.CanTraverse` 判定，水/崖类型、任一端陡坡（单格四角高差超阈值）或相邻格高差超阈值都不可通行；`BuildingSystem.CanPlace` 要求占地各格非陡坡且整体高差在阈值内，可在缓坡上建造。
 - 地图格式由 `MapData`（`simulation_cs/MapData.cs`）组合 TerrainGrid 与 NavGrid；行优先扁平数组 `types` / `blocked`，`vertexHeights` 为顶点高度场，`heights` 为逐格最高角（兼容旧地图，缺 `vertexHeights` 时按逐格高度展开四角）。
 - 表现层（`presentation/world_view.gd`）按共享顶点高度场生成连续地形顶面，`presentation/voxel_mesher.gd` 提供体素贪心合并与高度场网格两种生成；只用顶点色，单位保留全部六面（倒地时可看到底面）。
-- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py` 生成；`presentation/vox_model.gd` 解析 RIFF 的 `SIZE/XYZI/RGBA`，调色板索引 1 作阵营色。
+- 自建体素模型在 `assets/vox/`（`.vox`），由 `.voxels/make_vox_models.py` 生成；`presentation/vox_model.gd` 以二进制流式方式逐块读取 RIFF 的 `SIZE/XYZI/RGBA`（不再整文件缓冲、不再中转大数组），调色板索引 1 作阵营色；网格按 `(路径, 阵营色, 缩放)` 在进程内缓存，重复实例化不重复解析。
+- 生成器零件（`兽皮棚` / `浆果桶` / `野草`）只在构建期由体素脚本组装进 `城镇中心.vox`，产物落在 `.voxels/parts/`，不混进运行时 `assets/vox/`，也不随导出包携带。
 - 原作参考只登记公开 wiki 链接与外观文字，放在项目点开头的 `.references/` 目录（单份 `README.md` + 机器可读 `映射清单.json`）；参考图仅本地下载、已 gitignore，用于对照制作体素模型。
+- 本地化以 `presentation/localization.csv` 为唯一真源；派生的 `localization.zh/en.translation` 由 csv 导入生成并一并入库，`tests/localization.gd` 在 b 档逐键比对 csv 与两个 translation，任一漂移即红，故不额外提交校验脚本。
+- `.project_template/` 是共享工具文件（`.engine.py`、`.engine_test.py`、`tests/smoke.gd`、`tests/tools/_test_entry.gd`）的可移植模板快照与唯一可信源；根目录同名文件必须与其逐字节一致，`.engine_test.py` 的模板漂移检查在 b/c 档失败即红，两处同维护是有意为之。
 
 ## 地图编辑器
 

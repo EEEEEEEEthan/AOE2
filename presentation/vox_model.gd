@@ -1,105 +1,110 @@
-class_name VoxModel
+class_name 体素模型加载器
 extends RefCounted
-## 轻量 MagicaVoxel .vox 读取：只解析 MAIN -> SIZE / XYZI / RGBA，
-## 转成 Vector3i -> Color 后交给 VoxelMesher 贪心合并。调色板索引 1 是阵营色占位。
+## 轻量 MagicaVoxel .vox 二进制读取：按 RIFF 块头逐段流式解析 MAIN -> SIZE / XYZI / RGBA，
+## 直接把体素坐标与调色板索引写进字典，不再整文件 get_buffer 缓冲、不再中转大数组。
+## 调色板索引 1 是阵营色占位，网格化前替换成阵营色。
 
-const VOXEL_MESHER := preload("res://presentation/voxel_mesher.gd")
-const TEAM_INDEX := 1
-
-
-static func load_model(path: String, team_color: Color, scale: float) -> Dictionary:
-	var parsed := _parse(path)
-	var palette: Array = parsed["palette"]
-	var voxels := {}
-	var bounds := _empty_bounds()
-	for entry in parsed["voxels"]:
-		var key: Vector3i = entry[0]
-		var color_index: int = entry[1]
-		var color := team_color if color_index == TEAM_INDEX else _palette_color(palette, color_index)
-		voxels[key] = color
-		bounds = _grow_bounds(bounds, key)
-	if voxels.is_empty():
-		return {"mesh": null, "offset": Vector3.ZERO}
-	var mesh: ArrayMesh = VOXEL_MESHER.greedy_mesh(voxels, Vector3(scale, scale, scale), false)
-	var offset := Vector3(
-		-(bounds[3] + bounds[0] + 1) * 0.5 * scale,
-		-bounds[1] * scale,
-		-(bounds[5] + bounds[2] + 1) * 0.5 * scale)
-	return {"mesh": mesh, "offset": offset}
+const 体素网格器 := preload("res://presentation/voxel_mesher.gd")
+const 阵营索引 := 1
+const 块头字节数 := 12
 
 
-static func _palette_color(palette: Array, color_index: int) -> Color:
-	var palette_index := color_index - 1
-	if palette_index >= 0 and palette_index < palette.size():
-		return palette[palette_index]
+static func 加载模型(路径: String, 阵营色: Color, 缩放: float) -> Dictionary:
+	var 解析结果 := _解析(路径)
+	var 调色板: Array = 解析结果["调色板"]
+	var 体素表: Dictionary = 解析结果["体素表"]
+	for 坐标 in 体素表:
+		var 颜色索引: int = 体素表[坐标]
+		体素表[坐标] = 阵营色 if 颜色索引 == 阵营索引 else _调色板颜色(调色板, 颜色索引)
+	if 体素表.is_empty():
+		return {"网格": null, "偏移": Vector3.ZERO}
+	var 边界: Array = 解析结果["边界"]
+	var 网格: ArrayMesh = 体素网格器.greedy_mesh(体素表, Vector3(缩放, 缩放, 缩放), false)
+	var 偏移 := Vector3(
+		-(边界[3] + 边界[0] + 1) * 0.5 * 缩放,
+		-边界[1] * 缩放,
+		-(边界[5] + 边界[2] + 1) * 0.5 * 缩放)
+	return {"网格": 网格, "偏移": 偏移}
+
+
+static func _调色板颜色(调色板: Array, 颜色索引: int) -> Color:
+	var 调色板下标 := 颜色索引 - 1
+	if 调色板下标 >= 0 and 调色板下标 < 调色板.size():
+		return 调色板[调色板下标]
 	return Color(1.0, 0.0, 1.0)
 
 
-static func _parse(path: String) -> Dictionary:
-	var result := {"size": Vector3i.ZERO, "voxels": [], "palette": []}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		return result
-	var data := file.get_buffer(file.get_length())
-	if data.size() < 8:
-		return result
-	_parse_chunks(data, 8, data.size(), result)
-	return result
+## 打开二进制文件，逐块读取；坐标先以调色板索引暂存，RGBA 到齐后由 加载模型 就地换成颜色。
+static func _解析(路径: String) -> Dictionary:
+	var 结果 := {"体素表": {}, "调色板": [], "边界": _空边界()}
+	var 文件 := FileAccess.open(路径, FileAccess.READ)
+	if 文件 == null:
+		return 结果
+	var 长度 := 文件.get_length()
+	if 长度 < 8 or 文件.get_buffer(4).get_string_from_ascii() != "VOX ":
+		return 结果
+	文件.get_32()
+	_解析块(文件, 8, 长度, 结果)
+	return 结果
 
 
-static func _parse_chunks(data: PackedByteArray, start: int, end: int, result: Dictionary) -> void:
-	var offset := start
-	while offset + 12 <= end:
-		var chunk_id := data.slice(offset, offset + 4).get_string_from_ascii()
-		var content_size := data.decode_s32(offset + 4)
-		var children_size := data.decode_s32(offset + 8)
-		var content_start := offset + 12
-		match chunk_id:
+static func _解析块(文件: FileAccess, 起点: int, 终点: int, 结果: Dictionary) -> void:
+	var 偏移 := 起点
+	while 偏移 + 块头字节数 <= 终点:
+		文件.seek(偏移)
+		var 块标识 := 文件.get_buffer(4).get_string_from_ascii()
+		var 内容长度 := 文件.get_32()
+		var 子块长度 := 文件.get_32()
+		var 内容起点 := 偏移 + 块头字节数
+		var 下一块偏移 := 内容起点 + 内容长度 + 子块长度
+		match 块标识:
 			"MAIN":
-				_parse_chunks(
-					data,
-					content_start + content_size,
-					content_start + content_size + children_size,
-					result)
+				_解析块(文件, 内容起点 + 内容长度, 下一块偏移, 结果)
 			"SIZE":
-				result["size"] = Vector3i(
-					data.decode_s32(content_start),
-					data.decode_s32(content_start + 4),
-					data.decode_s32(content_start + 8))
+				结果["尺寸"] = Vector3i(文件.get_32(), 文件.get_32(), 文件.get_32())
 			"XYZI":
-				var count := data.decode_s32(content_start)
-				var voxels: Array = result["voxels"]
-				var cursor := content_start + 4
-				for index in count:
-					var vx := data.decode_u8(cursor)
-					var vy := data.decode_u8(cursor + 1)
-					var vz := data.decode_u8(cursor + 2)
-					var color_index := data.decode_u8(cursor + 3)
-					cursor += 4
-					# MagicaVoxel 的 z 轴朝上，本项目世界 y 轴朝上。
-					voxels.append([Vector3i(vx, vz, vy), color_index])
+				_读体素表(文件, 结果)
 			"RGBA":
-				var palette: Array = []
-				for index in 256:
-					var cursor := content_start + index * 4
-					palette.append(Color(
-						data.decode_u8(cursor) / 255.0,
-						data.decode_u8(cursor + 1) / 255.0,
-						data.decode_u8(cursor + 2) / 255.0,
-						data.decode_u8(cursor + 3) / 255.0))
-				result["palette"] = palette
-		offset = content_start + content_size + children_size
+				_读调色板(文件, 结果)
+		偏移 = 下一块偏移
 
 
-static func _empty_bounds() -> Array:
+static func _读体素表(文件: FileAccess, 结果: Dictionary) -> void:
+	var 数量 := 文件.get_32()
+	var 体素表: Dictionary = 结果["体素表"]
+	var 边界: Array = 结果["边界"]
+	for 序号 in 数量:
+		var 体素x := 文件.get_8()
+		var 体素y := 文件.get_8()
+		var 体素z := 文件.get_8()
+		var 颜色索引 := 文件.get_8()
+		# MagicaVoxel 的 z 轴朝上，本项目世界 y 轴朝上。
+		var 坐标 := Vector3i(体素x, 体素z, 体素y)
+		体素表[坐标] = 颜色索引
+		边界 = _扩展边界(边界, 坐标)
+	结果["边界"] = 边界
+
+
+static func _读调色板(文件: FileAccess, 结果: Dictionary) -> void:
+	var 调色板: Array = []
+	for 序号 in 256:
+		调色板.append(Color(
+			文件.get_8() / 255.0,
+			文件.get_8() / 255.0,
+			文件.get_8() / 255.0,
+			文件.get_8() / 255.0))
+	结果["调色板"] = 调色板
+
+
+static func _空边界() -> Array:
 	return [1000, 1000, 1000, -1000, -1000, -1000]
 
 
-static func _grow_bounds(bounds: Array, key: Vector3i) -> Array:
-	bounds[0] = mini(bounds[0], key.x)
-	bounds[1] = mini(bounds[1], key.y)
-	bounds[2] = mini(bounds[2], key.z)
-	bounds[3] = maxi(bounds[3], key.x)
-	bounds[4] = maxi(bounds[4], key.y)
-	bounds[5] = maxi(bounds[5], key.z)
-	return bounds
+static func _扩展边界(边界: Array, 坐标: Vector3i) -> Array:
+	边界[0] = mini(边界[0], 坐标.x)
+	边界[1] = mini(边界[1], 坐标.y)
+	边界[2] = mini(边界[2], 坐标.z)
+	边界[3] = maxi(边界[3], 坐标.x)
+	边界[4] = maxi(边界[4], 坐标.y)
+	边界[5] = maxi(边界[5], 坐标.z)
+	return 边界
