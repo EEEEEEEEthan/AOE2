@@ -155,7 +155,7 @@ func _start_session() -> void:
 		int(config.get("seed", MatchSetup.DEFAULT_SEED)),
 		int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
 		int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
-		int(config.get("ai_difficulty", 1)),
+		int(config.get("ai_difficulty", 2)),
 		config.get("civ_ids", PackedInt32Array()),
 		int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
@@ -436,11 +436,15 @@ func _对手难度文本() -> String:
 		难度 = int(MatchSetup.config.get("ai_difficulty", -1))
 	match 难度:
 		0:
-			return "简单"
+			return "最易"
 		1:
-			return "普通"
+			return "简单"
 		2:
+			return "普通"
+		3:
 			return "困难"
+		4:
+			return "最难"
 	return "无"
 
 
@@ -496,7 +500,7 @@ func _store_restart_config() -> void:
 		"map_name": map_name,
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
-		"ai_difficulty": int(restart.get("ai_difficulty", 1)),
+		"ai_difficulty": int(restart.get("ai_difficulty", 2)),
 		"civ_ids": _转整数数组(restart.get("civ_ids", [])),
 		"玩家颜色": _转整数数组(restart.get("玩家颜色", [])),
 		"map_width": int(restart.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),

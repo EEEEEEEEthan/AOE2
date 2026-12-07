@@ -122,7 +122,7 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckEconomyAndProduction(List<string> failures)
     {
-        SimulationServer server = Build(701, AiDifficulty.Normal, rich: false, out GameSim sim);
+        SimulationServer server = Build(701, AiDifficulty.普通, rich: false, out GameSim sim);
         Advance(server, 900);
 
         int villagers = CountVillagers(sim, 1);
@@ -147,7 +147,7 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckAttack(List<string> failures)
     {
-        SimulationServer server = Build(702, AiDifficulty.Normal, rich: true, out GameSim sim);
+        SimulationServer server = Build(702, AiDifficulty.普通, rich: true, out GameSim sim);
         Advance(server, 1500);
 
         long enemyTownCenter = FindBuilding(sim, 0, BuildingTypes.TownCenter);
@@ -161,8 +161,8 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckDeterminism(List<string> failures)
     {
-        long first = DeterminismRun(703, AiDifficulty.Normal, 600, out int firstVillagers);
-        long second = DeterminismRun(703, AiDifficulty.Normal, 600, out int secondVillagers);
+        long first = DeterminismRun(703, AiDifficulty.普通, 600, out int firstVillagers);
+        long second = DeterminismRun(703, AiDifficulty.普通, 600, out int secondVillagers);
         Expect(failures, first == second, "same seed and ai decisions share checksum");
         Expect(failures, firstVillagers == secondVillagers, "same seed reaches same villager count");
     }
@@ -177,17 +177,32 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckDifficultyDiffers(List<string> failures)
     {
-        long easy = DeterminismRun(704, AiDifficulty.Easy, 700, out int easyVillagers);
-        long hard = DeterminismRun(704, AiDifficulty.Hard, 700, out int hardVillagers);
-        Expect(failures, easy != hard, "difficulty changes the match outcome");
-        Expect(failures,
-            hardVillagers > easyVillagers,
-            "hard difficulty fields a larger economy");
+        AiDifficulty[] tiers =
+        {
+            AiDifficulty.最易, AiDifficulty.简单, AiDifficulty.普通,
+            AiDifficulty.困难, AiDifficulty.最难,
+        };
+        long weakestChecksum = DeterminismRun(704, tiers[0], 800, out int weakestVillagers);
+        var seen = new System.Collections.Generic.HashSet<long>();
+        seen.Add(weakestChecksum);
+        int previousVillagers = weakestVillagers;
+        for (int index = 1; index < tiers.Length; index++)
+        {
+            long checksum = DeterminismRun(704, tiers[index], 800, out int villagers);
+            Expect(failures, checksum != weakestChecksum,
+                $"difficulty {tiers[index]} changes the match outcome from the easiest tier");
+            Expect(failures, !seen.Contains(checksum),
+                $"difficulty {tiers[index]} is distinguishable from every tier below");
+            seen.Add(checksum);
+            previousVillagers = villagers;
+        }
+        Expect(failures, previousVillagers > weakestVillagers,
+            "hardest difficulty fields a larger economy than the easiest");
     }
 
     private static void CheckAgeUpAndResearch(List<string> failures)
     {
-        SimulationServer server = Build(705, AiDifficulty.Hard, rich: true, out GameSim sim);
+        SimulationServer server = Build(705, AiDifficulty.困难, rich: true, out GameSim sim);
         Advance(server, 3500);
 
         long age = sim.PlayerAge(1);
@@ -206,7 +221,7 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckMultiBuildingProduction(List<string> failures)
     {
-        SimulationServer server = Build(706, AiDifficulty.Hard, rich: true, out GameSim sim);
+        SimulationServer server = Build(706, AiDifficulty.困难, rich: true, out GameSim sim);
         Advance(server, 2600);
 
         int militaryBuildingTypes = 0;

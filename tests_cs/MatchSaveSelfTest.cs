@@ -76,7 +76,7 @@ public static class MatchSaveSelfTest
         MapData map = MapGenerator.Generate(MapType.Arabia, Seed, PlayerCount);
         GameSim sim = MapSetup.BuildGeneratedMatch(map, Seed, PlayerCount);
         var server = new SimulationServer(sim);
-        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.Normal, map.Starts, Seed));
+        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.普通, map.Starts, Seed));
         for (int tick = 0; tick < 240; tick++)
         {
             server.Step();
@@ -97,7 +97,7 @@ public static class MatchSaveSelfTest
 
         long savedChecksum = sim.World.Checksum();
         MatchSaveData data = MatchSaveData.Build(
-            sim, map, "AI 存档", (int)AiDifficulty.Normal, server.CaptureState());
+            sim, map, "AI 存档", (int)AiDifficulty.普通, server.CaptureState());
         Expect(failures, data.ServerState != null, "save carries the server state");
         Expect(failures, data.ServerState!.ComputerPlayers.Count == 1, "save carries the AI controller");
 

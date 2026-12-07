@@ -43,7 +43,7 @@ public sealed class MatchSaveData
     public int PlayerCount = 2;
     public int TicksPerTurn = 6;
     public MatchConfig Config = MatchConfig.Standard;
-    public int AiDifficulty = 1;
+    public int AiDifficulty = 2;
     public long SavedTick;
     public long SavedChecksum;
 

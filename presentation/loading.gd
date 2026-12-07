@@ -134,7 +134,7 @@ func _run_loading() -> void:
 			int(config.get("seed", MatchSetup.DEFAULT_SEED)),
 			int(config.get("player_count", MatchSetup.DEFAULT_PLAYER_COUNT)),
 			int(config.get("map_type", MatchSetup.ARABIA_MAP_TYPE)),
-			int(config.get("ai_difficulty", 1)),
+			int(config.get("ai_difficulty", 2)),
 			civ_ids,
 			int(config.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 			int(config.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
@@ -151,7 +151,7 @@ func _run_loading() -> void:
 	else:
 		_bridge.StartFromMapWithVision(
 			map_path,
-			int(config.get("ai_difficulty", 1)),
+			int(config.get("ai_difficulty", 2)),
 			civ_ids,
 			player_teams,
 			victory_rules,

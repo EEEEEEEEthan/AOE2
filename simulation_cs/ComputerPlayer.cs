@@ -3,12 +3,14 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-/// <summary>电脑难度：只由整数参数区分，不引入浮点。</summary>
+/// <summary>电脑难度：五档，与原作一致；只由整数参数区分，不引入浮点，同种子可复现。</summary>
 public enum AiDifficulty
 {
-    Easy = 0,
-    Normal = 1,
-    Hard = 2,
+    最易 = 0,
+    简单 = 1,
+    普通 = 2,
+    困难 = 3,
+    最难 = 4,
 }
 
 /// <summary>电脑玩家可落盘状态：随机流、决策回合与进攻目标等 ECS 之外的控制器字段。</summary>
@@ -46,8 +48,18 @@ public sealed class ComputerPlayer
     private const int DefenseRadiusCells = 12;
     private const int MaxHouses = 14;
 
+    /// <summary>
+    /// 五档强度参数，顺序与 <see cref="AiDifficulty"/> 一一对应：最易 / 简单 / 普通 / 困难 / 最难。
+    /// 中间三档即原三档，仅向两端各扩一档；全部整数，保证决策确定性与同种子可复现。
+    /// </summary>
     private static readonly Profile[] Profiles =
     {
+        new()
+        {
+            DecisionTurns = 16, TargetVillagers = 5, AttackThreshold = 8,
+            FirstAttackTurn = 90, MaxMilitary = 8, HouseGap = 1, MilitaryQueueRoom = 1,
+            TargetAge = TechCatalog.AgeFeudal,
+        },
         new()
         {
             DecisionTurns = 12, TargetVillagers = 7, AttackThreshold = 6,
@@ -64,6 +76,12 @@ public sealed class ComputerPlayer
         {
             DecisionTurns = 5, TargetVillagers = 18, AttackThreshold = 3,
             FirstAttackTurn = 18, MaxMilitary = 50, HouseGap = 3, MilitaryQueueRoom = 2,
+            TargetAge = TechCatalog.AgeImperial,
+        },
+        new()
+        {
+            DecisionTurns = 3, TargetVillagers = 24, AttackThreshold = 2,
+            FirstAttackTurn = 10, MaxMilitary = 80, HouseGap = 4, MilitaryQueueRoom = 3,
             TargetAge = TechCatalog.AgeImperial,
         },
     };
@@ -184,7 +202,7 @@ public sealed class ComputerPlayer
     public ComputerPlayer(
         GameSim sim,
         long team,
-        AiDifficulty difficulty = AiDifficulty.Normal,
+        AiDifficulty difficulty = AiDifficulty.普通,
         IReadOnlyList<PlayerStart>? starts = null,
         long seed = 1)
     {
@@ -193,7 +211,7 @@ public sealed class ComputerPlayer
         int difficultyIndex = (int)difficulty;
         Difficulty = difficultyIndex >= 0 && difficultyIndex < Profiles.Length
             ? difficulty
-            : AiDifficulty.Normal;
+            : AiDifficulty.普通;
         _profile = Profiles[(int)Difficulty];
         _rng = new SimRng(seed ^ ((team + 1) * 0x9E37_79B9L));
 

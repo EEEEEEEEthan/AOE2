@@ -153,7 +153,7 @@ public partial class GameBridge
     /// 玩家数由起始位置数量决定，玩家 0 为本地人类，其余交给电脑控制器。
     /// 成功返回 true；文件损坏或没有会话时把原因写进 <see cref="LastMapError"/>。
     /// </summary>
-    public bool StartFromMap(string path, int aiDifficulty = 1, int[]? civIds = null) =>
+    public bool StartFromMap(string path, int aiDifficulty = 2, int[]? civIds = null) =>
         StartFromMap(
             path, aiDifficulty, civIds, null, -1,
             AoeSim.MapSetup.StartingWood, AoeSim.MapSetup.StartingFood,
