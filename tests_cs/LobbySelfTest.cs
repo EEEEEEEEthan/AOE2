@@ -295,16 +295,22 @@ public static class LobbySelfTest
                 "solo host sees all seats");
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 1, 座位类型 = (long)大厅座位类型.关闭,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 1,
+                座位类型 = (long)大厅座位类型.关闭,
             });
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 2,
-                座位类型 = (long)大厅座位类型.电脑, 电脑难度 = (long)AiDifficulty.Easy,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 2,
+                座位类型 = (long)大厅座位类型.电脑,
+                电脑难度 = (long)AiDifficulty.Easy,
             });
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 3, 座位类型 = (long)大厅座位类型.关闭,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 3,
+                座位类型 = (long)大厅座位类型.关闭,
             });
             Expect(failures, WaitUntil(
                 solo,

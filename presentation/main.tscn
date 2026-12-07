@@ -720,6 +720,11 @@ layout_mode = 2
 text = "木栅栏"
 metadata/building_type = 12
 
+[node name="木栅栏城门" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
+layout_mode = 2
+text = "木栅栏城门"
+metadata/building_type = 25
+
 [node name="Gate" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid"]
 layout_mode = 2
 text = "城门"
@@ -1560,6 +1565,7 @@ unique_name_in_owner = true
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/Mill" to="Hud" method="_on_build_button_pressed" binds=[10]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/MiningCamp" to="Hud" method="_on_build_button_pressed" binds=[11]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/PalisadeWall" to="Hud" method="_on_build_button_pressed" binds=[12]]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/木栅栏城门" to="Hud" method="_on_build_button_pressed" binds=[25]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/Gate" to="Hud" method="_on_build_button_pressed" binds=[13]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/FortifiedWall" to="Hud" method="_on_build_button_pressed" binds=[14]]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/BuildGrid/靶场" to="Hud" method="_on_build_button_pressed" binds=[15]]

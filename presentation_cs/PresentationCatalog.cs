@@ -146,6 +146,7 @@ public static class PresentationCatalog
         BuildingTypes.Castle => "res://assets/vox/城堡.vox",
         BuildingTypes.SiegeWorkshop => "res://assets/vox/攻城武器工厂.vox",
         BuildingTypes.PalisadeWall => "res://assets/vox/木栅栏.vox",
+        BuildingTypes.PalisadeGate => "res://assets/vox/木栅栏.vox",
         BuildingTypes.Gate => "res://assets/vox/城门.vox",
         BuildingTypes.FortifiedWall => "res://assets/vox/加固墙.vox",
         BuildingTypes.Wonder => "res://assets/vox/奇观.vox",

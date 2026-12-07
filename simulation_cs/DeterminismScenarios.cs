@@ -41,8 +41,41 @@ public static class DeterminismScenarios
             10 => TechProgressRun(),
             11 => FarmCycle(),
             12 => ParallelResearchRun(),
+            13 => 编队浮点场景(),
+            14 => 生成视野浮点场景(),
             _ => -1,
         };
+    }
+
+    /// <summary>
+    /// 编队浮点入口：整队编队移动，阵型展开走 <see cref="FormationLayout"/> 的
+    /// Math.Sqrt/Math.Ceiling 路径，冻结跨平台黄金校验和以守护整数化前后的偏移一致。
+    /// </summary>
+    private static long 编队浮点场景()
+    {
+        var 模拟 = new GameSim(new NavGrid(40, 40), 1301, 2, 6);
+        var 编号列表 = new System.Collections.Generic.List<long>();
+        for (int 序号 = 0; 序号 < 30; 序号++)
+        {
+            编号列表.Add(模拟.SpawnUnit(3 + 序号 % 10, 3 + 序号 / 10, 0, 40, 0, 0.0, 0.0, 0.37));
+        }
+        模拟.IssueFormationMove(编号列表.ToArray(), 28, 28, FormationLayout.Box);
+        Run(模拟, 80);
+        return 模拟.World.Checksum();
+    }
+
+    /// <summary>
+    /// 生成/视野浮点入口：单位射程与移速经 <see cref="Fixed.FromFloat"/> 落地，
+    /// 视野随移动刷新，冻结跨平台黄金校验和覆盖刷怪与视野边界。
+    /// </summary>
+    private static long 生成视野浮点场景()
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 1302, 2, 6);
+        模拟.SpawnUnit(6, 6, 0, 80, 5, 0.25, 2.75, 0.213);
+        模拟.SpawnUnit(18, 18, 1, 80, 5, 0.25, 2.75, 0.213);
+        模拟.SpawnVillager(10, 10, 0, 0.37, 5, 1.0);
+        Run(模拟, 30);
+        return 模拟.World.Checksum();
     }
 
     /// <summary>并行研究：不同建筑同时研究各自科技，中途取消一项不影响另一项。</summary>

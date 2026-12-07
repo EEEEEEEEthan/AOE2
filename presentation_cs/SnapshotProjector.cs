@@ -96,15 +96,11 @@ internal sealed class SnapshotProjector
             {
                 { "id", entity.Id },
             };
-            foreach (AoeSim.实体快照列.列定义 列 in AoeSim.实体快照列.全部)
+            foreach (AoeSim.快照投影列 列 in AoeSim.快照投影契约.全部投影列)
             {
-                if (!列.参与投影)
-                {
-                    continue;
-                }
-                条目[列.投影键] = 列.投影类型 == AoeSim.实体快照列.投影类型.定点
-                    ? AoeSim.Fixed.ToFloat(列.读取(entity))
-                    : 列.读取(entity);
+                条目[列.投影键] = 列.定点
+                    ? AoeSim.Fixed.ToFloat(列.读取(in entity))
+                    : 列.读取(in entity);
             }
             result.Add(条目);
         }

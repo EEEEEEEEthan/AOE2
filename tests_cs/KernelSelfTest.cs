@@ -32,13 +32,15 @@ public static partial class KernelSelfTest
         检查攻击移动节流(failures);
         CheckUnitTypes(failures);
         CheckSnapshotCombatStats(failures);
-        CheckSiege(failures);              
+        CheckSiege(failures);
         CheckSiegeSplash(failures);
         CheckTrebuchet(failures);
         CheckOccupancy(failures);
         CheckIncrementalSpatial(failures);
         CheckGridRange(failures);
         CheckProjectile(failures);
+        CheckProjectileBallistics(failures);
+        CheckScorpionPierce(failures);
         CheckAttack(failures);
         CheckStance(failures);
         CheckGather(failures);

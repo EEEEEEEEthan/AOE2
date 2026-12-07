@@ -45,6 +45,7 @@ public static class BuildingSelfTest
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
+        CheckPalisadeGate(failures);
         CheckDeterminism(failures);
         CheckCommandRoundtrip(failures);
         CheckWallSegmentRasterize(failures);
@@ -1271,6 +1272,73 @@ public static class BuildingSelfTest
         SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
         EntitySnapshot restored = FindEntity(decoded, gate);
         Expect(failures, restored.GateState == 建筑系统.GateOpen, "gate state survives snapshot roundtrip");
+    }
+
+    private static void CheckPalisadeGate(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.PalisadeGate), "palisade gate is a known building");
+        Expect(failures, BuildingTypes.IsGate(BuildingTypes.PalisadeGate), "palisade gate is a gate");
+        Expect(failures, BuildingTypes.IsWallLike(BuildingTypes.PalisadeGate), "palisade gate joins the wall family");
+        Expect(failures,
+            BuildingTypes.AgeOf(BuildingTypes.PalisadeGate) == TechCatalog.AgeDark,
+            "palisade gate unlocks in the dark age");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.PalisadeGate).Wood > 0
+                && BuildingTypes.Cost(BuildingTypes.PalisadeGate).Stone == 0,
+            "palisade gate costs wood only");
+        Expect(failures,
+            BuildingTypes.MaxHp(BuildingTypes.PalisadeGate) > BuildingTypes.MaxHp(BuildingTypes.PalisadeWall)
+                && BuildingTypes.MaxHp(BuildingTypes.PalisadeGate) < BuildingTypes.MaxHp(BuildingTypes.Gate),
+            "palisade gate hp sits between palisade wall and stone gate");
+
+        var grid = new NavGrid(16, 16);
+        var sim = new GameSim(grid, 545);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long wall = sim.IssuePlaceBuilding(BuildingTypes.PalisadeWall, 4, 5, 0);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.PalisadeGate, 5, 5, 0);
+        Expect(failures, wall >= 0 && gate >= 0, "palisade wall and gate place side by side");
+        Expect(failures,
+            grid.IsBuildingBlocked(4, 5) && grid.IsBuildingBlocked(5, 5),
+            "palisade gate seals the gap next to the wall");
+        建筑系统.Complete(sim.World, gate);
+        Expect(failures,
+            sim.World.GetValue(gate, SimComponents.Building, SimComponents.GateState)
+                == 建筑系统.GateClosed,
+            "completed palisade gate defaults to closed");
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen), "owning player opens palisade gate");
+        Expect(failures,
+            !grid.IsStructureBlocked(5, 5) && grid.IsBuildingBlocked(5, 5),
+            "open palisade gate frees movement but keeps its footprint");
+        Expect(failures, grid.IsBuildingBlocked(4, 5), "adjacent palisade wall stays blocking");
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked), "palisade gate can be locked");
+        Expect(failures, grid.IsStructureBlocked(5, 5), "locked palisade gate blocks movement");
+        Expect(failures, !sim.IssueToggleGate(gate, 1, 建筑系统.GateOpen), "enemy cannot toggle palisade gate");
+
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+        EntitySnapshot snapshot = FindEntity(frame, gate);
+        Expect(failures, snapshot.GateState == 建筑系统.GateLocked, "palisade gate state reaches snapshot");
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            FindEntity(decoded, gate).GateState == 建筑系统.GateLocked,
+            "palisade gate state survives snapshot roundtrip");
+
+        Expect(failures, RunPalisadeGateCycle() == RunPalisadeGateCycle(),
+            "identical palisade gate cycles share checksum");
+    }
+
+    private static long RunPalisadeGateCycle()
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 546);
+        sim.AddResource(0, GameSim.ResourceWood, 200);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.PalisadeGate, 5, 5, 0);
+        建筑系统.Complete(sim.World, gate);
+        sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen);
+        sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static long RunGateCycle()
