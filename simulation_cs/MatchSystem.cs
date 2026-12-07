@@ -339,7 +339,7 @@ public static class MatchSystem
         if (l.建筑.组件.Has(id))
         {
             return l.建筑.组件.Get(id, l.建筑.State)
-                != BuildingSystem.StateRuins;
+                != 建筑系统.StateRuins;
         }
         return l.战斗.组件.Has(id)
             || l.采集.组件.Has(id)

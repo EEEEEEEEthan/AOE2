@@ -1,10 +1,10 @@
-using Godot;
 using AoeSim;
+using Godot;
 
 namespace AOE2Framework;
 
 /// <summary>
-/// 多人大厅与联机对局共用的网络节点：房主进程内跑带大厅的 DedicatedServer，
+/// 多人大厅与联机对局共用的网络节点：房主进程内跑带大厅的 专用服务器，
 /// 自己再以普通客户端连上去，房主与加入者走同一条加入/房间/开始路径。
 /// </summary>
 [GlobalClass]
@@ -22,15 +22,15 @@ public partial class MultiplayerSession : Node
         new(0.7f, 0.7f, 0.72f),
     };
 
-    private RemoteClient? _client;
-    private DedicatedServer? _hostServer;
+    private 远程客户端? _client;
+    private 专用服务器? _hostServer;
     private bool _handoff;
 
     public string LastError { get; private set; } = "";
 
     public bool IsHost => _hostServer != null;
 
-    public RemoteClient? Client => _client;
+    public 远程客户端? Client => _client;
 
     public bool Connected => _client != null && _client.ViewerTeam >= 0;
 
@@ -62,9 +62,9 @@ public partial class MultiplayerSession : Node
         Teardown();
         try
         {
-            _hostServer = new DedicatedServer(port, new AoeSim.LobbyRules());
+            _hostServer = new 专用服务器(port, new AoeSim.LobbyRules());
             _hostServer.Start();
-            _client = new RemoteClient();
+            _client = new 远程客户端();
             _client.ConnectLobby("127.0.0.1", _hostServer.Port);
             _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
             LastError = "";
@@ -83,7 +83,7 @@ public partial class MultiplayerSession : Node
         Teardown();
         try
         {
-            _client = new RemoteClient();
+            _client = new 远程客户端();
             _client.ConnectLobby(address, port);
             _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
             LastError = "";

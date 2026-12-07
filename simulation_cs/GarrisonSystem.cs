@@ -165,7 +165,7 @@ public static class GarrisonSystem
         {
             return false;
         }
-        if (l.建筑.组件.Get(building, l.建筑.State) != BuildingSystem.StateComplete)
+        if (l.建筑.组件.Get(building, l.建筑.State) != 建筑系统.StateComplete)
         {
             return false;
         }
@@ -310,7 +310,7 @@ public static class GarrisonSystem
             {
                 continue;
             }
-            if (l.建筑.组件.Get(id, l.建筑.State) != BuildingSystem.StateComplete)
+            if (l.建筑.组件.Get(id, l.建筑.State) != 建筑系统.StateComplete)
             {
                 continue;
             }

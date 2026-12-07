@@ -151,7 +151,7 @@ public static partial class KernelSelfTest
         long foodBeforeRuin = ruinSim.Resource(0, GameSim.ResourceFood);
         Expect(failures, ruinSim.Research(0, TechCatalog.TechForging), "ruin case starts research");
         ruinSim.World.SetValue(
-            ruinBarracks, SimComponents.Building, SimComponents.State, BuildingSystem.StateRuins);
+            ruinBarracks, SimComponents.Building, SimComponents.State, 建筑系统.StateRuins);
         ruinSim.SimulateTick();
         Expect(failures, !ruinSim.IsResearched(0, TechCatalog.TechForging), "ruined carrier aborts research");
         Expect(failures,
@@ -1181,7 +1181,7 @@ public static partial class KernelSelfTest
         }
         long id = sim.IssuePlaceBuilding(type, cellX, cellY, team);
         sim.World.SetValue(id, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(type));
-        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         return id;
     }
 

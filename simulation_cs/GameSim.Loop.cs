@@ -28,8 +28,8 @@ public sealed partial class GameSim
         OrderSystem.Step(World, Spatial);
         BeastSystem.Step(World, Spatial);
         TrebuchetSystem.Step(World);
-        BuildingSystem.Step(World, Grid, Terrain);
-        BuildingSystem.StepAutoReseed(this);
+        建筑系统.Step(World, Grid, Terrain);
+        建筑系统.StepAutoReseed(this);
         GarrisonSystem.Step(World);
         RepairSystem.Step(World, Grid, Terrain, this);
         TradeSystem.Step(World, Grid, Terrain, this);
@@ -72,7 +72,7 @@ public sealed partial class GameSim
             if (World.HasComponent(id, SimComponents.Building))
             {
                 GarrisonSystem.ReleaseAll(World, Grid, Terrain, id);
-                BuildingSystem.Ruin(World, Grid, id);
+                建筑系统.Ruin(World, Grid, id);
                 失效建筑解除阻挡流场(id);
                 continue;
             }

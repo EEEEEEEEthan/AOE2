@@ -6,6 +6,8 @@ extends TestBase
 func run() -> void:
 	_右键派发格坐标()
 	_左键仍跳转镜头()
+	_左键拖动连续跳转()
+	_左键释放后停止跟随()
 	_边缘越界被夹住()
 	_地形纹理缓存按需重建()
 	_地图模式切换使缓存失效()
@@ -95,6 +97,46 @@ func _点击(控件: Minimap, 按键: int, 位置: Vector2) -> void:
 	事件.pressed = true
 	事件.position = 位置
 	控件._gui_input(事件)
+
+
+func _拖动(控件: Minimap, 位置: Vector2) -> void:
+	var 事件 := InputEventMouseMotion.new()
+	事件.position = 位置
+	控件._gui_input(事件)
+
+
+func _松开(控件: Minimap, 按键: int, 位置: Vector2) -> void:
+	var 事件 := InputEventMouseButton.new()
+	事件.button_index = 按键
+	事件.pressed = false
+	事件.position = 位置
+	控件._gui_input(事件)
+
+
+func _左键拖动连续跳转() -> void:
+	var 小地图 := _新建地图()
+	var 收到: Array = []
+	小地图.jump_requested.connect(func(位置: Vector2): 收到.append(位置))
+	_点击(小地图, MOUSE_BUTTON_LEFT, Vector2(55, 25))
+	_拖动(小地图, Vector2(65, 35))
+	_拖动(小地图, Vector2(75, 45))
+	check_eq(收到.size(), 3, "按住左键拖动每段位移都派发跳转")
+	if 收到.size() == 3:
+		check_true(absf(收到[2].x - 7.5) < 0.001 and absf(收到[2].y - 4.5) < 0.001,
+			"拖动结束位置换算为世界格坐标")
+	小地图.queue_free()
+
+
+func _左键释放后停止跟随() -> void:
+	var 小地图 := _新建地图()
+	var 收到: Array = []
+	小地图.jump_requested.connect(func(位置: Vector2): 收到.append(位置))
+	_点击(小地图, MOUSE_BUTTON_LEFT, Vector2(55, 25))
+	_松开(小地图, MOUSE_BUTTON_LEFT, Vector2(55, 25))
+	_拖动(小地图, Vector2(85, 55))
+	var 点击次数 := 收到.size()
+	check_eq(点击次数, 1, "左键释放后拖动不再持续跳转")
+	小地图.queue_free()
 
 
 func _右键派发格坐标() -> void:

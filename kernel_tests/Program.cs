@@ -36,6 +36,7 @@ public static class Program
             ("MatchSave", AoeSim.SelfTests.MatchSaveSelfTest.Run),
             ("GameMode", AoeSim.SelfTests.GameModeSelfTest.Run),
             ("Transport", AoeSim.SelfTests.TransportSelfTest.Run),
+            ("系统", AoeSim.SelfTests.系统自测.Run),
         };
 
         int totalFailures = 0;

@@ -191,6 +191,7 @@ public readonly struct EntitySnapshot
     {
         掩码 = 0;
         bool 已变化 = Id != 其他.Id;
+        // 增量差异是每 tick 对全量实体的热路径，保持直接字段比较，避免逐字段委托的间接调用开销。
         if (X != 其他.X) { 掩码 |= 1ul; 已变化 = true; }
         if (Y != 其他.Y) { 掩码 |= 1ul << 1; 已变化 = true; }
         if (Team != 其他.Team) { 掩码 |= 1ul << 2; 已变化 = true; }

@@ -189,7 +189,7 @@ public static class ProductionSystem
         {
             return;
         }
-        if (l.建筑.组件.Get(id, l.建筑.State) != BuildingSystem.StateComplete)
+        if (l.建筑.组件.Get(id, l.建筑.State) != 建筑系统.StateComplete)
         {
             return;
         }
@@ -315,7 +315,7 @@ public static class ProductionSystem
             return false;
         }
         return l.建筑.组件.Get(building, l.建筑.State)
-            == BuildingSystem.StateComplete;
+            == 建筑系统.StateComplete;
     }
 
     private static long QueuedTotal(SimWorld world, in ProductionLayout l, long building)

@@ -28,13 +28,13 @@ public static class MapGenerator
         MapType type,
         int width = ArabiaMapGenerator.DefaultWidth,
         int height = ArabiaMapGenerator.DefaultHeight) => type switch
-    {
-        MapType.Arabia => new ArabiaMapGenerator(width, height),
-        MapType.Islands => new IslandsMapGenerator(width, height),
-        MapType.黑森林 => new 黑森林地图生成器(width, height),
-        MapType.竞技场 => new 竞技场地图生成器(width, height),
-        _ => throw new ArgumentException($"unknown map type {type}"),
-    };
+        {
+            MapType.Arabia => new ArabiaMapGenerator(width, height),
+            MapType.Islands => new IslandsMapGenerator(width, height),
+            MapType.黑森林 => new 黑森林地图生成器(width, height),
+            MapType.竞技场 => new 竞技场地图生成器(width, height),
+            _ => throw new ArgumentException($"unknown map type {type}"),
+        };
 
     public static MapData Generate(MapType type, long seed, int playerCount) =>
         For(type).Generate(seed, playerCount);

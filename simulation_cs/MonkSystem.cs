@@ -365,7 +365,7 @@ public static class MonkSystem
         {
             return true;
         }
-        if (l.建筑.组件.Get(target, l.建筑.State) != BuildingSystem.StateComplete)
+        if (l.建筑.组件.Get(target, l.建筑.State) != 建筑系统.StateComplete)
         {
             return false;
         }

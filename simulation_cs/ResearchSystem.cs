@@ -205,7 +205,7 @@ public static class ResearchSystem
             // 承载建筑转废墟或失去完工状态即中止并退款；玩家进度实体不参与该判定。
             if (l.建筑.组件.Has(entity)
                 && l.建筑.组件.Get(entity, l.建筑.State)
-                    != BuildingSystem.StateComplete)
+                    != 建筑系统.StateComplete)
             {
                 Refund(sim, entity);
                 l.研究槽.组件.Detach(entity);
@@ -408,7 +408,7 @@ public static class ResearchSystem
     private static bool IsCompleteBuilding(SimWorld world, in ResearchLayout l, long id) =>
         world.IsAlive(id)
         && l.建筑.组件.Has(id)
-        && l.建筑.组件.Get(id, l.建筑.State) == BuildingSystem.StateComplete;
+        && l.建筑.组件.Get(id, l.建筑.State) == 建筑系统.StateComplete;
 
     private static long Read(SimWorld world, in ResearchLayout l, long entity, ColumnSlot column) =>
         l.研究槽.组件.Get(entity, column);

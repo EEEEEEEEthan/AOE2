@@ -508,6 +508,46 @@ public static partial class KernelSelfTest
         Expect(failures, deadAfterImpact, "projectile applies damage on arrival");
     }
 
+    /// <summary>
+    /// 弹道落点与弹道学：无弹道学时箭矢按发射瞬间落点结算，移动目标走开即落空；
+    /// 研究弹道学后按目标速度做提前量预判，移动目标被命中；两次运行校验和一致。
+    /// </summary>
+    private static void CheckProjectileBallistics(List<string> failures)
+    {
+        long 无弹道命中后血量 = 横移靶血量(false);
+        long 弹道学命中后血量 = 横移靶血量(true);
+        Expect(failures, 无弹道命中后血量 == 100, $"无弹道学时移动目标可躲开箭矢（hp={无弹道命中后血量}）");
+        Expect(failures, 弹道学命中后血量 < 100, $"研究弹道学后移动目标更易被命中（hp={弹道学命中后血量}）");
+        Expect(failures, 弹道场景校验和(true) == 弹道场景校验和(true), "弹道学预判确定");
+        Expect(failures, 弹道场景校验和(false) != 弹道场景校验和(true), "弹道学改变命中结果并进入校验和");
+    }
+
+    private static long 横移靶血量(bool 有弹道学)
+    {
+        GameSim sim = 弹道场景(有弹道学, out long 靶);
+        return sim.World.GetValue(靶, SimComponents.Health, SimComponents.Hp);
+    }
+
+    private static long 弹道场景校验和(bool 有弹道学) => 弹道场景(有弹道学, out _).World.Checksum();
+
+    /// <summary>静止弓手对横移目标打一轮：目标 0.5 格/ tick 南移，20 tick 内始终在射程。</summary>
+    private static GameSim 弹道场景(bool 有弹道学, out long 靶)
+    {
+        var sim = new GameSim(new NavGrid(64, 64), 344);
+        if (有弹道学)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBallistics);
+        }
+        sim.SpawnUnit(2, 5, 0, 60, 5, 1.0, 12.0, 0.0);
+        靶 = sim.SpawnUnit(8, 5, 1, 100, 0, 0.0, 0.0, 0.5);
+        sim.IssueMove(靶, 8, 40);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim;
+    }
+
     private static void CheckAttack(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(24, 24), 51);

@@ -8,124 +8,20 @@ public sealed partial class SnapshotFrame
     private static EntitySnapshot ReadEntity(BinaryReader reader, long id, in EntitySnapshot baseline)
     {
         ulong mask = reader.ReadUInt64();
-        long x = baseline.X;
-        long y = baseline.Y;
-        long team = baseline.Team;
-        long kind = baseline.Kind;
-        long hp = baseline.Hp;
-        long nodeType = baseline.NodeType;
-        long nodeSubtype = baseline.NodeSubtype;
-        long nodeRemaining = baseline.NodeRemaining;
-        long gatherState = baseline.GatherState;
-        long carryType = baseline.CarryType;
-        long carryAmount = baseline.CarryAmount;
-        long carryCapacity = baseline.CarryCapacity;
-        long buildingType = baseline.BuildingType;
-        long width = baseline.Width;
-        long height = baseline.Height;
-        long buildingState = baseline.BuildingState;
-        long buildingProgress = baseline.BuildingProgress;
-        long buildingMaxProgress = baseline.BuildingMaxProgress;
-        long garrisonCount = baseline.GarrisonCount;
-        long garrisonCapacity = baseline.GarrisonCapacity;
-        long repairState = baseline.RepairState;
-        long repairTarget = baseline.RepairTarget;
-        long gateState = baseline.GateState;
-        long unitType = baseline.UnitType;
-        long maxHp = baseline.MaxHp;
-        long prodUnitType = baseline.ProdUnitType;
-        long prodTicksLeft = baseline.ProdTicksLeft;
-        long prodTicksTotal = baseline.ProdTicksTotal;
-        long prodQueueCount = baseline.ProdQueueCount;
-        long prodRepeat = baseline.ProdRepeat;
-        long transportCount = baseline.TransportCount;
-        long transportCapacity = baseline.TransportCapacity;
-        long trebuchetState = baseline.TrebuchetState;
-        long damage = baseline.Damage;
-        long armorMelee = baseline.ArmorMelee;
-        long armorPierce = baseline.ArmorPierce;
-        long armorSiege = baseline.ArmorSiege;
-        long rangeMin = baseline.RangeMin;
-        long rangeMax = baseline.RangeMax;
-        long cooldown = baseline.Cooldown;
-        long speed = baseline.Speed;
-        long researchKind = baseline.ResearchKind;
-        long researchTarget = baseline.ResearchTarget;
-        long researchProgress = baseline.ResearchProgress;
-        long researchMaxProgress = baseline.ResearchMaxProgress;
-        long towerLevel = baseline.TowerLevel;
-        long moving = baseline.Moving;
-        long constructing = baseline.Constructing;
-        long rallyX = baseline.RallyX;
-        long rallyY = baseline.RallyY;
-        long rallyTarget = baseline.RallyTarget;
-        long idle = baseline.Idle;
-        long sight = baseline.Sight;
-        long stance = baseline.Stance;
-        if ((mask & 1ul) != 0) x = reader.ReadInt64();
-        if ((mask & (1ul << 1)) != 0) y = reader.ReadInt64();
-        if ((mask & (1ul << 2)) != 0) team = reader.ReadInt64();
-        if ((mask & (1ul << 3)) != 0) kind = reader.ReadInt64();
-        if ((mask & (1ul << 4)) != 0) hp = reader.ReadInt64();
-        if ((mask & (1ul << 5)) != 0) nodeType = reader.ReadInt64();
-        if ((mask & (1ul << 6)) != 0) nodeSubtype = reader.ReadInt64();
-        if ((mask & (1ul << 7)) != 0) nodeRemaining = reader.ReadInt64();
-        if ((mask & (1ul << 8)) != 0) gatherState = reader.ReadInt64();
-        if ((mask & (1ul << 9)) != 0) carryType = reader.ReadInt64();
-        if ((mask & (1ul << 10)) != 0) carryAmount = reader.ReadInt64();
-        if ((mask & (1ul << 11)) != 0) buildingType = reader.ReadInt64();
-        if ((mask & (1ul << 12)) != 0) width = reader.ReadInt64();
-        if ((mask & (1ul << 13)) != 0) height = reader.ReadInt64();
-        if ((mask & (1ul << 14)) != 0) buildingState = reader.ReadInt64();
-        if ((mask & (1ul << 15)) != 0) buildingProgress = reader.ReadInt64();
-        if ((mask & (1ul << 16)) != 0) buildingMaxProgress = reader.ReadInt64();
-        if ((mask & (1ul << 17)) != 0) garrisonCount = reader.ReadInt64();
-        if ((mask & (1ul << 18)) != 0) garrisonCapacity = reader.ReadInt64();
-        if ((mask & (1ul << 19)) != 0) repairState = reader.ReadInt64();
-        if ((mask & (1ul << 20)) != 0) repairTarget = reader.ReadInt64();
-        if ((mask & (1ul << 21)) != 0) gateState = reader.ReadInt64();
-        if ((mask & (1ul << 22)) != 0) unitType = reader.ReadInt64();
-        if ((mask & (1ul << 23)) != 0) maxHp = reader.ReadInt64();
-        if ((mask & (1ul << 24)) != 0) prodUnitType = reader.ReadInt64();
-        if ((mask & (1ul << 25)) != 0) prodTicksLeft = reader.ReadInt64();
-        if ((mask & (1ul << 26)) != 0) prodTicksTotal = reader.ReadInt64();
-        if ((mask & (1ul << 27)) != 0) prodQueueCount = reader.ReadInt64();
-        if ((mask & (1ul << 28)) != 0) prodRepeat = reader.ReadInt64();
-        if ((mask & (1ul << 29)) != 0) transportCount = reader.ReadInt64();
-        if ((mask & (1ul << 30)) != 0) transportCapacity = reader.ReadInt64();
-        if ((mask & (1ul << 31)) != 0) trebuchetState = reader.ReadInt64();
-        if ((mask & (1ul << 32)) != 0) damage = reader.ReadInt64();
-        if ((mask & (1ul << 33)) != 0) armorMelee = reader.ReadInt64();
-        if ((mask & (1ul << 34)) != 0) armorPierce = reader.ReadInt64();
-        if ((mask & (1ul << 35)) != 0) armorSiege = reader.ReadInt64();
-        if ((mask & (1ul << 36)) != 0) rangeMin = reader.ReadInt64();
-        if ((mask & (1ul << 37)) != 0) rangeMax = reader.ReadInt64();
-        if ((mask & (1ul << 38)) != 0) cooldown = reader.ReadInt64();
-        if ((mask & (1ul << 39)) != 0) speed = reader.ReadInt64();
-        if ((mask & (1ul << 40)) != 0) researchKind = reader.ReadInt64();
-        if ((mask & (1ul << 41)) != 0) researchTarget = reader.ReadInt64();
-        if ((mask & (1ul << 42)) != 0) researchProgress = reader.ReadInt64();
-        if ((mask & (1ul << 43)) != 0) researchMaxProgress = reader.ReadInt64();
-        if ((mask & (1ul << 44)) != 0) towerLevel = reader.ReadInt64();
-        if ((mask & (1ul << 45)) != 0) moving = reader.ReadInt64();
-        if ((mask & (1ul << 46)) != 0) constructing = reader.ReadInt64();
-        if ((mask & (1ul << 47)) != 0) rallyX = reader.ReadInt64();
-        if ((mask & (1ul << 48)) != 0) rallyY = reader.ReadInt64();
-        if ((mask & (1ul << 49)) != 0) rallyTarget = reader.ReadInt64();
-        if ((mask & (1ul << 50)) != 0) idle = reader.ReadInt64();
-        if ((mask & (1ul << 51)) != 0) sight = reader.ReadInt64();
-        if ((mask & (1ul << 52)) != 0) stance = reader.ReadInt64();
-        if ((mask & (1ul << 53)) != 0) carryCapacity = reader.ReadInt64();
-        return new EntitySnapshot(
-            id, x, y, team, kind, hp, nodeType, nodeSubtype, nodeRemaining,
-            gatherState, carryType, carryAmount, carryCapacity, buildingType, width, height,
-            buildingState, buildingProgress, buildingMaxProgress, garrisonCount,
-            garrisonCapacity, repairState, repairTarget, gateState, unitType, maxHp,
-            prodUnitType, prodTicksLeft, prodTicksTotal, prodQueueCount, prodRepeat,
-            transportCount, transportCapacity, trebuchetState, damage, armorMelee,
-            armorPierce, armorSiege, rangeMin, rangeMax, cooldown, speed,
-            researchKind, researchTarget, researchProgress, researchMaxProgress, towerLevel,
-            moving, constructing, rallyX, rallyY, rallyTarget, idle, sight, stance);
+        实体快照构建器 构建器 = default;
+        // 先用基线填满全部字段，再按掩码覆盖变化字段，缺字段名称与顺序由字段表唯一定义。
+        foreach (实体快照列.列定义 列 in 实体快照列.全部)
+        {
+            列.写入(ref 构建器, 列.读取(baseline));
+        }
+        foreach (实体快照列.列定义 列 in 实体快照列.线上序列)
+        {
+            if ((mask & (1ul << 列.掩码位)) != 0)
+            {
+                列.写入(ref 构建器, reader.ReadInt64());
+            }
+        }
+        return 构建器.构建(id);
     }
 
     /// <summary>

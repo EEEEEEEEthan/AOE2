@@ -190,7 +190,7 @@ public static class MatchSaveSelfTest
         {
             return;
         }
-        BuildingSystem.Complete(original.World, market);
+        建筑系统.Complete(original.World, market);
         original.AddResource(0, GameSim.ResourceGold, 5000);
         original.AddResource(0, GameSim.ResourceWood, 1000);
         MarketSystem.Buy(original, 0, GameSim.ResourceWood, 200);
