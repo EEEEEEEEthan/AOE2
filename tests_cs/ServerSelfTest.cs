@@ -227,7 +227,7 @@ public static class ServerSelfTest
         }
         foreach (EntitySnapshot entity in full.Entities)
         {
-            if (!map.TryGetValue(entity.Id, out EntitySnapshot candidate) || !candidate.SameAs(entity))
+            if (!map.TryGetValue(entity.Id, out EntitySnapshot candidate) || !candidate.相同于(entity))
             {
                 return false;
             }

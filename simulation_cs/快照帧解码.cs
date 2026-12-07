@@ -274,7 +274,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = WonderHoldTicks,
             RelicHoldTicks = RelicHoldTicks,
             ScoreTickLimit = ScoreTickLimit,
-            Players = Players,
+            Players = Players.Length > 0 ? Players : previous.Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             PlayerRelations = PlayerRelations.Length > 0 ? PlayerRelations : previous.PlayerRelations,
             HasHistory = HasHistory || previous.HasHistory,

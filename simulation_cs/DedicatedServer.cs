@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
@@ -88,8 +89,8 @@ public sealed class DedicatedServer
     /// <summary>单条连接的收发状态：读线程收指令，写线程按有界队列发下行帧，慢客户端只丢旧快照。</summary>
     private sealed class ClientChannel
     {
-        private readonly BlockingCollection<Outgoing> _outbound =
-            new(new ConcurrentQueue<Outgoing>(), 8);
+        private readonly BlockingCollection<出站帧> _outbound =
+            new(new ConcurrentQueue<出站帧>(), 8);
 
         public ClientChannel(TcpClient client, long team)
         {
@@ -123,15 +124,19 @@ public sealed class DedicatedServer
         public Thread? Reader { get; set; }
         public Thread? Writer { get; set; }
 
-        public readonly struct Outgoing
+        public readonly struct 出站帧
         {
-            public readonly byte Type;
-            public readonly byte[] Payload;
+            public readonly byte 类型;
+            public readonly byte[] 载荷;
+            public readonly int 长度;
+            public readonly bool 来自缓冲池;
 
-            public Outgoing(byte type, byte[] payload)
+            public 出站帧(byte 帧类型, byte[] 帧载荷, int 帧长度 = -1, bool 来自池 = false)
             {
-                Type = type;
-                Payload = payload;
+                this.类型 = 帧类型;
+                this.载荷 = 帧载荷;
+                this.长度 = 帧长度 >= 0 ? 帧长度 : 帧载荷.Length;
+                this.来自缓冲池 = 来自池;
             }
         }
 
@@ -142,15 +147,42 @@ public sealed class DedicatedServer
             {
                 return true;
             }
-            if (_outbound.TryAdd(new Outgoing(frameType, payload)))
+            if (_outbound.TryAdd(new 出站帧(frameType, payload)))
             {
                 return true;
             }
             // 队列满说明客户端跟不上：清空积压，绝不阻塞模拟线程；增量帧有依赖，必须由调用方改发关键帧。
-            while (_outbound.TryTake(out _))
-            {
-            }
+            清空队列();
             return false;
+        }
+
+        /// <summary>快照入队：从缓冲池取与有效长度等大的载荷，避免每帧新建大数组；写线程用完归还。</summary>
+        public bool 入队快照(byte[] 来源, int 长度)
+        {
+            if (!Alive)
+            {
+                return true;
+            }
+            byte[] 载荷 = ArrayPool<byte>.Shared.Rent(长度);
+            Buffer.BlockCopy(来源, 0, 载荷, 0, 长度);
+            if (_outbound.TryAdd(new 出站帧(NetFrameType.Snapshot, 载荷, 长度, 来自池: true)))
+            {
+                return true;
+            }
+            清空队列();
+            ArrayPool<byte>.Shared.Return(载荷);
+            return false;
+        }
+
+        private void 清空队列()
+        {
+            while (_outbound.TryTake(out 出站帧 丢弃帧))
+            {
+                if (丢弃帧.来自缓冲池)
+                {
+                    ArrayPool<byte>.Shared.Return(丢弃帧.载荷);
+                }
+            }
         }
 
         public void Complete() => _outbound.CompleteAdding();
@@ -178,7 +210,7 @@ public sealed class DedicatedServer
             }
         }
 
-        public IEnumerable<Outgoing> TakeAll() => _outbound.GetConsumingEnumerable();
+        public IEnumerable<出站帧> TakeAll() => _outbound.GetConsumingEnumerable();
 
         public void Close()
         {
@@ -503,11 +535,21 @@ public sealed class DedicatedServer
     {
         try
         {
-            foreach (ClientChannel.Outgoing outgoing in channel.TakeAll())
+            foreach (ClientChannel.出站帧 出站 in channel.TakeAll())
             {
-                lock (channel.WriteGate)
+                try
                 {
-                    NetFraming.WriteFrame(channel.Stream, outgoing.Type, outgoing.Payload);
+                    lock (channel.WriteGate)
+                    {
+                        NetFraming.WriteFrame(channel.Stream, 出站.类型, 出站.载荷, 出站.长度);
+                    }
+                }
+                finally
+                {
+                    if (出站.来自缓冲池)
+                    {
+                        ArrayPool<byte>.Shared.Return(出站.载荷);
+                    }
                 }
             }
         }
@@ -585,7 +627,8 @@ public sealed class DedicatedServer
                     {
                         ClientChannel channel = alive[index];
                         SnapshotFrame outgoing = channel.Delta.Build(frames[index]);
-                        if (!channel.Enqueue(NetFrameType.Snapshot, outgoing.Encode()))
+                        byte[] encoded = outgoing.EncodeToBuffer(out int encodedLength);
+                        if (!channel.入队快照(encoded, encodedLength))
                         {
                             // 丢帧后客户端状态不再连续：本帧丢弃，下一次重置并重发关键帧。
                             channel.Delta.Reset();

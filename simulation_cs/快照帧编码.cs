@@ -15,7 +15,7 @@ public sealed partial class SnapshotFrame
     /// <summary>写入可复用的内部缓冲，返回起始缓冲与有效长度；调用方须在下一次 EncodeToBuffer 前用完。</summary>
     public byte[] EncodeToBuffer(out int length)
     {
-        MemoryStream stream = _encodeStream ??= new MemoryStream(64 * 1024);
+        MemoryStream stream = _编码流 ??= new MemoryStream(64 * 1024);
         stream.SetLength(0);
         stream.Position = 0;
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))

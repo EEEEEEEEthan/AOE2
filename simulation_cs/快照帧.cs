@@ -20,7 +20,29 @@ public sealed partial class SnapshotFrame
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
-    public byte[] VisionStates = System.Array.Empty<byte>();
+
+    private byte[] _视野状态 = System.Array.Empty<byte>();
+
+    /// <summary>
+    /// 视野位图按需生成：构建时只记下来源与版本，真正需要编码或读取时才逐格物化，
+    /// 避免每个观察者每帧无差别分配整张位图。
+    /// </summary>
+    public byte[] VisionStates
+    {
+        get
+        {
+            if (_视野状态.Length == 0 && HasVision && 视野来源 != null)
+            {
+                _视野状态 = 视野来源.States();
+            }
+            return _视野状态;
+        }
+        set => _视野状态 = value;
+    }
+
+    internal VisionGrid? 视野来源;
+    internal long 视野版本;
+
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
 
     /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍配色。</summary>
@@ -42,10 +64,13 @@ public sealed partial class SnapshotFrame
     public long[] HistoryTicks = System.Array.Empty<long>();
     public long[][] HistoryScores = System.Array.Empty<long[]>();
 
-    [System.ThreadStatic] private static List<EntitySnapshot>? _entityBuffer;
-    [System.ThreadStatic] private static List<EntityVisibility>? _visibilityBuffer;
-    [System.ThreadStatic] private static Dictionary<long, long>? _inventoryBuffer;
-    [System.ThreadStatic] private static MemoryStream? _encodeStream;
+    [System.ThreadStatic] private static List<EntitySnapshot>? _实体缓冲;
+    [System.ThreadStatic] private static List<EntityVisibility>? _可见性缓冲;
+    [System.ThreadStatic] private static Dictionary<long, long>? _物品栏缓冲;
+    [System.ThreadStatic] private static MemoryStream? _编码流;
+    [System.ThreadStatic] private static EntitySnapshot[]? _基座实体数组;
+    [System.ThreadStatic] private static EntityVisibility[]? _基座可见性数组;
+    [System.ThreadStatic] private static Dictionary<long, EntitySnapshot[]>? _队伍实体数组缓冲;
 
     /// <summary>
     /// 单次 tick 内与观察者无关部分的共享基座：全量实体投影、物品栏映射、玩家/队伍/关系、
@@ -167,9 +192,9 @@ public sealed partial class SnapshotFrame
         long viewerTeam = -1)
     {
         var layout = new SnapshotLayout(world);
-        List<EntitySnapshot> entities = _entityBuffer ??= new List<EntitySnapshot>();
+        List<EntitySnapshot> entities = _实体缓冲 ??= new List<EntitySnapshot>();
         entities.Clear();
-        Dictionary<long, long> inventories = _inventoryBuffer ??= new Dictionary<long, long>();
+        Dictionary<long, long> inventories = _物品栏缓冲 ??= new Dictionary<long, long>();
         inventories.Clear();
         bool[] kingsAlive = match != null ? new bool[match.PlayerCount] : System.Array.Empty<bool>();
         foreach (long id in world.Entities())
@@ -213,11 +238,11 @@ public sealed partial class SnapshotFrame
     internal static SnapshotBase BuildBase(SimWorld world, long turn, MatchState? match)
     {
         var layout = new SnapshotLayout(world);
-        List<EntitySnapshot> entities = _entityBuffer ??= new List<EntitySnapshot>();
+        List<EntitySnapshot> entities = _实体缓冲 ??= new List<EntitySnapshot>();
         entities.Clear();
-        List<EntityVisibility> visibility = _visibilityBuffer ??= new List<EntityVisibility>();
+        List<EntityVisibility> visibility = _可见性缓冲 ??= new List<EntityVisibility>();
         visibility.Clear();
-        Dictionary<long, long> inventories = _inventoryBuffer ??= new Dictionary<long, long>();
+        Dictionary<long, long> inventories = _物品栏缓冲 ??= new Dictionary<long, long>();
         inventories.Clear();
         bool[] kingsAlive = match != null ? new bool[match.PlayerCount] : System.Array.Empty<bool>();
         foreach (long id in world.Entities())
@@ -239,21 +264,21 @@ public sealed partial class SnapshotFrame
             entities.Add(ProjectEntity(id, world, layout));
             visibility.Add(new EntityVisibility(team, hasTeam, structure));
         }
-        var sharedBase = new SnapshotBase
+        var 共享基座 = new SnapshotBase
         {
             Tick = world.Tick,
             Turn = turn,
             Layout = layout,
-            Entities = entities.ToArray(),
-            Visibility = visibility.ToArray(),
+            Entities = 复制到复用数组(entities, ref _基座实体数组),
+            Visibility = 复制到复用数组(visibility, ref _基座可见性数组),
         };
-        sharedBase.PlayerTeams = world.Teams.Snapshot();
-        sharedBase.PlayerRelations = world.Teams.SnapshotRelations();
+        共享基座.PlayerTeams = world.Teams.Snapshot();
+        共享基座.PlayerRelations = world.Teams.SnapshotRelations();
         if (match != null)
         {
-            FillMatch(sharedBase, world, match, layout, inventories, kingsAlive);
+            FillMatch(共享基座, world, match, layout, inventories, kingsAlive);
         }
-        return sharedBase;
+        return 共享基座;
     }
 
     /// <summary>
@@ -262,26 +287,32 @@ public sealed partial class SnapshotFrame
     /// </summary>
     internal static SnapshotFrame FromBase(SnapshotBase shared, VisionGrid? vision, long viewerTeam)
     {
-        List<EntitySnapshot> entities = _entityBuffer ??= new List<EntitySnapshot>();
-        entities.Clear();
-        EntitySnapshot[] all = shared.Entities;
-        EntityVisibility[] visibilities = shared.Visibility;
-        for (int index = 0; index < all.Length; index++)
+        List<EntitySnapshot> 实体列表 = _实体缓冲 ??= new List<EntitySnapshot>();
+        实体列表.Clear();
+        EntitySnapshot[] 全部实体 = shared.Entities;
+        EntityVisibility[] 全部可见性 = shared.Visibility;
+        for (int 索引 = 0; 索引 < 全部实体.Length; 索引++)
         {
-            if (vision != null && viewerTeam >= 0 && !ShouldInclude(visibilities[index], all[index], vision, viewerTeam))
+            if (vision != null && viewerTeam >= 0 && !ShouldInclude(全部可见性[索引], 全部实体[索引], vision, viewerTeam))
             {
                 continue;
             }
-            entities.Add(all[index]);
+            实体列表.Add(全部实体[索引]);
         }
-        var frame = new SnapshotFrame { Tick = shared.Tick, Turn = shared.Turn, Entities = entities.ToArray() };
+        var frame = new SnapshotFrame
+        {
+            Tick = shared.Tick,
+            Turn = shared.Turn,
+            Entities = 复制到队伍数组缓冲(viewerTeam, 实体列表),
+        };
         frame.PlayerTeams = shared.PlayerTeams;
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
             frame.VisionWidth = vision.Width;
             frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
+            frame.视野来源 = vision;
+            frame.视野版本 = vision.版本;
             frame.HasVision = true;
         }
         if (shared.HasMatch)
@@ -300,6 +331,30 @@ public sealed partial class SnapshotFrame
             frame.HistoryScores = shared.HistoryScores;
         }
         return frame;
+    }
+
+    private static T[] 复制到复用数组<T>(List<T> 来源, ref T[]? 缓存)
+    {
+        if (缓存 == null || 缓存.Length != 来源.Count)
+        {
+            缓存 = new T[来源.Count];
+        }
+        来源.CopyTo(缓存);
+        return 缓存;
+    }
+
+    /// <summary>每个观察者保留一份实体数组缓冲：同一连接下一帧直接覆盖，避免逐帧新建全量数组。</summary>
+    private static EntitySnapshot[] 复制到队伍数组缓冲(long viewerTeam, List<EntitySnapshot> 来源)
+    {
+        _队伍实体数组缓冲 ??= new Dictionary<long, EntitySnapshot[]>();
+        if (!_队伍实体数组缓冲.TryGetValue(viewerTeam, out EntitySnapshot[]? 缓存)
+            || 缓存.Length != 来源.Count)
+        {
+            缓存 = new EntitySnapshot[来源.Count];
+            _队伍实体数组缓冲[viewerTeam] = 缓存;
+        }
+        来源.CopyTo(缓存);
+        return 缓存;
     }
 
     private static void RecordKing(long id, in SnapshotLayout layout, bool[] kingsAlive)

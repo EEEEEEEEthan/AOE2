@@ -1,95 +1,146 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace AoeSim;
 
 /// <summary>
 /// 每条连接一份的增量编码器：首次下发关键帧，其后只下发新增/变化实体（按字段掩码）、消失实体 id，
 /// 视野位图仅在内容变化时附带。变化检测只做整数比较，不改变模拟状态。
+/// 输出数组在下一帧复用以减少每次快照的托管分配，调用方须在下次 <see cref="Build"/> 前完成编码。
 /// </summary>
 public sealed class SnapshotDelta
 {
     /// <summary>实体全部 54 个可变字段的掩码（Id 恒写，不占位）。</summary>
     public const ulong AllFields = (1ul << 54) - 1ul;
 
-    private readonly Dictionary<long, EntitySnapshot> _previous = new();
-    private readonly HashSet<long> _currentIds = new();
-    private readonly List<EntitySnapshot> _changed = new();
-    private readonly List<ulong> _masks = new();
-    private readonly List<long> _removed = new();
-    private byte[]? _vision;
-    private int _historyCount = -1;
-    private long _historyLastTick = -1;
+    private readonly Dictionary<long, EntitySnapshot> _上一帧 = new();
+    private readonly HashSet<long> _当前实体集合 = new();
+    private readonly List<EntitySnapshot> _变化实体 = new();
+    private readonly List<ulong> _字段掩码 = new();
+    private readonly List<long> _删除实体 = new();
+    private EntitySnapshot[] _变化实体数组 = System.Array.Empty<EntitySnapshot>();
+    private ulong[] _字段掩码数组 = System.Array.Empty<ulong>();
+    private long[] _删除实体数组 = System.Array.Empty<long>();
+    private PlayerSnapshot[] _上一帧玩家 = System.Array.Empty<PlayerSnapshot>();
+    private long[] _上一帧队伍 = System.Array.Empty<long>();
+    private long[] _上一帧关系 = System.Array.Empty<long>();
+    private byte[]? _视野;
+    private long _视野版本 = -1;
+    private int _历史样本数 = -1;
+    private long _历史末tick = -1;
 
     /// <summary>丢弃已发送状态：下一次 <see cref="Build"/> 强制关键帧（慢客户端丢帧或重连时调用）。</summary>
     public void Reset()
     {
-        _previous.Clear();
-        _vision = null;
-        _historyCount = -1;
-        _historyLastTick = -1;
+        _上一帧.Clear();
+        _上一帧玩家 = System.Array.Empty<PlayerSnapshot>();
+        _上一帧队伍 = System.Array.Empty<long>();
+        _上一帧关系 = System.Array.Empty<long>();
+        _视野 = null;
+        _视野版本 = -1;
+        _历史样本数 = -1;
+        _历史末tick = -1;
     }
 
     public SnapshotFrame Build(SnapshotFrame current)
     {
-        bool keyframe = _previous.Count == 0;
-        _currentIds.Clear();
-        _changed.Clear();
-        _masks.Clear();
-        _removed.Clear();
-        foreach (EntitySnapshot entity in current.Entities)
+        bool 关键帧 = _上一帧.Count == 0;
+        _当前实体集合.Clear();
+        _变化实体.Clear();
+        _字段掩码.Clear();
+        _删除实体.Clear();
+        foreach (EntitySnapshot 实体 in current.Entities)
         {
-            _currentIds.Add(entity.Id);
-            if (keyframe)
+            _当前实体集合.Add(实体.Id);
+            if (关键帧)
             {
-                _changed.Add(entity);
-                _masks.Add(AllFields);
+                _变化实体.Add(实体);
+                _字段掩码.Add(AllFields);
                 continue;
             }
-            if (!_previous.TryGetValue(entity.Id, out EntitySnapshot previous))
+            if (!_上一帧.TryGetValue(实体.Id, out EntitySnapshot 上一实体))
             {
-                _changed.Add(entity);
-                _masks.Add(AllFields);
+                _变化实体.Add(实体);
+                _字段掩码.Add(AllFields);
             }
-            else if (!previous.SameAs(entity))
+            else if (上一实体.尝试差异(实体, out ulong 掩码))
             {
-                _changed.Add(entity);
-                _masks.Add(DiffMask(previous, entity));
+                _变化实体.Add(实体);
+                _字段掩码.Add(掩码);
             }
         }
-        if (!keyframe)
+        if (!关键帧)
         {
-            foreach (long id in _previous.Keys)
+            foreach (long 实体编号 in _上一帧.Keys)
             {
-                if (!_currentIds.Contains(id))
+                if (!_当前实体集合.Contains(实体编号))
                 {
-                    _removed.Add(id);
+                    _删除实体.Add(实体编号);
                 }
             }
         }
-        foreach (EntitySnapshot entity in _changed)
+        foreach (EntitySnapshot 实体 in _变化实体)
         {
-            _previous[entity.Id] = entity;
+            _上一帧[实体.Id] = 实体;
         }
-        foreach (long id in _removed)
+        foreach (long 实体编号 in _删除实体)
         {
-            _previous.Remove(id);
+            _上一帧.Remove(实体编号);
         }
-        bool visionChanged = current.HasVision
-            && (keyframe || _vision == null || !SameBytes(_vision, current.VisionStates));
-        if (visionChanged)
+        bool 玩家已变化 = 关键帧 || !玩家数组相同(_上一帧玩家, current.Players);
+        if (玩家已变化)
         {
-            _vision = current.VisionStates;
+            _上一帧玩家 = (PlayerSnapshot[])current.Players.Clone();
         }
-        long historyLastTick = current.HistoryTicks.Length > 0
+        bool 队伍已变化 = 关键帧 || !长数组相同(_上一帧队伍, current.PlayerTeams);
+        if (队伍已变化)
+        {
+            _上一帧队伍 = (long[])current.PlayerTeams.Clone();
+        }
+        bool 关系已变化 = 关键帧 || !长数组相同(_上一帧关系, current.PlayerRelations);
+        if (关系已变化)
+        {
+            _上一帧关系 = (long[])current.PlayerRelations.Clone();
+        }
+        bool 视野已变化 = false;
+        byte[] 视野状态 = System.Array.Empty<byte>();
+        if (current.HasVision)
+        {
+            if (current.视野来源 != null)
+            {
+                视野已变化 = 关键帧
+                    || _视野 == null
+                    || _视野版本 != current.视野版本;
+                if (视野已变化)
+                {
+                    视野状态 = current.视野来源.States();
+                    _视野 = 视野状态;
+                    _视野版本 = current.视野版本;
+                }
+            }
+            else
+            {
+                视野已变化 = 关键帧
+                    || _视野 == null
+                    || !字节数组相同(_视野, current.VisionStates);
+                if (视野已变化)
+                {
+                    视野状态 = current.VisionStates;
+                    _视野 = 视野状态;
+                }
+            }
+        }
+        long 历史末tick = current.HistoryTicks.Length > 0
             ? current.HistoryTicks[current.HistoryTicks.Length - 1]
             : -1;
-        bool historyChanged = keyframe
-            || current.HistoryTicks.Length != _historyCount
-            || historyLastTick != _historyLastTick;
-        if (historyChanged)
+        bool 历史已变化 = 关键帧
+            || current.HistoryTicks.Length != _历史样本数
+            || 历史末tick != _历史末tick;
+        if (历史已变化)
         {
-            _historyCount = current.HistoryTicks.Length;
-            _historyLastTick = historyLastTick;
+            _历史样本数 = current.HistoryTicks.Length;
+            _历史末tick = 历史末tick;
         }
         return new SnapshotFrame
         {
@@ -103,92 +154,49 @@ public sealed class SnapshotDelta
             WonderHoldTicks = current.WonderHoldTicks,
             RelicHoldTicks = current.RelicHoldTicks,
             ScoreTickLimit = current.ScoreTickLimit,
-            Players = current.Players,
-            PlayerTeams = current.PlayerTeams,
-            PlayerRelations = current.PlayerRelations,
-            HasHistory = historyChanged,
-            HistoryTicks = historyChanged ? current.HistoryTicks : System.Array.Empty<long>(),
-            HistoryScores = historyChanged ? current.HistoryScores : System.Array.Empty<long[]>(),
-            Delta = !keyframe,
-            Entities = _changed.ToArray(),
-            EntityMasks = _masks.ToArray(),
-            RemovedEntities = _removed.ToArray(),
+            Players = 玩家已变化 ? current.Players : System.Array.Empty<PlayerSnapshot>(),
+            PlayerTeams = 队伍已变化 ? current.PlayerTeams : System.Array.Empty<long>(),
+            PlayerRelations = 关系已变化 ? current.PlayerRelations : System.Array.Empty<long>(),
+            HasHistory = 历史已变化,
+            HistoryTicks = 历史已变化 ? current.HistoryTicks : System.Array.Empty<long>(),
+            HistoryScores = 历史已变化 ? current.HistoryScores : System.Array.Empty<long[]>(),
+            Delta = !关键帧,
+            Entities = 复制到复用数组(_变化实体, ref _变化实体数组),
+            EntityMasks = 复制到复用数组(_字段掩码, ref _字段掩码数组),
+            RemovedEntities = 复制到复用数组(_删除实体, ref _删除实体数组),
             VisionWidth = current.VisionWidth,
             VisionHeight = current.VisionHeight,
-            HasVision = visionChanged,
-            VisionStates = visionChanged ? _vision! : System.Array.Empty<byte>(),
+            HasVision = 视野已变化,
+            VisionStates = 视野状态,
         };
     }
 
-    private static ulong DiffMask(in EntitySnapshot previous, in EntitySnapshot current)
+    private static T[] 复制到复用数组<T>(List<T> 来源, ref T[] 缓存)
     {
-        ulong mask = 0;
-        if (current.X != previous.X) mask |= 1ul;
-        if (current.Y != previous.Y) mask |= 1ul << 1;
-        if (current.Team != previous.Team) mask |= 1ul << 2;
-        if (current.Kind != previous.Kind) mask |= 1ul << 3;
-        if (current.Hp != previous.Hp) mask |= 1ul << 4;
-        if (current.NodeType != previous.NodeType) mask |= 1ul << 5;
-        if (current.NodeSubtype != previous.NodeSubtype) mask |= 1ul << 6;
-        if (current.NodeRemaining != previous.NodeRemaining) mask |= 1ul << 7;
-        if (current.GatherState != previous.GatherState) mask |= 1ul << 8;
-        if (current.CarryType != previous.CarryType) mask |= 1ul << 9;
-        if (current.CarryAmount != previous.CarryAmount) mask |= 1ul << 10;
-        if (current.BuildingType != previous.BuildingType) mask |= 1ul << 11;
-        if (current.Width != previous.Width) mask |= 1ul << 12;
-        if (current.Height != previous.Height) mask |= 1ul << 13;
-        if (current.BuildingState != previous.BuildingState) mask |= 1ul << 14;
-        if (current.BuildingProgress != previous.BuildingProgress) mask |= 1ul << 15;
-        if (current.BuildingMaxProgress != previous.BuildingMaxProgress) mask |= 1ul << 16;
-        if (current.GarrisonCount != previous.GarrisonCount) mask |= 1ul << 17;
-        if (current.GarrisonCapacity != previous.GarrisonCapacity) mask |= 1ul << 18;
-        if (current.RepairState != previous.RepairState) mask |= 1ul << 19;
-        if (current.RepairTarget != previous.RepairTarget) mask |= 1ul << 20;
-        if (current.GateState != previous.GateState) mask |= 1ul << 21;
-        if (current.UnitType != previous.UnitType) mask |= 1ul << 22;
-        if (current.MaxHp != previous.MaxHp) mask |= 1ul << 23;
-        if (current.ProdUnitType != previous.ProdUnitType) mask |= 1ul << 24;
-        if (current.ProdTicksLeft != previous.ProdTicksLeft) mask |= 1ul << 25;
-        if (current.ProdTicksTotal != previous.ProdTicksTotal) mask |= 1ul << 26;
-        if (current.ProdQueueCount != previous.ProdQueueCount) mask |= 1ul << 27;
-        if (current.ProdRepeat != previous.ProdRepeat) mask |= 1ul << 28;
-        if (current.TransportCount != previous.TransportCount) mask |= 1ul << 29;
-        if (current.TransportCapacity != previous.TransportCapacity) mask |= 1ul << 30;
-        if (current.TrebuchetState != previous.TrebuchetState) mask |= 1ul << 31;
-        if (current.Damage != previous.Damage) mask |= 1ul << 32;
-        if (current.ArmorMelee != previous.ArmorMelee) mask |= 1ul << 33;
-        if (current.ArmorPierce != previous.ArmorPierce) mask |= 1ul << 34;
-        if (current.ArmorSiege != previous.ArmorSiege) mask |= 1ul << 35;
-        if (current.RangeMin != previous.RangeMin) mask |= 1ul << 36;
-        if (current.RangeMax != previous.RangeMax) mask |= 1ul << 37;
-        if (current.Cooldown != previous.Cooldown) mask |= 1ul << 38;
-        if (current.Speed != previous.Speed) mask |= 1ul << 39;
-        if (current.ResearchKind != previous.ResearchKind) mask |= 1ul << 40;
-        if (current.ResearchTarget != previous.ResearchTarget) mask |= 1ul << 41;
-        if (current.ResearchProgress != previous.ResearchProgress) mask |= 1ul << 42;
-        if (current.ResearchMaxProgress != previous.ResearchMaxProgress) mask |= 1ul << 43;
-        if (current.TowerLevel != previous.TowerLevel) mask |= 1ul << 44;
-        if (current.Moving != previous.Moving) mask |= 1ul << 45;
-        if (current.Constructing != previous.Constructing) mask |= 1ul << 46;
-        if (current.RallyX != previous.RallyX) mask |= 1ul << 47;
-        if (current.RallyY != previous.RallyY) mask |= 1ul << 48;
-        if (current.RallyTarget != previous.RallyTarget) mask |= 1ul << 49;
-        if (current.Idle != previous.Idle) mask |= 1ul << 50;
-        if (current.Sight != previous.Sight) mask |= 1ul << 51;
-        if (current.Stance != previous.Stance) mask |= 1ul << 52;
-        if (current.CarryCapacity != previous.CarryCapacity) mask |= 1ul << 53;
-        return mask;
+        if (缓存.Length != 来源.Count)
+        {
+            缓存 = new T[来源.Count];
+        }
+        来源.CopyTo(缓存);
+        return 缓存;
     }
 
-    private static bool SameBytes(byte[] left, byte[] right)
+    private static bool 长数组相同(long[] 左, long[] 右) =>
+        左.AsSpan().SequenceEqual(右);
+
+    private static bool 玩家数组相同(PlayerSnapshot[] 左, PlayerSnapshot[] 右) =>
+        左.Length == 右.Length
+        && MemoryMarshal.AsBytes(左.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(右.AsSpan()));
+
+    private static bool 字节数组相同(byte[] 左, byte[] 右)
     {
-        if (left.Length != right.Length)
+        if (左.Length != 右.Length)
         {
             return false;
         }
-        for (int index = 0; index < left.Length; index++)
+        for (int 索引 = 0; 索引 < 左.Length; 索引++)
         {
-            if (left[index] != right[index])
+            if (左[索引] != 右[索引])
             {
                 return false;
             }

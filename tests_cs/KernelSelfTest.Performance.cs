@@ -25,6 +25,13 @@ public static partial class KernelSelfTest
     // 同时数量级 CPU 退化（O(n²) 索敌、每实体全量扫表、重复全图寻路）仍会越界。
     private const double 大单位每Tick耗时预算微秒 = 80_000.0;
 
+    private const int 快照基准实体数 = 2000;
+    private const int 快照基准观察者数 = 4;
+    private const int 快照基准预热轮数 = 4;
+    private const int 快照基准测量轮数 = 30;
+    private const double 快照基准单次耗时预算微秒 = 100_000.0;
+    private const long 快照基准单次分配预算字节 = 2_000_000;
+
     /// <summary>
     /// 无战斗场景连续推进时，每 tick 托管分配应稳定在固定预算内：
     /// 模拟内核复用死亡/击杀/弹道缓冲后不再逐 tick 新建容器，超预算即说明热路径又热分配了。
@@ -162,6 +169,77 @@ public static partial class KernelSelfTest
         Expect(failures,
             中位微秒 <= 大单位每Tick耗时预算微秒,
             $"800-unit tick median {中位微秒:F0} us exceeds {大单位每Tick耗时预算微秒:F0} us budget");
+    }
+
+    /// <summary>
+    /// 快照路径：2000 实体、4 观察者，重复走「共享基座 → 按视野裁剪 → 增量编码 → 写复用缓冲」，
+    /// 统计单次快照耗时与每秒托管分配，守护「不再每观察者每帧克隆整份视野/实体数组」的优化。
+    /// 场景静止，实体与视野均不变化，测的是稳定状态下的生产与编码开销。
+    /// </summary>
+    private static void CheckSnapshotPathCost(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(128, 128),
+            7331,
+            playerCount: 快照基准观察者数,
+            matchConfig: new MatchConfig { Visibility = VisionMode.Normal });
+        for (int index = 0; index < 快照基准实体数; index++)
+        {
+            long team = index % 快照基准观察者数;
+            int slot = index / 快照基准观察者数;
+            int x = 4 + slot % 28 * 4;
+            int y = 4 + slot / 28 % 28 * 4;
+            long id = sim.SpawnUnit(x, y, team, 50, 0, 0.0, 0.0, 0.0);
+            if (id < 0)
+            {
+                failures.Add("snapshot benchmark: spawn failed");
+                return;
+            }
+        }
+        AdvanceTicks(sim, 1);
+        var server = new SimulationServer(sim);
+        long[] teams = { 0, 1, 2, 3 };
+        var deltas = new SnapshotDelta[teams.Length];
+        for (int index = 0; index < deltas.Length; index++)
+        {
+            deltas[index] = new SnapshotDelta();
+        }
+        for (int round = 0; round < 快照基准预热轮数; round++)
+        {
+            运行一轮快照(server, teams, deltas);
+        }
+
+        long 起始分配 = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        for (int round = 0; round < 快照基准测量轮数; round++)
+        {
+            运行一轮快照(server, teams, deltas);
+        }
+        watch.Stop();
+        long 分配字节 = GC.GetAllocatedBytesForCurrentThread() - 起始分配;
+        double 单次微秒 = watch.Elapsed.TotalMilliseconds * 1000.0 / 快照基准测量轮数;
+        double 单次分配 = (double)分配字节 / 快照基准测量轮数;
+        System.Console.WriteLine(
+            $"[REPORT] snapshot path {快照基准实体数} entities x {快照基准观察者数} observers: "
+            + $"{单次微秒:F0} us/snapshot, {单次分配:F0} B/snapshot "
+            + $"({(单次分配 * 15.0 / 1024.0):F1} KB/s at 15Hz)");
+
+        Expect(failures,
+            单次微秒 <= 快照基准单次耗时预算微秒,
+            $"snapshot path {单次微秒:F0} us exceeds {快照基准单次耗时预算微秒:F0} us budget");
+        Expect(failures,
+            单次分配 <= 快照基准单次分配预算字节,
+            $"snapshot path allocates {单次分配:F0} B/snapshot, exceeds {快照基准单次分配预算字节} B budget");
+    }
+
+    private static void 运行一轮快照(SimulationServer server, long[] teams, SnapshotDelta[] deltas)
+    {
+        SnapshotFrame[] frames = server.SnapshotForTeams(teams);
+        for (int index = 0; index < frames.Length; index++)
+        {
+            SnapshotFrame outgoing = deltas[index].Build(frames[index]);
+            outgoing.EncodeToBuffer(out _);
+        }
     }
 
     private static void CheckColumnBinding(List<string> failures)
