@@ -92,9 +92,9 @@ public static partial class 建筑系统
         {
             long team = l.阵营.组件.Get(id, l.阵营.TeamId);
             long level = TechCatalog.TeamTowerLevel(world, team);
-        long maxHp = TechCatalog.TeamEffectiveStat(
-            world, team, TechCatalog.StatMaxHp,
-            BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
+            long maxHp = TechCatalog.TeamEffectiveStat(
+                world, team, TechCatalog.StatMaxHp,
+                BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
             l.建筑.组件.Set(id, l.建筑.TowerLevel, level);
             l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
             l.生命.组件.Set(id, l.生命.Hp, maxHp);
