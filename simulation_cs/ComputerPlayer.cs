@@ -308,12 +308,12 @@ public sealed class ComputerPlayer
     {
         SimWorld world = Sim.World;
         long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
-        if (state == BuildingSystem.StateRuins)
+        if (state == 建筑系统.StateRuins)
         {
             return;
         }
         long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
-        if (type == BuildingTypes.TownCenter && state == BuildingSystem.StateComplete
+        if (type == BuildingTypes.TownCenter && state == 建筑系统.StateComplete
             && scan.TownCenter < 0)
         {
             scan.TownCenter = id;
@@ -322,12 +322,12 @@ public sealed class ComputerPlayer
         if (type == BuildingTypes.House)
         {
             scan.HouseCount += 1;
-            if (state == BuildingSystem.StateFoundation)
+            if (state == 建筑系统.StateFoundation)
             {
                 scan.HouseFoundationCount += 1;
             }
         }
-        if (state == BuildingSystem.StateComplete)
+        if (state == 建筑系统.StateComplete)
         {
             if (!scan.CompleteBuildings.TryGetValue(type, out List<long>? buildings))
             {
@@ -336,7 +336,7 @@ public sealed class ComputerPlayer
             }
             buildings.Add(id);
         }
-        else if (state == BuildingSystem.StateFoundation)
+        else if (state == 建筑系统.StateFoundation)
         {
             scan.Foundations.Add(id);
             scan.FoundationCounts[type] = scan.FoundationCount(type) + 1;
@@ -513,7 +513,7 @@ public sealed class ComputerPlayer
                     }
                     int candidateX = centerX + offsetX;
                     int candidateY = centerY + offsetY;
-                    if (BuildingSystem.CanPlace(Sim.World, Sim.Grid, Sim.Terrain, type, candidateX, candidateY, Team)
+                    if (建筑系统.CanPlace(Sim.World, Sim.Grid, Sim.Terrain, type, candidateX, candidateY, Team)
                         && !FootprintHasUnit(type, candidateX, candidateY)
                         && FootprintHasClearance(type, candidateX, candidateY)
                         && HasBuildableAdjacentTile(type, candidateX, candidateY, reachField))
@@ -595,7 +595,7 @@ public sealed class ComputerPlayer
                 continue;
             }
             long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
-            if (state == BuildingSystem.StateRuins)
+            if (state == 建筑系统.StateRuins)
             {
                 continue;
             }

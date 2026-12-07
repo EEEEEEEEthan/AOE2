@@ -293,7 +293,7 @@ public static class TransportSystem
             {
                 continue;
             }
-            if (l.建筑.组件.Get(id, l.建筑.State) != BuildingSystem.StateComplete)
+            if (l.建筑.组件.Get(id, l.建筑.State) != 建筑系统.StateComplete)
             {
                 continue;
             }

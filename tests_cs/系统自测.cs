@@ -118,7 +118,7 @@ public static class 系统自测
     {
         sim.AddResource(队, GameSim.ResourceWood, BuildingTypes.Cost(BuildingTypes.Market).Wood);
         long id = sim.IssuePlaceBuilding(BuildingTypes.Market, 格X, 格Y, 队);
-        BuildingSystem.Complete(sim.World, id);
+        建筑系统.Complete(sim.World, id);
         return id;
     }
 }

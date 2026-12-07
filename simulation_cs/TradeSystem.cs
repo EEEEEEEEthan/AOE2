@@ -70,7 +70,7 @@ public static class TradeSystem
         {
             return false;
         }
-        return l.建筑.组件.Get(id, l.建筑.State) == BuildingSystem.StateComplete;
+        return l.建筑.组件.Get(id, l.建筑.State) == 建筑系统.StateComplete;
     }
 
     /// <summary>
@@ -166,7 +166,7 @@ public static class TradeSystem
             || home == target)
         {
             l.贸易.组件.Detach(id);
-            BuildingSystem.StopWorker(world, id);
+            建筑系统.StopWorker(world, id);
             return;
         }
         if (!l.位置.组件.Has(id))
@@ -182,9 +182,9 @@ public static class TradeSystem
         int sizeHeight = (int)l.建筑.组件.Get(target, l.建筑.SizeHeight);
         int unitX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
         int unitY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
-        if (BuildingSystem.IsAdjacent(unitX, unitY, targetX, targetY, sizeWidth, sizeHeight))
+        if (建筑系统.IsAdjacent(unitX, unitY, targetX, targetY, sizeWidth, sizeHeight))
         {
-            BuildingSystem.StopWorker(world, id);
+            建筑系统.StopWorker(world, id);
             long gold = ApplyGuilds(world, team, TripGold(world, l, home, target));
             if (gold > 0)
             {
@@ -196,12 +196,12 @@ public static class TradeSystem
         }
         if (domain == MovementDomain.Water)
         {
-            BuildingSystem.ApproachWater(
+            建筑系统.ApproachWater(
                 world, grid, terrain, id, unitX, unitY, targetX, targetY, sizeWidth, sizeHeight);
         }
         else
         {
-            BuildingSystem.Approach(
+            建筑系统.Approach(
                 world, grid, terrain, id, unitX, unitY, targetX, targetY, sizeWidth, sizeHeight);
         }
     }

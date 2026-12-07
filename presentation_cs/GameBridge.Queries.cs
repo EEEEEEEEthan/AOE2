@@ -171,13 +171,13 @@ public partial class GameBridge
     public long KindTransportShip => AoeSim.EntityKind.TransportShip;
     public long KindTradeShip => AoeSim.EntityKind.TradeShip;
 
-    public long BuildingStateFoundation => AoeSim.BuildingSystem.StateFoundation;
-    public long BuildingStateComplete => AoeSim.BuildingSystem.StateComplete;
-    public long BuildingStateRuins => AoeSim.BuildingSystem.StateRuins;
+    public long BuildingStateFoundation => AoeSim.建筑系统.StateFoundation;
+    public long BuildingStateComplete => AoeSim.建筑系统.StateComplete;
+    public long BuildingStateRuins => AoeSim.建筑系统.StateRuins;
 
-    public long GateStateClosed => AoeSim.BuildingSystem.GateClosed;
-    public long GateStateOpen => AoeSim.BuildingSystem.GateOpen;
-    public long GateStateLocked => AoeSim.BuildingSystem.GateLocked;
+    public long GateStateClosed => AoeSim.建筑系统.GateClosed;
+    public long GateStateOpen => AoeSim.建筑系统.GateOpen;
+    public long GateStateLocked => AoeSim.建筑系统.GateLocked;
 
     public long BuildingTypeTownCenter => AoeSim.BuildingTypes.TownCenter;
     public long BuildingTypeMarket => AoeSim.BuildingTypes.Market;

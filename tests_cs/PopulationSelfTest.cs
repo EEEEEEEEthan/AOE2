@@ -102,12 +102,12 @@ public static class PopulationSelfTest
         long house = sim.IssuePlaceBuilding(BuildingTypes.House, 4, 4, 0);
         Expect(failures, house >= 0, "house foundation placed for cap test");
         Expect(failures, sim.PopulationCap(0) == 0, "foundation provides no cap");
-        BuildingSystem.Complete(sim.World, house);
+        建筑系统.Complete(sim.World, house);
         Expect(
             failures,
             sim.PopulationCap(0) == BuildingTypes.PopulationCap(BuildingTypes.House),
             "completed house raises the cap by its type value");
-        BuildingSystem.Complete(sim.World, house);
+        建筑系统.Complete(sim.World, house);
         Expect(
             failures,
             sim.PopulationCap(0) == BuildingTypes.PopulationCap(BuildingTypes.House),
@@ -119,13 +119,13 @@ public static class PopulationSelfTest
         var sim = new GameSim(new NavGrid(24, 24), 410);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long house = sim.IssuePlaceBuilding(BuildingTypes.House, 4, 4, 0);
-        BuildingSystem.Complete(sim.World, house);
-        BuildingSystem.Ruin(sim.World, sim.Grid, house);
+        建筑系统.Complete(sim.World, house);
+        建筑系统.Ruin(sim.World, sim.Grid, house);
         Expect(failures, sim.PopulationCap(0) == 0, "ruins return the house cap");
-        BuildingSystem.Ruin(sim.World, sim.Grid, house);
+        建筑系统.Ruin(sim.World, sim.Grid, house);
         Expect(failures, sim.PopulationCap(0) == 0, "re-ruining never drives the cap negative");
         long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 8, 8, 0);
-        BuildingSystem.Ruin(sim.World, sim.Grid, foundation);
+        建筑系统.Ruin(sim.World, sim.Grid, foundation);
         Expect(failures, sim.PopulationCap(0) == 0, "ruined foundation subtracts nothing");
     }
 

@@ -9,13 +9,13 @@ namespace AOE2Framework;
 internal sealed class 联机会话
 {
     private MultiplayerSession? _联机对局;
-    private AoeSim.DedicatedServer? _专用服务器;
+    private AoeSim.专用服务器? _专用服务器;
 
     public bool 已连接 => _联机对局 != null;
 
     public long 座位 => _联机对局?.MySeat ?? -1;
 
-    public AoeSim.RemoteClient? 客户端 => _联机对局?.Client;
+    public AoeSim.远程客户端? 客户端 => _联机对局?.Client;
 
     public void 发送聊天(long channel, string text) => _联机对局?.SendChat(channel, text);
 
@@ -30,7 +30,7 @@ internal sealed class 联机会话
     public void 启动专用服务器(int port)
     {
         AoeSim.GameSim sim = AoeSim.DemoScenario.Build();
-        _专用服务器 = new AoeSim.DedicatedServer(port, sim);
+        _专用服务器 = new AoeSim.专用服务器(port, sim);
         _专用服务器.Start();
         GD.Print($"dedicated server listening on {port}");
     }
