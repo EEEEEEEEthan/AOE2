@@ -530,14 +530,19 @@ public static class OrderSystem
             return;
         }
         long radius = l.指令.组件.Get(id, l.指令.Aux);
-        long enemy = NearestEnemy(world, l, spatial, id, radius);
-        if (enemy >= 0)
+        // 攻击移动的索敌与自动索敌共用同一套按 id 与 tick 的相位节流：
+        // 未轮到本 tick 时不查空间哈希，直接继续赶路，把「每 tick 每单位全半径查询」摊薄到 1/AcquireIntervalTicks。
+        if (CombatSystem.AcquireDue(world, id))
         {
-            l.指令.组件.Set(id, l.指令.OrderState, StateEngaging);
-            StopMoving(world, l, id);
-            l.攻击目标.组件.Attach(id);
-            l.攻击目标.组件.Set(id, l.攻击目标.TargetEntity, enemy);
-            return;
+            long enemy = NearestEnemy(world, l, spatial, id, radius);
+            if (enemy >= 0)
+            {
+                l.指令.组件.Set(id, l.指令.OrderState, StateEngaging);
+                StopMoving(world, l, id);
+                l.攻击目标.组件.Attach(id);
+                l.攻击目标.组件.Set(id, l.攻击目标.TargetEntity, enemy);
+                return;
+            }
         }
         MoveTowards(world, l, id, targetX, targetY);
     }

@@ -49,7 +49,8 @@ public sealed class ComponentStore
     private List<bool> _active = new();
     private List<string>? _sortedColumnNames;
     private int[] _sortedColumnIds = Array.Empty<int>();
-    private long[] _activeIds = Array.Empty<long>();
+    private long[] _活跃编号缓冲 = Array.Empty<long>();
+    private int _活跃编号数;
     private bool _activeIdsDirty = true;
 
     public int Count { get; private set; }
@@ -58,24 +59,41 @@ public sealed class ComponentStore
 
     /// <summary>
     /// 该组件当前挂载的实体 id 升序快照。Add/Remove 置脏，下次访问重建一次；
-    /// 系统遍历候选实体用它代替「全实体扫描 + Has(id)」。
+    /// 系统遍历候选实体用它代替「全实体扫描 + Has(id)」。脏后重建复用常驻缓冲，
+    /// 把每 tick 的 <c>new List</c> + <c>ToArray</c> 分配压掉，只在容量不足时扩容。
     /// </summary>
     public ReadOnlySpan<long> ActiveIds()
     {
         if (_activeIdsDirty)
         {
-            var ids = new List<long>(Count);
+            确保活跃编号容量(Count);
+            int 写出 = 0;
             for (int id = 0; id < _active.Count; id++)
             {
                 if (_active[id])
                 {
-                    ids.Add(id);
+                    _活跃编号缓冲[写出] = id;
+                    写出 += 1;
                 }
             }
-            _activeIds = ids.ToArray();
+            _活跃编号数 = 写出;
             _activeIdsDirty = false;
         }
-        return _activeIds;
+        return _活跃编号缓冲.AsSpan(0, _活跃编号数);
+    }
+
+    private void 确保活跃编号容量(int 需求量)
+    {
+        if (_活跃编号缓冲.Length >= 需求量)
+        {
+            return;
+        }
+        int 容量 = _活跃编号缓冲.Length == 0 ? 64 : _活跃编号缓冲.Length;
+        while (容量 < 需求量)
+        {
+            容量 *= 2;
+        }
+        _活跃编号缓冲 = new long[容量];
     }
 
     public void Add(long id)

@@ -93,6 +93,57 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
+    /// <summary>
+    /// 攻击移动同样按 id/tick 相位错峰索敌：大批单位攻击移动、周围无敌时，半径查询次数应约为
+    /// 「单位数 × tick / 间隔」，而不是每 tick 每单位各查一次；且单位仍须真正向目标推进。
+    /// </summary>
+    private static void 检查攻击移动节流(List<string> failures)
+    {
+        const int 单位数 = 32;
+        var sim = new GameSim(new NavGrid(64, 64), 601);
+        var 编号列表 = new List<long>();
+        for (int 序号 = 0; 序号 < 单位数; 序号++)
+        {
+            long 编号 = sim.SpawnUnit(2 + 序号 % 8, 2 + 序号 / 8, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+            编号列表.Add(编号);
+            sim.IssueAttackMove(编号, 58, 58);
+        }
+        sim.Spatial.ResetRadiusQueryCount();
+        for (int 帧 = 0; 帧 < 40; 帧++)
+        {
+            sim.SimulateTick();
+        }
+        long 查询次数 = sim.Spatial.RadiusQueryCount;
+        Expect(failures, 查询次数 > 0, "attack-move still scans for enemies periodically");
+        Expect(failures, 查询次数 <= 单位数 * 12,
+            $"attack-move acquire throttled near one scan per interval (queries={查询次数})");
+        Expect(failures, 查询次数 * 2 < 单位数 * 40,
+            "attack-move acquire scans well below the every-tick baseline");
+
+        long 首个 = 编号列表[0];
+        long 首个X = Fixed.ToInt(sim.World.GetValue(首个, SimComponents.Position, SimComponents.X));
+        Expect(failures, 首个X > 2, "attack-move unit advances toward its target");
+
+        Expect(failures, 攻击移动节流校验和() == 攻击移动节流校验和(),
+            "throttled attack-move acquire lockstep deterministic");
+    }
+
+    private static long 攻击移动节流校验和()
+    {
+        var sim = new GameSim(new NavGrid(48, 48), 602, 2, 6);
+        for (int 序号 = 0; 序号 < 24; 序号++)
+        {
+            long 编号 = sim.SpawnUnit(2 + 序号 % 8, 2 + 序号 / 8, 0, UnitDefs.Swordsman);
+            sim.IssueAttackMove(编号, 44, 44);
+        }
+        sim.SpawnUnit(30, 30, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        for (int 帧 = 0; 帧 < 60; 帧++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckUnitTypes(List<string> failures)
     {
         var armored = new GameSim(new NavGrid(12, 12), 401);

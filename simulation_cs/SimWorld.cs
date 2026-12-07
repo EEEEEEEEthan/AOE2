@@ -44,10 +44,81 @@ public sealed class SimWorld
     /// （占位层在移动结算前、空间哈希在移动结算后），各自处理完再清空，避免一方的清除让另一方漏掉变更。
     /// 静止实体不会进入集合，因此不产生每 tick 的全量重建开销。
     /// </summary>
-    private readonly HashSet<long> _occupancyDirty = new();
-    private readonly HashSet<long> _spatialDirty = new();
-    private long[] _occupancyDirtyBuffer = Array.Empty<long>();
-    private long[] _spatialDirtyBuffer = Array.Empty<long>();
+    private readonly 脏集合 _occupancyDirty = new();
+    private readonly 脏集合 _spatialDirty = new();
+
+    /// <summary>
+    /// 实体 id 脏集合：用按 id 下标标记的位数组取代哈希集合，产出升序快照时顺序扫描即可，
+    /// 省掉每 tick 两次「CopyTo + Array.Sort」；实体 id 密集，扫描代价与存活实体数同阶。
+    /// </summary>
+    private sealed class 脏集合
+    {
+        private bool[] _标记 = Array.Empty<bool>();
+        private long[] _快照 = Array.Empty<long>();
+        private int _计数;
+
+        public int Count => _计数;
+
+        public void Add(long id)
+        {
+            int 索引 = (int)id;
+            if (索引 < 0)
+            {
+                return;
+            }
+            确保容量(索引 + 1);
+            if (_标记[索引])
+            {
+                return;
+            }
+            _标记[索引] = true;
+            _计数 += 1;
+        }
+
+        /// <summary>按 id 升序填出快照并清空标记；返回常驻缓冲前缀，仅在下次快照前有效。</summary>
+        public ReadOnlySpan<long> 排序快照()
+        {
+            int 数量 = _计数;
+            if (数量 == 0)
+            {
+                return ReadOnlySpan<long>.Empty;
+            }
+            if (_快照.Length < 数量)
+            {
+                _快照 = new long[数量 < 64 ? 64 : 数量];
+            }
+            int 写出 = 0;
+            for (int 索引 = 0; 索引 < _标记.Length; 索引++)
+            {
+                if (!_标记[索引])
+                {
+                    continue;
+                }
+                _标记[索引] = false;
+                _快照[写出] = 索引;
+                写出 += 1;
+            }
+            _计数 = 0;
+            return _快照.AsSpan(0, 写出);
+        }
+
+        private void 确保容量(int 需求)
+        {
+            if (_标记.Length >= 需求)
+            {
+                return;
+            }
+            int 容量 = _标记.Length == 0 ? 64 : _标记.Length;
+            while (容量 < 需求)
+            {
+                容量 *= 2;
+            }
+            // 扩容时保留已标记的实体：新增高 id 不能把本轮已入集的下标标记抹掉。
+            bool[] 新标记 = new bool[容量];
+            Array.Copy(_标记, 新标记, _标记.Length);
+            _标记 = 新标记;
+        }
+    }
 
     public SimWorld(long seed = 1)
     {
@@ -301,38 +372,13 @@ public sealed class SimWorld
     /// </summary>
     public ReadOnlySpan<long> OccupancyDirtySorted()
     {
-        ReadOnlySpan<long> ids = SortedSnapshot(_occupancyDirty, ref _occupancyDirtyBuffer);
-        _occupancyDirty.Clear();
-        return ids;
+        return _occupancyDirty.排序快照();
     }
 
     /// <summary>空间哈希待同步实体，升序保证确定性。返回常驻缓冲前缀，语义同上。</summary>
     public ReadOnlySpan<long> SpatialDirtySorted()
     {
-        ReadOnlySpan<long> ids = SortedSnapshot(_spatialDirty, ref _spatialDirtyBuffer);
-        _spatialDirty.Clear();
-        return ids;
-    }
-
-    private static ReadOnlySpan<long> SortedSnapshot(HashSet<long> source, ref long[] buffer)
-    {
-        int count = source.Count;
-        if (count == 0)
-        {
-            return ReadOnlySpan<long>.Empty;
-        }
-        if (buffer.Length < count)
-        {
-            int capacity = buffer.Length == 0 ? 16 : buffer.Length;
-            while (capacity < count)
-            {
-                capacity *= 2;
-            }
-            buffer = new long[capacity];
-        }
-        source.CopyTo(buffer);
-        Array.Sort(buffer, 0, count);
-        return buffer.AsSpan(0, count);
+        return _spatialDirty.排序快照();
     }
 
     public long GetValue(long id, string component, string column) =>

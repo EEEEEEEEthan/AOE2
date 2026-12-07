@@ -41,6 +41,105 @@ public static class MovementSystem
     }
 
     /// <summary>
+    /// 单 tick 内的通行性记忆：同一移动批次里相邻单位反复询问同一批格子，按「格标记」做一次判定后复用，
+    /// 免去每单位每 tick 重复走 NavGrid/地形/资源层。标记随 tick 递增失效，跨批次不复用，保证建筑落位后立刻生效。
+    /// </summary>
+    private sealed class 通行性缓存
+    {
+        private bool[] _陆地可通行 = System.Array.Empty<bool>();
+        private bool[] _水面可通行 = System.Array.Empty<bool>();
+        private int[] _陆地标记 = System.Array.Empty<int>();
+        private int[] _水面标记 = System.Array.Empty<int>();
+        private int _当前标记;
+
+        public void 开始Tick()
+        {
+            _当前标记 += 1;
+            if (_当前标记 != int.MaxValue)
+            {
+                return;
+            }
+            System.Array.Clear(_陆地标记);
+            System.Array.Clear(_水面标记);
+            _当前标记 = 1;
+        }
+
+        public bool 可通行(NavGrid grid, TerrainGrid? terrain, int x, int y, long domain)
+        {
+            if (!grid.InBounds(x, y))
+            {
+                return false;
+            }
+            int 格数 = grid.Width * grid.Height;
+            int 索引 = (y * grid.Width) + x;
+            if (domain == MovementDomain.Water)
+            {
+                确保容量(格数);
+                if (_水面标记[索引] == _当前标记)
+                {
+                    return _水面可通行[索引];
+                }
+                bool 值 = Traversal.CellPassable(grid, terrain, x, y, domain);
+                _水面标记[索引] = _当前标记;
+                _水面可通行[索引] = 值;
+                return 值;
+            }
+            确保容量(格数);
+            if (_陆地标记[索引] == _当前标记)
+            {
+                return _陆地可通行[索引];
+            }
+            bool 陆地值 = Traversal.CellPassable(grid, terrain, x, y, domain);
+            _陆地标记[索引] = _当前标记;
+            _陆地可通行[索引] = 陆地值;
+            return 陆地值;
+        }
+
+        private void 确保容量(int 格数)
+        {
+            if (_陆地标记.Length >= 格数)
+            {
+                return;
+            }
+            _陆地可通行 = new bool[格数];
+            _水面可通行 = new bool[格数];
+            _陆地标记 = new int[格数];
+            _水面标记 = new int[格数];
+            // 新数组标记为 0，token 必须避开 0，否则首查会误命中「未计算」的默认假值。
+            _当前标记 = 1;
+        }
+    }
+
+    [System.ThreadStatic]
+    private static 通行性缓存? _通行性缓存;
+
+    /// <summary>
+    /// 单 tick 内的流场记忆：整队共享同一目标格时，只解析一次 <paramref name="fieldProvider"/>，
+    /// 后续单位复用同一实例，避免每单位每 tick 的字典查找与 LRU 链表搬移。
+    /// </summary>
+    private struct 流场记忆
+    {
+        public int 目标X;
+        public int 目标Y;
+        public long 通行域;
+        public FlowField? 流场;
+        public bool 有效;
+
+        public FlowField? 取(Func<int, int, long, FlowField> fieldProvider, int targetX, int targetY, long domain)
+        {
+            if (!有效 || 目标X != targetX || 目标Y != targetY || 通行域 != domain)
+            {
+                流场 = fieldProvider(targetX, targetY, domain);
+                目标X = targetX;
+                目标Y = targetY;
+                通行域 = domain;
+                有效 = true;
+            }
+            return 流场;
+        }
+    }
+
+    /// <summary>
     /// 单位通过 <paramref name="fieldProvider"/> 共享按目标格缓存的有界流场，各自按所在格取方向；
     /// 不为单个单位或分摊落点新建流场。
     /// </summary>
@@ -57,13 +156,16 @@ public static class MovementSystem
             return;
         }
         occupancy.Sync(world);
+        通行性缓存 缓存 = _通行性缓存 ??= new 通行性缓存();
+        缓存.开始Tick();
+        var 记忆 = new 流场记忆();
         foreach (long id in layout.移动.组件.Store.ActiveIds())
         {
             if (layout.移动.组件.Get(id, layout.移动.Active) == 0)
             {
                 continue;
             }
-            StepEntity(layout, id, grid, occupancy, fieldProvider, terrain);
+            StepEntity(layout, id, grid, occupancy, ref 记忆, fieldProvider, terrain, 缓存);
         }
     }
 
@@ -72,8 +174,10 @@ public static class MovementSystem
         long id,
         NavGrid grid,
         OccupancyMap occupancy,
+        ref 流场记忆 记忆,
         Func<int, int, long, FlowField> fieldProvider,
-        TerrainGrid? terrain)
+        TerrainGrid? terrain,
+        通行性缓存 缓存)
     {
         // 未收起的投石机先完成收起，期间原地不动；收起完成后移动指令自然继续生效。
         if (layout.投石机.组件.Get(id, layout.投石机.State) != TrebuchetSystem.StatePacked)
@@ -111,7 +215,7 @@ public static class MovementSystem
             {
                 int candidateX = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorX);
                 int candidateY = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorY);
-                if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+                if (缓存.可通行(grid, terrain, candidateX, candidateY, domain))
                 {
                     anchored = true;
                     anchorX = candidateX;
@@ -130,7 +234,7 @@ public static class MovementSystem
         {
             int candidateX = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorX);
             int candidateY = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorY);
-            if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+            if (缓存.可通行(grid, terrain, candidateX, candidateY, domain))
             {
                 anchored = true;
                 anchorX = candidateX;
@@ -141,13 +245,13 @@ public static class MovementSystem
         // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
         int goalX = anchored ? anchorX : targetX;
         int goalY = anchored ? anchorY : targetY;
-        if (!Traversal.CellPassable(grid, terrain, goalX, goalY, domain)
-            && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, out goalX, out goalY))
+        if (!缓存.可通行(grid, terrain, goalX, goalY, domain)
+            && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, 缓存, out goalX, out goalY))
         {
             Stop(layout, id);
             return;
         }
-        FlowField? field = fieldProvider(goalX, goalY, domain);
+        FlowField? field = 记忆.取(fieldProvider, goalX, goalY, domain);
         if (field == null || !field.Reachable(cellX, cellY))
         {
             Stop(layout, id);
@@ -164,13 +268,13 @@ public static class MovementSystem
         {
             // 已接近阵型外圈，脱离共享流场，按槽位做局部让位微调。
             picked = ChooseSlotCell(
-                id, grid, occupancy, terrain, domain, cellX, cellY, targetX, targetY,
+                id, grid, occupancy, terrain, domain, cellX, cellY, targetX, targetY, 缓存,
                 out nextX, out nextY);
         }
         else
         {
             picked = ChooseNextCell(
-                id, grid, occupancy, field, cellX, cellY, terrain, domain,
+                id, grid, occupancy, field, cellX, cellY, terrain, domain, 缓存,
                 out nextX, out nextY);
         }
         if (!picked)
@@ -231,6 +335,7 @@ public static class MovementSystem
         int cellY,
         int slotX,
         int slotY,
+        通行性缓存 缓存,
         out int nextX,
         out int nextY)
     {
@@ -245,13 +350,13 @@ public static class MovementSystem
             int offsetY = Neighbors[index, 1];
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
-            if (!Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain))
             {
                 continue;
             }
             if (offsetX != 0 && offsetY != 0
-                && (!Traversal.CellPassable(grid, terrain, cellX + offsetX, cellY, domain)
-                    || !Traversal.CellPassable(grid, terrain, cellX, cellY + offsetY, domain)))
+                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain)
+                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain)))
             {
                 continue;
             }
@@ -290,6 +395,7 @@ public static class MovementSystem
         int targetX,
         int targetY,
         long domain,
+        通行性缓存 缓存,
         out int cellX,
         out int cellY)
     {
@@ -305,7 +411,7 @@ public static class MovementSystem
                     }
                     int candidateX = targetX + offsetX;
                     int candidateY = targetY + offsetY;
-                    if (Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+                    if (缓存.可通行(grid, terrain, candidateX, candidateY, domain))
                     {
                         cellX = candidateX;
                         cellY = candidateY;
@@ -329,6 +435,7 @@ public static class MovementSystem
         int cellY,
         TerrainGrid? terrain,
         long domain,
+        通行性缓存 缓存,
         out int nextX,
         out int nextY)
     {
@@ -348,13 +455,13 @@ public static class MovementSystem
             int offsetY = Neighbors[index, 1];
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
-            if (!Traversal.CellPassable(grid, terrain, candidateX, candidateY, domain))
+            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain))
             {
                 continue;
             }
             if (offsetX != 0 && offsetY != 0
-                && (!Traversal.CellPassable(grid, terrain, cellX + offsetX, cellY, domain)
-                    || !Traversal.CellPassable(grid, terrain, cellX, cellY + offsetY, domain)))
+                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain)
+                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain)))
             {
                 continue;
             }

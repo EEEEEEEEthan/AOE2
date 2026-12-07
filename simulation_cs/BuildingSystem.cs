@@ -398,9 +398,13 @@ public static class BuildingSystem
         }
         DetachBuilders(world, l, id);
         ResearchSystem.RefundBeforeRemoval(sim, id);
+        int 起点X = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int 起点Y = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+        int 宽 = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
+        int 高 = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
         SetBlock(world, l, sim.Grid, id, false);
         world.Despawn(id);
-        sim.InvalidateFields();
+        sim.失效解除阻挡矩形(起点X, 起点Y, 宽, 高);
         return true;
     }
 
@@ -916,18 +920,17 @@ public static class BuildingSystem
         {
             return false;
         }
+        int 门X = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.X));
+        int 门Y = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.Y));
+        int 门宽 = (int)l.建筑.组件.Get(gate, l.建筑.SizeWidth);
+        int 门高 = (int)l.建筑.组件.Get(gate, l.建筑.SizeHeight);
         if (targetState == GateOpen)
         {
-            // 开城门是解除阻挡，任何地方都可能因此出现新捷径，只能全表失效。
-            sim.InvalidateFields();
+            sim.失效解除阻挡矩形(门X, 门Y, 门宽, 门高);
         }
         else
         {
-            int gateX = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.X));
-            int gateY = (int)Fixed.ToInt(l.位置.组件.Get(gate, l.位置.Y));
-            int gateWidth = (int)l.建筑.组件.Get(gate, l.建筑.SizeWidth);
-            int gateHeight = (int)l.建筑.组件.Get(gate, l.建筑.SizeHeight);
-            sim.InvalidateFieldsForBlockedRect(gateX, gateY, gateWidth, gateHeight);
+            sim.InvalidateFieldsForBlockedRect(门X, 门Y, 门宽, 门高);
         }
         return true;
     }

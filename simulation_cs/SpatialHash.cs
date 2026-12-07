@@ -7,6 +7,7 @@ public sealed class SpatialHash
     public long CellSize { get; }
     private readonly Dictionary<long, List<long>> _buckets = new();
     private readonly Dictionary<long, long> _entityBucket = new();
+    private readonly Dictionary<long, int> _实体槽位 = new();
 
     /// <summary>最近一次 <see cref="Sync"/> 实际处理的脏实体数，供增量维护的回归测试断言。</summary>
     public int LastSyncedEntities { get; private set; }
@@ -25,6 +26,7 @@ public sealed class SpatialHash
     {
         _buckets.Clear();
         _entityBucket.Clear();
+        _实体槽位.Clear();
     }
 
     public void Insert(long id, long xFixed, long yFixed)
@@ -35,6 +37,7 @@ public sealed class SpatialHash
             bucket = new List<long>();
             _buckets[key] = bucket;
         }
+        _实体槽位[id] = bucket.Count;
         bucket.Add(id);
         _entityBucket[id] = key;
     }
@@ -60,6 +63,10 @@ public sealed class SpatialHash
         }
     }
 
+    /// <summary>
+    /// 删除走「与桶尾交换再移除」，配合 <see cref="_实体槽位"/> 记录槽位，把单位挤在同一桶时的
+    /// <c>List.Remove</c> 线性查找降为 O(1)；空桶随即整体移除，避免残留空列表。
+    /// </summary>
     private void Remove(long id)
     {
         if (!_entityBucket.TryGetValue(id, out long key))
@@ -67,14 +74,23 @@ public sealed class SpatialHash
             return;
         }
         _entityBucket.Remove(id);
-        if (_buckets.TryGetValue(key, out List<long>? bucket))
+        if (_buckets.TryGetValue(key, out List<long>? bucket)
+            && _实体槽位.TryGetValue(id, out int 槽位))
         {
-            bucket.Remove(id);
+            int 末位 = bucket.Count - 1;
+            if (槽位 != 末位)
+            {
+                long 移位实体 = bucket[末位];
+                bucket[槽位] = 移位实体;
+                _实体槽位[移位实体] = 槽位;
+            }
+            bucket.RemoveAt(末位);
             if (bucket.Count == 0)
             {
                 _buckets.Remove(key);
             }
         }
+        _实体槽位.Remove(id);
     }
 
     public List<long> QueryRadius(long xFixed, long yFixed, long radiusFixed)

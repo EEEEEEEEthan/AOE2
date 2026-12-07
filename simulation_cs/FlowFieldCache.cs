@@ -122,6 +122,79 @@ internal sealed class FlowFieldCache
         return false;
     }
 
+    /// <summary>
+    /// 解除阻挡（建筑倒塌/拆除、开城门）只作废真正受影响的流场：阻挡被移除后格可达性只会变好，
+    /// 新路径若要穿过该矩形，必须从矩形外侧某个「旧流场已可达」的邻格进入。因此只要矩形内有格
+    /// 的八邻域存在可达格，或目标本身落在矩形内（原先被挡住的落点恢复可站），该流场才可能变化；
+    /// 其余流场路径不变，直接保留，避免团战拆建筑时整表 BFS 重算。
+    /// </summary>
+    public void 解除阻挡矩形失效(int 起点X, int 起点Y, int 宽, int 高)
+    {
+        if (_fields.Count == 0)
+        {
+            return;
+        }
+        List<long>? 待失效 = null;
+        foreach (KeyValuePair<long, FlowField> entry in _fields)
+        {
+            if (触及解除阻挡矩形(entry.Value, 起点X, 起点Y, 宽, 高))
+            {
+                (待失效 ??= new List<long>()).Add(entry.Key);
+            }
+        }
+        if (待失效 == null)
+        {
+            return;
+        }
+        foreach (long key in 待失效)
+        {
+            RemoveField(key);
+        }
+    }
+
+    private static bool 触及解除阻挡矩形(FlowField field, int 起点X, int 起点Y, int 宽, int 高)
+    {
+        if (field.GoalX >= 起点X && field.GoalX < 起点X + 宽
+            && field.GoalY >= 起点Y && field.GoalY < 起点Y + 高)
+        {
+            return true;
+        }
+        int 最小X = System.Math.Max(起点X, 0);
+        int 最小Y = System.Math.Max(起点Y, 0);
+        int 最大X = System.Math.Min(起点X + 宽, field.Width);
+        int 最大Y = System.Math.Min(起点Y + 高, field.Height);
+        for (int 格Y = 最小Y; 格Y < 最大Y; 格Y++)
+        {
+            for (int 格X = 最小X; 格X < 最大X; 格X++)
+            {
+                if (存在可达邻格(field, 格X, 格Y))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool 存在可达邻格(FlowField field, int 格X, int 格Y)
+    {
+        for (int 偏移Y = -1; 偏移Y <= 1; 偏移Y++)
+        {
+            for (int 偏移X = -1; 偏移X <= 1; 偏移X++)
+            {
+                if (偏移X == 0 && 偏移Y == 0)
+                {
+                    continue;
+                }
+                if (field.CostAt(格X + 偏移X, 格Y + 偏移Y) >= 0)
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private void RemoveField(long key)
     {
         if (!_fields.Remove(key, out FlowField? field))
