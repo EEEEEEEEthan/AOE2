@@ -63,11 +63,11 @@ func _capture() -> void:
 	print("VOX_LOADED path=%s bytes=%d md5=%s" % [abs_path, vox_bytes, vox_md5])
 
 	var team := Color(0.22, 0.42, 0.82, 1.0)
-	var model: Dictionary = VOX_MODEL.load_model(VOX_PATH, team, SCALE)
+	var model: Dictionary = VOX_MODEL.加载模型(VOX_PATH, team, SCALE)
 	var instance := MeshInstance3D.new()
 	instance.name = "城镇中心"
-	instance.mesh = model.get("mesh")
-	instance.position = model.get("offset", Vector3.ZERO)
+	instance.mesh = model.get("网格")
+	instance.position = model.get("偏移", Vector3.ZERO)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.9

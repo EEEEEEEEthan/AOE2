@@ -186,8 +186,8 @@ func _体素() -> void:
 		"gentle ramp has no vertical wall on the shared interior edge")
 
 	for path: String in MODEL_PATHS:
-		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
-		var mesh: Variant = model["mesh"]
+		var model: Dictionary = 体素模型.加载模型(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["网格"]
 		check(mesh != null, "%s loaded" % path)
 		if mesh != null:
 			check_eq((mesh as ArrayMesh).get_surface_count(), 1, "%s one surface" % path)
@@ -195,8 +195,8 @@ func _体素() -> void:
 
 	check_eq(BUILDING_MODEL_PATHS.size(), 6, "six building types have a model")
 	for path: String in BUILDING_MODEL_PATHS:
-		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
-		var mesh: Variant = model["mesh"]
+		var model: Dictionary = 体素模型.加载模型(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["网格"]
 		check(mesh != null, "building model %s loads" % path)
 		if mesh != null:
 			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "building model %s has volume" % path)
