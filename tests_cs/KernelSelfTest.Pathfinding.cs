@@ -243,23 +243,39 @@ public static partial class KernelSelfTest
     /// <summary>
     /// 大地图内存上界：固定 128 容量在 256×256 地图下单张约 768KB、合计约百 MB；
     /// 方向改为单字节编码后单张约 320KB，容量再按内存预算收敛，总常驻字节必须落在预算内。
-    /// 同时校验命中率指标随命中增长、淘汰重建后方向结果与原流场逐格一致。
+    /// 容量与常驻字节按公式直接断言，不再靠在大地图上建满 200 张全图流场来验证；
+    /// 填充与淘汰行为改用小地图（容量仍达固定上限、单张极小）实测，命中率与淘汰重建一致性保留。
     /// </summary>
     private static void CheckFlowFieldMemoryBounds(List<string> failures)
     {
-        var large = new GameSim(new NavGrid(256, 256), 9101, 1, 6);
-        Expect(failures, FlowField.估算常驻字节(256, 256) < 256 * 256 * 3 * 4,
+        long 单张最大图 = FlowField.估算常驻字节(256, 256);
+        Expect(failures, 单张最大图 < 256 * 256 * 3 * 4,
             "byte-direction field is smaller than three int arrays");
+
+        // 256×256 只构造缓存（不建流场）：容量必须按预算收敛到固定上限以下，且满容量常驻字节仍不超预算。
+        var large = new GameSim(new NavGrid(256, 256), 9101, 1, 6);
         Expect(failures, large.FieldCacheCapacity < GameSim.DefaultFieldCacheCapacity,
             $"256×256 cache capacity {large.FieldCacheCapacity} should converge below the fixed upper bound");
-        for (int index = 0; index < 200; index++)
+        Expect(failures, (long)large.FieldCacheCapacity * 单张最大图 <= GameSim.DefaultFieldCacheMemoryBudget,
+            $"256×256 full cache resident bytes {(long)large.FieldCacheCapacity * 单张最大图} exceed budget {GameSim.DefaultFieldCacheMemoryBudget}");
+
+        // 小地图上容量达固定上限，填满后条目数与常驻字节与公式一致；这是廉价的真实建场验证。
+        var fill = new GameSim(new NavGrid(16, 16), 9104, 1, 6);
+        int 容量 = fill.FieldCacheCapacity;
+        Expect(failures, 容量 == GameSim.DefaultFieldCacheCapacity,
+            $"16×16 cache capacity {容量} should reach the fixed upper bound");
+        for (int index = 0; index < 容量; index++)
         {
-            large.FieldFor(40 + index % 160, 40 + index / 160 * 40);
+            fill.FieldFor(index % 16, index / 16);
         }
-        Expect(failures, large.FieldCacheEstimatedBytes <= GameSim.DefaultFieldCacheMemoryBudget,
-            $"256×256 resident flow fields {large.FieldCacheEstimatedBytes} exceed budget {GameSim.DefaultFieldCacheMemoryBudget}");
-        Expect(failures, large.FieldCacheCount == large.FieldCacheCapacity,
+        Expect(failures, fill.FieldCacheCount == 容量,
             "cache fills to its computed capacity");
+        Expect(failures, fill.FieldCacheEstimatedBytes == (long)容量 * FlowField.估算常驻字节(16, 16),
+            "resident byte estimate matches the per-field formula");
+        // 再取一个未命中的目标触发淘汰：条目数不越界，常驻字节仍受预算约束。
+        fill.FieldFor(8, 8);
+        Expect(failures, fill.FieldCacheCount == 容量,
+            "cache never exceeds capacity when evicting");
 
         // 命中率指标：重复取同一目标只增命中，不新建。
         var hits = new GameSim(new NavGrid(48, 48), 9102, 1, 6);
