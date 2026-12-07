@@ -35,7 +35,7 @@ public static class MarketSelfTest
     {
         sim.AddResource(team, GameSim.ResourceWood, BuildingTypes.Cost(BuildingTypes.Market).Wood);
         long id = sim.IssuePlaceBuilding(BuildingTypes.Market, cellX, cellY, team);
-        BuildingSystem.Complete(sim.World, id);
+        建筑系统.Complete(sim.World, id);
         return id;
     }
 

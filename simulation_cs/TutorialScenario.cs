@@ -121,7 +121,7 @@ public sealed class TutorialScenario
                 continue;
             }
             if (sim.World.GetValue(id, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete)
+                == 建筑系统.StateComplete)
             {
                 count += 1;
             }

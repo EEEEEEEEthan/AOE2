@@ -354,8 +354,8 @@ public static class EconomySelfTest
         sim.World.SetValue(
             farm, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(BuildingTypes.Farm));
         sim.World.SetValue(
-            farm, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
-        BuildingSystem.ReseedFarm(sim.World, farm);
+            farm, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
+        建筑系统.ReseedFarm(sim.World, farm);
         sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, remaining);
         return sim.World.Checksum();
     }

@@ -45,7 +45,7 @@ public static class MapSelfTest
             bool 均可建 = true;
             foreach (PlayerStart 起点 in 地图.Starts)
             {
-                均可建 &= BuildingSystem.CanPlace(
+                均可建 &= 建筑系统.CanPlace(
                     地图.Nav, 地图.Terrain, BuildingTypes.TownCenter, 起点.X, 起点.Y);
             }
             Expect(failures, 均可建, $"{类型} 8 个出生点均可建城镇中心");
@@ -128,7 +128,7 @@ public static class MapSelfTest
 
         foreach (PlayerStart 起点 in 第一份.Starts)
         {
-            Expect(failures, BuildingSystem.CanPlace(
+            Expect(failures, 建筑系统.CanPlace(
                 第一份.Nav, 第一份.Terrain, BuildingTypes.TownCenter, 起点.X, 起点.Y),
                 $"{类型} 起点 {起点.Team} 可建城镇中心");
         }
@@ -266,7 +266,7 @@ public static class MapSelfTest
         {
             Expect(
                 failures,
-                BuildingSystem.CanPlace(map.Nav, map.Terrain, townCenter, start.X, start.Y),
+                建筑系统.CanPlace(map.Nav, map.Terrain, townCenter, start.X, start.Y),
                 $"start {start.Team} town center can be placed");
         }
 
@@ -334,7 +334,7 @@ public static class MapSelfTest
                 {
                     townCenters += 1;
                     allComplete &= sim.World.GetValue(
-                        id, SimComponents.Building, SimComponents.State) == BuildingSystem.StateComplete;
+                        id, SimComponents.Building, SimComponents.State) == 建筑系统.StateComplete;
                 }
             }
             if (sim.World.HasComponent(id, SimComponents.Gather))

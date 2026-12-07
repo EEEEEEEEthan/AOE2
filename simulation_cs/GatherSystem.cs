@@ -378,7 +378,7 @@ public static class GatherSystem
     /// <summary>建筑投放点须已完工；独立投放点没有 Building 组件，恒可用。</summary>
     private static bool IsUsableDropSite(SimWorld world, in GatherLayout l, long id) =>
         !l.建筑.组件.Has(id)
-        || l.建筑.组件.Get(id, l.建筑.State) == BuildingSystem.StateComplete;
+        || l.建筑.组件.Get(id, l.建筑.State) == 建筑系统.StateComplete;
 
     /// <summary>投放点失效后按携带资源改投最近可用建筑，找不到则返回 -1。</summary>
     private static long ReselectDropSite(SimWorld world, in GatherLayout l, long id)

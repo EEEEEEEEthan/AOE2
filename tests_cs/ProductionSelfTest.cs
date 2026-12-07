@@ -361,7 +361,7 @@ public static class ProductionSelfTest
         var sim = NewSim(607);
         long building = Barracks(sim);
         sim.Train(building, UnitDefs.Swordsman);
-        BuildingSystem.Ruin(sim.World, sim.Grid, building);
+        建筑系统.Ruin(sim.World, sim.Grid, building);
         Expect(failures, !sim.World.HasComponent(building, SimComponents.Production), "ruins drop production queue");
         for (int tick = 0; tick < 60; tick++)
         {

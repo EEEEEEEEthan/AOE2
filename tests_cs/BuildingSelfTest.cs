@@ -70,7 +70,7 @@ public static class BuildingSelfTest
         Expect(failures, grid.IsBlocked(4, 4), "building joins pathing blocked union");
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateFoundation,
+                == 建筑系统.StateFoundation,
             "placed building starts as foundation");
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.SizeWidth)
@@ -185,7 +185,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "worker finishes construction");
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.Progress)
@@ -217,7 +217,7 @@ public static class BuildingSelfTest
         Expect(failures, building >= 0, "place command spawns a house foundation");
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateFoundation,
+                == 建筑系统.StateFoundation,
             "command-placed house starts as foundation");
         var construct = new LockstepCommand(
             0, LockstepCommand.KindConstruct, builder, 0, 0, building);
@@ -232,7 +232,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "command-driven worker finishes the building");
         Expect(failures,
             !sim.World.HasComponent(builder, SimComponents.Construct),
@@ -292,7 +292,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(building, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateRuins,
+                == 建筑系统.StateRuins,
             "destroyed building collapses into ruins");
         Expect(failures, sim.World.IsAlive(building), "ruins keep their entity");
         Expect(failures, !grid.IsBuildingBlocked(6, 6), "ruins release building block");
@@ -357,7 +357,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(grid, 552);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        BuildingSystem.Complete(sim.World, house);
+        建筑系统.Complete(sim.World, house);
         long capAfterBuild = sim.PopulationCap(0);
         Expect(failures, capAfterBuild > 0, "completed house raises the population cap");
         Expect(failures, grid.IsBuildingBlocked(5, 5), "completed house blocks before delete");
@@ -524,7 +524,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(farm, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "farm construction completes");
         Expect(failures, sim.World.HasComponent(farm, SimComponents.ResourceNode), "completed farm grows a food node");
         Expect(failures,
@@ -581,8 +581,8 @@ public static class BuildingSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 1000);
         long first = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
         long second = sim.IssuePlaceBuilding(BuildingTypes.Farm, 8, 4, 0);
-        BuildingSystem.Complete(sim.World, first);
-        BuildingSystem.Complete(sim.World, second);
+        建筑系统.Complete(sim.World, first);
+        建筑系统.Complete(sim.World, second);
         long full = BuildingTypes.FarmFoodAmount;
 
         Expect(failures, !sim.PlayerAutoReseed(0), "auto reseed starts disabled");
@@ -651,8 +651,8 @@ public static class BuildingSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 600);
         long first = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
         long second = sim.IssuePlaceBuilding(BuildingTypes.Farm, 8, 4, 0);
-        BuildingSystem.Complete(sim.World, first);
-        BuildingSystem.Complete(sim.World, second);
+        建筑系统.Complete(sim.World, first);
+        建筑系统.Complete(sim.World, second);
         sim.IssueSetAutoReseed(0, true);
         sim.World.SetValue(first, SimComponents.ResourceNode, SimComponents.Remaining, 0);
         sim.World.SetValue(second, SimComponents.ResourceNode, SimComponents.Remaining, 0);
@@ -681,7 +681,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(farm, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateRuins,
+                == 建筑系统.StateRuins,
             "destroyed farm turns into ruins");
         Expect(failures, !sim.World.HasComponent(farm, SimComponents.ResourceNode), "ruined farm loses its food node");
     }
@@ -706,10 +706,10 @@ public static class BuildingSelfTest
         Expect(failures,
             !sim.World.HasComponent(lumber, SimComponents.DropSite),
             "unfinished lumber camp provides no drop site");
-        BuildingSystem.Complete(sim.World, townCenter);
-        BuildingSystem.Complete(sim.World, lumber);
-        BuildingSystem.Complete(sim.World, mill);
-        BuildingSystem.Complete(sim.World, mining);
+        建筑系统.Complete(sim.World, townCenter);
+        建筑系统.Complete(sim.World, lumber);
+        建筑系统.Complete(sim.World, mill);
+        建筑系统.Complete(sim.World, mining);
         Expect(failures,
             sim.World.GetValue(lumber, SimComponents.DropSite, SimComponents.AcceptMask) == woodBit,
             "completed lumber camp only accepts wood");
@@ -739,7 +739,7 @@ public static class BuildingSelfTest
             sim.World.GetValue(villager, SimComponents.Gather, SimComponents.DropEntity) == lumber,
             "gather command without a drop site auto-selects by resource");
 
-        BuildingSystem.Ruin(sim.World, sim.Grid, lumber);
+        建筑系统.Ruin(sim.World, sim.Grid, lumber);
         Expect(failures,
             !sim.World.HasComponent(lumber, SimComponents.DropSite),
             "ruined building loses its drop site");
@@ -750,7 +750,7 @@ public static class BuildingSelfTest
         var mismatch = new GameSim(new NavGrid(16, 16), 531);
         mismatch.AddResource(0, GameSim.ResourceWood, 500);
         long mismatchMill = mismatch.IssuePlaceBuilding(BuildingTypes.Mill, 4, 4, 0);
-        BuildingSystem.Complete(mismatch.World, mismatchMill);
+        建筑系统.Complete(mismatch.World, mismatchMill);
         long carrier = mismatch.SpawnVillager(6, 4, 0, 0.2, 10, 1.0);
         long mismatchWoodBefore = mismatch.Resource(0, GameSim.ResourceWood);
         mismatch.World.SetValue(carrier, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateReturning);
@@ -807,7 +807,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 521);
         sim.AddResource(0, GameSim.ResourceWood, BuildingTypes.Cost(BuildingTypes.House).Wood);
         long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        sim.World.SetValue(building, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(building, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         long maxHp = sim.World.GetValue(building, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(building, SimComponents.Health, SimComponents.Hp, maxHp - 100);
         long repairer = sim.SpawnVillager(7, 5, 0, 0.5, 20, 0.5);
@@ -829,7 +829,7 @@ public static class BuildingSelfTest
         long repairer = sim.SpawnVillager(10, 10, 0, 0.5, 20, 0.5);
         Expect(failures, !sim.IssueRepair(repairer, foundation, 0), "foundation cannot be repaired");
         long complete = sim.IssuePlaceBuilding(BuildingTypes.House, 8, 8, 0);
-        sim.World.SetValue(complete, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(complete, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         Expect(failures, !sim.IssueRepair(repairer, complete, 0), "full health building cannot be repaired");
         sim.World.SetValue(complete, SimComponents.Health, SimComponents.Hp, 10);
         long enemy = sim.SpawnVillager(9, 8, 1, 0.5, 20, 0.5);
@@ -917,7 +917,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 523);
         sim.AddResource(0, GameSim.ResourceWood, 300);
         long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        sim.World.SetValue(building, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(building, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         long maxHp = sim.World.GetValue(building, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(building, SimComponents.Health, SimComponents.Hp, maxHp - 100);
         long repairer = sim.SpawnVillager(7, 5, 0, 0.5, 20, 0.5);
@@ -1039,10 +1039,10 @@ public static class BuildingSelfTest
             }
         }
         Expect(failures, castle >= 0, "castle placed");
-        BuildingSystem.Complete(sim.World, castle);
+        建筑系统.Complete(sim.World, castle);
         Expect(failures,
             sim.World.GetValue(castle, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "castle completes");
         Expect(failures,
             sim.World.HasComponent(castle, SimComponents.Garrison)
@@ -1065,7 +1065,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "archery range can be built by a villager");
     }
 
@@ -1178,16 +1178,16 @@ public static class BuildingSelfTest
                 && sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
             "placed wonder starts incomplete");
 
-        BuildingSystem.Complete(sim.World, wonder);
+        建筑系统.Complete(sim.World, wonder);
         Expect(failures,
             sim.World.GetValue(wonder, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateComplete,
+                == 建筑系统.StateComplete,
             "wonder completes");
         Expect(failures,
             sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 1,
             "completed wonder arms the victory countdown");
 
-        BuildingSystem.Ruin(sim.World, grid, wonder);
+        建筑系统.Ruin(sim.World, grid, wonder);
         Expect(failures,
             sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
             "destroyed wonder clears the victory countdown");
@@ -1202,16 +1202,16 @@ public static class BuildingSelfTest
         Expect(failures, gate >= 0, "gate placed with stone");
         Expect(failures, grid.IsBuildingBlocked(5, 5), "gate foundation blocks pathing");
         Expect(failures,
-            !sim.IssueToggleGate(gate, 0, BuildingSystem.GateOpen),
+            !sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen),
             "foundation gate rejects toggle");
-        BuildingSystem.Complete(sim.World, gate);
+        建筑系统.Complete(sim.World, gate);
         Expect(failures,
             sim.World.GetValue(gate, SimComponents.Building, SimComponents.GateState)
-                == BuildingSystem.GateClosed,
+                == 建筑系统.GateClosed,
             "completed gate defaults to closed");
         Expect(failures, grid.IsStructureBlocked(5, 5), "closed gate blocks movement");
 
-        Expect(failures, sim.IssueToggleGate(gate, 0, BuildingSystem.GateOpen), "owning player opens gate");
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen), "owning player opens gate");
         Expect(failures, !grid.IsStructureBlocked(5, 5), "open gate lets units through");
         Expect(failures, !grid.IsBlocked(5, 5), "open gate leaves pathing union open");
         Expect(failures, grid.IsBuildingBlocked(5, 5), "open gate keeps its footprint occupied");
@@ -1219,15 +1219,15 @@ public static class BuildingSelfTest
             sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0) == -1,
             "open gate footprint still rejects overlapping building");
 
-        Expect(failures, sim.IssueToggleGate(gate, 0, BuildingSystem.GateLocked), "gate can be locked");
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked), "gate can be locked");
         Expect(failures, grid.IsStructureBlocked(5, 5), "locked gate blocks movement");
         Expect(failures,
             sim.World.GetValue(gate, SimComponents.Building, SimComponents.GateState)
-                == BuildingSystem.GateLocked,
+                == 建筑系统.GateLocked,
             "locked state written to building");
-        Expect(failures, sim.IssueToggleGate(gate, 0, BuildingSystem.GateClosed), "gate can close again");
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateClosed), "gate can close again");
         Expect(failures, grid.IsStructureBlocked(5, 5), "closed gate blocks again");
-        Expect(failures, !sim.IssueToggleGate(gate, 1, BuildingSystem.GateOpen), "enemy cannot toggle gate");
+        Expect(failures, !sim.IssueToggleGate(gate, 1, 建筑系统.GateOpen), "enemy cannot toggle gate");
         Expect(failures, !sim.IssueToggleGate(gate, 0, 3), "invalid gate state rejected");
     }
 
@@ -1237,7 +1237,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(grid, 542);
         sim.AddResource(0, GameSim.ResourceStone, 200);
         long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
-        BuildingSystem.Complete(sim.World, gate);
+        建筑系统.Complete(sim.World, gate);
         Expect(failures, grid.IsBlocked(5, 5), "closed gate blocks before attack");
         sim.SpawnUnit(6, 5, 1, 100, 500, 1.0, 1.0, 0.0);
         for (int tick = 0; tick < 300; tick++)
@@ -1246,7 +1246,7 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.World.GetValue(gate, SimComponents.Building, SimComponents.State)
-                == BuildingSystem.StateRuins,
+                == 建筑系统.StateRuins,
             "attacked gate collapses into ruins");
         Expect(failures, !grid.IsBuildingBlocked(5, 5), "ruined gate releases its footprint");
         Expect(failures, !grid.IsBlocked(5, 5), "ruined gate leaves a walkable gap");
@@ -1263,14 +1263,14 @@ public static class BuildingSelfTest
         var sim = new GameSim(grid, 543);
         sim.AddResource(0, GameSim.ResourceStone, 200);
         long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
-        BuildingSystem.Complete(sim.World, gate);
-        sim.IssueToggleGate(gate, 0, BuildingSystem.GateOpen);
+        建筑系统.Complete(sim.World, gate);
+        sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen);
         SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
         EntitySnapshot snapshot = FindEntity(frame, gate);
-        Expect(failures, snapshot.GateState == BuildingSystem.GateOpen, "snapshot carries open gate state");
+        Expect(failures, snapshot.GateState == 建筑系统.GateOpen, "snapshot carries open gate state");
         SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
         EntitySnapshot restored = FindEntity(decoded, gate);
-        Expect(failures, restored.GateState == BuildingSystem.GateOpen, "gate state survives snapshot roundtrip");
+        Expect(failures, restored.GateState == 建筑系统.GateOpen, "gate state survives snapshot roundtrip");
     }
 
     private static long RunGateCycle()
@@ -1278,9 +1278,9 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 544);
         sim.AddResource(0, GameSim.ResourceStone, 200);
         long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
-        BuildingSystem.Complete(sim.World, gate);
-        sim.IssueToggleGate(gate, 0, BuildingSystem.GateOpen);
-        sim.IssueToggleGate(gate, 0, BuildingSystem.GateLocked);
+        建筑系统.Complete(sim.World, gate);
+        sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen);
+        sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked);
         for (int tick = 0; tick < 20; tick++)
         {
             sim.SimulateTick();
@@ -1342,12 +1342,12 @@ public static class BuildingSelfTest
             "repair command survives array roundtrip");
 
         var toggle = new LockstepCommand(
-            0, LockstepCommand.KindToggleGate, 7, 0, 0, -1, -1, -1, 0, 0, BuildingSystem.GateOpen, 0);
+            0, LockstepCommand.KindToggleGate, 7, 0, 0, -1, -1, -1, 0, 0, 建筑系统.GateOpen, 0);
         LockstepCommand toggleRestored = LockstepCommand.FromArray(toggle.ToArray());
         Expect(failures,
             toggleRestored.Kind == LockstepCommand.KindToggleGate
                 && toggleRestored.Entity == 7
-                && toggleRestored.Aux == BuildingSystem.GateOpen,
+                && toggleRestored.Aux == 建筑系统.GateOpen,
             "gate toggle command survives array roundtrip");
 
         var sim = new GameSim(new NavGrid(12, 12), 506);

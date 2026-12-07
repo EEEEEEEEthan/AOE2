@@ -17,6 +17,7 @@ public static class ServerSelfTest
     {
         var failures = new List<string>();
         CheckCommandAuthority(failures);
+        CheckEntitySnapshotColumns(failures);
         CheckConnectionBinding(failures);
         CheckLockstepTurns(failures);
         CheckHighLatencyCommands(failures);
@@ -31,6 +32,43 @@ public static class ServerSelfTest
         CheckTickPacerCatchUp(failures);
         return failures;
     }
+
+    /// <summary>
+    /// 快照字段契约表自检：掩码位、构造序、投影键各自必须是 0..53 的一个排列，
+    /// 线上序列按掩码位升序排列，保证编码/解码/投影共用的字段清单无重复、无遗漏。
+    /// </summary>
+    private static void CheckEntitySnapshotColumns(List<string> failures)
+    {
+        Expect(failures, 实体快照列.全部.Length == 实体快照列.字段数,
+            $"entity snapshot columns: expected {实体快照列.字段数}, got {实体快照列.全部.Length}");
+        var 掩码位 = new bool[实体快照列.字段数];
+        var 构造序 = new bool[实体快照列.字段数];
+        var 投影键 = new HashSet<string>();
+        foreach (实体快照列.列定义 列 in 实体快照列.全部)
+        {
+            bool 掩码合法 = 列.掩码位 >= 0 && 列.掩码位 < 实体快照列.字段数 && !掩码位[列.掩码位];
+            Expect(failures, 掩码合法, $"entity snapshot columns: duplicate or invalid mask bit {列.掩码位}");
+            if (掩码合法)
+            {
+                掩码位[列.掩码位] = true;
+            }
+            bool 构造合法 = 列.构造序 >= 0 && 列.构造序 < 实体快照列.字段数 && !构造序[列.构造序];
+            Expect(failures, 构造合法, $"entity snapshot columns: duplicate or invalid constructor slot {列.构造序}");
+            if (构造合法)
+            {
+                构造序[列.构造序] = true;
+            }
+            Expect(failures, !string.IsNullOrEmpty(列.投影键), "entity snapshot columns: empty projection key");
+            Expect(failures, 投影键.Add(列.投影键), $"entity snapshot columns: duplicate projection key {列.投影键}");
+        }
+        int 上一掩码 = -1;
+        foreach (实体快照列.列定义 列 in 实体快照列.线上序列)
+        {
+            Expect(failures, 列.掩码位 > 上一掩码, "entity snapshot columns: wire order must be ascending by mask bit");
+            上一掩码 = 列.掩码位;
+        }
+    }
+
 
     /// <summary>
     /// 固定节拍调度：单 tick 超时后应连续补跑追上墙钟，欠账不丢；落后超过单轮上限时只补跑上限并记入漂移。
@@ -75,10 +113,10 @@ public static class ServerSelfTest
         long[] teams = { 0, 0, 1 };
         var sim = MapSetup.BuildGeneratedMatch(
             MapType.Arabia, 4242, 3, 6, MatchConfig.Standard, null, teams);
-        var server = new DedicatedServer(0, sim, 60);
-        var first = new RemoteClient();
-        var teammate = new RemoteClient();
-        var outsider = new RemoteClient();
+        var server = new 专用服务器(0, sim, 60);
+        var first = new 远程客户端();
+        var teammate = new 远程客户端();
+        var outsider = new 远程客户端();
         server.Start();
         try
         {
@@ -138,7 +176,7 @@ public static class ServerSelfTest
         }
     }
 
-    private static void DrainChat(RemoteClient client, List<聊天帧> sink)
+    private static void DrainChat(远程客户端 client, List<聊天帧> sink)
     {
         聊天帧? frame = client.取出聊天();
         while (frame != null)
@@ -148,7 +186,7 @@ public static class ServerSelfTest
         }
     }
 
-    private static void DrainSignal(RemoteClient client, List<地图信号帧> sink)
+    private static void DrainSignal(远程客户端 client, List<地图信号帧> sink)
     {
         地图信号帧? frame = client.取出地图信号();
         while (frame != null)
@@ -244,8 +282,8 @@ public static class ServerSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 930, 2, 6);
         sim.SpawnUnit(3, 3, 0, 50, 0, 0.0, 0.0, 0.5);
         sim.SpawnUnit(12, 12, 1, 50, 0, 0.0, 0.0, 0.5);
-        var server = new DedicatedServer(0, sim, 120, 3);
-        var client = new RemoteClient();
+        var server = new 专用服务器(0, sim, 120, 3);
+        var client = new 远程客户端();
         server.Start();
         try
         {
@@ -544,8 +582,8 @@ public static class ServerSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 950, 2, 6);
         sim.SpawnUnit(3, 3, 0, 50, 0, 0.0, 0.0, 0.5);
         sim.SpawnUnit(12, 12, 1, 50, 0, 0.0, 0.0, 0.5);
-        var server = new DedicatedServer(0, sim, 30);
-        var client = new RemoteClient();
+        var server = new 专用服务器(0, sim, 30);
+        var client = new 远程客户端();
         server.Start();
         try
         {
@@ -628,10 +666,10 @@ public static class ServerSelfTest
         long blue = sim.SpawnUnit(4, 4, 0, 50, 0, 0.0, 0.0, 0.0);
         long red = sim.SpawnUnit(19, 19, 1, 50, 0, 0.0, 0.0, 0.0);
 
-        var server = new DedicatedServer(0, sim, 60);
-        var first = new RemoteClient();
-        var second = new RemoteClient();
-        var third = new RemoteClient();
+        var server = new 专用服务器(0, sim, 60);
+        var first = new 远程客户端();
+        var second = new 远程客户端();
+        var third = new 远程客户端();
         server.Start();
         try
         {
@@ -680,7 +718,7 @@ public static class ServerSelfTest
     }
 
     private static void CheckViewer(
-        List<string> failures, RemoteClient client, long ownUnit, long enemyUnit)
+        List<string> failures, 远程客户端 client, long ownUnit, long enemyUnit)
     {
         SnapshotFrame? latest = client.State.Latest;
         if (latest == null)
@@ -705,7 +743,7 @@ public static class ServerSelfTest
     private static long PositionY(GameSim sim, long entity) =>
         sim.World.GetValue(entity, SimComponents.Position, SimComponents.Y);
 
-    private static bool WaitForSnapshots(RemoteClient first, RemoteClient second, int timeoutMilliseconds)
+    private static bool WaitForSnapshots(远程客户端 first, 远程客户端 second, int timeoutMilliseconds)
     {
         long deadline = System.Environment.TickCount64 + timeoutMilliseconds;
         while (System.Environment.TickCount64 < deadline)

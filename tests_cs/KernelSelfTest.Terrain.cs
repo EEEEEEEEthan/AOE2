@@ -20,13 +20,13 @@ public static partial class KernelSelfTest
         var buildingTerrain = TerrainGrid.Flat(8, 8);
         buildingTerrain.SetVertexHeight(3, 3, 8);
         Expect(failures,
-            !BuildingSystem.CanPlace(
+            !建筑系统.CanPlace(
                 new NavGrid(8, 8), buildingTerrain, BuildingTypes.House, 3, 3),
             "building cannot straddle a cliff");
         var gentleTerrain = TerrainGrid.Flat(8, 8);
         gentleTerrain.SetVertexHeight(3, 3, 1);
         Expect(failures,
-            BuildingSystem.CanPlace(
+            建筑系统.CanPlace(
                 new NavGrid(8, 8), gentleTerrain, BuildingTypes.House, 3, 3),
             "building fits on a gentle slope");
 
