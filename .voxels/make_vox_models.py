@@ -12,6 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "vox"
+# 生成器零件：只在构建期由本脚本组装进城镇中心完整 mesh，运行时不单独引用。
+# 放到 .voxels 构建期目录，不再混进运行时 assets/vox，也不随导出包携带。
+零件输出目录 = ROOT / ".voxels" / "parts"
 
 PALETTE = {
     1: (220, 60, 50),     # 阵营色占位（渲染时替换）
@@ -1026,9 +1029,6 @@ def main() -> None:
         "树.vox": build_tree(),
         "城镇中心投放.vox": build_town_center(),
         "城镇中心.vox": build_town_center_hall(),  # 完整 mesh（零件组装）
-        "兽皮棚.vox": 搭棚(),
-        "浆果桶.vox": 搭浆果桶(),
-        "野草.vox": 搭野草(),
         "奇观.vox": build_wonder(),
         "房屋.vox": build_house(),
         "兵营.vox": build_barracks(),
@@ -1099,17 +1099,30 @@ def main() -> None:
         "野猪.vox": build_boar(),
         "狼.vox": build_wolf(),
     }
+    # 生成器零件：只被本脚本组装进城镇中心，写进构建期目录，不进运行时 assets/vox。
+    零件 = {
+        "兽皮棚.vox": 搭棚(),
+        "浆果桶.vox": 搭浆果桶(),
+        "野草.vox": 搭野草(),
+    }
     # 清理旧英文文件名，避免双份并存
     for old in OUT.glob("*.vox"):
         if old.name not in models:
             old.unlink(missing_ok=True)
+    零件输出目录.mkdir(parents=True, exist_ok=True)
+    for old in 零件输出目录.glob("*.vox"):
+        if old.name not in 零件:
+            old.unlink(missing_ok=True)
     # 已按 16 体素/格原生精细建模的不升采样；其余仍 2× 放大到同口径。
-    原生精细 = {"城镇中心.vox", "兽皮棚.vox", "浆果桶.vox", "野草.vox"}
+    原生精细 = {"城镇中心.vox"}
     for name, voxels in models.items():
         if name not in 原生精细:
             voxels = upscale(voxels)
         write_vox(OUT / name, voxels)
         print(f"{name}: {len(voxels)} voxels")
+    for name, voxels in 零件.items():
+        write_vox(零件输出目录 / name, voxels)
+        print(f"{name}: {len(voxels)} voxels（零件，.voxels/parts）")
 
 
 if __name__ == "__main__":

@@ -33,10 +33,6 @@ const BUILDING_MODEL_PATHS := [
 	"res://assets/vox/市场.vox",
 ]
 
-# 生成器零件：体素脚本会重建并组装进城镇中心完整 mesh，非运行时单独引用，故资产自检豁免。
-const 生成器零件模型 := ["兽皮棚.vox", "浆果桶.vox", "野草.vox"]
-
-
 func run() -> void:
 	_加载页()
 	_相机()
@@ -190,8 +186,8 @@ func _体素() -> void:
 		"gentle ramp has no vertical wall on the shared interior edge")
 
 	for path: String in MODEL_PATHS:
-		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
-		var mesh: Variant = model["mesh"]
+		var model: Dictionary = 体素模型.加载模型(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["网格"]
 		check(mesh != null, "%s loaded" % path)
 		if mesh != null:
 			check_eq((mesh as ArrayMesh).get_surface_count(), 1, "%s one surface" % path)
@@ -199,16 +195,17 @@ func _体素() -> void:
 
 	check_eq(BUILDING_MODEL_PATHS.size(), 6, "six building types have a model")
 	for path: String in BUILDING_MODEL_PATHS:
-		var model: Dictionary = 体素模型.load_model(path, Color(0.82, 0.22, 0.2), 0.125)
-		var mesh: Variant = model["mesh"]
+		var model: Dictionary = 体素模型.加载模型(path, Color(0.82, 0.22, 0.2), 0.125)
+		var mesh: Variant = model["网格"]
 		check(mesh != null, "building model %s loads" % path)
 		if mesh != null:
 			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "building model %s has volume" % path)
 
 
 func _资产引用() -> void:
-	# 资产自检：assets/vox 下的模型要么被 PresentationCatalog 引用，要么是生成器零件；
-	# 且整棵目录不得存在内容逐字节重复的文件。防止死资源与重复文件再次堆积。
+	# 资产自检：assets/vox 只放 PresentationCatalog 运行时引用的模型（生成器零件已移到
+	# .voxels/parts 构建期目录，不在运行时目录）；目录内不得存在内容逐字节重复的文件。
+	# 防止死资源与重复文件再次堆积。
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	var referenced := {}
@@ -243,8 +240,6 @@ func _资产引用() -> void:
 				check(false, "%s 与 %s 内容逐字节重复" % [file_name, hash_to_name[digest]])
 			else:
 				hash_to_name[digest] = file_name
-			if 生成器零件模型.has(file_name):
-				continue
 			check_true(referenced.has(path), "%s 被 PresentationCatalog 引用" % file_name)
 	bridge.queue_free()
 
