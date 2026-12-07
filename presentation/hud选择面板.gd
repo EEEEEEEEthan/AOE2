@@ -138,7 +138,7 @@ func _建筑状态文本(entry: Dictionary) -> String:
 	if state == _hud._state_foundation:
 		return tr("建造进度 %d / %d") % [entry["building_progress"], maxi(1, int(entry["building_max_progress"]))]
 	var text = tr("已完工")
-	if int(entry.get("building_type", -1)) == _hud._building_gate:
+	if _hud._bridge != null and _hud._bridge.BuildingTypeIsGate(int(entry.get("building_type", -1))):
 		text += "\n" + tr("城门状态：%s") % _城门状态名(int(entry.get("gate_state", _hud._gate_state_closed)))
 	var capacity = int(entry.get("garrison_capacity", 0))
 	if capacity > 0:
