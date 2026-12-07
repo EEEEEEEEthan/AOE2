@@ -156,6 +156,10 @@ public static class UnitDefs
         _ => 0,
     };
 
+    /// <summary>弩炮线弩箭沿发射方向直线穿透，命中沿途多个单位，不按溅射半径结算。</summary>
+    public static bool IsPiercingBolt(long unitType) =>
+        UnitFamilies.FamilyOf(unitType) == UnitFamilies.Scorpion;
+
 
     /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
     public const double VillagerSightTiles = 4.0;

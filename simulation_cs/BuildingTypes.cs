@@ -30,9 +30,10 @@ public static class BuildingTypes
     public const long Wonder = 22;
     public const long FishTrap = 23;
     public const long Outpost = 24;
+    public const long PalisadeGate = 25;
 
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
-    public const long MaxKnown = Outpost;
+    public const long MaxKnown = PalisadeGate;
 
     /// <summary>敌方核心建筑周边的禁建半径（格），表现层与模拟层共用此口径。</summary>
     public const int EnemyExclusionRadius = 8;
@@ -129,11 +130,13 @@ public static class BuildingTypes
     /// <summary>建筑中文名，供科技树等只读界面展示分组；未知类型返回空串。</summary>
     public static string DisplayName(long type) => 查询(type)?.名称 ?? "";
 
-    /// <summary>是否属于城墙体系（木栅栏/石墙/城门/加固墙），共享 1×1 占地与封闭语义。</summary>
+    /// <summary>是否属于城墙体系（木栅栏/石墙/城门/木栅栏门/加固墙），共享 1×1 占地与封闭语义。</summary>
     public static bool IsWallLike(long type) =>
-        type == Wall || type == PalisadeWall || type == Gate || type == FortifiedWall;
+        type == Wall || type == PalisadeWall || type == Gate
+        || type == PalisadeGate || type == FortifiedWall;
 
-    public static bool IsGate(long type) => type == Gate;
+    /// <summary>是否为可开关的城门：石制城门与木栅栏城门共用同一套三态逻辑。</summary>
+    public static bool IsGate(long type) => type == Gate || type == PalisadeGate;
 
     /// <summary>建筑所属时代：升城堡/帝国时统计上一时代的已完成建筑数量。</summary>
     public static long AgeOf(long type) => 查询(type)?.时代 ?? TechCatalog.AgeDark;

@@ -196,7 +196,7 @@ func _selected_gate(selection: Array, my_team: int) -> Dictionary:
 	var entry: Dictionary = selection[0]
 	if int(entry["kind"]) != _hud._kind_building or int(entry["team"]) != my_team:
 		return {}
-	if int(entry.get("building_type", -1)) != _hud._building_gate:
+	if _hud._bridge == null or not _hud._bridge.BuildingTypeIsGate(int(entry.get("building_type", -1))):
 		return {}
 	if int(entry.get("building_state", -1)) != _hud._state_complete:
 		return {}

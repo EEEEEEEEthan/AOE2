@@ -508,6 +508,106 @@ public static partial class KernelSelfTest
         Expect(failures, deadAfterImpact, "projectile applies damage on arrival");
     }
 
+    /// <summary>
+    /// 弹道落点与弹道学：无弹道学时箭矢按发射瞬间落点结算，移动目标走开即落空；
+    /// 研究弹道学后按目标速度做提前量预判，移动目标被命中；两次运行校验和一致。
+    /// </summary>
+    private static void CheckProjectileBallistics(List<string> failures)
+    {
+        long 无弹道命中后血量 = 横移靶血量(false);
+        long 弹道学命中后血量 = 横移靶血量(true);
+        Expect(failures, 无弹道命中后血量 == 100, $"无弹道学时移动目标可躲开箭矢（hp={无弹道命中后血量}）");
+        Expect(failures, 弹道学命中后血量 < 100, $"研究弹道学后移动目标更易被命中（hp={弹道学命中后血量}）");
+        Expect(failures, 弹道场景校验和(true) == 弹道场景校验和(true), "弹道学预判确定");
+        Expect(failures, 弹道场景校验和(false) != 弹道场景校验和(true), "弹道学改变命中结果并进入校验和");
+    }
+
+    private static long 横移靶血量(bool 有弹道学)
+    {
+        GameSim sim = 弹道场景(有弹道学, out long 靶);
+        return sim.World.GetValue(靶, SimComponents.Health, SimComponents.Hp);
+    }
+
+    private static long 弹道场景校验和(bool 有弹道学) => 弹道场景(有弹道学, out _).World.Checksum();
+
+    /// <summary>静止弓手对横移目标打一轮：目标 0.5 格/ tick 南移，20 tick 内始终在射程。</summary>
+    private static GameSim 弹道场景(bool 有弹道学, out long 靶)
+    {
+        var sim = new GameSim(new NavGrid(64, 64), 344);
+        if (有弹道学)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBallistics);
+        }
+        sim.SpawnUnit(2, 5, 0, 60, 5, 1.0, 12.0, 0.0);
+        靶 = sim.SpawnUnit(8, 5, 1, 100, 0, 0.0, 0.0, 0.5);
+        sim.IssueMove(靶, 8, 40);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim;
+    }
+
+    /// <summary>
+    /// 弩炮直箭穿透：一发弩箭沿发射方向取一条格线，依次命中锁定目标身后的多个单位；
+    /// 同一直线上的友军也吃友军误伤，线外单位不受影响，建筑同样会被命中；两次运行校验和一致。
+    /// </summary>
+    private static void CheckScorpionPierce(List<string> failures)
+    {
+        var line = new GameSim(new NavGrid(24, 24), 902);
+        long scorpion = line.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        long ally = 强化单位(line, line.SpawnUnit(4, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long first = 强化单位(line, line.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long second = 强化单位(line, line.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long third = 强化单位(line, line.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long offLine = 强化单位(line, line.SpawnUnit(8, 7, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        line.IssueAttack(scorpion, first);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            line.SimulateTick();
+        }
+        Expect(failures, Hp(line, first) < 1000, "scorpion bolt hits the locked target");
+        Expect(failures, Hp(line, second) < 1000, "scorpion bolt pierces to a second unit on the line");
+        Expect(failures, Hp(line, third) < 1000, "scorpion bolt pierces to a third unit on the line");
+        Expect(failures, Hp(line, ally) < 1000, "scorpion bolt also strikes an ally on the line (friendly fire)");
+        Expect(failures, Hp(line, offLine) == 1000, "scorpion bolt leaves an off-line unit untouched");
+
+        var vsBuilding = new GameSim(new NavGrid(24, 24), 903);
+        long siege = vsBuilding.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        long hall = vsBuilding.SpawnBuilding(8, 5, 1, 1000);
+        vsBuilding.IssueAttack(siege, hall);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            vsBuilding.SimulateTick();
+        }
+        Expect(failures, Hp(vsBuilding, hall) < 1000, "scorpion bolt pierces into a building on the line");
+
+        Expect(failures, 弩炮穿透校验和() == 弩炮穿透校验和(), "scorpion pierce deterministic");
+        Expect(failures, 弩炮穿透校验和() != 0, "scorpion pierce checksum populated");
+    }
+
+    /// <summary>把单位血量抬高到 1000，保证多次射击后仍存活，便于断言受伤而非死亡。</summary>
+    private static long 强化单位(GameSim sim, long id)
+    {
+        sim.World.SetValue(id, SimComponents.Health, SimComponents.Hp, 1000);
+        return id;
+    }
+
+    private static long 弩炮穿透校验和()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 902);
+        long scorpion = sim.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        强化单位(sim, sim.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        强化单位(sim, sim.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long first = 强化单位(sim, sim.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        sim.IssueAttack(scorpion, first);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
     private static void CheckAttack(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(24, 24), 51);

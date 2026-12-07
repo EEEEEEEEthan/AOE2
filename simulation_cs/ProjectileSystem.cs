@@ -5,7 +5,9 @@ namespace AoeSim;
 
 /// <summary>
 /// 远程弹道：按格子距离与弹速算出命中所需 tick，到达时才结算伤害。
-/// 投石车/投石机命中按落点做范围溅射，遍历实体按 id 升序、全程整数，保证确定性。
+/// 普通箭矢按发射瞬间落点结算，目标走开即落空；弹道学按目标速度做整数提前量预判。
+/// 投石车/投石机命中按落点做范围溅射；弩炮线弩箭沿发射方向取一条格线直线穿透多个单位。
+/// 命中结算遍历实体按 id 升序、全程整数，保证确定性。
 /// </summary>
 public static class ProjectileSystem
 {
@@ -20,6 +22,7 @@ public static class ProjectileSystem
         public readonly 生命列 生命;
         public readonly 玩家进度列 玩家进度;
         public readonly 位置列 位置;
+        public readonly 速度列 速度;
         public readonly 弹道列 弹道;
         public readonly 阵营列 阵营;
 
@@ -33,6 +36,7 @@ public static class ProjectileSystem
             生命 = new 生命列(world);
             玩家进度 = new 玩家进度列(world);
             位置 = new 位置列(world);
+            速度 = new 速度列(world);
             弹道 = new 弹道列(world);
             阵营 = new 阵营列(world);
         }
@@ -42,6 +46,9 @@ public static class ProjectileSystem
     private static readonly long SpeedFixed = Fixed.FromInt(SpeedCellsPerTick);
     /// <summary>世界内最大建筑占地 5×5，origin 到其最远格相差 4 格，用于放大溅射查询半径。</summary>
     private const long MaxFootprintEdgeCells = 4;
+
+    /// <summary>弩炮弩箭越过目标后仍继续穿透的格数，用来命中目标身后同一直线上的单位。</summary>
+    private const int 弩箭穿透延长格数 = 6;
 
     /// <summary>最近一次溅射经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
     public static int LastSplashCandidates { get; private set; }
@@ -77,9 +84,9 @@ public static class ProjectileSystem
         l.弹道.组件.Set(id, l.弹道.ProjectileTarget, target);
         l.弹道.组件.Set(id, l.弹道.ProjectileDamage, damage);
         long splashRadius = SplashRadius(world, l, attacker);
+        long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
         if (splashRadius > 0)
         {
-            // 仅溅射弹道写入扩展列，普通箭矢保持原有列集合，避免无谓地改变校验和构成。
             l.弹道.组件.Set(id, l.弹道.ProjectileSource, attacker);
             l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
             l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
@@ -88,11 +95,37 @@ public static class ProjectileSystem
             l.弹道.组件.Set(id, l.弹道.ProjectileAttackClass, l.战斗.组件.Get(attacker, l.战斗.AttackClass));
             l.弹道.组件.Set(id, l.弹道.ProjectileUnitType, l.战斗.组件.Get(attacker, l.战斗.UnitType));
         }
-        long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
-        if (HasBallistics(world, l, attacker))
+        else if (IsPiercingBolt(world, l, attacker))
         {
-            // 弹道学：远程单位提前预判，箭矢飞行时间缩短一 tick（至少 1）。
-            travelTicks = Math.Max(1, travelTicks - 1);
+            // 弩炮弩箭：记录发射起点与落点方向，到达后沿该方向取格线穿透结算。
+            l.弹道.组件.Set(id, l.弹道.ProjectileSource, attacker);
+            l.弹道.组件.Set(id, l.弹道.ProjectileOriginX, l.位置.组件.Get(attacker, l.位置.X));
+            l.弹道.组件.Set(id, l.弹道.ProjectileOriginY, l.位置.组件.Get(attacker, l.位置.Y));
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
+            l.弹道.组件.Set(id, l.弹道.ProjectilePierce, 1);
+            l.弹道.组件.Set(id, l.弹道.ProjectileRawDamage, l.战斗.组件.Get(attacker, l.战斗.Damage));
+            l.弹道.组件.Set(id, l.弹道.ProjectileAttackClass, l.战斗.组件.Get(attacker, l.战斗.AttackClass));
+            l.弹道.组件.Set(id, l.弹道.ProjectileUnitType, l.战斗.组件.Get(attacker, l.战斗.UnitType));
+        }
+        else
+        {
+            // 非溅射箭矢保存发射瞬间落点；研究弹道学后按目标当前速度做固定提前量预判。
+            if (target >= 0
+                && HasBallistics(world, l, attacker)
+                && l.速度.组件.Has(target))
+            {
+                long 速度X = l.速度.组件.Get(target, l.速度.X);
+                long 速度Y = l.速度.组件.Get(target, l.速度.Y);
+                if (速度X != 0 || 速度Y != 0)
+                {
+                    long 提前帧数 = Fixed.FromInt(travelTicks);
+                    impactX = Fixed.Add(impactX, Fixed.Mul(速度X, 提前帧数));
+                    impactY = Fixed.Add(impactY, Fixed.Mul(速度Y, 提前帧数));
+                }
+            }
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
         }
         l.弹道.组件.Set(id, l.弹道.ProjectileTicksLeft, travelTicks);
         // 记录发射方阵营，命中时用于击杀归属；发射者可能在弹道飞行中阵亡。
@@ -120,6 +153,8 @@ public static class ProjectileSystem
         }
         // 复用候选缓冲：每条溅射弹道只做一次半径查询，不逐条分配。
         var splashCandidates = new List<long>();
+        var pierceCells = new HashSet<long>();
+        var pierceCandidates = new List<long>();
         foreach (long id in store.ActiveIds())
         {
             long ticksLeft = l.弹道.组件.Get(id, l.弹道.ProjectileTicksLeft) - 1;
@@ -135,9 +170,20 @@ public static class ProjectileSystem
                 spentProjectiles.Add(id);
                 continue;
             }
+            if (l.弹道.组件.Get(id, l.弹道.ProjectilePierce) != 0)
+            {
+                ApplyPierce(world, l, pierceCells, pierceCandidates, id, deaths, deathSet, killEvents);
+                spentProjectiles.Add(id);
+                continue;
+            }
             long target = l.弹道.组件.Get(id, l.弹道.ProjectileTarget);
             long damage = l.弹道.组件.Get(id, l.弹道.ProjectileDamage);
-            if (world.IsAlive(target) && l.生命.组件.Has(target))
+            long impactX = Fixed.ToInt(l.弹道.组件.Get(id, l.弹道.ProjectileImpactX));
+            long impactY = Fixed.ToInt(l.弹道.组件.Get(id, l.弹道.ProjectileImpactY));
+            // 按发射落点与目标当前格距判定：目标走开超出占地即判定落空、不扣血。
+            if (world.IsAlive(target)
+                && l.生命.组件.Has(target)
+                && FootprintCellDistance(world, l, target, (int)impactX, (int)impactY) == 0)
             {
                 long hp = l.生命.组件.Get(target, l.生命.Hp) - damage;
                 l.生命.组件.Set(target, l.生命.Hp, hp);
@@ -231,6 +277,122 @@ public static class ProjectileSystem
         }
     }
 
+    /// <summary>
+    /// 弩炮弩箭直线穿透：以发射起点到落点的方向取一条格线（越过落点再延长若干格），
+    /// 命中格线覆盖的所有健康且可受伤实体，按实体 id 升序结算，沿用护甲与附加伤害。
+    /// 与溅射一致，对同队目标也造成伤害（友军误伤），但不伤及发射者自身。
+    /// </summary>
+    private static void ApplyPierce(
+        SimWorld world, in ProjectileLayout l,
+        HashSet<long> cells,
+        List<long> candidates,
+        long projectile,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
+    {
+        long source = l.弹道.组件.Get(projectile, l.弹道.ProjectileSource);
+        int originX = (int)Fixed.ToInt(l.弹道.组件.Get(projectile, l.弹道.ProjectileOriginX));
+        int originY = (int)Fixed.ToInt(l.弹道.组件.Get(projectile, l.弹道.ProjectileOriginY));
+        int impactX = (int)Fixed.ToInt(l.弹道.组件.Get(projectile, l.弹道.ProjectileImpactX));
+        int impactY = (int)Fixed.ToInt(l.弹道.组件.Get(projectile, l.弹道.ProjectileImpactY));
+        long rawDamage = l.弹道.组件.Get(projectile, l.弹道.ProjectileRawDamage);
+        long attackClass = l.弹道.组件.Get(projectile, l.弹道.ProjectileAttackClass);
+        long unitType = l.弹道.组件.Get(projectile, l.弹道.ProjectileUnitType);
+        long killerTeam = l.阵营.组件.Has(projectile)
+            ? l.阵营.组件.Get(projectile, l.阵营.TeamId)
+            : -1;
+        构建穿透格线(originX, originY, impactX, impactY, cells);
+        candidates.Clear();
+        foreach (long victim in world.Entities())
+        {
+            if (victim == projectile || victim == source)
+            {
+                continue;
+            }
+            if (!IsDamageable(world, l, victim))
+            {
+                continue;
+            }
+            if (!占地覆盖格线(world, l, victim, cells))
+            {
+                continue;
+            }
+            candidates.Add(victim);
+        }
+        foreach (long victim in candidates)
+        {
+            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
+            long hp = l.生命.组件.Get(victim, l.生命.Hp) - damage;
+            l.生命.组件.Set(victim, l.生命.Hp, hp);
+            if (hp <= 0 && deathSet.Add(victim))
+            {
+                deaths.Add(victim);
+                if (killerTeam >= 0)
+                {
+                    long victimTeam = l.阵营.组件.Has(victim)
+                        ? l.阵营.组件.Get(victim, l.阵营.TeamId)
+                        : -1;
+                    killEvents.Add(new KillEvent(victim, killerTeam, victimTeam));
+                }
+            }
+        }
+    }
+
+    /// <summary>从起点到落点做整数数字线，越过落点后按同一斜率继续延长穿透。</summary>
+    private static void 构建穿透格线(int originX, int originY, int impactX, int impactY, HashSet<long> cells)
+    {
+        cells.Clear();
+        int deltaX = impactX - originX;
+        int deltaY = impactY - originY;
+        int 主轴步数 = Math.Max(Math.Abs(deltaX), Math.Abs(deltaY));
+        if (主轴步数 == 0)
+        {
+            cells.Add(格键(originX, originY));
+            return;
+        }
+        int 总步数 = 主轴步数 + 弩箭穿透延长格数;
+        for (int 步 = 0; 步 <= 总步数; 步++)
+        {
+            int x = originX + 四舍五入除法(deltaX * 步, 主轴步数);
+            int y = originY + 四舍五入除法(deltaY * 步, 主轴步数);
+            cells.Add(格键(x, y));
+        }
+    }
+
+    /// <summary>目标占地是否覆盖穿透格线上的任意一格。</summary>
+    private static bool 占地覆盖格线(SimWorld world, in ProjectileLayout l, long target, HashSet<long> cells)
+    {
+        int originX = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
+        int originY = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
+        int width = 1;
+        int height = 1;
+        if (l.占地.组件.Has(target))
+        {
+            width = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintWidth));
+            height = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintHeight));
+        }
+        for (int y = originY; y < originY + height; y++)
+        {
+            for (int x = originX; x < originX + width; x++)
+            {
+                if (cells.Contains(格键(x, y)))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static long 格键(int x, int y) => ((long)x << 32) ^ (uint)y;
+
+    /// <summary>整数四舍五入除法，除数恒为正；用于把数字线斜率摊到整数格。</summary>
+    private static int 四舍五入除法(int 被除数, int 除数) =>
+        被除数 >= 0
+            ? (被除数 + 除数 / 2) / 除数
+            : -((-被除数 + 除数 / 2) / 除数);
+
     private static bool IsDamageable(SimWorld world, in ProjectileLayout l, long id)
     {
         if (!l.生命.组件.Has(id))
@@ -302,6 +464,16 @@ public static class ProjectileSystem
         }
         long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
         return UnitDefs.SplashRadiusCells(unitType);
+    }
+
+    private static bool IsPiercingBolt(SimWorld world, in ProjectileLayout l, long attacker)
+    {
+        if (!l.战斗.组件.Has(attacker))
+        {
+            return false;
+        }
+        long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
+        return UnitDefs.IsPiercingBolt(unitType);
     }
 
     /// <summary>发射方是否已研究弹道学且属于非建筑的远程单位。</summary>

@@ -56,6 +56,8 @@ const COLOR_BLIND_LABELS := ["无", "红色盲", "绿色盲", "蓝色盲"]
 const DIFFICULTY_LABELS := ["简单", "普通", "困难"]
 const GAME_SPEED_LABELS := ["0.5×", "1×", "1.5×", "2×"]
 const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
+## 单位血条显示档位：0＝始终显示；1＝仅在受伤或选中时；2＝关闭。
+const 血条选项标签 := ["始终显示", "仅在受伤或选中时", "关闭"]
 
 ## color_blind / subtitles 为历史预留键：当前仓库无色盲配色与字幕渲染系统，
 ## 界面已不再展示这两个开关，仅保留可持久化的值以免破坏旧配置，接入渲染后再复用。
@@ -70,7 +72,8 @@ const DISPLAY_DEFAULTS := {
 }
 const AUDIO_DEFAULTS := {"master": 80, "sfx": 80, "music": 60}
 ## difficulty 由 MatchSetup 决定新对局 AI 难度；game_speed 由对局场景初始化
-## time_scale；tips 控制加载页提示；locale 决定界面语言。消费点见 presentation 下对应脚本。
+## time_scale；tips 控制加载页提示；血条 控制对局内单位血条显示档位；
+## locale 决定界面语言。消费点见 presentation 下对应脚本。
 const GAME_DEFAULTS := {
 	"difficulty": 1,
 	"game_speed": 1,
@@ -78,6 +81,7 @@ const GAME_DEFAULTS := {
 	"edge_scroll": true,
 	"scroll_speed": 100,
 	"zoom_speed": 100,
+	"血条": 1,
 	"locale": DEFAULT_LOCALE,
 }
 
