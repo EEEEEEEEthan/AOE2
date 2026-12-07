@@ -548,8 +548,67 @@ public static partial class KernelSelfTest
         return sim;
     }
 
-    private static void CheckAttack(List<string> failures)
+    /// <summary>
+    /// 弩炮直箭穿透：一发弩箭沿发射方向取一条格线，依次命中锁定目标身后的多个单位；
+    /// 同一直线上的友军也吃友军误伤，线外单位不受影响，建筑同样会被命中；两次运行校验和一致。
+    /// </summary>
+    private static void CheckScorpionPierce(List<string> failures)
     {
+        var line = new GameSim(new NavGrid(24, 24), 902);
+        long scorpion = line.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        long ally = 强化单位(line, line.SpawnUnit(4, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long first = 强化单位(line, line.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long second = 强化单位(line, line.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long third = 强化单位(line, line.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long offLine = 强化单位(line, line.SpawnUnit(8, 7, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        line.IssueAttack(scorpion, first);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            line.SimulateTick();
+        }
+        Expect(failures, Hp(line, first) < 1000, "scorpion bolt hits the locked target");
+        Expect(failures, Hp(line, second) < 1000, "scorpion bolt pierces to a second unit on the line");
+        Expect(failures, Hp(line, third) < 1000, "scorpion bolt pierces to a third unit on the line");
+        Expect(failures, Hp(line, ally) < 1000, "scorpion bolt also strikes an ally on the line (friendly fire)");
+        Expect(failures, Hp(line, offLine) == 1000, "scorpion bolt leaves an off-line unit untouched");
+
+        var vsBuilding = new GameSim(new NavGrid(24, 24), 903);
+        long siege = vsBuilding.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        long hall = vsBuilding.SpawnBuilding(8, 5, 1, 1000);
+        vsBuilding.IssueAttack(siege, hall);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            vsBuilding.SimulateTick();
+        }
+        Expect(failures, Hp(vsBuilding, hall) < 1000, "scorpion bolt pierces into a building on the line");
+
+        Expect(failures, 弩炮穿透校验和() == 弩炮穿透校验和(), "scorpion pierce deterministic");
+        Expect(failures, 弩炮穿透校验和() != 0, "scorpion pierce checksum populated");
+    }
+
+    /// <summary>把单位血量抬高到 1000，保证多次射击后仍存活，便于断言受伤而非死亡。</summary>
+    private static long 强化单位(GameSim sim, long id)
+    {
+        sim.World.SetValue(id, SimComponents.Health, SimComponents.Hp, 1000);
+        return id;
+    }
+
+    private static long 弩炮穿透校验和()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 902);
+        long scorpion = sim.SpawnUnit(2, 5, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        强化单位(sim, sim.SpawnUnit(6, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        强化单位(sim, sim.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        long first = 强化单位(sim, sim.SpawnUnit(8, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        sim.IssueAttack(scorpion, first);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
+    private static void CheckAttack(List<string> failures)    {
         var sim = new GameSim(new NavGrid(24, 24), 51);
         long attacker = sim.SpawnUnit(2, 2, 0, 100, 10, 1.0, 1.0, 0.5);
         long victim = sim.SpawnUnit(12, 2, 1, 30, 0, 1.0, 1.0, 0.0);

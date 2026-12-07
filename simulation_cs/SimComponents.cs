@@ -103,6 +103,10 @@ public static class SimComponents
     public const string ProjectileRawDamage = "projectile_raw_damage";
     public const string ProjectileAttackClass = "projectile_attack_class";
     public const string ProjectileUnitType = "projectile_unit_type";
+    /// <summary>弩炮线弩箭的直线穿透标记：1 表示命中沿发射方向的一条格线，区别于溅射弹道。</summary>
+    public const string ProjectilePierce = "projectile_pierce";
+    public const string ProjectileOriginX = "projectile_origin_x";
+    public const string ProjectileOriginY = "projectile_origin_y";
 
     public const string Wood = "wood";
     public const string Food = "food";

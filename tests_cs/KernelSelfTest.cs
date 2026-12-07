@@ -40,6 +40,7 @@ public static partial class KernelSelfTest
         CheckGridRange(failures);
         CheckProjectile(failures);
         CheckProjectileBallistics(failures);
+        CheckScorpionPierce(failures);
         CheckAttack(failures);
         CheckStance(failures);
         CheckGather(failures);
