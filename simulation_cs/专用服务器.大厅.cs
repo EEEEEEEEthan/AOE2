@@ -284,7 +284,7 @@ public sealed partial class 专用服务器
         else
         {
             long difficulty = System.Math.Clamp(
-                message.电脑难度, (long)AiDifficulty.Easy, (long)AiDifficulty.Hard);
+                message.电脑难度, (long)AiDifficulty.最易, (long)AiDifficulty.最难);
             _座位配置[seat] = ((long)kind, difficulty);
         }
         error = "";
@@ -549,7 +549,7 @@ public sealed partial class 专用服务器
                     continue;
                 }
                 long kind = (long)大厅座位类型.开放;
-                long difficulty = (long)AiDifficulty.Normal;
+                long difficulty = (long)AiDifficulty.普通;
                 if (_座位配置.TryGetValue(seat, out (long 类型, long 难度) configured))
                 {
                     kind = configured.类型;
