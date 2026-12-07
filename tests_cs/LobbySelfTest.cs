@@ -230,7 +230,7 @@ public static class LobbySelfTest
                 Kind = LobbyMessage.KindSeatType,
                 Seat = 2,
                 座位类型 = (long)大厅座位类型.电脑,
-                电脑难度 = (long)AiDifficulty.Hard,
+                电脑难度 = (long)AiDifficulty.困难,
             });
             host.SendLobby(new LobbyMessage
             {
@@ -241,7 +241,7 @@ public static class LobbySelfTest
             Expect(failures, WaitUntil(
                 pair,
                 () => SlotKind(host.Room, 2) == (long)大厅座位类型.电脑
-                    && SlotDifficulty(host.Room, 2) == (long)AiDifficulty.Hard
+                    && SlotDifficulty(host.Room, 2) == (long)AiDifficulty.困难
                     && SlotKind(host.Room, 3) == (long)大厅座位类型.关闭
                     && host.Room?.参与玩家数 == 3,
                 3000), "host sets an empty seat to computer and closes another; closed seats do not count");
@@ -300,7 +300,7 @@ public static class LobbySelfTest
             soloHost.SendLobby(new LobbyMessage
             {
                 Kind = LobbyMessage.KindSeatType, Seat = 2,
-                座位类型 = (long)大厅座位类型.电脑, 电脑难度 = (long)AiDifficulty.Easy,
+                座位类型 = (long)大厅座位类型.电脑, 电脑难度 = (long)AiDifficulty.简单,
             });
             soloHost.SendLobby(new LobbyMessage
             {

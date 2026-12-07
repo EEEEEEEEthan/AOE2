@@ -20,7 +20,7 @@ const MAP_TYPE_NAMES := [
 	MatchSetup.BLACK_FOREST_MAP_NAME,
 	MatchSetup.ARENA_MAP_NAME,
 ]
-const DIFFICULTY_NAMES := ["简单", "普通", "困难"]
+const DIFFICULTY_NAMES := SettingsStore.DIFFICULTY_LABELS
 ## 胜利条件选项：首项「标准（全部）」取后端 MatchConfig.Standard 掩码，
 ## 其余各项来自后端可达集合（见 MatchSetup.可达胜利条件），与多人大厅保持同一份定义。
 ## 地图尺寸/起始资源/起始时代的档位直接复用 MatchSetup 常量，避免两处漂移。
@@ -120,7 +120,7 @@ func _build_ui() -> void:
 	_map_size = _option_row(content, "地图尺寸", "MapSizeRow", "MapSizeOption", MatchSetup.MAP_SIZE_NAMES)
 	_map_size.select(_size_index())
 	_difficulty = _option_row(content, "AI 难度", "DifficultyRow", "DifficultyOption", DIFFICULTY_NAMES)
-	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 1)), 0, DIFFICULTY_NAMES.size() - 1))
+	_difficulty.select(clampi(int(MatchSetup.config.get("ai_difficulty", 2)), 0, DIFFICULTY_NAMES.size() - 1))
 	_seed = _seed_row(content)
 	_victory = _option_row(content, "胜利条件", "VictoryRow", "VictoryOption",
 			["标准（全部）"] + MatchSetup.可达胜利条件名称())

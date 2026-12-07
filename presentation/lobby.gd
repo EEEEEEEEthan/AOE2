@@ -30,7 +30,7 @@ const SEAT_OPEN := 0
 const SEAT_COMPUTER := 1
 const SEAT_CLOSED := 2
 const SEAT_KIND_NAMES := ["开放", "电脑", "关闭座位"]
-const AI_DIFFICULTY_NAMES := ["简单", "普通", "困难"]
+const AI_DIFFICULTY_NAMES := SettingsStore.DIFFICULTY_LABELS
 
 var _network: MultiplayerSession
 var _room_version := -1
@@ -301,7 +301,7 @@ func _refresh_room(room: Dictionary) -> void:
 		_slot_teams[int(slot["seat"])] = int(slot["team"])
 		_slot_civs[int(slot["seat"])] = int(slot["civ"])
 		_slot_kinds[int(slot["seat"])] = int(slot.get("kind", SEAT_OPEN))
-		_slot_difficulties[int(slot["seat"])] = int(slot.get("difficulty", 1))
+		_slot_difficulties[int(slot["seat"])] = int(slot.get("difficulty", 2))
 	_refresh_host_settings(room)
 	var locked_teams := int(room.get("lock_teams", 0)) != 0
 	for child in %SlotsList.get_children():
@@ -434,7 +434,7 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		for index in AI_DIFFICULTY_NAMES.size():
 			difficulty_option.add_item(tr(AI_DIFFICULTY_NAMES[index]), index)
 		difficulty_option.select(clampi(
-			int(_slot_difficulties.get(seat_id, 1)), 0, AI_DIFFICULTY_NAMES.size() - 1))
+			int(_slot_difficulties.get(seat_id, 2)), 0, AI_DIFFICULTY_NAMES.size() - 1))
 		difficulty_option.disabled = not is_host
 		difficulty_option.item_selected.connect(_on_slot_difficulty_selected.bind(seat_id))
 		row.add_child(difficulty_option)
@@ -497,7 +497,7 @@ func _on_slot_civ_selected(index: int, seat: int) -> void:
 
 func _on_slot_kind_selected(index: int, seat: int) -> void:
 	_slot_kinds[seat] = index
-	_network.SetSeatType(seat, index, int(_slot_difficulties.get(seat, 1)))
+	_network.SetSeatType(seat, index, int(_slot_difficulties.get(seat, 2)))
 
 
 func _on_slot_difficulty_selected(index: int, seat: int) -> void:

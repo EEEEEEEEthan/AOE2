@@ -100,7 +100,7 @@ public readonly struct LobbySlot
 
     public LobbySlot(
         long seat, string name, long color, bool ready, long team, long civ,
-        long 类型 = (long)大厅座位类型.开放, long 难度 = (long)AiDifficulty.Normal)
+        long 类型 = (long)大厅座位类型.开放, long 难度 = (long)AiDifficulty.普通)
     {
         Seat = seat;
         Name = name;

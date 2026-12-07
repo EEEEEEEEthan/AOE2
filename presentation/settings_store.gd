@@ -53,7 +53,7 @@ const QUALITY_LABELS := ["关闭", "2× MSAA", "4× MSAA"]
 const QUALITY_MSAA := [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 
 const COLOR_BLIND_LABELS := ["无", "红色盲", "绿色盲", "蓝色盲"]
-const DIFFICULTY_LABELS := ["简单", "普通", "困难"]
+const DIFFICULTY_LABELS := ["最易", "简单", "普通", "困难", "最难"]
 const GAME_SPEED_LABELS := ["0.5×", "1×", "1.5×", "2×"]
 const GAME_SPEEDS := [0.5, 1.0, 1.5, 2.0]
 
@@ -72,7 +72,7 @@ const AUDIO_DEFAULTS := {"master": 80, "sfx": 80, "music": 60}
 ## difficulty 由 MatchSetup 决定新对局 AI 难度；game_speed 由对局场景初始化
 ## time_scale；tips 控制加载页提示；locale 决定界面语言。消费点见 presentation 下对应脚本。
 const GAME_DEFAULTS := {
-	"difficulty": 1,
+	"difficulty": 2,
 	"game_speed": 1,
 	"tips": true,
 	"edge_scroll": true,

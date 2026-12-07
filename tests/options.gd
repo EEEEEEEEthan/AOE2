@@ -104,6 +104,12 @@ func _check_default_difficulty(store: SettingsStore) -> void:
 	MatchSetup.reset_config()
 	check_eq(int(MatchSetup.config["ai_difficulty"]), 0,
 			"default difficulty follows the settings index")
+	store.set_value(SettingsStore.SECTION_GAME, "difficulty", 4)
+	MatchSetup.reset_config()
+	check_eq(int(MatchSetup.config["ai_difficulty"]), 4,
+			"hardest difficulty index passes through the five-tier range")
+	check_eq(SettingsStore.DIFFICULTY_LABELS.size(), 5,
+			"difficulty selector offers five tiers")
 
 
 func _check_options_scene(store: SettingsStore) -> void:

@@ -64,7 +64,7 @@ var config: Dictionary = {
 	"map_width": DEFAULT_MAP_WIDTH,
 	"map_height": DEFAULT_MAP_HEIGHT,
 	"tutorial_id": "",
-	"ai_difficulty": 1,
+	"ai_difficulty": 2,
 	"civ_ids": PackedInt32Array([0, 0]),
 	"player_teams": PackedInt32Array([0, 1, 2, 3]),
 	"victory_rules": 1,
@@ -254,13 +254,13 @@ func take_pending_save() -> String:
 	return path
 
 
-## 新对局默认难度取自选项里的“默认难度”。选项索引 0/1/2 与 AiDifficulty 的
-## Easy/Normal/Hard 一一对应，直接透传；Settings 缺失时回退普通难度。
+## 新对局默认难度取自选项里的“默认难度”。选项索引 0..4 与 AiDifficulty 的
+## 最易/简单/普通/困难/最难 一一对应，直接透传；Settings 缺失时回退普通难度。
 func _settings_difficulty() -> int:
 	var store := get_node_or_null("/root/Settings") as SettingsStore
 	if store == null:
-		return 1
-	return clampi(int(store.value("game", "difficulty")), 0, 2)
+		return 2
+	return clampi(int(store.value("game", "difficulty")), 0, SettingsStore.DIFFICULTY_LABELS.size() - 1)
 
 
 func has_prepared() -> bool:

@@ -30,7 +30,7 @@ public partial class GameBridge : Node, 对局服务上下文
     private AoeSim.MapData? _map;
     private long _seed = 20261127;
     private int _playerCount = 2;
-    private int _aiDifficulty = 1;
+    private int _aiDifficulty = 2;
     private AoeSim.MapType _mapType = AoeSim.MapType.Arabia;
     private string _sourceMapPath = "";
     private long[] _startingResources =
