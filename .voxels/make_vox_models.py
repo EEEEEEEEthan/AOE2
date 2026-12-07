@@ -475,6 +475,17 @@ def build_gate_open():
     return build_gate(False)
 
 
+def build_palisade_gate_open():
+    # 木栅栏门开启：只保留两根门柱与顶部横梁，门扇折贴到门柱两侧，中央留出通行缺口。
+    v = {}
+    box(v, 0, 1, 1, 6, 0, 7, 13)  # 左门柱
+    box(v, 6, 7, 1, 6, 0, 7, 13)  # 右门柱
+    box(v, 0, 7, 1, 6, 7, 7, 3)   # 顶部横梁
+    box(v, 1, 2, 1, 6, 1, 6, 20)  # 左门扇折贴
+    box(v, 5, 6, 1, 6, 1, 6, 20)  # 右门扇折贴
+    return v
+
+
 def build_fortified_wall():
     v = {}
     box(v, 0, 7, 0, 7, 0, 8, 6)
@@ -1039,6 +1050,7 @@ def main() -> None:
         "木栅栏.vox": build_palisade_wall(),
         "城门.vox": build_gate_closed(),
         "城门开启.vox": build_gate_open(),
+        "木栅栏城门开启.vox": build_palisade_gate_open(),
         "加固墙.vox": build_fortified_wall(),
         "码头.vox": build_dock(),
         "伐木场.vox": build_lumber_camp(),

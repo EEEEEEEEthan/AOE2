@@ -55,7 +55,6 @@ var _kind_transport_ship := 0
 var _state_foundation := 0
 var _state_complete := 0
 var _building_market := 0
-var _building_gate := 0
 var _building_town_center := 0
 var _building_monastery := 0
 var _building_fish_trap := 0
@@ -142,7 +141,6 @@ func setup(bridge: GameBridge) -> void:
 	_state_foundation = bridge.BuildingStateFoundation
 	_state_complete = bridge.BuildingStateComplete
 	_building_market = bridge.BuildingTypeMarket
-	_building_gate = bridge.BuildingTypeGate
 	_building_town_center = bridge.BuildingTypeTownCenter
 	_building_monastery = bridge.BuildingTypeMonastery
 	_building_fish_trap = bridge.BuildingTypeFishTrap

@@ -183,6 +183,7 @@ public partial class GameBridge
     public long BuildingTypeMarket => AoeSim.BuildingTypes.Market;
     public long BuildingTypeDock => AoeSim.BuildingTypes.Dock;
     public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
+    public long BuildingTypePalisadeGate => AoeSim.BuildingTypes.PalisadeGate;
 
     /// <summary>表现层城门判定：石制城门与木栅栏城门共用开关/锁定交互。</summary>
     public bool BuildingTypeIsGate(long buildingType) =>
@@ -203,8 +204,9 @@ public partial class GameBridge
     /// <summary>实体种类默认模型；具体定义见 PresentationCatalog。</summary>
     public string KindModelPath(long kind) => PresentationCatalog.KindModelPath(kind);
 
-    /// <summary>城门打开时的专属模型。</summary>
-    public string GateOpenModelPath => PresentationCatalog.GateOpenModelPath;
+    /// <summary>城门打开时的专属模型；按城门类型区分，木栅栏门不套用石制外观。</summary>
+    public string GateOpenModelPath(long buildingType) =>
+        PresentationCatalog.GateOpenModelPath(buildingType);
 
     /// <summary>建筑类型对应的完工模型路径；未建模返回空串，由表现层走带建筑名的统一占位。</summary>
     public string BuildingModelPath(long buildingType) =>
