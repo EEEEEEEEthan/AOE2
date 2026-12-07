@@ -104,6 +104,9 @@ public sealed class MatchRuntimeState
     public long HistoryInterval = MatchState.HistoryInitialInterval;
     public System.Collections.Generic.List<long> HistoryTicks = new();
     public System.Collections.Generic.List<long[]> HistoryScores = new();
+    public System.Collections.Generic.List<long[]> 军事分数历史 = new();
+    public System.Collections.Generic.List<long[]> 经济分数历史 = new();
+    public System.Collections.Generic.List<long[]> 科技分数历史 = new();
 }
 
 /// <summary>对局状态存放在 ECS 世界内，随全局校验和与存档一起确定性推进。</summary>
@@ -133,10 +136,13 @@ public sealed class MatchState
     public long[] MilitaryScore { get; }
     public long[] TechScore { get; }
 
-    /// <summary>分数曲线：按固定间隔采样总分，随快照下发供结算界面绘制。</summary>
+    /// <summary>分数曲线：按固定间隔采样总分与军事/经济/科技分项，随快照下发供结算界面绘制。</summary>
     public long HistoryInterval { get; internal set; } = HistoryInitialInterval;
     public System.Collections.Generic.List<long> HistoryTicks { get; } = new();
     public System.Collections.Generic.List<long[]> HistoryScores { get; } = new();
+    public System.Collections.Generic.List<long[]> 军事分数历史 { get; } = new();
+    public System.Collections.Generic.List<long[]> 经济分数历史 { get; } = new();
+    public System.Collections.Generic.List<long[]> 科技分数历史 { get; } = new();
 
     private readonly long[] _playerEntities;
 
@@ -237,6 +243,9 @@ public sealed class MatchState
         HistoryInterval = HistoryInterval,
         HistoryTicks = new System.Collections.Generic.List<long>(HistoryTicks),
         HistoryScores = HistoryScores.ConvertAll(sample => (long[])sample.Clone()),
+        军事分数历史 = 军事分数历史.ConvertAll(sample => (long[])sample.Clone()),
+        经济分数历史 = 经济分数历史.ConvertAll(sample => (long[])sample.Clone()),
+        科技分数历史 = 科技分数历史.ConvertAll(sample => (long[])sample.Clone()),
     };
 
     /// <summary>读档时把累计数据复位到存档时点，避免分数从 0 重新累计。</summary>
@@ -256,6 +265,29 @@ public sealed class MatchState
         foreach (long[] sample in state.HistoryScores)
         {
             HistoryScores.Add((long[])sample.Clone());
+        }
+        恢复分类历史(state.军事分数历史, 军事分数历史);
+        恢复分类历史(state.经济分数历史, 经济分数历史);
+        恢复分类历史(state.科技分数历史, 科技分数历史);
+    }
+
+    /// <summary>恢复分类曲线；旧存档无此数据时按总分样本数补零，保持与总曲线等长。</summary>
+    private void 恢复分类历史(
+        System.Collections.Generic.List<long[]> 来源,
+        System.Collections.Generic.List<long[]> 目标)
+    {
+        目标.Clear();
+        if (来源.Count > 0)
+        {
+            foreach (long[] 样本 in 来源)
+            {
+                目标.Add((long[])样本.Clone());
+            }
+            return;
+        }
+        foreach (long[] 样本 in HistoryScores)
+        {
+            目标.Add(new long[样本.Length]);
         }
     }
 
@@ -345,7 +377,7 @@ public sealed class MatchState
     }
 
     /// <summary>
-    /// 按固定间隔把各方当前总分压入曲线。非强制的非采样 tick 直接返回；
+    /// 按固定间隔把各方当前总分与分类分压入曲线。非强制的非采样 tick 直接返回；
     /// 样本超容量时移除奇数下标并让采样间隔翻倍，曲线仍覆盖全局时间且长度有界。
     /// </summary>
     public void SampleScoreHistory(long tick, bool force)
@@ -358,13 +390,23 @@ public sealed class MatchState
         {
             return;
         }
-        var scores = new long[_playerEntities.Length];
-        for (long team = 0; team < _playerEntities.Length; team++)
+        int 数量 = _playerEntities.Length;
+        var scores = new long[数量];
+        var 军事 = new long[数量];
+        var 经济 = new long[数量];
+        var 科技 = new long[数量];
+        for (long team = 0; team < 数量; team++)
         {
             scores[team] = Player(team).Score;
+            军事[team] = MilitaryScore[team];
+            经济[team] = EconomyScore[team];
+            科技[team] = TechScore[team];
         }
         HistoryTicks.Add(tick);
         HistoryScores.Add(scores);
+        军事分数历史.Add(军事);
+        经济分数历史.Add(经济);
+        科技分数历史.Add(科技);
         while (HistoryTicks.Count > HistoryMaxSamples)
         {
             DownsampleHistory();
@@ -376,20 +418,35 @@ public sealed class MatchState
         int kept = (HistoryTicks.Count + 1) / 2;
         var ticks = new System.Collections.Generic.List<long>(kept);
         var scores = new System.Collections.Generic.List<long[]>(kept);
+        var 军事 = new System.Collections.Generic.List<long[]>(kept);
+        var 经济 = new System.Collections.Generic.List<long[]>(kept);
+        var 科技 = new System.Collections.Generic.List<long[]>(kept);
         for (int index = 0; index < HistoryTicks.Count; index += 2)
         {
             ticks.Add(HistoryTicks[index]);
             scores.Add(HistoryScores[index]);
+            军事.Add(军事分数历史[index]);
+            经济.Add(经济分数历史[index]);
+            科技.Add(科技分数历史[index]);
         }
         if (HistoryTicks.Count > 0 && (HistoryTicks.Count - 1) % 2 != 0)
         {
             ticks[ticks.Count - 1] = HistoryTicks[HistoryTicks.Count - 1];
             scores[scores.Count - 1] = HistoryScores[HistoryScores.Count - 1];
+            军事[军事.Count - 1] = 军事分数历史[军事分数历史.Count - 1];
+            经济[经济.Count - 1] = 经济分数历史[经济分数历史.Count - 1];
+            科技[科技.Count - 1] = 科技分数历史[科技分数历史.Count - 1];
         }
         HistoryTicks.Clear();
         HistoryTicks.AddRange(ticks);
         HistoryScores.Clear();
         HistoryScores.AddRange(scores);
+        军事分数历史.Clear();
+        军事分数历史.AddRange(军事);
+        经济分数历史.Clear();
+        经济分数历史.AddRange(经济);
+        科技分数历史.Clear();
+        科技分数历史.AddRange(科技);
         HistoryInterval *= 2;
     }
 

@@ -114,6 +114,9 @@ public sealed partial class SnapshotFrame
             int samples = reader.ReadInt32();
             frame.HistoryTicks = new long[samples];
             frame.HistoryScores = new long[samples][];
+            frame.军事分数历史 = new long[samples][];
+            frame.经济分数历史 = new long[samples][];
+            frame.科技分数历史 = new long[samples][];
             for (int index = 0; index < samples; index++)
             {
                 frame.HistoryTicks[index] = reader.ReadInt64();
@@ -124,9 +127,24 @@ public sealed partial class SnapshotFrame
                     values[scoreIndex] = reader.ReadInt64();
                 }
                 frame.HistoryScores[index] = values;
+                frame.军事分数历史[index] = 读分类曲线(reader);
+                frame.经济分数历史[index] = 读分类曲线(reader);
+                frame.科技分数历史[index] = 读分类曲线(reader);
             }
         }
         return frame;
+    }
+
+    /// <summary>读取一条分类分数曲线（逐队/逐玩家）。</summary>
+    private static long[] 读分类曲线(BinaryReader reader)
+    {
+        int 长度 = reader.ReadInt32();
+        var 数值 = new long[长度];
+        for (int 下标 = 0; 下标 < 长度; 下标++)
+        {
+            数值[下标] = reader.ReadInt64();
+        }
+        return 数值;
     }
 
     /// <summary>把增量帧合并到上一帧完整快照：替换变化实体、删除消失实体；视野未下发时沿用上一帧。</summary>
@@ -176,6 +194,9 @@ public sealed partial class SnapshotFrame
             HasHistory = HasHistory || previous.HasHistory,
             HistoryTicks = HasHistory ? HistoryTicks : previous.HistoryTicks,
             HistoryScores = HasHistory ? HistoryScores : previous.HistoryScores,
+            军事分数历史 = HasHistory ? 军事分数历史 : previous.军事分数历史,
+            经济分数历史 = HasHistory ? 经济分数历史 : previous.经济分数历史,
+            科技分数历史 = HasHistory ? 科技分数历史 : previous.科技分数历史,
             Entities = merged,
             VisionWidth = HasVision ? VisionWidth : previous.VisionWidth,
             VisionHeight = HasVision ? VisionHeight : previous.VisionHeight,

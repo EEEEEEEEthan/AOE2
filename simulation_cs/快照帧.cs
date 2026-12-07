@@ -59,10 +59,13 @@ public sealed partial class SnapshotFrame
     public ulong[] EntityMasks = System.Array.Empty<ulong>();
     public long[] RemovedEntities = System.Array.Empty<long>();
 
-    /// <summary>分数曲线样本（与 Players 同队伍顺序），仅在变化或关键帧下发。</summary>
+    /// <summary>分数曲线样本（与 Players 同队伍顺序），仅在变化或关键帧下发；分类分数与总分同序。</summary>
     public bool HasHistory;
     public long[] HistoryTicks = System.Array.Empty<long>();
     public long[][] HistoryScores = System.Array.Empty<long[]>();
+    public long[][] 军事分数历史 = System.Array.Empty<long[]>();
+    public long[][] 经济分数历史 = System.Array.Empty<long[]>();
+    public long[][] 科技分数历史 = System.Array.Empty<long[]>();
 
     [System.ThreadStatic] private static List<EntitySnapshot>? _实体缓冲;
     [System.ThreadStatic] private static List<EntityVisibility>? _可见性缓冲;
@@ -98,6 +101,9 @@ public sealed partial class SnapshotFrame
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
+        internal long[][] 军事分数历史 = System.Array.Empty<long[]>();
+        internal long[][] 经济分数历史 = System.Array.Empty<long[]>();
+        internal long[][] 科技分数历史 = System.Array.Empty<long[]>();
     }
 
     /// <summary>裁剪实体所需的观察者无关分类（是否有队伍、队伍 id、是否为静态建筑），避免按视野筛选时再读组件列。</summary>
@@ -353,6 +359,9 @@ public sealed partial class SnapshotFrame
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
             frame.HistoryScores = shared.HistoryScores;
+            frame.军事分数历史 = shared.军事分数历史;
+            frame.经济分数历史 = shared.经济分数历史;
+            frame.科技分数历史 = shared.科技分数历史;
         }
         return frame;
     }
@@ -648,6 +657,9 @@ public sealed partial class SnapshotFrame
         frame.HasHistory = match.HistoryTicks.Count > 0;
         frame.HistoryTicks = match.HistoryTicks.ToArray();
         frame.HistoryScores = match.HistoryScores.ToArray();
+        frame.军事分数历史 = match.军事分数历史.ToArray();
+        frame.经济分数历史 = match.经济分数历史.ToArray();
+        frame.科技分数历史 = match.科技分数历史.ToArray();
     }
 
     private static void FillMatch(
@@ -671,6 +683,9 @@ public sealed partial class SnapshotFrame
         shared.HasHistory = match.HistoryTicks.Count > 0;
         shared.HistoryTicks = match.HistoryTicks.ToArray();
         shared.HistoryScores = match.HistoryScores.ToArray();
+        shared.军事分数历史 = match.军事分数历史.ToArray();
+        shared.经济分数历史 = match.经济分数历史.ToArray();
+        shared.科技分数历史 = match.科技分数历史.ToArray();
     }
 
     private static PlayerSnapshot[] BuildPlayers(

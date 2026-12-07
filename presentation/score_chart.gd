@@ -1,6 +1,6 @@
 extends Control
 
-## 结算界面的分数曲线：按服务器采样时间线绘制各方总分折线，纯自绘，不改模拟状态。
+## 结算界面的分数曲线：按服务器采样时间线绘制各方折线，可切换总分与军事/经济/科技分类，纯自绘，不改模拟状态。
 
 const AXIS_COLOR := Color(0.55, 0.6, 0.68, 0.8)
 const GRID_COLOR := Color(0.35, 0.4, 0.48, 0.35)
@@ -8,19 +8,35 @@ const TEXT_COLOR := Color(0.85, 0.88, 0.92, 1.0)
 const MARGIN := 10.0
 const AXIS_LEFT := 46.0
 const AXIS_BOTTOM := 22.0
+const 分类字段 := {
+	"总分": "scores",
+	"军事": "scores_military",
+	"经济": "scores_economy",
+	"科技": "scores_tech",
+}
 
 var _samples: Array = []
 var _team_count := 2
 var _colors: Array = []
 var _end_tick := 0
+var _分类 := "总分"
 
 
-func set_series(samples: Array, team_count: int, colors: Array, end_tick: int) -> void:
+func 设置序列(samples: Array, team_count: int, colors: Array, end_tick: int) -> void:
 	_samples = samples
 	_team_count = team_count
 	_colors = colors
 	_end_tick = end_tick
 	queue_redraw()
+
+
+func 设置分类(分类: String) -> void:
+	_分类 = 分类
+	queue_redraw()
+
+
+func _取分数序列(sample: Dictionary, 字段键: String) -> Array:
+	return sample.get(字段键, [])
 
 
 func _draw() -> void:
@@ -36,11 +52,12 @@ func _draw() -> void:
 		draw_string(font, rect.position + Vector2(12, 24), "暂无分数样本",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 		return
+	var 字段键: String = 分类字段.get(_分类, "scores")
 	var max_score := 1
 	var last_tick := 1
 	for sample in _samples:
 		last_tick = maxi(last_tick, int(sample["tick"]))
-		for score in sample["scores"]:
+		for score in _取分数序列(sample, 字段键):
 			max_score = maxi(max_score, int(score))
 	last_tick = maxi(last_tick, _end_tick)
 	var count: int = _samples.size()
@@ -49,7 +66,7 @@ func _draw() -> void:
 		var points := PackedVector2Array()
 		for index in count:
 			var sample: Dictionary = _samples[index]
-			var scores: Array = sample["scores"]
+			var scores: Array = _取分数序列(sample, 字段键)
 			if team >= scores.size():
 				continue
 			var ratio: float = float(sample["tick"]) / float(last_tick) if last_tick > 0 else 0.0
@@ -61,8 +78,10 @@ func _draw() -> void:
 			draw_polyline(points, _colors[team], 2.0, true)
 		elif points.size() == 1:
 			draw_circle(points[0], 3.0, _colors[team])
-	# 纵轴满分与横轴起止刻度。
+	# 纵轴满分、当前分类与横轴起止刻度。
 	draw_string(font, Vector2(MARGIN, rect.position.y + 4), str(max_score),
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
+	draw_string(font, Vector2(rect.end.x - 60, rect.position.y + 4), _分类,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 	draw_string(font, Vector2(rect.position.x, rect.end.y + 16), "0",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)

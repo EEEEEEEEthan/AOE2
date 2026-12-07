@@ -76,11 +76,25 @@ public sealed partial class SnapshotFrame
                     {
                         writer.Write(score);
                     }
+                    写分类曲线(writer, 军事分数历史, index);
+                    写分类曲线(writer, 经济分数历史, index);
+                    写分类曲线(writer, 科技分数历史, index);
                 }
             }
         }
         length = (int)stream.Length;
         return stream.GetBuffer();
+    }
+
+    /// <summary>按样本下标写入一条分类分数曲线，越界时写空数组占位。</summary>
+    private static void 写分类曲线(BinaryWriter writer, long[][] 曲线数组, int 下标)
+    {
+        long[] 数值 = 曲线数组.Length > 下标 ? 曲线数组[下标] : System.Array.Empty<long>();
+        writer.Write(数值.Length);
+        foreach (long value in 数值)
+        {
+            writer.Write(value);
+        }
     }
 
     /// <summary>按掩码写实体：Id 恒写，其余字段仅写掩码位为 1 的部分；字段顺序由 <see cref="实体快照列.线上序列"/> 唯一定义。</summary>
