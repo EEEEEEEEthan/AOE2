@@ -196,19 +196,8 @@ public partial class SimulationBridge : Node
         long clientTick = session.Client.Tick;
         int clientEntities = session.Client.EntityCount;
         AoeSim.VisionGrid? vision = session.Server.Sim.VisionFor(session.Server.ViewTeam);
-        AoeSim.SnapshotFrame.SnapshotLayout layout = AoeSim.SnapshotFrame.CreateLayout(session.Server.Sim.World);
-        int expectedEntities = 0;
-        foreach (long id in session.Server.Sim.World.Entities())
-        {
-            if (!session.Server.Sim.World.HasComponent(id, AoeSim.SimComponents.Position))
-            {
-                continue;
-            }
-            if (vision == null || AoeSim.SnapshotFrame.ShouldInclude(id, vision, session.Server.ViewTeam, layout))
-            {
-                expectedEntities += 1;
-            }
-        }
+        int expectedEntities = AoeSim.SnapshotFrame.统计可见实体数(
+            session.Server.Sim.World, vision, session.Server.ViewTeam);
         bool hasVision = session.Client.Latest != null && session.Client.Latest.VisionStates.Length > 0;
         bool hasMap = session.Client.Map != null && session.Client.Map.TerrainTypes.Length > 0;
         return clientTick == 30

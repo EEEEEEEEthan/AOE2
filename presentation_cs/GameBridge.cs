@@ -182,18 +182,18 @@ public partial class GameBridge : Node, 对局服务上下文
         int victoryRules, int visibilityMode = 0,
         int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
         int gameMode = (int)AoeSim.GameMode.Standard) => new()
-    {
-        Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
+        {
+            Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
             ? (AoeSim.GameMode)gameMode
             : AoeSim.GameMode.Standard,
-        Rules = victoryRules < 0
+            Rules = victoryRules < 0
             ? AoeSim.MatchConfig.Standard.Rules
             : (AoeSim.VictoryCondition)victoryRules,
-        Visibility = System.Enum.IsDefined(typeof(AoeSim.VisionMode), visibilityMode)
+            Visibility = System.Enum.IsDefined(typeof(AoeSim.VisionMode), visibilityMode)
             ? (AoeSim.VisionMode)visibilityMode
             : AoeSim.VisionMode.Normal,
-        PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
-    };
+            PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
+        };
 
     private static string ResolveMapPath(string path)
     {

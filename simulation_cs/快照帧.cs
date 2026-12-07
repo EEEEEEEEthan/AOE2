@@ -232,6 +232,30 @@ public sealed partial class SnapshotFrame
     }
 
     /// <summary>
+    /// 统计拥有位置组件、且经视野裁剪后对指定观察者仍可见的实体数。
+    /// 供表现层自检复用，替代此前直接借用内部投影布局的写法，避免把内部类型暴露给表现层程序集。
+    /// </summary>
+    public static int 统计可见实体数(SimWorld world, VisionGrid? vision, long viewerTeam)
+    {
+        var 布局 = new SnapshotLayout(world);
+        int 计数 = 0;
+        foreach (long id in world.Entities())
+        {
+            if (!布局.位置.组件.Has(id))
+            {
+                continue;
+            }
+            if (vision != null && viewerTeam >= 0
+                && !ShouldInclude(id, vision, viewerTeam, 布局))
+            {
+                continue;
+            }
+            计数 += 1;
+        }
+        return 计数;
+    }
+
+    /// <summary>
     /// 构建一个 tick 的共享基座：与观察者无关的全量实体投影、物品栏、玩家/队伍/关系与历史曲线
     /// 只遍历一次世界，随后 <see cref="FromBase"/> 可按各队伍视野裁剪而不重扫世界。
     /// </summary>
