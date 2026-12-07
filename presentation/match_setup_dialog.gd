@@ -29,6 +29,8 @@ var _civ_names: PackedStringArray = PackedStringArray()
 var _victory_rules: Array[int] = []
 var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
 var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
+## 每位玩家所选颜色，存 PlayerColors.DEFAULT_TEAMS 的下标，默认按座位取同序默认色。
+var _玩家颜色选择: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
 var _player_count: OptionButton
 var _game_mode: OptionButton
 var _map_type: OptionButton
@@ -72,6 +74,9 @@ func _load_selections() -> void:
 	var teams: PackedInt32Array = MatchSetup.config.get("player_teams", PackedInt32Array())
 	for index in mini(teams.size(), _team_selections.size()):
 		_team_selections[index] = teams[index]
+	var colors: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
+	for index in mini(colors.size(), _玩家颜色选择.size()):
+		_玩家颜色选择[index] = clampi(colors[index], 0, PlayerColors.MAX_PLAYERS - 1)
 
 
 func _build_ui() -> void:
@@ -225,9 +230,18 @@ func _rebuild_civ_rows() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		var label := Label.new()
-		label.text = PlayerColors.name_of(player)
+		label.name = "玩家标签"
+		label.text = _颜色名称(player)
 		label.custom_minimum_size = Vector2(72, 0)
 		row.add_child(label)
+		var 颜色按钮 := OptionButton.new()
+		颜色按钮.name = "颜色选项"
+		颜色按钮.custom_minimum_size = Vector2(72, 0)
+		for 颜色下标 in PlayerColors.DEFAULT_TEAMS.size():
+			颜色按钮.add_item(tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 颜色下标)
+		颜色按钮.select(clampi(_玩家颜色选择[player], 0, PlayerColors.DEFAULT_TEAMS.size() - 1))
+		颜色按钮.item_selected.connect(_当颜色选择.bind(player))
+		row.add_child(颜色按钮)
 		var civ := OptionButton.new()
 		civ.name = "CivOption"
 		civ.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -267,6 +281,22 @@ func _on_team_selected(index: int, player: int) -> void:
 	_team_selections[player] = index
 
 
+func _当颜色选择(index: int, player: int) -> void:
+	_玩家颜色选择[player] = clampi(index, 0, PlayerColors.DEFAULT_TEAMS.size() - 1)
+	var row := _civ_rows.get_child(player) as HBoxContainer
+	if row == null:
+		return
+	var label := row.get_node_or_null("玩家标签") as Label
+	if label != null:
+		label.text = _颜色名称(player)
+
+
+## 玩家行标题与色块下拉都用所选颜色的名称，未设置时回退该座位默认色。
+func _颜色名称(player: int) -> String:
+	var 颜色下标 := clampi(_玩家颜色选择[player], 0, PlayerColors.DEFAULT_TEAMS.size() - 1)
+	return tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"]))
+
+
 func _on_random_seed_pressed() -> void:
 	_seed.text = str(randi_range(1, 2147483646))
 
@@ -276,11 +306,14 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["player_count"] = player_count
 	var civs := PackedInt32Array()
 	var teams := PackedInt32Array()
+	var 颜色列表 := PackedInt32Array()
 	for player in player_count:
 		civs.append(_selections[player])
 		teams.append(clampi(_team_selections[player], 0, player_count - 1))
+		颜色列表.append(clampi(_玩家颜色选择[player], 0, PlayerColors.DEFAULT_TEAMS.size() - 1))
 	MatchSetup.config["civ_ids"] = civs
 	MatchSetup.config["player_teams"] = teams
+	MatchSetup.config["玩家颜色"] = 颜色列表
 	MatchSetup.config["seed"] = _seed_value()
 	MatchSetup.config["ai_difficulty"] = _difficulty.selected
 	MatchSetup.config["victory_rules"] = _victory_rules[_victory.selected]

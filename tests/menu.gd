@@ -95,6 +95,8 @@ func run() -> void:
 		check(campaign.get_node("%BackButton") is Button, "campaign returns to the menu")
 		campaign.queue_free()
 
+	MatchSetup.config["玩家颜色"] = PackedInt32Array([4, 6])
+	PlayerColors.set_color(7, Color(1, 0, 1))
 	var match_scene := load(MATCH_SCENE) as PackedScene
 	var match_root := match_scene.instantiate()
 	add_child(match_root)
@@ -106,9 +108,28 @@ func run() -> void:
 		check_true(not restart.is_empty(), "local match exposes restart config")
 		check_true(int(restart.get("player_count", 0)) >= 1, "restart config carries player count")
 		check_true(int(restart.get("seed", 0)) != 0, "restart config carries seed")
+		check(PlayerColors.color_of(0) == PlayerColors.DEFAULT_TEAMS[4]["color"],
+				"match applies player 1 selected color")
+		check(PlayerColors.color_of(1) == PlayerColors.DEFAULT_TEAMS[6]["color"],
+				"match applies player 2 selected color")
+		check(PlayerColors.color_of(7) == PlayerColors.DEFAULT_TEAMS[7]["color"],
+				"old custom color is cleared at match start regardless of mode")
+		var restart_colors: Variant = restart.get("玩家颜色", PackedInt32Array())
+		check_true(restart_colors.size() == 2 and int(restart_colors[0]) == 4
+				and int(restart_colors[1]) == 6,
+				"restart config carries player colors")
+		match_root.call("_store_restart_config")
+		var stored: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
+		check_true(stored == PackedInt32Array([4, 6]),
+				"restart keeps player colors in match setup config")
 	var pause_menu: Node = match_root.get_node("Hud/PauseMenu")
 	check_true(pause_menu.get_node("%RestartButton") is Button, "pause menu offers restart")
 	match_root.queue_free()
+	MatchSetup.config["玩家颜色"] = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
+	PlayerColors.set_color(3, Color(1, 0, 1))
+	PlayerColors.重置自定义()
+	check(PlayerColors.color_of(3) == PlayerColors.DEFAULT_TEAMS[3]["color"],
+			"reset clears custom colors before the next match of either mode")
 
 	var dialog_scene := load(MATCH_SETUP_DIALOG_SCENE) as PackedScene
 	check(dialog_scene != null, "match setup dialog loads")
@@ -134,6 +155,27 @@ func run() -> void:
 			var civ_rows := content.get_node_or_null("CivRows")
 			check(civ_rows != null and civ_rows.get_child_count() >= 2,
 					"match setup dialog lists every player slot")
+			if civ_rows != null and civ_rows.get_child_count() >= 2:
+				var first_row := civ_rows.get_child(0) as HBoxContainer
+				var color_option := first_row.get_node_or_null("颜色选项") as OptionButton
+				check_true(color_option != null and color_option.item_count == PlayerColors.DEFAULT_TEAMS.size(),
+						"match setup dialog offers every player color")
+				var second_row := civ_rows.get_child(1) as HBoxContainer
+				var second_color := second_row.get_node_or_null("颜色选项") as OptionButton
+				check_true(second_color != null, "second player slot also offers a color")
+				if second_color != null:
+					second_color.select(6)
+					second_color.item_selected.emit(6)
+				var start := content.get_node_or_null("ButtonRow/StartButton") as Button
+				check_true(start != null, "match setup dialog exposes the start button")
+				if start != null:
+					start.pressed.emit()
+				var colors: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
+				check_true(colors.size() >= 2, "confirming the dialog writes player colors")
+				check_eq(int(colors[1]) if colors.size() > 1 else -1, 6,
+						"chosen color is stored per player slot")
+				check_eq(int(colors[0]) if colors.size() > 0 else -1, 0,
+						"unchanged player keeps its default color")
 		dialog.queue_free()
 
 	var editor_scene := load(MAP_EDITOR_SCENE) as PackedScene
