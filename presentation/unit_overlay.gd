@@ -22,7 +22,7 @@ var _flags: Array = []
 var _pings: Array = []
 var _camera: Camera3D
 var _world_view: WorldView
-var _settings: SettingsStore
+var _设置: SettingsStore
 # 血条显示档位：0＝始终显示；1＝仅在受伤或选中时；2＝关闭。
 # 缓存避免逐实体查字典，设置页“应用”后由 _process 检测变化并重绘。
 var _血条档位 := 1
@@ -37,7 +37,7 @@ func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> v
 	_camera = camera
 	_world_view = world_view
 	_kind_building = bridge.KindBuilding
-	_settings = get_node_or_null("/root/Settings") as SettingsStore
+	_设置 = get_node_or_null("/root/Settings") as SettingsStore
 	_血条档位 = _读取血条档位()
 	_上次相机尺寸 = -1.0
 	_上次画布尺寸 = Vector2(-1.0, -1.0)
@@ -74,9 +74,9 @@ func 显示地图信号(world_x: float, world_y: float, color: Color) -> void:
 
 
 func _读取血条档位() -> int:
-	if _settings == null:
+	if _设置 == null:
 		return 1
-	var 档位: Variant = _settings.value(SettingsStore.SECTION_GAME, "health_bars")
+	var 档位: Variant = _设置.value(SettingsStore.SECTION_GAME, "血条")
 	if 档位 == null:
 		return 1
 	return clampi(int(档位), 0, 2)
