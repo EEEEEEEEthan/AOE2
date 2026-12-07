@@ -22,6 +22,10 @@ var _flags: Array = []
 var _pings: Array = []
 var _camera: Camera3D
 var _world_view: WorldView
+var _settings: SettingsStore
+# 血条显示档位：0＝始终显示；1＝仅在受伤或选中时；2＝关闭。
+# 缓存避免逐实体查字典，设置页“应用”后由 _process 检测变化并重绘。
+var _血条档位 := 1
 # 记录上一帧的相机变换/正交尺寸与画布尺寸，只在它们变化时才重绘，
 # 避免每帧为全部实体做世界→屏幕投影。
 var _上次相机变换 := Transform3D()
@@ -33,6 +37,8 @@ func configure(camera: Camera3D, world_view: WorldView, bridge: GameBridge) -> v
 	_camera = camera
 	_world_view = world_view
 	_kind_building = bridge.KindBuilding
+	_settings = get_node_or_null("/root/Settings") as SettingsStore
+	_血条档位 = _读取血条档位()
 	_上次相机尺寸 = -1.0
 	_上次画布尺寸 = Vector2(-1.0, -1.0)
 
@@ -67,11 +73,24 @@ func 显示地图信号(world_x: float, world_y: float, color: Color) -> void:
 	queue_redraw()
 
 
+func _读取血条档位() -> int:
+	if _settings == null:
+		return 1
+	var 档位: Variant = _settings.value(SettingsStore.SECTION_GAME, "health_bars")
+	if 档位 == null:
+		return 1
+	return clampi(int(档位), 0, 2)
+
+
 func _process(_delta: float) -> void:
 	# 快照数据变化由 update() 触发重绘；这里只处理随时间变化的动态内容：
 	# 旗标/地图信号的过期、地图信号的脉冲动画，以及相机/画布变化。
 	# 画面静止且无动态图标时不再重绘，省下每帧的逐实体屏幕投影。
 	var 需要重绘 := false
+	var 档位 := _读取血条档位()
+	if 档位 != _血条档位:
+		_血条档位 = 档位
+		需要重绘 = true # 血条显示档位切换后立即按新档位重绘
 	var 旗标数 := _flags.size()
 	var 信号数 := _pings.size()
 	_expire_flags()
@@ -135,12 +154,20 @@ func _draw() -> void:
 			被选中
 			and _实体列.类别(下标) == _kind_building
 			and _实体列.阵营(下标) == _my_team)
-		if not (被选中 or 有编队 or 已受伤 or 需画集结):
+		var 显示血条 := false
+		match _血条档位:
+			0:
+				显示血条 = true
+			1:
+				显示血条 = 被选中 or 已受伤
+			_:
+				显示血条 = false
+		if not (显示血条 or 有编队 or 需画集结):
 			continue
 		var screen := _entity_screen_position(下标)
 		if not bounds.has_point(screen):
 			continue
-		if 被选中 or 已受伤:
+		if 显示血条:
 			_draw_health_bar(screen, 下标)
 		if 有编队:
 			_draw_group_badge(screen, int(_groups[entity_id]), font, font_size)

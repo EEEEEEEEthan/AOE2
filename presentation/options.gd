@@ -27,6 +27,7 @@ var _difficulty: OptionButton
 var _game_speed: OptionButton
 var _locale: OptionButton
 var _tips: CheckButton
+var _health_bars: OptionButton
 var _edge_scroll: CheckButton
 var _scroll_speed: HSlider
 var _scroll_speed_label: Label
@@ -170,6 +171,8 @@ func _build_game_tab() -> Control:
 	_locale = _option(grid, "语言", ["中文", "English"])
 	_locale.name = "LocaleOption"
 	_tips = _check(grid, "提示与教程")
+	_health_bars = _option(grid, "单位血条", SettingsStore.HEALTH_BAR_LABELS)
+	_health_bars.name = "HealthBarsOption"
 	_edge_scroll = _check(grid, "镜头边缘滚屏")
 	var scroll_row := _slider_row(grid, "镜头滚动速度", 50, 200, 10)
 	_scroll_speed = scroll_row[0]
@@ -181,6 +184,7 @@ func _build_game_tab() -> Control:
 	_game_speed.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "game_speed"))
 	_locale.item_selected.connect(_on_locale_selected)
 	_tips.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "tips"))
+	_health_bars.item_selected.connect(_on_option.bind(SettingsStore.SECTION_GAME, "health_bars"))
 	_edge_scroll.toggled.connect(_on_toggle.bind(SettingsStore.SECTION_GAME, "edge_scroll"))
 	_scroll_speed.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_GAME, "scroll_speed"))
 	_zoom_speed.value_changed.connect(_on_slider.bind(SettingsStore.SECTION_GAME, "zoom_speed"))
@@ -329,6 +333,7 @@ func _refresh_widgets() -> void:
 	var locale_index := SettingsStore.SUPPORTED_LOCALES.find(str(game["locale"]))
 	_locale.select(clampi(locale_index, 0, SettingsStore.SUPPORTED_LOCALES.size() - 1))
 	_tips.set_pressed_no_signal(bool(game["tips"]))
+	_health_bars.select(clampi(int(game["health_bars"]), 0, SettingsStore.HEALTH_BAR_LABELS.size() - 1))
 	_edge_scroll.set_pressed_no_signal(bool(game["edge_scroll"]))
 	_scroll_speed.set_value_no_signal(int(game["scroll_speed"]))
 	_zoom_speed.set_value_no_signal(int(game["zoom_speed"]))

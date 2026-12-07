@@ -17,6 +17,7 @@ func run() -> void:
 	_check_conflict(store)
 	_check_persistence(store)
 	_check_default_difficulty(store)
+	_check_health_bars(store)
 	_check_options_scene(store)
 	_check_locale(store)
 	_check_instantiated_refresh(store)
@@ -106,6 +107,29 @@ func _check_default_difficulty(store: SettingsStore) -> void:
 			"default difficulty follows the settings index")
 
 
+func _check_health_bars(store: SettingsStore) -> void:
+	store.reset_defaults()
+	check_eq(int(store.value(SettingsStore.SECTION_GAME, "health_bars")), 1,
+			"health bars default to damaged-or-selected")
+	store.set_value(SettingsStore.SECTION_GAME, "health_bars", 0)
+	store.save()
+	store.reload()
+	check_eq(int(store.value(SettingsStore.SECTION_GAME, "health_bars")), 0,
+			"always-show health bars survives a save/reload")
+	store.set_value(SettingsStore.SECTION_GAME, "health_bars", 2)
+	store.save()
+	store.reload()
+	check_eq(int(store.value(SettingsStore.SECTION_GAME, "health_bars")), 2,
+			"health bars off survives a save/reload")
+	var overlay := UnitOverlay.new()
+	overlay._settings = store
+	check_eq(overlay._读取血条档位(), 2, "unit overlay reads the configured health bar mode")
+	store.set_value(SettingsStore.SECTION_GAME, "health_bars", 0)
+	check_eq(overlay._读取血条档位(), 0, "unit overlay follows a health bar mode change")
+	overlay.free()
+	store.set_value(SettingsStore.SECTION_GAME, "health_bars", 1)
+
+
 func _check_options_scene(store: SettingsStore) -> void:
 	var scene := load(OPTIONS_SCENE) as PackedScene
 	check_true(scene != null, "options scene loads")
@@ -127,6 +151,10 @@ func _check_options_scene(store: SettingsStore) -> void:
 			"options has a cancel button")
 	check_true(options.get_node("Center/Panel/Margin/Content/ButtonRow/ResetButton") is Button,
 			"options has a reset button")
+	var health_bars_option := options.find_child("HealthBarsOption", true, false) as OptionButton
+	check_true(health_bars_option != null, "options exposes a health bar selector")
+	if health_bars_option != null:
+		check_eq(health_bars_option.item_count, 3, "health bar selector offers three modes")
 	var locale_option := options.find_child("LocaleOption", true, false) as OptionButton
 	check_true(locale_option != null, "options exposes a language selector")
 	if locale_option != null:
