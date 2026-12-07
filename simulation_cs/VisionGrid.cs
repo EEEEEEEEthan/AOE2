@@ -16,7 +16,7 @@ public sealed class VisionGrid
     /// 可视状态每次实际变化时递增。快照据此判断本观察者的视野位图是否需要重新生成与下发，
     /// 未变化时完全跳过逐格拷贝。
     /// </summary>
-    public long Version { get; private set; }
+    public long 版本 { get; private set; }
 
     private readonly byte[] _visible;
     private readonly byte[] _explored;
@@ -45,7 +45,7 @@ public sealed class VisionGrid
     {
         Array.Clear(_visible, 0, _visible.Length);
         Array.Clear(_coverage, 0, _coverage.Length);
-        Version += 1;
+        版本 += 1;
     }
 
     public bool IsExplored(int x, int y) => InBounds(x, y) && _explored[Index(x, y)] == 1;
@@ -111,43 +111,43 @@ public sealed class VisionGrid
     /// <summary>把一组格子的覆盖计数加一，首次覆盖时点亮可见层，并永久记为已探索。</summary>
     public void AddCoverage(int[] cells, int count)
     {
-        bool changed = false;
+        bool 已变化 = false;
         for (int index = 0; index < count; index++)
         {
             int cell = cells[index];
             if (_explored[cell] == 0)
             {
                 _explored[cell] = 1;
-                changed = true;
+                已变化 = true;
             }
             if (_coverage[cell]++ == 0)
             {
                 _visible[cell] = 1;
-                changed = true;
+                已变化 = true;
             }
         }
-        if (changed)
+        if (已变化)
         {
-            Version += 1;
+            版本 += 1;
         }
     }
 
     /// <summary>把一组格子的覆盖计数减一，归零时熄灭可见层；已探索记录保留。</summary>
     public void RemoveCoverage(int[] cells, int count)
     {
-        bool changed = false;
+        bool 已变化 = false;
         for (int index = 0; index < count; index++)
         {
             int cell = cells[index];
             if (_coverage[cell] > 0 && --_coverage[cell] == 0)
             {
                 _visible[cell] = 0;
-                changed = true;
+                已变化 = true;
             }
         }
-        if (changed)
+        if (已变化)
         {
-            Version += 1;
+            版本 += 1;
         }
     }
 
@@ -181,43 +181,43 @@ public sealed class VisionGrid
                 _visible[cell] = 1;
             }
         }
-        Version += 1;
+        版本 += 1;
     }
 
     /// <summary>「全部可见」档位：整张地图标记为可见与已探索。</summary>
     public void RevealAll()
     {
-        bool changed = false;
+        bool 已变化 = false;
         for (int cell = 0; cell < _visible.Length; cell++)
         {
             if (_explored[cell] == 0 || _visible[cell] == 0)
             {
-                changed = true;
+                已变化 = true;
             }
             _explored[cell] = 1;
             _visible[cell] = 1;
         }
-        if (changed)
+        if (已变化)
         {
-            Version += 1;
+            版本 += 1;
         }
     }
 
     /// <summary>「已探索」档位：整张地图标记为已探索，但当前可见仍由实体视野决定。</summary>
     public void ExploreAll()
     {
-        bool changed = false;
+        bool 已变化 = false;
         for (int cell = 0; cell < _explored.Length; cell++)
         {
             if (_explored[cell] == 0)
             {
-                changed = true;
+                已变化 = true;
             }
             _explored[cell] = 1;
         }
-        if (changed)
+        if (已变化)
         {
-            Version += 1;
+            版本 += 1;
         }
     }
 
@@ -232,7 +232,7 @@ public sealed class VisionGrid
             _visible[cell] = state == StateVisible ? (byte)1 : (byte)0;
             _explored[cell] = state != StateUnexplored ? (byte)1 : (byte)0;
         }
-        Version += 1;
+        版本 += 1;
     }
 
     public byte[] States()
