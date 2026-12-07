@@ -92,62 +92,17 @@ internal sealed class SnapshotProjector
         }
         foreach (AoeSim.EntitySnapshot entity in frame.Entities)
         {
-            result.Add(new Godot.Collections.Dictionary
+            var 条目 = new Godot.Collections.Dictionary
             {
                 { "id", entity.Id },
-                { "x", AoeSim.Fixed.ToFloat(entity.X) },
-                { "y", AoeSim.Fixed.ToFloat(entity.Y) },
-                { "team", entity.Team },
-                { "kind", entity.Kind },
-                { "hp", entity.Hp },
-                { "max_hp", entity.MaxHp },
-                { "unit_type", entity.UnitType },
-                { "node_type", entity.NodeType },
-                { "node_subtype", entity.NodeSubtype },
-                { "node_remaining", entity.NodeRemaining },
-                { "gather_state", entity.GatherState },
-                { "carry_type", entity.CarryType },
-                { "carry_amount", entity.CarryAmount },
-                { "carry_capacity", entity.CarryCapacity },
-                { "building_type", entity.BuildingType },
-                { "width", entity.Width },
-                { "height", entity.Height },
-                { "building_state", entity.BuildingState },
-                { "building_progress", entity.BuildingProgress },
-                { "building_max_progress", entity.BuildingMaxProgress },
-                { "garrison_count", entity.GarrisonCount },
-                { "garrison_capacity", entity.GarrisonCapacity },
-                { "repair_state", entity.RepairState },
-                { "repair_target", entity.RepairTarget },
-                { "gate_state", entity.GateState },
-                { "prod_unit", entity.ProdUnitType },
-                { "prod_ticks_left", entity.ProdTicksLeft },
-                { "prod_ticks_total", entity.ProdTicksTotal },
-                { "prod_queue", entity.ProdQueueCount },
-                { "prod_repeat", entity.ProdRepeat },
-                { "transport_count", entity.TransportCount },
-                { "transport_capacity", entity.TransportCapacity },
-                { "trebuchet_state", entity.TrebuchetState },
-                { "damage", entity.Damage },
-                { "armor_melee", entity.ArmorMelee },
-                { "armor_pierce", entity.ArmorPierce },
-                { "armor_siege", entity.ArmorSiege },
-                { "range_min", entity.RangeMin },
-                { "range_max", entity.RangeMax },
-                { "cooldown", entity.Cooldown },
-                { "speed", AoeSim.Fixed.ToFloat(entity.Speed) },
-                { "sight", AoeSim.Fixed.ToFloat(entity.Sight) },
-                { "moving", entity.Moving },
-                { "constructing", entity.Constructing },
-                { "research_kind", entity.ResearchKind },
-                { "research_target", entity.ResearchTarget },
-                { "research_progress", entity.ResearchProgress },
-                { "research_max_progress", entity.ResearchMaxProgress },
-                { "rally_x", entity.RallyX },
-                { "rally_y", entity.RallyY },
-                { "rally_target", entity.RallyTarget },
-                { "stance", entity.Stance },
-            });
+            };
+            foreach (AoeSim.实体快照列.列定义 列 in AoeSim.实体快照列.全部)
+            {
+                条目[列.投影键] = 列.投影类型 == AoeSim.实体快照列.投影类型.定点
+                    ? AoeSim.Fixed.ToFloat(列.读取(entity))
+                    : 列.读取(entity);
+            }
+            result.Add(条目);
         }
         return result;
     }

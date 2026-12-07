@@ -17,6 +17,7 @@ public static class ServerSelfTest
     {
         var failures = new List<string>();
         CheckCommandAuthority(failures);
+        CheckEntitySnapshotColumns(failures);
         CheckConnectionBinding(failures);
         CheckLockstepTurns(failures);
         CheckHighLatencyCommands(failures);
@@ -31,6 +32,43 @@ public static class ServerSelfTest
         CheckTickPacerCatchUp(failures);
         return failures;
     }
+
+    /// <summary>
+    /// 快照字段契约表自检：掩码位、构造序、投影键各自必须是 0..53 的一个排列，
+    /// 线上序列按掩码位升序排列，保证编码/解码/投影共用的字段清单无重复、无遗漏。
+    /// </summary>
+    private static void CheckEntitySnapshotColumns(List<string> failures)
+    {
+        Expect(failures, 实体快照列.全部.Length == 实体快照列.字段数,
+            $"entity snapshot columns: expected {实体快照列.字段数}, got {实体快照列.全部.Length}");
+        var 掩码位 = new bool[实体快照列.字段数];
+        var 构造序 = new bool[实体快照列.字段数];
+        var 投影键 = new HashSet<string>();
+        foreach (实体快照列.列定义 列 in 实体快照列.全部)
+        {
+            bool 掩码合法 = 列.掩码位 >= 0 && 列.掩码位 < 实体快照列.字段数 && !掩码位[列.掩码位];
+            Expect(failures, 掩码合法, $"entity snapshot columns: duplicate or invalid mask bit {列.掩码位}");
+            if (掩码合法)
+            {
+                掩码位[列.掩码位] = true;
+            }
+            bool 构造合法 = 列.构造序 >= 0 && 列.构造序 < 实体快照列.字段数 && !构造序[列.构造序];
+            Expect(failures, 构造合法, $"entity snapshot columns: duplicate or invalid constructor slot {列.构造序}");
+            if (构造合法)
+            {
+                构造序[列.构造序] = true;
+            }
+            Expect(failures, !string.IsNullOrEmpty(列.投影键), "entity snapshot columns: empty projection key");
+            Expect(failures, 投影键.Add(列.投影键), $"entity snapshot columns: duplicate projection key {列.投影键}");
+        }
+        int 上一掩码 = -1;
+        foreach (实体快照列.列定义 列 in 实体快照列.线上序列)
+        {
+            Expect(failures, 列.掩码位 > 上一掩码, "entity snapshot columns: wire order must be ascending by mask bit");
+            上一掩码 = 列.掩码位;
+        }
+    }
+
 
     /// <summary>
     /// 固定节拍调度：单 tick 超时后应连续补跑追上墙钟，欠账不丢；落后超过单轮上限时只补跑上限并记入漂移。
