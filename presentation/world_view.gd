@@ -448,7 +448,7 @@ func _show_building_model(building: Node3D, entity: Dictionary, path: String) ->
 	var size_w: int = maxi(1, int(entity["width"]))
 	var size_h: int = maxi(1, int(entity["height"]))
 	var team_color: Color = PlayerColors.color_of(entity["team"])
-	if int(entity.get("building_type", 0)) == _bridge.BuildingTypeGate and int(entity.get("gate_state", 0)) == _bridge.GateStateLocked:
+	if _bridge.BuildingTypeIsGate(int(entity.get("building_type", 0))) and int(entity.get("gate_state", 0)) == _bridge.GateStateLocked:
 		team_color = team_color.darkened(0.45)
 	var model := _model_for(path, team_color)
 	var visual := building.get_node("VoxelBuilding") as MeshInstance3D

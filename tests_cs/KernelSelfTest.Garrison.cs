@@ -13,7 +13,7 @@ public static partial class KernelSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 2000);
         sim.AddResource(0, GameSim.ResourceStone, 2000);
         long tc = sim.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
-        BuildingSystem.Complete(sim.World, tc);
+        建筑系统.Complete(sim.World, tc);
         Expect(failures,
             sim.World.HasComponent(tc, SimComponents.Combat),
             "completed town center gains combat");
@@ -83,7 +83,7 @@ public static partial class KernelSelfTest
             "release-all resets garrison count");
 
         long tower = sim.IssuePlaceBuilding(BuildingTypes.Tower, 15, 2, 0);
-        BuildingSystem.Complete(sim.World, tower);
+        建筑系统.Complete(sim.World, tower);
         long capacity = BuildingTypes.GarrisonCapacity(BuildingTypes.Tower);
         int garrisoned = 0;
         for (int index = 0; index < capacity + 1; index++)
@@ -103,7 +103,7 @@ public static partial class KernelSelfTest
         bell.AddResource(0, GameSim.ResourceWood, 2000);
         bell.AddResource(0, GameSim.ResourceStone, 2000);
         long bellTc = bell.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
-        BuildingSystem.Complete(bell.World, bellTc);
+        建筑系统.Complete(bell.World, bellTc);
         long node = bell.SpawnResourceNode(12, 12, GameSim.ResourceWood, 500);
         long drop = bell.SpawnDropSite(10, 10, 0b1111);
         var villagers = new long[3];
@@ -138,7 +138,7 @@ public static partial class KernelSelfTest
         heal.AddResource(0, GameSim.ResourceWood, 2000);
         heal.AddResource(0, GameSim.ResourceStone, 2000);
         long healTc = heal.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
-        BuildingSystem.Complete(heal.World, healTc);
+        建筑系统.Complete(heal.World, healTc);
         long patient = heal.SpawnUnit(8, 8, 0, UnitDefs.Swordsman);
         long patientMax = heal.World.GetValue(patient, SimComponents.Health, SimComponents.MaxHp);
         heal.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 10);

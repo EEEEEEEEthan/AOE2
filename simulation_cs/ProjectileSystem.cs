@@ -5,6 +5,7 @@ namespace AoeSim;
 
 /// <summary>
 /// 远程弹道：按格子距离与弹速算出命中所需 tick，到达时才结算伤害。
+/// 普通箭矢按发射瞬间落点结算，目标走开即落空；弹道学按目标速度做整数提前量预判。
 /// 投石车/投石机命中按落点做范围溅射，遍历实体按 id 升序、全程整数，保证确定性。
 /// </summary>
 public static class ProjectileSystem
@@ -20,6 +21,7 @@ public static class ProjectileSystem
         public readonly 生命列 生命;
         public readonly 玩家进度列 玩家进度;
         public readonly 位置列 位置;
+        public readonly 速度列 速度;
         public readonly 弹道列 弹道;
         public readonly 阵营列 阵营;
 
@@ -33,6 +35,7 @@ public static class ProjectileSystem
             生命 = new 生命列(world);
             玩家进度 = new 玩家进度列(world);
             位置 = new 位置列(world);
+            速度 = new 速度列(world);
             弹道 = new 弹道列(world);
             阵营 = new 阵营列(world);
         }
@@ -77,9 +80,9 @@ public static class ProjectileSystem
         l.弹道.组件.Set(id, l.弹道.ProjectileTarget, target);
         l.弹道.组件.Set(id, l.弹道.ProjectileDamage, damage);
         long splashRadius = SplashRadius(world, l, attacker);
+        long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
         if (splashRadius > 0)
         {
-            // 仅溅射弹道写入扩展列，普通箭矢保持原有列集合，避免无谓地改变校验和构成。
             l.弹道.组件.Set(id, l.弹道.ProjectileSource, attacker);
             l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
             l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
@@ -88,11 +91,24 @@ public static class ProjectileSystem
             l.弹道.组件.Set(id, l.弹道.ProjectileAttackClass, l.战斗.组件.Get(attacker, l.战斗.AttackClass));
             l.弹道.组件.Set(id, l.弹道.ProjectileUnitType, l.战斗.组件.Get(attacker, l.战斗.UnitType));
         }
-        long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
-        if (HasBallistics(world, l, attacker))
+        else
         {
-            // 弹道学：远程单位提前预判，箭矢飞行时间缩短一 tick（至少 1）。
-            travelTicks = Math.Max(1, travelTicks - 1);
+            // 非溅射箭矢保存发射瞬间落点；研究弹道学后按目标当前速度做固定提前量预判。
+            if (target >= 0
+                && HasBallistics(world, l, attacker)
+                && l.速度.组件.Has(target))
+            {
+                long 速度X = l.速度.组件.Get(target, l.速度.X);
+                long 速度Y = l.速度.组件.Get(target, l.速度.Y);
+                if (速度X != 0 || 速度Y != 0)
+                {
+                    long 提前帧数 = Fixed.FromInt(travelTicks);
+                    impactX = Fixed.Add(impactX, Fixed.Mul(速度X, 提前帧数));
+                    impactY = Fixed.Add(impactY, Fixed.Mul(速度Y, 提前帧数));
+                }
+            }
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactX, impactX);
+            l.弹道.组件.Set(id, l.弹道.ProjectileImpactY, impactY);
         }
         l.弹道.组件.Set(id, l.弹道.ProjectileTicksLeft, travelTicks);
         // 记录发射方阵营，命中时用于击杀归属；发射者可能在弹道飞行中阵亡。
@@ -137,7 +153,12 @@ public static class ProjectileSystem
             }
             long target = l.弹道.组件.Get(id, l.弹道.ProjectileTarget);
             long damage = l.弹道.组件.Get(id, l.弹道.ProjectileDamage);
-            if (world.IsAlive(target) && l.生命.组件.Has(target))
+            long impactX = Fixed.ToInt(l.弹道.组件.Get(id, l.弹道.ProjectileImpactX));
+            long impactY = Fixed.ToInt(l.弹道.组件.Get(id, l.弹道.ProjectileImpactY));
+            // 按发射落点与目标当前格距判定：目标走开超出占地即判定落空、不扣血。
+            if (world.IsAlive(target)
+                && l.生命.组件.Has(target)
+                && FootprintCellDistance(world, l, target, (int)impactX, (int)impactY) == 0)
             {
                 long hp = l.生命.组件.Get(target, l.生命.Hp) - damage;
                 l.生命.组件.Set(target, l.生命.Hp, hp);

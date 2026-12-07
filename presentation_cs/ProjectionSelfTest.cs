@@ -137,7 +137,7 @@ public static class ProjectionSelfTest
         }
         long id = sim.IssuePlaceBuilding(type, cellX, cellY, team);
         sim.World.SetValue(id, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(type));
-        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         return id;
     }
 }

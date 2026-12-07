@@ -110,7 +110,7 @@ public static class WaterSelfTest
         {
             Expect(
                 failures,
-                BuildingSystem.CanPlace(first.Nav, first.Terrain, BuildingTypes.TownCenter, start.X, start.Y),
+                建筑系统.CanPlace(first.Nav, first.Terrain, BuildingTypes.TownCenter, start.X, start.Y),
                 $"islands start {start.Team} can place town center");
         }
     }
@@ -137,13 +137,13 @@ public static class WaterSelfTest
         TerrainGrid terrain = ShoreTerrain(16, 8, 8);
         NavGrid nav = ShoreNav(16, 8, 8);
         Expect(failures,
-            BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Dock, 5, 3),
+            建筑系统.CanPlace(nav, terrain, BuildingTypes.Dock, 5, 3),
             "dock placed on shore next to water");
         Expect(failures,
-            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Dock, 1, 3),
+            !建筑系统.CanPlace(nav, terrain, BuildingTypes.Dock, 1, 3),
             "dock rejected away from water");
         Expect(failures,
-            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Dock, 9, 3),
+            !建筑系统.CanPlace(nav, terrain, BuildingTypes.Dock, 9, 3),
             "dock rejected on water");
     }
 
@@ -152,13 +152,13 @@ public static class WaterSelfTest
         TerrainGrid terrain = ShoreTerrain(16, 8, 8);
         NavGrid nav = ShoreNav(16, 8, 8);
         Expect(failures,
-            BuildingSystem.CanPlace(nav, terrain, BuildingTypes.FishTrap, 10, 4),
+            建筑系统.CanPlace(nav, terrain, BuildingTypes.FishTrap, 10, 4),
             "fish trap can be placed on water");
         Expect(failures,
-            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.FishTrap, 4, 4),
+            !建筑系统.CanPlace(nav, terrain, BuildingTypes.FishTrap, 4, 4),
             "fish trap rejected on land");
         Expect(failures,
-            !BuildingSystem.CanPlace(nav, terrain, BuildingTypes.Farm, 10, 4),
+            !建筑系统.CanPlace(nav, terrain, BuildingTypes.Farm, 10, 4),
             "farm rejected on water");
         Expect(failures, BuildingTypes.Cost(BuildingTypes.FishTrap).Wood == 100,
             "fish trap costs wood");
@@ -185,7 +185,7 @@ public static class WaterSelfTest
         AdvanceTicks(sim, (int)BuildingTypes.BuildTicks(BuildingTypes.FishTrap) + 20);
         long state = sim.World.GetValue(
             foundation, SimComponents.Building, SimComponents.State);
-        Expect(failures, state == BuildingSystem.StateComplete,
+        Expect(failures, state == 建筑系统.StateComplete,
             "fishing ship completes the fish trap");
         Expect(failures, sim.World.HasComponent(foundation, SimComponents.ResourceNode),
             "completed fish trap carries a food node");

@@ -296,7 +296,7 @@ public sealed partial class GameSim
                 continue;
             }
             if (World.GetValue(id, SimComponents.Building, SimComponents.State)
-                != BuildingSystem.StateComplete)
+                != 建筑系统.StateComplete)
             {
                 continue;
             }
@@ -746,13 +746,13 @@ public sealed partial class GameSim
         return id;
     }
 
-    /// <summary>放置并完工一座码头（临水校验在 <see cref="BuildingSystem.CanPlace"/>）。</summary>
+    /// <summary>放置并完工一座码头（临水校验在 <see cref="建筑系统.CanPlace"/>）。</summary>
     public long SpawnDock(int cellX, int cellY, long team)
     {
-        long id = BuildingSystem.Place(World, Grid, Terrain, BuildingTypes.Dock, cellX, cellY, team);
+        long id = 建筑系统.Place(World, Grid, Terrain, BuildingTypes.Dock, cellX, cellY, team);
         if (id >= 0)
         {
-            BuildingSystem.Complete(World, id);
+            建筑系统.Complete(World, id);
         }
         return id;
     }
@@ -852,7 +852,7 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Building, SimComponents.SizeHeight, 1);
         World.SetValue(id, SimComponents.Building, SimComponents.Progress, 1);
         World.SetValue(id, SimComponents.Building, SimComponents.MaxProgress, 1);
-        World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        World.SetValue(id, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         return id;
     }
 
@@ -978,12 +978,12 @@ public sealed partial class GameSim
     /// <summary>直接落成一座完工建筑，跳过施工。供测试与演示搭建生产建筑。</summary>
     public long SpawnCompletedBuilding(int cellX, int cellY, long team, long type)
     {
-        long id = BuildingSystem.Place(World, Grid, Terrain, type, cellX, cellY, team);
+        long id = 建筑系统.Place(World, Grid, Terrain, type, cellX, cellY, team);
         if (id < 0)
         {
             return -1;
         }
-        BuildingSystem.Complete(World, id);
+        建筑系统.Complete(World, id);
         return id;
     }
 }

@@ -18,10 +18,10 @@ public static class LobbySelfTest
         Expect(failures, new LobbyRules().MaxPlayers == MapGenerator.MaxPlayers,
             "lobby defaults to the standard eight seats");
         var rules = new LobbyRules { MaxPlayers = 2, MapName = "阿拉伯" };
-        var server = new DedicatedServer(0, rules, 60);
-        var host = new RemoteClient();
-        var guest = new RemoteClient();
-        RemoteClient[] pair = { host, guest };
+        var server = new 专用服务器(0, rules, 60);
+        var host = new 远程客户端();
+        var guest = new 远程客户端();
+        远程客户端[] pair = { host, guest };
         server.Start();
         try
         {
@@ -182,7 +182,7 @@ public static class LobbySelfTest
                 host.PlayerTeams.Length == 2 && host.PlayerTeams[0] == 0 && host.PlayerTeams[1] == 0,
                 "client welcome carries the configured team mapping");
 
-            var third = new RemoteClient();
+            var third = new 远程客户端();
             third.ConnectLobby("127.0.0.1", server.Port);
             Expect(failures, WaitUntil(
                 new[] { third }, () => RoomError(third.Room) == "房间已满", 2000),
@@ -210,10 +210,10 @@ public static class LobbySelfTest
 
         // 场景一：真人两人 + 电脑补位 + 关闭多余座位。
         var rules = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯" };
-        var server = new DedicatedServer(0, rules, 60);
-        var host = new RemoteClient();
-        var guest = new RemoteClient();
-        RemoteClient[] pair = { host, guest };
+        var server = new 专用服务器(0, rules, 60);
+        var host = new 远程客户端();
+        var guest = new 远程客户端();
+        远程客户端[] pair = { host, guest };
         server.Start();
         try
         {
@@ -283,9 +283,9 @@ public static class LobbySelfTest
 
         // 场景二：关闭中间座位制造空洞，电脑座位压缩到连续玩家下标后照常参战。
         var gapRules = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯" };
-        var gapServer = new DedicatedServer(0, gapRules, 60);
-        var soloHost = new RemoteClient();
-        RemoteClient[] solo = { soloHost };
+        var gapServer = new 专用服务器(0, gapRules, 60);
+        var soloHost = new 远程客户端();
+        远程客户端[] solo = { soloHost };
         gapServer.Start();
         try
         {
@@ -295,16 +295,22 @@ public static class LobbySelfTest
                 "solo host sees all seats");
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 1, 座位类型 = (long)大厅座位类型.关闭,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 1,
+                座位类型 = (long)大厅座位类型.关闭,
             });
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 2,
-                座位类型 = (long)大厅座位类型.电脑, 电脑难度 = (long)AiDifficulty.Easy,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 2,
+                座位类型 = (long)大厅座位类型.电脑,
+                电脑难度 = (long)AiDifficulty.Easy,
             });
             soloHost.SendLobby(new LobbyMessage
             {
-                Kind = LobbyMessage.KindSeatType, Seat = 3, 座位类型 = (long)大厅座位类型.关闭,
+                Kind = LobbyMessage.KindSeatType,
+                Seat = 3,
+                座位类型 = (long)大厅座位类型.关闭,
             });
             Expect(failures, WaitUntil(
                 solo,
@@ -361,7 +367,7 @@ public static class LobbySelfTest
         room != null && room.Kind == LobbyMessage.KindError ? room.Error : "";
 
     private static bool WaitUntil(
-        RemoteClient[] clients, System.Func<bool> condition, int timeoutMilliseconds)
+        远程客户端[] clients, System.Func<bool> condition, int timeoutMilliseconds)
     {
         long deadline = System.Environment.TickCount64 + timeoutMilliseconds;
         while (System.Environment.TickCount64 < deadline)
@@ -370,7 +376,7 @@ public static class LobbySelfTest
             {
                 return true;
             }
-            foreach (RemoteClient client in clients)
+            foreach (远程客户端 client in clients)
             {
                 client.Poll();
             }

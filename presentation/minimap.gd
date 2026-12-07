@@ -68,6 +68,8 @@ var _alerts: Dictionary = {}
 var _受袭历史: Array = []
 var _signals: Array = []
 var _地图模式: int = 地图模式.地形
+# 左键按住拖动标记：按住时依据鼠标位置持续发出跳转，实现镜头跟随小地图平移。
+var _左键按住 := false
 
 # 地形与迷雾烘焙成一张每格一像素的纹理，仅在地形/迷雾/地图模式变化时重建。
 var _地形纹理: ImageTexture
@@ -503,15 +505,23 @@ func _局部转格子(局部位置: Vector2) -> Vector2:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if _左键按住:
+			jump_requested.emit(_局部转格子((event as InputEventMouseMotion).position))
+			accept_event()
+		return
 	if not event is InputEventMouseButton:
 		return
 	var mouse_button := event as InputEventMouseButton
-	if not mouse_button.pressed:
-		return
 	if mouse_button.button_index == MOUSE_BUTTON_LEFT:
-		jump_requested.emit(_局部转格子(mouse_button.position))
+		if mouse_button.pressed:
+			_左键按住 = true
+			jump_requested.emit(_局部转格子(mouse_button.position))
+		else:
+			_左键按住 = false
 		accept_event()
 	elif mouse_button.button_index == MOUSE_BUTTON_RIGHT:
-		order_requested.emit(_局部转格子(mouse_button.position))
-		accept_event()
+		if mouse_button.pressed:
+			order_requested.emit(_局部转格子(mouse_button.position))
+			accept_event()
 

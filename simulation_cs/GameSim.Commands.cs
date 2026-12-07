@@ -2,7 +2,7 @@ namespace AoeSim;
 
 /// <summary>
 /// 锁步指令路由：public 指令方法保持既有签名，只做转发；真正的校验与状态改写落在对应 System。
-/// 放置/城墙/城门 → <see cref="BuildingSystem"/>，贸易路线 → <see cref="TradeSystem"/>，
+/// 放置/城墙/城门 → <see cref="建筑系统"/>，贸易路线 → <see cref="TradeSystem"/>，
 /// 僧侣 → <see cref="MonkSystem"/>，采集 → <see cref="GatherSystem"/>，
 /// 移动/攻击/姿态/停止 → <see cref="OrderSystem"/>，训练 → <see cref="ProductionSystem"/>。
 /// </summary>
@@ -60,7 +60,7 @@ public sealed partial class GameSim
     }
 
     public long IssuePlaceBuilding(long type, int cellX, int cellY, long player) =>
-        BuildingSystem.IssuePlace(this, type, cellX, cellY, player);
+        建筑系统.IssuePlace(this, type, cellX, cellY, player);
 
     public bool CanTrain(long building, long player, long unitType)
     {
@@ -72,7 +72,7 @@ public sealed partial class GameSim
         {
             return false;
         }
-        if (World.GetValue(building, SimComponents.Building, SimComponents.State) != BuildingSystem.StateComplete)
+        if (World.GetValue(building, SimComponents.Building, SimComponents.State) != 建筑系统.StateComplete)
         {
             return false;
         }
@@ -95,19 +95,19 @@ public sealed partial class GameSim
 
     public long[] IssuePlaceWallSegment(
         long type, int startX, int startY, int endX, int endY, long player) =>
-        BuildingSystem.IssuePlaceWallSegment(this, type, startX, startY, endX, endY, player);
+        建筑系统.IssuePlaceWallSegment(this, type, startX, startY, endX, endY, player);
 
     public bool IssueToggleGate(long gate, long player, long targetState) =>
-        BuildingSystem.IssueToggleGate(this, gate, player, targetState);
+        建筑系统.IssueToggleGate(this, gate, player, targetState);
 
     public bool IssueReseedFarm(long building, long player) =>
-        BuildingSystem.IssueReseedFarm(this, building, player);
+        建筑系统.IssueReseedFarm(this, building, player);
 
     public void IssueConstruct(long villager, long building) =>
-        BuildingSystem.IssueConstruct(World, villager, building);
+        建筑系统.IssueConstruct(World, villager, building);
 
     public bool IssueRepair(long villager, long building, long player) =>
-        BuildingSystem.IssueRepair(World, villager, building, player);
+        建筑系统.IssueRepair(World, villager, building, player);
 
     public void IssueAttack(long attacker, long target) =>
         OrderSystem.IssueAttack(World, attacker, target);
@@ -137,7 +137,7 @@ public sealed partial class GameSim
     public void Stop(long id) => OrderSystem.IssueStop(World, id);
 
     /// <summary>
-    /// 删除己方实体：建筑交给 <see cref="BuildingSystem.Delete"/> 释放占地/人口/驻军并结算地基退款，
+    /// 删除己方实体：建筑交给 <see cref="建筑系统.Delete"/> 释放占地/人口/驻军并结算地基退款，
     /// 其余按单位处理。
     /// </summary>
     public bool DeleteEntity(long id)
@@ -148,7 +148,7 @@ public sealed partial class GameSim
         }
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return BuildingSystem.Delete(this, id);
+            return 建筑系统.Delete(this, id);
         }
         return DeleteUnit(id);
     }
