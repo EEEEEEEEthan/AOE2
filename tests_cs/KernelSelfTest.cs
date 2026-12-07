@@ -39,6 +39,7 @@ public static partial class KernelSelfTest
         CheckIncrementalSpatial(failures);
         CheckGridRange(failures);
         CheckProjectile(failures);
+        CheckProjectileBallistics(failures);
         CheckAttack(failures);
         CheckStance(failures);
         CheckGather(failures);
