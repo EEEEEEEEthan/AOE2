@@ -608,7 +608,8 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckAttack(List<string> failures)    {
+    private static void CheckAttack(List<string> failures)
+    {
         var sim = new GameSim(new NavGrid(24, 24), 51);
         long attacker = sim.SpawnUnit(2, 2, 0, 100, 10, 1.0, 1.0, 0.5);
         long victim = sim.SpawnUnit(12, 2, 1, 30, 0, 1.0, 1.0, 0.0);
