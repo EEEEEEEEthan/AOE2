@@ -41,9 +41,9 @@ func _check_model_footprints(bridge: SimulationBridge) -> void:
 		if path.is_empty():
 			continue
 		modeled += 1
-		var model: Dictionary = VOX_MODEL.load_model(
+		var model: Dictionary = VOX_MODEL.加载模型(
 			path, Color(0.82, 0.22, 0.2), 1.0 / VOXELS_PER_CELL)
-		var mesh: Variant = model.get("mesh")
+		var mesh: Variant = model.get("网格")
 		check(mesh != null, "building %d model loads: %s" % [type, path])
 		if mesh == null:
 			continue
@@ -85,9 +85,9 @@ func _check_unit_models(bridge: SimulationBridge) -> void:
 	for type: int in types:
 		check_true(bridge.HasUnitModel(type), "unit %d has a dedicated model" % type)
 		var path: String = bridge.UnitModelPath(type)
-		var model: Dictionary = VOX_MODEL.load_model(
+		var model: Dictionary = VOX_MODEL.加载模型(
 			path, Color(0.82, 0.22, 0.2), 1.0 / VOXELS_PER_CELL)
-		check(model.get("mesh") != null, "unit %d model loads: %s" % [type, path])
+		check(model.get("网格") != null, "unit %d model loads: %s" % [type, path])
 
 
 ## 每个野生物种都必须有专属且可加载的 .vox 模型，羊/鹿/野猪不能再回落到士兵。
@@ -96,9 +96,9 @@ func _check_animal_models(bridge: SimulationBridge) -> void:
 		check_true(bridge.HasAnimalModel(species),
 			"animal species %d has a dedicated model" % species)
 		var path: String = bridge.AnimalModelPath(species)
-		var model: Dictionary = VOX_MODEL.load_model(
+		var model: Dictionary = VOX_MODEL.加载模型(
 			path, Color(0.7, 0.7, 0.7), 1.0 / VOXELS_PER_CELL)
-		check(model.get("mesh") != null, "animal species %d model loads: %s" % [species, path])
+		check(model.get("网格") != null, "animal species %d model loads: %s" % [species, path])
 
 
 func _市场() -> void:

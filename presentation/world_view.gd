@@ -319,7 +319,7 @@ func _取单位批次(path: String, color: Color) -> 单位批次:
 	var model := _model_for(path, color)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = model["mesh"]
+	multimesh.mesh = model["网格"]
 	multimesh.instance_count = 0
 	var instance := MultiMeshInstance3D.new()
 	instance.multimesh = multimesh
@@ -328,7 +328,7 @@ func _取单位批次(path: String, color: Color) -> 单位批次:
 	add_child(instance)
 	var 批次 := 单位批次.new()
 	批次.多重网格 = multimesh
-	批次.偏移 = model["offset"]
+	批次.偏移 = model["偏移"]
 	_单位批次表[key] = 批次
 	return 批次
 
@@ -454,8 +454,8 @@ func _show_building_model(building: Node3D, entity: Dictionary, path: String) ->
 	var visual := building.get_node("VoxelBuilding") as MeshInstance3D
 	var key := "model:%s:%d" % [path, team_color.to_rgba32()]
 	if visual.get_meta("vox_key", "") != key:
-		visual.mesh = model["mesh"]
-		visual.position = model["offset"]
+		visual.mesh = model["网格"]
+		visual.position = model["偏移"]
 		visual.set_meta("vox_key", key)
 	# 模型几何中心落在 footprint 中心，底面贴地；多格建筑取占地最高格避免陷入坡面。
 	building.position = Vector3(
@@ -548,7 +548,7 @@ func _model_for(path: String, color: Color, scale: float = TERRAIN_LAYER) -> Dic
 	var key := "%s|%d|%.4f" % [path, color.to_rgba32(), scale]
 	if _models.has(key):
 		return _models[key]
-	var model := VOX_MODEL.load_model(path, color, scale)
+	var model := VOX_MODEL.加载模型(path, color, scale)
 	_models[key] = model
 	return model
 
