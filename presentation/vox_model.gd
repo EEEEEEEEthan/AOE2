@@ -1,25 +1,24 @@
 class_name VoxModel
 extends RefCounted
-## 轻量 MagicaVoxel .vox 读取：只解析 MAIN -> SIZE / XYZI / RGBA，
-## 转成 Vector3i -> Color 后交给 VoxelMesher 贪心合并。调色板索引 1 是阵营色占位。
+## 轻量 MagicaVoxel .vox 二进制读取：按 RIFF 块头逐段流式解析 MAIN -> SIZE / XYZI / RGBA，
+## 直接把体素坐标与调色板索引写进字典，不再整文件 get_buffer 缓冲、不再中转大数组。
+## 调色板索引 1 是阵营色占位，网格化前替换成阵营色。
 
 const VOXEL_MESHER := preload("res://presentation/voxel_mesher.gd")
 const TEAM_INDEX := 1
+const CHUNK_HEADER_BYTES := 12
 
 
 static func load_model(path: String, team_color: Color, scale: float) -> Dictionary:
 	var parsed := _parse(path)
 	var palette: Array = parsed["palette"]
-	var voxels := {}
-	var bounds := _empty_bounds()
-	for entry in parsed["voxels"]:
-		var key: Vector3i = entry[0]
-		var color_index: int = entry[1]
-		var color := team_color if color_index == TEAM_INDEX else _palette_color(palette, color_index)
-		voxels[key] = color
-		bounds = _grow_bounds(bounds, key)
+	var voxels: Dictionary = parsed["voxels"]
+	for key in voxels:
+		var color_index: int = voxels[key]
+		voxels[key] = team_color if color_index == TEAM_INDEX else _palette_color(palette, color_index)
 	if voxels.is_empty():
 		return {"mesh": null, "offset": Vector3.ZERO}
+	var bounds: Array = parsed["bounds"]
 	var mesh: ArrayMesh = VOXEL_MESHER.greedy_mesh(voxels, Vector3(scale, scale, scale), false)
 	var offset := Vector3(
 		-(bounds[3] + bounds[0] + 1) * 0.5 * scale,
@@ -35,60 +34,66 @@ static func _palette_color(palette: Array, color_index: int) -> Color:
 	return Color(1.0, 0.0, 1.0)
 
 
+## 打开二进制文件，逐块读取；坐标先以调色板索引暂存，RGBA 到齐后由 load_model 就地换成颜色。
 static func _parse(path: String) -> Dictionary:
-	var result := {"size": Vector3i.ZERO, "voxels": [], "palette": []}
+	var result := {"voxels": {}, "palette": [], "bounds": _empty_bounds()}
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return result
-	var data := file.get_buffer(file.get_length())
-	if data.size() < 8:
+	var length := file.get_length()
+	if length < 8 or file.get_buffer(4).get_string_from_ascii() != "VOX ":
 		return result
-	_parse_chunks(data, 8, data.size(), result)
+	file.get_32()
+	_parse_chunks(file, 8, length, result)
 	return result
 
 
-static func _parse_chunks(data: PackedByteArray, start: int, end: int, result: Dictionary) -> void:
+static func _parse_chunks(file: FileAccess, start: int, end: int, result: Dictionary) -> void:
 	var offset := start
-	while offset + 12 <= end:
-		var chunk_id := data.slice(offset, offset + 4).get_string_from_ascii()
-		var content_size := data.decode_s32(offset + 4)
-		var children_size := data.decode_s32(offset + 8)
-		var content_start := offset + 12
+	while offset + CHUNK_HEADER_BYTES <= end:
+		file.seek(offset)
+		var chunk_id := file.get_buffer(4).get_string_from_ascii()
+		var content_size := file.get_32()
+		var children_size := file.get_32()
+		var content_start := offset + CHUNK_HEADER_BYTES
+		var next_offset := content_start + content_size + children_size
 		match chunk_id:
 			"MAIN":
-				_parse_chunks(
-					data,
-					content_start + content_size,
-					content_start + content_size + children_size,
-					result)
+				_parse_chunks(file, content_start + content_size, next_offset, result)
 			"SIZE":
-				result["size"] = Vector3i(
-					data.decode_s32(content_start),
-					data.decode_s32(content_start + 4),
-					data.decode_s32(content_start + 8))
+				result["size"] = Vector3i(file.get_32(), file.get_32(), file.get_32())
 			"XYZI":
-				var count := data.decode_s32(content_start)
-				var voxels: Array = result["voxels"]
-				var cursor := content_start + 4
-				for index in count:
-					var vx := data.decode_u8(cursor)
-					var vy := data.decode_u8(cursor + 1)
-					var vz := data.decode_u8(cursor + 2)
-					var color_index := data.decode_u8(cursor + 3)
-					cursor += 4
-					# MagicaVoxel 的 z 轴朝上，本项目世界 y 轴朝上。
-					voxels.append([Vector3i(vx, vz, vy), color_index])
+				_read_xyzi(file, result)
 			"RGBA":
-				var palette: Array = []
-				for index in 256:
-					var cursor := content_start + index * 4
-					palette.append(Color(
-						data.decode_u8(cursor) / 255.0,
-						data.decode_u8(cursor + 1) / 255.0,
-						data.decode_u8(cursor + 2) / 255.0,
-						data.decode_u8(cursor + 3) / 255.0))
-				result["palette"] = palette
-		offset = content_start + content_size + children_size
+				_read_palette(file, result)
+		offset = next_offset
+
+
+static func _read_xyzi(file: FileAccess, result: Dictionary) -> void:
+	var count := file.get_32()
+	var voxels: Dictionary = result["voxels"]
+	var bounds: Array = result["bounds"]
+	for index in count:
+		var vx := file.get_8()
+		var vy := file.get_8()
+		var vz := file.get_8()
+		var color_index := file.get_8()
+		# MagicaVoxel 的 z 轴朝上，本项目世界 y 轴朝上。
+		var key := Vector3i(vx, vz, vy)
+		voxels[key] = color_index
+		bounds = _grow_bounds(bounds, key)
+	result["bounds"] = bounds
+
+
+static func _read_palette(file: FileAccess, result: Dictionary) -> void:
+	var palette: Array = []
+	for index in 256:
+		palette.append(Color(
+			file.get_8() / 255.0,
+			file.get_8() / 255.0,
+			file.get_8() / 255.0,
+			file.get_8() / 255.0))
+	result["palette"] = palette
 
 
 static func _empty_bounds() -> Array:

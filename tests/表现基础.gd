@@ -33,10 +33,6 @@ const BUILDING_MODEL_PATHS := [
 	"res://assets/vox/市场.vox",
 ]
 
-# 生成器零件：体素脚本会重建并组装进城镇中心完整 mesh，非运行时单独引用，故资产自检豁免。
-const 生成器零件模型 := ["兽皮棚.vox", "浆果桶.vox", "野草.vox"]
-
-
 func run() -> void:
 	_加载页()
 	_相机()
@@ -207,8 +203,9 @@ func _体素() -> void:
 
 
 func _资产引用() -> void:
-	# 资产自检：assets/vox 下的模型要么被 PresentationCatalog 引用，要么是生成器零件；
-	# 且整棵目录不得存在内容逐字节重复的文件。防止死资源与重复文件再次堆积。
+	# 资产自检：assets/vox 只放 PresentationCatalog 运行时引用的模型（生成器零件已移到
+	# .voxels/parts 构建期目录，不在运行时目录）；目录内不得存在内容逐字节重复的文件。
+	# 防止死资源与重复文件再次堆积。
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	var referenced := {}
@@ -243,8 +240,6 @@ func _资产引用() -> void:
 				check(false, "%s 与 %s 内容逐字节重复" % [file_name, hash_to_name[digest]])
 			else:
 				hash_to_name[digest] = file_name
-			if 生成器零件模型.has(file_name):
-				continue
 			check_true(referenced.has(path), "%s 被 PresentationCatalog 引用" % file_name)
 	bridge.queue_free()
 
