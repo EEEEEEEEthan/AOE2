@@ -260,6 +260,7 @@ public partial class GameBridge
             AoeSim.BuildingTypes.FortifiedWall,
             AoeSim.BuildingTypes.Gate,
             AoeSim.BuildingTypes.PalisadeWall,
+            AoeSim.BuildingTypes.PalisadeGate,
             AoeSim.BuildingTypes.Wonder,
         };
         int[] originsX = new int[types.Length];

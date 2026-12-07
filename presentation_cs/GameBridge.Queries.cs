@@ -183,6 +183,10 @@ public partial class GameBridge
     public long BuildingTypeMarket => AoeSim.BuildingTypes.Market;
     public long BuildingTypeDock => AoeSim.BuildingTypes.Dock;
     public long BuildingTypeGate => AoeSim.BuildingTypes.Gate;
+
+    /// <summary>表现层城门判定：石制城门与木栅栏城门共用开关/锁定交互。</summary>
+    public bool BuildingTypeIsGate(long buildingType) =>
+        AoeSim.BuildingTypes.IsGate(buildingType);
     public long BuildingTypeMonastery => AoeSim.BuildingTypes.Monastery;
     public long BuildingTypeFishTrap => AoeSim.BuildingTypes.FishTrap;
     public long BuildingTypeOutpost => AoeSim.BuildingTypes.Outpost;
