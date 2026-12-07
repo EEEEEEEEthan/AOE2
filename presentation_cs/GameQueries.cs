@@ -231,26 +231,26 @@ internal static class GameQueries
             result.Add(new Godot.Collections.Dictionary
             {
                 { "tick", frame.HistoryTicks[index] },
-                { "scores", ToArray(frame.HistoryScores, index) },
-                { "scores_military", ToArray(frame.HistoryMilitaryScores, index) },
-                { "scores_economy", ToArray(frame.HistoryEconomyScores, index) },
-                { "scores_tech", ToArray(frame.HistoryTechScores, index) },
+                { "scores", 转数组(frame.HistoryScores, index) },
+                { "scores_military", 转数组(frame.军事分数历史, index) },
+                { "scores_economy", 转数组(frame.经济分数历史, index) },
+                { "scores_tech", 转数组(frame.科技分数历史, index) },
             });
         }
         return result;
     }
 
-    private static Godot.Collections.Array<long> ToArray(long[][] lines, int index)
+    private static Godot.Collections.Array<long> 转数组(long[][] 曲线数组, int 下标)
     {
-        var values = new Godot.Collections.Array<long>();
-        if (index < lines.Length)
+        var 数值 = new Godot.Collections.Array<long>();
+        if (下标 < 曲线数组.Length)
         {
-            foreach (long value in lines[index])
+            foreach (long value in 曲线数组[下标])
             {
-                values.Add(value);
+                数值.Add(value);
             }
         }
-        return values;
+        return 数值;
     }
 
     public static Godot.Collections.Array<Godot.Collections.Dictionary> BuildingOptions()

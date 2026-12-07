@@ -19,10 +19,10 @@ var _samples: Array = []
 var _team_count := 2
 var _colors: Array = []
 var _end_tick := 0
-var _category := "总分"
+var _分类 := "总分"
 
 
-func set_series(samples: Array, team_count: int, colors: Array, end_tick: int) -> void:
+func 设置序列(samples: Array, team_count: int, colors: Array, end_tick: int) -> void:
 	_samples = samples
 	_team_count = team_count
 	_colors = colors
@@ -30,13 +30,13 @@ func set_series(samples: Array, team_count: int, colors: Array, end_tick: int) -
 	queue_redraw()
 
 
-func set_category(category: String) -> void:
-	_category = category
+func 设置分类(分类: String) -> void:
+	_分类 = 分类
 	queue_redraw()
 
 
-func _series(sample: Dictionary, key: String) -> Array:
-	return sample.get(key, [])
+func _取分数序列(sample: Dictionary, 字段键: String) -> Array:
+	return sample.get(字段键, [])
 
 
 func _draw() -> void:
@@ -52,12 +52,12 @@ func _draw() -> void:
 		draw_string(font, rect.position + Vector2(12, 24), "暂无分数样本",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 		return
-	var key: String = 分类字段.get(_category, "scores")
+	var 字段键: String = 分类字段.get(_分类, "scores")
 	var max_score := 1
 	var last_tick := 1
 	for sample in _samples:
 		last_tick = maxi(last_tick, int(sample["tick"]))
-		for score in _series(sample, key):
+		for score in _取分数序列(sample, 字段键):
 			max_score = maxi(max_score, int(score))
 	last_tick = maxi(last_tick, _end_tick)
 	var count: int = _samples.size()
@@ -66,7 +66,7 @@ func _draw() -> void:
 		var points := PackedVector2Array()
 		for index in count:
 			var sample: Dictionary = _samples[index]
-			var scores: Array = _series(sample, key)
+			var scores: Array = _取分数序列(sample, 字段键)
 			if team >= scores.size():
 				continue
 			var ratio: float = float(sample["tick"]) / float(last_tick) if last_tick > 0 else 0.0
@@ -81,7 +81,7 @@ func _draw() -> void:
 	# 纵轴满分、当前分类与横轴起止刻度。
 	draw_string(font, Vector2(MARGIN, rect.position.y + 4), str(max_score),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
-	draw_string(font, Vector2(rect.end.x - 60, rect.position.y + 4), _category,
+	draw_string(font, Vector2(rect.end.x - 60, rect.position.y + 4), _分类,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 	draw_string(font, Vector2(rect.position.x, rect.end.y + 16), "0",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)

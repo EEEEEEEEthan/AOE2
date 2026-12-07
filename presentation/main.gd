@@ -22,6 +22,7 @@ var _last_tick := -1
 var _result_built_tick := -1
 var _result_hidden := false
 var _profile_recorded := false
+var _分数分类按钮组 := ButtonGroup.new()
 
 
 func _ready() -> void:
@@ -260,43 +261,44 @@ func _build_score_chart() -> void:
 	var last_tick := int(samples[-1]["tick"]) if not samples.is_empty() else -1
 	if last_tick < end_tick:
 		var scores: Array = []
-		var military: Array = []
-		var economy: Array = []
-		var tech: Array = []
+		var 军事: Array = []
+		var 经济: Array = []
+		var 科技: Array = []
 		for player: Dictionary in bridge.PlayerStates():
 			scores.append(int(player["score"]))
-			military.append(int(player["score_military"]))
-			economy.append(int(player["score_economy"]))
-			tech.append(int(player["score_tech"]))
+			军事.append(int(player["score_military"]))
+			经济.append(int(player["score_economy"]))
+			科技.append(int(player["score_tech"]))
 		samples.append({
 			"tick": end_tick,
 			"scores": scores,
-			"scores_military": military,
-			"scores_economy": economy,
-			"scores_tech": tech,
+			"scores_military": 军事,
+			"scores_economy": 经济,
+			"scores_tech": 科技,
 		})
 	var colors: Array = []
 	var player_count := bridge.PlayerStates().size()
 	for team in player_count:
 		colors.append(_team_color(team))
-	%ScoreChart.set_series(samples, player_count, colors, end_tick)
-	_build_score_category_buttons()
+	%ScoreChart.设置序列(samples, player_count, colors, end_tick)
+	_构建分数分类按钮()
 
 
-func _build_score_category_buttons() -> void:
+func _构建分数分类按钮() -> void:
 	for child in %ScoreCategoryRow.get_children():
 		child.free()
-	for category in ["总分", "军事", "经济", "科技"]:
-		var button := Button.new()
-		button.text = tr(category)
-		button.toggle_mode = true
-		button.button_pressed = category == "总分"
-		button.pressed.connect(_on_score_category_selected.bind(category))
-		%ScoreCategoryRow.add_child(button)
+	for 分类 in ["总分", "军事", "经济", "科技"]:
+		var 按钮 := Button.new()
+		按钮.text = tr(分类)
+		按钮.toggle_mode = true
+		按钮.button_group = _分数分类按钮组
+		按钮.button_pressed = 分类 == "总分"
+		按钮.pressed.connect(_选中分数分类.bind(分类))
+		%ScoreCategoryRow.add_child(按钮)
 
 
-func _on_score_category_selected(category: String) -> void:
-	%ScoreChart.set_category(category)
+func _选中分数分类(分类: String) -> void:
+	%ScoreChart.设置分类(分类)
 
 
 func _team_color(team: int) -> Color:

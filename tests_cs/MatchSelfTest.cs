@@ -76,17 +76,17 @@ public static class MatchSelfTest
         Expect(failures, sim.Match != null && sim.Match.HistoryTicks.Count > 0, "score history sampled on match end");
         if (sim.Match != null)
         {
-            MatchState match = sim.Match;
-            int last = match.HistoryScores.Count - 1;
-            Expect(failures, match.HistoryMilitaryScores.Count == match.HistoryScores.Count, "military history aligned");
-            Expect(failures, match.HistoryEconomyScores.Count == match.HistoryScores.Count, "economy history aligned");
-            Expect(failures, match.HistoryTechScores.Count == match.HistoryScores.Count, "tech history aligned");
-            Expect(failures, match.HistoryMilitaryScores[last][0] == match.MilitaryScore[0], "military history matches current");
-            SnapshotFrame frame = SnapshotFrame.Decode(
+            MatchState 对局 = sim.Match;
+            int 末尾下标 = 对局.HistoryScores.Count - 1;
+            Expect(failures, 对局.军事分数历史.Count == 对局.HistoryScores.Count, "military history aligned");
+            Expect(failures, 对局.经济分数历史.Count == 对局.HistoryScores.Count, "economy history aligned");
+            Expect(failures, 对局.科技分数历史.Count == 对局.HistoryScores.Count, "tech history aligned");
+            Expect(failures, 对局.军事分数历史[末尾下标][0] == 对局.MilitaryScore[0], "military history matches current");
+            SnapshotFrame 帧 = SnapshotFrame.Decode(
                 SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match).Encode());
             Expect(failures,
-                frame.HistoryMilitaryScores.Length == frame.HistoryTicks.Length
-                    && frame.HistoryMilitaryScores[^1][0] == match.MilitaryScore[0],
+                帧.军事分数历史.Length == 帧.HistoryTicks.Length
+                    && 帧.军事分数历史[^1][0] == 对局.MilitaryScore[0],
                 "military history survives snapshot roundtrip");
         }
     }

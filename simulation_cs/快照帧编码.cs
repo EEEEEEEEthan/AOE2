@@ -76,9 +76,9 @@ public sealed partial class SnapshotFrame
                     {
                         writer.Write(score);
                     }
-                    WriteHistoryLine(writer, HistoryMilitaryScores, index);
-                    WriteHistoryLine(writer, HistoryEconomyScores, index);
-                    WriteHistoryLine(writer, HistoryTechScores, index);
+                    写分类曲线(writer, 军事分数历史, index);
+                    写分类曲线(writer, 经济分数历史, index);
+                    写分类曲线(writer, 科技分数历史, index);
                 }
             }
         }
@@ -87,11 +87,11 @@ public sealed partial class SnapshotFrame
     }
 
     /// <summary>按样本下标写入一条分类分数曲线，越界时写空数组占位。</summary>
-    private static void WriteHistoryLine(BinaryWriter writer, long[][] lines, int index)
+    private static void 写分类曲线(BinaryWriter writer, long[][] 曲线数组, int 下标)
     {
-        long[] values = lines.Length > index ? lines[index] : System.Array.Empty<long>();
-        writer.Write(values.Length);
-        foreach (long value in values)
+        long[] 数值 = 曲线数组.Length > 下标 ? 曲线数组[下标] : System.Array.Empty<long>();
+        writer.Write(数值.Length);
+        foreach (long value in 数值)
         {
             writer.Write(value);
         }

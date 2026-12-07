@@ -389,32 +389,32 @@ public sealed class MatchSaveData
         {
             WriteLongs(writer, sample);
         }
-        WriteHistorySamples(writer, state.HistoryMilitaryScores);
-        WriteHistorySamples(writer, state.HistoryEconomyScores);
-        WriteHistorySamples(writer, state.HistoryTechScores);
+        写分类历史(writer, state.军事分数历史);
+        写分类历史(writer, state.经济分数历史);
+        写分类历史(writer, state.科技分数历史);
     }
 
-    private static void WriteHistorySamples(BinaryWriter writer, System.Collections.Generic.List<long[]> samples)
+    private static void 写分类历史(BinaryWriter writer, System.Collections.Generic.List<long[]> 样本集)
     {
-        writer.Write(samples.Count);
-        foreach (long[] sample in samples)
+        writer.Write(样本集.Count);
+        foreach (long[] 样本 in 样本集)
         {
-            WriteLongs(writer, sample);
+            WriteLongs(writer, 样本);
         }
     }
 
-    private static void ReadHistorySamples(
+    private static void 读分类历史(
         BinaryReader reader,
-        System.Collections.Generic.List<long[]> target)
+        System.Collections.Generic.List<long[]> 目标)
     {
-        int count = reader.ReadInt32();
-        if (count < 0)
+        int 数量 = reader.ReadInt32();
+        if (数量 < 0)
         {
             throw new InvalidDataException("存档分类分数样本数量非法");
         }
-        for (int index = 0; index < count; index++)
+        for (int 下标 = 0; 下标 < 数量; 下标++)
         {
-            target.Add(ReadLongs(reader));
+            目标.Add(ReadLongs(reader));
         }
     }
 
@@ -455,9 +455,9 @@ public sealed class MatchSaveData
         }
         if (format >= 9)
         {
-            ReadHistorySamples(reader, state.HistoryMilitaryScores);
-            ReadHistorySamples(reader, state.HistoryEconomyScores);
-            ReadHistorySamples(reader, state.HistoryTechScores);
+            读分类历史(reader, state.军事分数历史);
+            读分类历史(reader, state.经济分数历史);
+            读分类历史(reader, state.科技分数历史);
         }
         return state;
     }
