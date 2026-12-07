@@ -6,10 +6,10 @@ namespace AoeSim;
 /// 建筑一期：放置校验、多格占地写入寻路层、村民施工推进、摧毁转废墟并释放占地。
 /// 训练/人口/科技/驻军/视野只预留组件与指令接口，由后续任务各自实现。
 /// </summary>
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
-    private readonly struct BuildingLayout
+    private readonly struct 建筑列组
     {
         public readonly 建筑列 建筑;
         public readonly 战斗列 战斗;
@@ -28,7 +28,7 @@ public static partial class BuildingSystem
         public readonly 速度列 速度;
         public readonly 奇观列 奇观;
 
-        public BuildingLayout(SimWorld world)
+        public 建筑列组(SimWorld world)
         {
             建筑 = new 建筑列(world);
             战斗 = new 战斗列(world);

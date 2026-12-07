@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     /// <summary>
     /// 切换已完工城门状态：开启时把占地标记为可通行，关闭/锁定时恢复阻挡。
@@ -10,7 +10,7 @@ public static partial class BuildingSystem
     /// </summary>
     public static bool SetGateState(SimWorld world, NavGrid grid, long id, long state)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
@@ -40,7 +40,7 @@ public static partial class BuildingSystem
 
     public static void Ruin(SimWorld world, NavGrid grid, long id)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!l.建筑.组件.Has(id))
         {
             return;
@@ -79,7 +79,7 @@ public static partial class BuildingSystem
     public static bool Delete(GameSim sim, long id)
     {
         SimWorld world = sim.World;
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
@@ -111,7 +111,7 @@ public static partial class BuildingSystem
     private static void RefundFoundationCost(GameSim sim, long id, long type)
     {
         SimWorld world = sim.World;
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         long maxProgress = l.建筑.组件.Get(id, l.建筑.MaxProgress);
         long progress = l.建筑.组件.Get(id, l.建筑.Progress);
         long remaining = maxProgress > progress ? maxProgress - progress : 0;
@@ -139,7 +139,7 @@ public static partial class BuildingSystem
     public static bool IssueToggleGate(GameSim sim, long gate, long player, long targetState)
     {
         SimWorld world = sim.World;
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(gate) || !l.建筑.组件.Has(gate))
         {
             return false;

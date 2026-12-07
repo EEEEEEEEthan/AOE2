@@ -3,26 +3,26 @@ using System.Net.Sockets;
 
 namespace AoeSim;
 
-public static class NetFrameType
+public static class 网络帧类型
 {
-    public const byte Command = 0;
-    public const byte Snapshot = 1;
-    public const byte StaticMap = 2;
-    public const byte Welcome = 3;
-    public const byte Lobby = 4;
-    public const byte Ping = 5;
-    public const byte Echo = 6;
+    public const byte 指令 = 0;
+    public const byte 快照 = 1;
+    public const byte 静态地图 = 2;
+    public const byte 欢迎 = 3;
+    public const byte 大厅 = 4;
+    public const byte 心跳 = 5;
+    public const byte 回声 = 6;
     public const byte 聊天 = 7;
     public const byte 地图信号 = 8;
 }
 
 /// <summary>长度前缀分帧：[type:1][len:4 LE][payload:len]。</summary>
-public static class NetFraming
+public static class 网络分帧
 {
-    public static void WriteFrame(NetworkStream stream, byte frameType, byte[] payload) =>
-        WriteFrame(stream, frameType, payload, payload.Length);
+    public static void 写入帧(NetworkStream stream, byte frameType, byte[] payload) =>
+        写入帧(stream, frameType, payload, payload.Length);
 
-    public static void WriteFrame(NetworkStream stream, byte frameType, byte[] payload, int length)
+    public static void 写入帧(NetworkStream stream, byte frameType, byte[] payload, int length)
     {
         byte[] header = new byte[5];
         header[0] = frameType;
@@ -35,18 +35,18 @@ public static class NetFraming
         stream.Flush();
     }
 
-    public static bool TryReadFrame(NetworkStream stream, out byte frameType, out byte[] payload)
+    public static bool 尝试读取帧(NetworkStream stream, out byte frameType, out byte[] payload)
     {
         frameType = 0;
         payload = System.Array.Empty<byte>();
-        byte[]? header = ReadExact(stream, 5);
+        byte[]? header = 精确读取(stream, 5);
         if (header == null)
         {
             return false;
         }
         frameType = header[0];
         int length = header[1] | (header[2] << 8) | (header[3] << 16) | (header[4] << 24);
-        byte[]? body = ReadExact(stream, length);
+        byte[]? body = 精确读取(stream, length);
         if (body == null)
         {
             return false;
@@ -55,7 +55,7 @@ public static class NetFraming
         return true;
     }
 
-    private static byte[]? ReadExact(NetworkStream stream, int count)
+    private static byte[]? 精确读取(NetworkStream stream, int count)
     {
         byte[] buffer = new byte[count];
         int offset = 0;

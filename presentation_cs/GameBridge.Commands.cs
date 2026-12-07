@@ -333,7 +333,7 @@ public partial class GameBridge
                     if (entity.Team == MyTeam
                         && entity.Kind == AoeSim.EntityKind.Building
                         && entity.BuildingType == AoeSim.BuildingTypes.Market
-                        && entity.BuildingState == AoeSim.BuildingSystem.StateComplete)
+                        && entity.BuildingState == AoeSim.建筑系统.StateComplete)
                     {
                         return true;
                     }
@@ -494,9 +494,9 @@ public partial class GameBridge
         _grid != null
         && _terrain != null
         && (_session != null
-            ? AoeSim.BuildingSystem.CanPlace(
+            ? AoeSim.建筑系统.CanPlace(
                 _session.Server.Sim.World, _grid, _terrain, type, (int)cellX, (int)cellY, MyTeam)
-            : AoeSim.BuildingSystem.CanPlace(_grid, _terrain, type, (int)cellX, (int)cellY));
+            : AoeSim.建筑系统.CanPlace(_grid, _terrain, type, (int)cellX, (int)cellY));
 
     public bool CanTrainBuilding(long building, long unitType) =>
         _联机会话.已连接 || (_session != null && _session.Server.Sim.CanTrain(building, MyTeam, unitType));

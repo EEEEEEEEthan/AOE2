@@ -2,10 +2,10 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     /// <summary>解绑所有正在施工这座地基的村民，避免他们继续对着已删除的目标推进。</summary>
-    private static void DetachBuilders(SimWorld world, in BuildingLayout l, long buildingId)
+    private static void DetachBuilders(SimWorld world, in 建筑列组 l, long buildingId)
     {
         ComponentStore store = l.施工.组件.Store;
         if (store.Count == 0)
@@ -27,7 +27,7 @@ public static partial class BuildingSystem
     }
 
     /// <summary>完工后按建筑类型挂载投放能力；未完工的施工现场不提供投放点。</summary>
-    private static void AttachDropSite(SimWorld world, in BuildingLayout l, long id)
+    private static void AttachDropSite(SimWorld world, in 建筑列组 l, long id)
     {
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         long mask = BuildingTypes.DropMask(type);
@@ -46,7 +46,7 @@ public static partial class BuildingSystem
     /// 完工的修道院具备圣物槽：可直接作为「存放圣物」的目标并按周期产金。
     /// 只在完工时挂载，地基与其它建筑不提供存放点。
     /// </summary>
-    private static void AttachRelicSlot(SimWorld world, in BuildingLayout l, long id)
+    private static void AttachRelicSlot(SimWorld world, in 建筑列组 l, long id)
     {
         if (l.建筑.组件.Get(id, l.建筑.BuildingType) != BuildingTypes.Monastery)
         {
@@ -64,7 +64,7 @@ public static partial class BuildingSystem
         slot.组件.Set(id, slot.GoldProgress, 0);
     }
 
-    private static void AttachFoodNode(SimWorld world, in BuildingLayout l, long id)
+    private static void AttachFoodNode(SimWorld world, in 建筑列组 l, long id)
     {
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         long amount;

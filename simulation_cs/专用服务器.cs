@@ -15,15 +15,15 @@ namespace AoeSim;
 /// 模拟按锁步回合推进：每 <see cref="Lockstep.TicksPerTurn"/> 个 tick 为一次回合边界，回合开始时
 /// 统一应用该回合收到的全部输入，缺输入的玩家按空输入推进（服务器不会因等待输入而停顿）。
 /// </summary>
-public sealed partial class DedicatedServer
+public sealed partial class 专用服务器
 {
     /// <summary>单条连接的收发状态：读线程收指令，写线程按有界队列发下行帧，慢客户端只丢旧快照。</summary>
-    private sealed class ClientChannel
+    private sealed class 客户端通道
     {
         private readonly BlockingCollection<出站帧> _outbound =
             new(new ConcurrentQueue<出站帧>(), 8);
 
-        public ClientChannel(TcpClient client, long team)
+        public 客户端通道(TcpClient client, long team)
         {
             Tcp = client;
             Stream = client.GetStream();
@@ -96,7 +96,7 @@ public sealed partial class DedicatedServer
             }
             byte[] 载荷 = ArrayPool<byte>.Shared.Rent(长度);
             Buffer.BlockCopy(来源, 0, 载荷, 0, 长度);
-            if (_outbound.TryAdd(new 出站帧(NetFrameType.Snapshot, 载荷, 长度, 来自池: true)))
+            if (_outbound.TryAdd(new 出站帧(网络帧类型.快照, 载荷, 长度, 来自池: true)))
             {
                 return true;
             }
@@ -132,7 +132,7 @@ public sealed partial class DedicatedServer
             {
                 lock (WriteGate)
                 {
-                    NetFraming.WriteFrame(Stream, NetFrameType.Echo, payload);
+                    网络分帧.写入帧(Stream, 网络帧类型.回声, payload);
                 }
             }
             catch (System.Exception)
@@ -166,7 +166,7 @@ public sealed partial class DedicatedServer
     private int _ticksPerSecond;
     private readonly int _snapshotIntervalTicks;
     private readonly object _clientsGate = new();
-    private readonly List<ClientChannel> _clients = new();
+    private readonly List<客户端通道> _clients = new();
     private readonly HashSet<long> _assignedTeams = new();
 
     /// <summary>房主为「无真人占用」的座位预设的类型与电脑难度；有真人落座时以真人为准。</summary>
@@ -177,7 +177,7 @@ public sealed partial class DedicatedServer
     private volatile bool _matchRunning;
     private 固定节拍调度器? _节拍调度器;
 
-    public DedicatedServer(int port, GameSim sim, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
+    public 专用服务器(int port, GameSim sim, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
     {
         _listener = new TcpListener(IPAddress.Any, port);
         _server = new SimulationServer(sim);
@@ -189,7 +189,7 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>带大厅的模式：先收人、准备、修好房间配置，房主开始后才构建对局。</summary>
-    public DedicatedServer(int port, LobbyRules lobbyRules, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
+    public 专用服务器(int port, LobbyRules lobbyRules, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
     {
         _listener = new TcpListener(IPAddress.Any, port);
         _lobbyRules = lobbyRules;
@@ -218,17 +218,17 @@ public sealed partial class DedicatedServer
         _running = true;
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
-        _acceptThread = new Thread(AcceptLoop) { IsBackground = true };
+        _acceptThread = new Thread(接受连接循环) { IsBackground = true };
         _acceptThread.Start();
         if (_server != null)
         {
-            StartSimulationLoop();
+            启动模拟循环();
         }
     }
 
-    private void StartSimulationLoop()
+    private void 启动模拟循环()
     {
-        _simThread = new Thread(SimulateLoop) { IsBackground = true };
+        _simThread = new Thread(模拟循环) { IsBackground = true };
         _simThread.Start();
     }
 
@@ -243,14 +243,14 @@ public sealed partial class DedicatedServer
         {
             // 已停止时重复 Stop 视为成功。
         }
-        List<ClientChannel> channels;
+        List<客户端通道> channels;
         lock (_clientsGate)
         {
-            channels = new List<ClientChannel>(_clients);
+            channels = new List<客户端通道>(_clients);
             _clients.Clear();
             _assignedTeams.Clear();
         }
-        foreach (ClientChannel channel in channels)
+        foreach (客户端通道 channel in channels)
         {
             channel.Close();
         }
@@ -258,7 +258,7 @@ public sealed partial class DedicatedServer
         _simThread?.Join(1000);
     }
 
-    private void AcceptLoop()
+    private void 接受连接循环()
     {
         while (_running)
         {
@@ -275,21 +275,21 @@ public sealed partial class DedicatedServer
             {
                 return;
             }
-            RegisterClient(client);
+            注册连接(client);
         }
     }
 
-    private void RegisterClient(TcpClient client)
+    private void 注册连接(TcpClient client)
     {
         client.NoDelay = true;
-        if (!TryReserveTeam(out long team))
+        if (!尝试预留队伍(out long team))
         {
             // 已满员：先回一条明确错误再断开，避免客户端只看到无声掉线。
             try
             {
-                NetFraming.WriteFrame(
+                网络分帧.写入帧(
                     client.GetStream(),
-                    NetFrameType.Lobby,
+                    网络帧类型.大厅,
                     new LobbyMessage { Kind = LobbyMessage.KindError, Error = "房间已满" }.Encode());
             }
             catch (Exception)
@@ -299,7 +299,7 @@ public sealed partial class DedicatedServer
             client.Close();
             return;
         }
-        var channel = new ClientChannel(client, team);
+        var channel = new 客户端通道(client, team);
         bool sentMap = false;
         // 先入册再握手：客户端一旦读到 Welcome / StaticMap 就必然已被广播覆盖，
         // 否则并发接入时对方可能先发聊天/快照，连接尚未入册而漏收。
@@ -310,10 +310,10 @@ public sealed partial class DedicatedServer
         }
         try
         {
-            NetFraming.WriteFrame(channel.Stream, NetFrameType.Welcome, MakeWelcome(team).Encode());
-            if (!IsLobby)
+            网络分帧.写入帧(channel.Stream, 网络帧类型.欢迎, 生成欢迎帧(team).Encode());
+            if (!处于大厅)
             {
-                NetFraming.WriteFrame(channel.Stream, NetFrameType.StaticMap, _staticMapPayload!);
+                网络分帧.写入帧(channel.Stream, 网络帧类型.静态地图, _staticMapPayload!);
                 sentMap = true;
             }
         }
@@ -324,11 +324,11 @@ public sealed partial class DedicatedServer
                 _clients.Remove(channel);
             }
             channel.Close();
-            ReleaseTeam(team);
+            释放队伍(team);
             return;
         }
-        channel.Reader = new Thread(() => ReadLoop(channel)) { IsBackground = true };
-        channel.Writer = new Thread(() => WriteLoop(channel)) { IsBackground = true };
+        channel.Reader = new Thread(() => 读取循环(channel)) { IsBackground = true };
+        channel.Writer = new Thread(() => 写入循环(channel)) { IsBackground = true };
         channel.Reader.Start();
         channel.Writer.Start();
         lock (_clientsGate)
@@ -337,9 +337,9 @@ public sealed partial class DedicatedServer
             {
                 // 与开局并发接入的客户端：开局循环还没把它算进去，这里补发地图与开始通知。
                 channel.Enqueue(
-                    NetFrameType.StaticMap,
+                    网络帧类型.静态地图,
                     _staticMapPayload);
-                channel.Enqueue(NetFrameType.Lobby, new LobbyMessage
+                channel.Enqueue(网络帧类型.大厅, new LobbyMessage
                 {
                     Kind = LobbyMessage.KindStartMatch,
                     MapName = _lobbyRules?.MapName ?? "",
@@ -363,20 +363,20 @@ public sealed partial class DedicatedServer
                 }.Encode());
             }
         }
-        BroadcastRoomState();
+        广播房间状态();
     }
 
-    private void ReadLoop(ClientChannel channel)
+    private void 读取循环(客户端通道 channel)
     {
         try
         {
             while (_running && channel.Alive)
             {
-                if (!NetFraming.TryReadFrame(channel.Stream, out byte frameType, out byte[] payload))
+                if (!网络分帧.尝试读取帧(channel.Stream, out byte frameType, out byte[] payload))
                 {
                     break;
                 }
-                if (frameType == NetFrameType.Command)
+                if (frameType == 网络帧类型.指令)
                 {
                     // 指令来源以连接分配的 team 为准，客户端自报的 Player 不可信。
                     if (_server != null)
@@ -384,21 +384,21 @@ public sealed partial class DedicatedServer
                         _server.Enqueue(CommandFrame.Decode(payload), channel.Team);
                     }
                 }
-                else if (frameType == NetFrameType.Ping)
+                else if (frameType == 网络帧类型.心跳)
                 {
                     channel.Echo(payload);
                 }
-                else if (frameType == NetFrameType.聊天)
+                else if (frameType == 网络帧类型.聊天)
                 {
                     转发聊天(channel, 聊天帧.Decode(payload));
                 }
-                else if (frameType == NetFrameType.地图信号)
+                else if (frameType == 网络帧类型.地图信号)
                 {
                     转发地图信号(channel, 地图信号帧.Decode(payload));
                 }
-                else if (frameType == NetFrameType.Lobby)
+                else if (frameType == 网络帧类型.大厅)
                 {
-                    HandleLobbyMessage(channel, LobbyMessage.Decode(payload));
+                    处理大厅消息(channel, LobbyMessage.Decode(payload));
                 }
             }
         }
@@ -417,21 +417,21 @@ public sealed partial class DedicatedServer
             {
                 // 已关闭。
             }
-            RemoveDeadClients();
+            清理断开连接();
         }
     }
 
-    private void WriteLoop(ClientChannel channel)
+    private void 写入循环(客户端通道 channel)
     {
         try
         {
-            foreach (ClientChannel.出站帧 出站 in channel.TakeAll())
+            foreach (客户端通道.出站帧 出站 in channel.TakeAll())
             {
                 try
                 {
                     lock (channel.WriteGate)
                     {
-                        NetFraming.WriteFrame(channel.Stream, 出站.类型, 出站.载荷, 出站.长度);
+                        网络分帧.写入帧(channel.Stream, 出站.类型, 出站.载荷, 出站.长度);
                     }
                 }
                 finally
@@ -461,7 +461,7 @@ public sealed partial class DedicatedServer
         }
     }
 
-    private void SimulateLoop()
+    private void 模拟循环()
     {
         SimulationServer? server = _server;
         if (server == null)
@@ -488,9 +488,9 @@ public sealed partial class DedicatedServer
                 server.Step();
                 ticksSinceSnapshot += 1;
             }
-            List<ClientChannel> channels = SnapshotClients();
+            List<客户端通道> channels = 快照连接列表();
             bool removed = false;
-            foreach (ClientChannel channel in channels)
+            foreach (客户端通道 channel in channels)
             {
                 removed |= !channel.Alive;
             }
@@ -499,9 +499,9 @@ public sealed partial class DedicatedServer
             {
                 ticksSinceSnapshot = 0;
                 // 同一 tick 的共享基座只构建一次：先投影全量实体/队伍/历史，再按各连接队伍裁剪视野。
-                List<ClientChannel> alive = new(channels.Count);
+                List<客户端通道> alive = new(channels.Count);
                 List<long> teams = new(channels.Count);
-                foreach (ClientChannel channel in channels)
+                foreach (客户端通道 channel in channels)
                 {
                     if (!channel.Alive)
                     {
@@ -515,7 +515,7 @@ public sealed partial class DedicatedServer
                     SnapshotFrame[] frames = server.SnapshotForTeams(teams);
                     for (int index = 0; index < alive.Count; index++)
                     {
-                        ClientChannel channel = alive[index];
+                        客户端通道 channel = alive[index];
                         SnapshotFrame outgoing = channel.Delta.Build(frames[index]);
                         byte[] encoded = outgoing.EncodeToBuffer(out int encodedLength);
                         if (!channel.入队快照(encoded, encodedLength))
@@ -528,22 +528,22 @@ public sealed partial class DedicatedServer
             }
             if (removed)
             {
-                RemoveDeadClients();
+                清理断开连接();
             }
         }
     }
 
-    private List<ClientChannel> SnapshotClients()
+    private List<客户端通道> 快照连接列表()
     {
         lock (_clientsGate)
         {
-            return new List<ClientChannel>(_clients);
+            return new List<客户端通道>(_clients);
         }
     }
 
-    private void RemoveDeadClients()
+    private void 清理断开连接()
     {
-        List<ClientChannel> dead = new();
+        List<客户端通道> dead = new();
         bool removed;
         lock (_clientsGate)
         {
@@ -558,23 +558,23 @@ public sealed partial class DedicatedServer
             removed = dead.Count > 0;
             if (removed)
             {
-                foreach (ClientChannel channel in dead)
+                foreach (客户端通道 channel in dead)
                 {
                     _assignedTeams.Remove(channel.Team);
                 }
             }
-            if (removed && IsLobby)
+            if (removed && 处于大厅)
             {
-                CompactLobbySeats();
+                压密大厅座位();
             }
         }
-        foreach (ClientChannel channel in dead)
+        foreach (客户端通道 channel in dead)
         {
             channel.Close();
         }
         if (removed)
         {
-            BroadcastRoomState();
+            广播房间状态();
         }
     }
 

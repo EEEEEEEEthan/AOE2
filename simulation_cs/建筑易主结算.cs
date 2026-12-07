@@ -37,7 +37,7 @@ public static class 建筑易主结算
         {
             return false;
         }
-        if (l.建筑.组件.Get(building, l.建筑.State) != BuildingSystem.StateComplete)
+        if (l.建筑.组件.Get(building, l.建筑.State) != 建筑系统.StateComplete)
         {
             return false;
         }

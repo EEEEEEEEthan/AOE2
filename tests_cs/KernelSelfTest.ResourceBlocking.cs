@@ -37,10 +37,10 @@ public static partial class KernelSelfTest
         var terrain = new TerrainGrid(20, 20);
         grid.SetResourceBlocked(8, 8, true);
         Expect(failures,
-            !BuildingSystem.CanPlace(grid, terrain, BuildingTypes.House, 8, 8),
+            !建筑系统.CanPlace(grid, terrain, BuildingTypes.House, 8, 8),
             "building placement rejected on resource cell");
         Expect(failures,
-            BuildingSystem.CanPlace(grid, terrain, BuildingTypes.House, 12, 12),
+            建筑系统.CanPlace(grid, terrain, BuildingTypes.House, 12, 12),
             "building placement allowed on empty terrain");
     }
 

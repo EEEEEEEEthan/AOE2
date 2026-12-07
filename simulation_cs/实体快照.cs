@@ -191,15 +191,61 @@ public readonly struct EntitySnapshot
     {
         掩码 = 0;
         bool 已变化 = Id != 其他.Id;
-        foreach (实体快照列.列定义 列 in 实体快照列.全部)
-        {
-            if (列.读取(this) == 列.读取(其他))
-            {
-                continue;
-            }
-            掩码 |= 1ul << 列.掩码位;
-            已变化 = true;
-        }
+        // 增量差异是每 tick 对全量实体的热路径，保持直接字段比较，避免逐字段委托的间接调用开销。
+        if (X != 其他.X) { 掩码 |= 1ul; 已变化 = true; }
+        if (Y != 其他.Y) { 掩码 |= 1ul << 1; 已变化 = true; }
+        if (Team != 其他.Team) { 掩码 |= 1ul << 2; 已变化 = true; }
+        if (Kind != 其他.Kind) { 掩码 |= 1ul << 3; 已变化 = true; }
+        if (Hp != 其他.Hp) { 掩码 |= 1ul << 4; 已变化 = true; }
+        if (NodeType != 其他.NodeType) { 掩码 |= 1ul << 5; 已变化 = true; }
+        if (NodeSubtype != 其他.NodeSubtype) { 掩码 |= 1ul << 6; 已变化 = true; }
+        if (NodeRemaining != 其他.NodeRemaining) { 掩码 |= 1ul << 7; 已变化 = true; }
+        if (GatherState != 其他.GatherState) { 掩码 |= 1ul << 8; 已变化 = true; }
+        if (CarryType != 其他.CarryType) { 掩码 |= 1ul << 9; 已变化 = true; }
+        if (CarryAmount != 其他.CarryAmount) { 掩码 |= 1ul << 10; 已变化 = true; }
+        if (BuildingType != 其他.BuildingType) { 掩码 |= 1ul << 11; 已变化 = true; }
+        if (Width != 其他.Width) { 掩码 |= 1ul << 12; 已变化 = true; }
+        if (Height != 其他.Height) { 掩码 |= 1ul << 13; 已变化 = true; }
+        if (BuildingState != 其他.BuildingState) { 掩码 |= 1ul << 14; 已变化 = true; }
+        if (BuildingProgress != 其他.BuildingProgress) { 掩码 |= 1ul << 15; 已变化 = true; }
+        if (BuildingMaxProgress != 其他.BuildingMaxProgress) { 掩码 |= 1ul << 16; 已变化 = true; }
+        if (GarrisonCount != 其他.GarrisonCount) { 掩码 |= 1ul << 17; 已变化 = true; }
+        if (GarrisonCapacity != 其他.GarrisonCapacity) { 掩码 |= 1ul << 18; 已变化 = true; }
+        if (RepairState != 其他.RepairState) { 掩码 |= 1ul << 19; 已变化 = true; }
+        if (RepairTarget != 其他.RepairTarget) { 掩码 |= 1ul << 20; 已变化 = true; }
+        if (GateState != 其他.GateState) { 掩码 |= 1ul << 21; 已变化 = true; }
+        if (UnitType != 其他.UnitType) { 掩码 |= 1ul << 22; 已变化 = true; }
+        if (MaxHp != 其他.MaxHp) { 掩码 |= 1ul << 23; 已变化 = true; }
+        if (ProdUnitType != 其他.ProdUnitType) { 掩码 |= 1ul << 24; 已变化 = true; }
+        if (ProdTicksLeft != 其他.ProdTicksLeft) { 掩码 |= 1ul << 25; 已变化 = true; }
+        if (ProdTicksTotal != 其他.ProdTicksTotal) { 掩码 |= 1ul << 26; 已变化 = true; }
+        if (ProdQueueCount != 其他.ProdQueueCount) { 掩码 |= 1ul << 27; 已变化 = true; }
+        if (ProdRepeat != 其他.ProdRepeat) { 掩码 |= 1ul << 28; 已变化 = true; }
+        if (TransportCount != 其他.TransportCount) { 掩码 |= 1ul << 29; 已变化 = true; }
+        if (TransportCapacity != 其他.TransportCapacity) { 掩码 |= 1ul << 30; 已变化 = true; }
+        if (TrebuchetState != 其他.TrebuchetState) { 掩码 |= 1ul << 31; 已变化 = true; }
+        if (Damage != 其他.Damage) { 掩码 |= 1ul << 32; 已变化 = true; }
+        if (ArmorMelee != 其他.ArmorMelee) { 掩码 |= 1ul << 33; 已变化 = true; }
+        if (ArmorPierce != 其他.ArmorPierce) { 掩码 |= 1ul << 34; 已变化 = true; }
+        if (ArmorSiege != 其他.ArmorSiege) { 掩码 |= 1ul << 35; 已变化 = true; }
+        if (RangeMin != 其他.RangeMin) { 掩码 |= 1ul << 36; 已变化 = true; }
+        if (RangeMax != 其他.RangeMax) { 掩码 |= 1ul << 37; 已变化 = true; }
+        if (Cooldown != 其他.Cooldown) { 掩码 |= 1ul << 38; 已变化 = true; }
+        if (Speed != 其他.Speed) { 掩码 |= 1ul << 39; 已变化 = true; }
+        if (ResearchKind != 其他.ResearchKind) { 掩码 |= 1ul << 40; 已变化 = true; }
+        if (ResearchTarget != 其他.ResearchTarget) { 掩码 |= 1ul << 41; 已变化 = true; }
+        if (ResearchProgress != 其他.ResearchProgress) { 掩码 |= 1ul << 42; 已变化 = true; }
+        if (ResearchMaxProgress != 其他.ResearchMaxProgress) { 掩码 |= 1ul << 43; 已变化 = true; }
+        if (TowerLevel != 其他.TowerLevel) { 掩码 |= 1ul << 44; 已变化 = true; }
+        if (Moving != 其他.Moving) { 掩码 |= 1ul << 45; 已变化 = true; }
+        if (Constructing != 其他.Constructing) { 掩码 |= 1ul << 46; 已变化 = true; }
+        if (RallyX != 其他.RallyX) { 掩码 |= 1ul << 47; 已变化 = true; }
+        if (RallyY != 其他.RallyY) { 掩码 |= 1ul << 48; 已变化 = true; }
+        if (RallyTarget != 其他.RallyTarget) { 掩码 |= 1ul << 49; 已变化 = true; }
+        if (Idle != 其他.Idle) { 掩码 |= 1ul << 50; 已变化 = true; }
+        if (Sight != 其他.Sight) { 掩码 |= 1ul << 51; 已变化 = true; }
+        if (Stance != 其他.Stance) { 掩码 |= 1ul << 52; 已变化 = true; }
+        if (CarryCapacity != 其他.CarryCapacity) { 掩码 |= 1ul << 53; 已变化 = true; }
         return 已变化;
     }
 }

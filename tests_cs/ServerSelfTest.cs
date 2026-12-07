@@ -113,10 +113,10 @@ public static class ServerSelfTest
         long[] teams = { 0, 0, 1 };
         var sim = MapSetup.BuildGeneratedMatch(
             MapType.Arabia, 4242, 3, 6, MatchConfig.Standard, null, teams);
-        var server = new DedicatedServer(0, sim, 60);
-        var first = new RemoteClient();
-        var teammate = new RemoteClient();
-        var outsider = new RemoteClient();
+        var server = new 专用服务器(0, sim, 60);
+        var first = new 远程客户端();
+        var teammate = new 远程客户端();
+        var outsider = new 远程客户端();
         server.Start();
         try
         {
@@ -176,7 +176,7 @@ public static class ServerSelfTest
         }
     }
 
-    private static void DrainChat(RemoteClient client, List<聊天帧> sink)
+    private static void DrainChat(远程客户端 client, List<聊天帧> sink)
     {
         聊天帧? frame = client.取出聊天();
         while (frame != null)
@@ -186,7 +186,7 @@ public static class ServerSelfTest
         }
     }
 
-    private static void DrainSignal(RemoteClient client, List<地图信号帧> sink)
+    private static void DrainSignal(远程客户端 client, List<地图信号帧> sink)
     {
         地图信号帧? frame = client.取出地图信号();
         while (frame != null)
@@ -282,8 +282,8 @@ public static class ServerSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 930, 2, 6);
         sim.SpawnUnit(3, 3, 0, 50, 0, 0.0, 0.0, 0.5);
         sim.SpawnUnit(12, 12, 1, 50, 0, 0.0, 0.0, 0.5);
-        var server = new DedicatedServer(0, sim, 120, 3);
-        var client = new RemoteClient();
+        var server = new 专用服务器(0, sim, 120, 3);
+        var client = new 远程客户端();
         server.Start();
         try
         {
@@ -582,8 +582,8 @@ public static class ServerSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 950, 2, 6);
         sim.SpawnUnit(3, 3, 0, 50, 0, 0.0, 0.0, 0.5);
         sim.SpawnUnit(12, 12, 1, 50, 0, 0.0, 0.0, 0.5);
-        var server = new DedicatedServer(0, sim, 30);
-        var client = new RemoteClient();
+        var server = new 专用服务器(0, sim, 30);
+        var client = new 远程客户端();
         server.Start();
         try
         {
@@ -666,10 +666,10 @@ public static class ServerSelfTest
         long blue = sim.SpawnUnit(4, 4, 0, 50, 0, 0.0, 0.0, 0.0);
         long red = sim.SpawnUnit(19, 19, 1, 50, 0, 0.0, 0.0, 0.0);
 
-        var server = new DedicatedServer(0, sim, 60);
-        var first = new RemoteClient();
-        var second = new RemoteClient();
-        var third = new RemoteClient();
+        var server = new 专用服务器(0, sim, 60);
+        var first = new 远程客户端();
+        var second = new 远程客户端();
+        var third = new 远程客户端();
         server.Start();
         try
         {
@@ -718,7 +718,7 @@ public static class ServerSelfTest
     }
 
     private static void CheckViewer(
-        List<string> failures, RemoteClient client, long ownUnit, long enemyUnit)
+        List<string> failures, 远程客户端 client, long ownUnit, long enemyUnit)
     {
         SnapshotFrame? latest = client.State.Latest;
         if (latest == null)
@@ -743,7 +743,7 @@ public static class ServerSelfTest
     private static long PositionY(GameSim sim, long entity) =>
         sim.World.GetValue(entity, SimComponents.Position, SimComponents.Y);
 
-    private static bool WaitForSnapshots(RemoteClient first, RemoteClient second, int timeoutMilliseconds)
+    private static bool WaitForSnapshots(远程客户端 first, 远程客户端 second, int timeoutMilliseconds)
     {
         long deadline = System.Environment.TickCount64 + timeoutMilliseconds;
         while (System.Environment.TickCount64 < deadline)

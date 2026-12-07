@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     internal static void Approach(
         SimWorld world,
@@ -16,7 +16,7 @@ public static partial class BuildingSystem
         int sizeWidth,
         int sizeHeight)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!l.移动.组件.Has(workerId))
         {
             return;
@@ -50,7 +50,7 @@ public static partial class BuildingSystem
         int sizeWidth,
         int sizeHeight)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!l.移动.组件.Has(shipId))
         {
             return;
@@ -115,7 +115,7 @@ public static partial class BuildingSystem
 
     internal static void StopWorker(SimWorld world, long id)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         l.移动.组件.Set(id, l.移动.Active, 0);
         l.速度.组件.Set(id, l.速度.X, 0);
         l.速度.组件.Set(id, l.速度.Y, 0);
@@ -124,7 +124,7 @@ public static partial class BuildingSystem
     /// <summary>村民修理受损友方建筑或可修理单位：校验归属与目标状态后挂载 Repair 组件。</summary>
     public static bool IssueRepair(SimWorld world, long villager, long target, long player)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(villager) || !l.采集.组件.Has(villager))
         {
             return false;

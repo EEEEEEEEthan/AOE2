@@ -61,7 +61,7 @@ public static class DeterminismScenarios
         sim.Research(0, TechCatalog.TechHorseCollar);
         Run(sim, 20);
         // 承载建筑被毁：只退还该建筑研究，另外两项继续。
-        sim.World.SetValue(lumberCamp, SimComponents.Building, SimComponents.State, BuildingSystem.StateRuins);
+        sim.World.SetValue(lumberCamp, SimComponents.Building, SimComponents.State, 建筑系统.StateRuins);
         Run(sim, 20);
         sim.CancelResearch(0, mill);
         Run(sim, 120);
@@ -120,7 +120,7 @@ public static class DeterminismScenarios
     {
         long id = sim.IssuePlaceBuilding(type, cellX, cellY, team);
         sim.World.SetValue(id, SimComponents.Building, SimComponents.Progress, BuildingTypes.BuildTicks(type));
-        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, BuildingSystem.StateComplete);
+        sim.World.SetValue(id, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         return id;
     }
 

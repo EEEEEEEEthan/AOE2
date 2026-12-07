@@ -214,7 +214,7 @@ public partial class GameBridge : Node, 对局服务上下文
             AoeSim.BuildingTypes.BuildTicks(type));
         sim.World.SetValue(
             id, AoeSim.SimComponents.Building, AoeSim.SimComponents.State,
-            AoeSim.BuildingSystem.StateComplete);
+            AoeSim.建筑系统.StateComplete);
     }
 
     // ── 对局服务上下文 ─────────────────────────────────────────────

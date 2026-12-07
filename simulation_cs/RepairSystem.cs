@@ -80,7 +80,7 @@ public static class RepairSystem
         }
         if (布局.建筑.组件.Has(target))
         {
-            return 布局.建筑.组件.Get(target, 布局.建筑.State) == BuildingSystem.StateComplete;
+            return 布局.建筑.组件.Get(target, 布局.建筑.State) == 建筑系统.StateComplete;
         }
         return IsRepairableUnit(world, 布局, target);
     }
@@ -120,13 +120,13 @@ public static class RepairSystem
             sizeWidth = (int)布局.建筑.组件.Get(targetId, 布局.建筑.SizeWidth);
             sizeHeight = (int)布局.建筑.组件.Get(targetId, 布局.建筑.SizeHeight);
         }
-        if (BuildingSystem.IsAdjacent(workerX, workerY, targetX, targetY, sizeWidth, sizeHeight))
+        if (建筑系统.IsAdjacent(workerX, workerY, targetX, targetY, sizeWidth, sizeHeight))
         {
-            BuildingSystem.StopWorker(world, id);
+            建筑系统.StopWorker(world, id);
             Advance(world, 布局, sim, id, targetId);
             return;
         }
-        BuildingSystem.Approach(
+        建筑系统.Approach(
             world, grid, terrain, id, workerX, workerY, targetX, targetY, sizeWidth, sizeHeight);
     }
 

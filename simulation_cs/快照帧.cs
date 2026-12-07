@@ -433,7 +433,7 @@ public sealed partial class SnapshotFrame
         long garrisonCapacity = 0;
         long repairState = 0;
         long repairTarget = -1;
-        long gateState = BuildingSystem.GateClosed;
+        long gateState = 建筑系统.GateClosed;
         long prodUnitType = ProductionSystem.None;
         long prodTicksLeft = 0;
         long prodTicksTotal = 0;

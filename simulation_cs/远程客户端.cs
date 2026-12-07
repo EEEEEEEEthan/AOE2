@@ -4,7 +4,7 @@ using System.Net.Sockets;
 namespace AoeSim;
 
 /// <summary>远程瘦客户端：握手拿自己的观察方 team，之后只向服务器发指令、接收本队视野快照。</summary>
-public sealed class RemoteClient
+public sealed class 远程客户端
 {
     private readonly TcpClient _client = new();
     private readonly System.Func<long> _clock;
@@ -17,7 +17,7 @@ public sealed class RemoteClient
     private readonly System.Collections.Generic.Queue<聊天帧> _收到聊天 = new();
     private readonly System.Collections.Generic.Queue<地图信号帧> _收到地图信号 = new();
 
-    public RemoteClient(System.Func<long>? clock = null)
+    public 远程客户端(System.Func<long>? clock = null)
     {
         _clock = clock ?? (static () => System.Environment.TickCount64);
         _rttTracker = new RttTracker(_clock);
@@ -74,7 +74,7 @@ public sealed class RemoteClient
         {
             return;
         }
-        NetFraming.WriteFrame(_stream, NetFrameType.Lobby, message.Encode());
+        网络分帧.写入帧(_stream, 网络帧类型.大厅, message.Encode());
     }
 
     /// <summary>上行一条聊天：正文与频道交给服务器按连接身份补全发送者后广播。</summary>
@@ -84,7 +84,7 @@ public sealed class RemoteClient
         {
             return;
         }
-        NetFraming.WriteFrame(_stream, NetFrameType.聊天, 帧.Encode());
+        网络分帧.写入帧(_stream, 网络帧类型.聊天, 帧.Encode());
     }
 
     /// <summary>上行一次地图信号：服务器只转发给同队队员。</summary>
@@ -94,7 +94,7 @@ public sealed class RemoteClient
         {
             return;
         }
-        NetFraming.WriteFrame(_stream, NetFrameType.地图信号, 帧.Encode());
+        网络分帧.写入帧(_stream, 网络帧类型.地图信号, 帧.Encode());
     }
 
     /// <summary>取出一条已收到的聊天；没有时返回 null，供表现层逐帧排空。</summary>
@@ -111,11 +111,11 @@ public sealed class RemoteClient
         _stream = _client.GetStream();
         while (ViewerTeam < 0 || State.Map == null)
         {
-            if (!NetFraming.TryReadFrame(_stream, out byte frameType, out byte[] payload))
+            if (!网络分帧.尝试读取帧(_stream, out byte frameType, out byte[] payload))
             {
                 throw new System.IO.IOException("server closed during handshake");
             }
-            ApplyFrame(frameType, payload);
+            处理帧(frameType, payload);
         }
         _client.ReceiveTimeout = 0;
         _lastPingSentAt = long.MinValue;
@@ -127,7 +127,7 @@ public sealed class RemoteClient
         {
             return;
         }
-        NetFraming.WriteFrame(_stream, NetFrameType.Command, frame.Encode());
+        网络分帧.写入帧(_stream, 网络帧类型.指令, frame.Encode());
     }
 
     /// <summary>
@@ -167,23 +167,23 @@ public sealed class RemoteClient
         // 不会因为先写 ping 触发 RST 而丢掉这条消息。
         if (_stream.DataAvailable)
         {
-            if (!NetFraming.TryReadFrame(_stream, out byte frameType, out byte[] payload))
+            if (!网络分帧.尝试读取帧(_stream, out byte frameType, out byte[] payload))
             {
                 return false;
             }
-            return ApplyFrame(frameType, payload);
+            return 处理帧(frameType, payload);
         }
         // 收到过一帧才发 ping：连上即被拒（如房间已满）的客户端还没读到错误帧就写 ping，
         // 会触发对端 RST 把错误帧丢掉。等首帧到达再测 RTT 不影响对局内的采样频率。
         if (_readyForPing)
         {
-            SendPingIfDue();
+            到点发送心跳();
         }
         return false;
     }
 
     /// <summary>按固定间隔发一条带序号的 ping，并在超时后丢弃未回显的旧序号。</summary>
-    private void SendPingIfDue()
+    private void 到点发送心跳()
     {
         long now = _clock();
         if (_lastPingSentAt != long.MinValue
@@ -192,13 +192,13 @@ public sealed class RemoteClient
             return;
         }
         _lastPingSentAt = now;
-        PrunePendingPings(now);
+        清理过期心跳(now);
         long sequence = _nextPingSequence++;
         _pendingPings[sequence] = now;
-        NetFraming.WriteFrame(_stream!, NetFrameType.Ping, new PingFrame { Sequence = sequence }.Encode());
+        网络分帧.写入帧(_stream!, 网络帧类型.心跳, new PingFrame { Sequence = sequence }.Encode());
     }
 
-    private void PrunePendingPings(long now)
+    private void 清理过期心跳(long now)
     {
         if (_pendingPings.Count == 0)
         {
@@ -225,10 +225,10 @@ public sealed class RemoteClient
         _client.Close();
     }
 
-    private bool ApplyFrame(byte frameType, byte[] payload)
+    private bool 处理帧(byte frameType, byte[] payload)
     {
         _readyForPing = true;
-        if (frameType == NetFrameType.Welcome)
+        if (frameType == 网络帧类型.欢迎)
         {
             WelcomeFrame welcome = WelcomeFrame.Decode(payload);
             ViewerTeam = welcome.ViewerTeam;
@@ -237,7 +237,7 @@ public sealed class RemoteClient
             PlayerTeams = welcome.PlayerTeams;
             return true;
         }
-        if (frameType == NetFrameType.Echo)
+        if (frameType == 网络帧类型.回声)
         {
             long sequence = PingFrame.Decode(payload).Sequence;
             if (_pendingPings.Remove(sequence, out long sentAt))
@@ -247,28 +247,28 @@ public sealed class RemoteClient
             }
             return true;
         }
-        if (frameType == NetFrameType.StaticMap)
+        if (frameType == 网络帧类型.静态地图)
         {
             State.ApplyStaticMap(payload);
             return true;
         }
-        if (frameType == NetFrameType.Snapshot)
+        if (frameType == 网络帧类型.快照)
         {
             State.ApplySnapshot(payload);
             SnapshotFrames += 1;
             return true;
         }
-        if (frameType == NetFrameType.聊天)
+        if (frameType == 网络帧类型.聊天)
         {
             _收到聊天.Enqueue(聊天帧.Decode(payload));
             return true;
         }
-        if (frameType == NetFrameType.地图信号)
+        if (frameType == 网络帧类型.地图信号)
         {
             _收到地图信号.Enqueue(地图信号帧.Decode(payload));
             return true;
         }
-        if (frameType == NetFrameType.Lobby)
+        if (frameType == 网络帧类型.大厅)
         {
             Room = LobbyMessage.Decode(payload);
             LobbyVersion += 1;

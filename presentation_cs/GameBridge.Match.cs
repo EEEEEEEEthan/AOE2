@@ -282,8 +282,8 @@ public partial class GameBridge
                     CompleteBuilding(sim, id);
                     if (team == 1 && types[index] == AoeSim.BuildingTypes.Gate)
                     {
-                        AoeSim.BuildingSystem.SetGateState(
-                            sim.World, grid, id, AoeSim.BuildingSystem.GateOpen);
+                        AoeSim.建筑系统.SetGateState(
+                            sim.World, grid, id, AoeSim.建筑系统.GateOpen);
                     }
                 }
             }

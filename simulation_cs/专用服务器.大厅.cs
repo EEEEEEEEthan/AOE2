@@ -3,12 +3,12 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public sealed partial class DedicatedServer
+public sealed partial class 专用服务器
 {
-    private bool IsLobby => _lobbyRules != null && !_matchRunning;
+    private bool 处于大厅 => _lobbyRules != null && !_matchRunning;
 
     /// <summary>握手帧带上本局节奏，客户端把 RTT 换算提前量时不再硬编码单一对局配置。</summary>
-    private WelcomeFrame MakeWelcome(long team) => new()
+    private WelcomeFrame 生成欢迎帧(long team) => new()
     {
         ViewerTeam = team,
         TicksPerTurn = _server?.Sim.Lockstep.TicksPerTurn ?? 6,
@@ -17,7 +17,7 @@ public sealed partial class DedicatedServer
     };
 
     /// <summary>为连接分配一个空闲玩家位；满员时返回 false。</summary>
-    private bool TryReserveTeam(out long team)
+    private bool 尝试预留队伍(out long team)
     {
         long capacity = _server?.Sim.Lockstep.PlayerCount ?? _lobbyRules!.MaxPlayers;
         lock (_clientsGate)
@@ -38,7 +38,7 @@ public sealed partial class DedicatedServer
         return false;
     }
 
-    private void ReleaseTeam(long team)
+    private void 释放队伍(long team)
     {
         lock (_clientsGate)
         {
@@ -47,13 +47,13 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>大厅里有人离开后把座位压密：空位不留在中间，剩余玩家依次前移并领到新的观察方编号。</summary>
-    private void CompactLobbySeats()
+    private void 压密大厅座位()
     {
         _clients.Sort((left, right) => left.Team.CompareTo(right.Team));
         _assignedTeams.Clear();
         for (int index = 0; index < _clients.Count; index++)
         {
-            ClientChannel channel = _clients[index];
+            客户端通道 channel = _clients[index];
             _assignedTeams.Add(index);
             if (channel.Team == index)
             {
@@ -67,13 +67,13 @@ public sealed partial class DedicatedServer
                 channel.AllianceTeam = index;
             }
             channel.Enqueue(
-                NetFrameType.Welcome,
-                MakeWelcome(index).Encode());
+                网络帧类型.欢迎,
+                生成欢迎帧(index).Encode());
         }
     }
 
     /// <summary>聊天中继：全体广播所有人，队伍只发给同队；不把发送方自己算进接收者，本地回显由客户端负责。</summary>
-    private void 转发聊天(ClientChannel 发送方, 聊天帧 帧)
+    private void 转发聊天(客户端通道 发送方, 聊天帧 帧)
     {
         string 正文 = (帧.正文 ?? "").Trim();
         if (正文.Length == 0)
@@ -84,12 +84,12 @@ public sealed partial class DedicatedServer
         {
             正文 = 正文.Substring(0, 聊天帧.正文上限);
         }
-        List<ClientChannel> 接收者;
+        List<客户端通道> 接收者;
         lock (_clientsGate)
         {
-            接收者 = new List<ClientChannel>(_clients);
+            接收者 = new List<客户端通道>(_clients);
         }
-        foreach (ClientChannel 目标 in 接收者)
+        foreach (客户端通道 目标 in 接收者)
         {
             if (!目标.Alive || 目标 == 发送方)
             {
@@ -99,7 +99,7 @@ public sealed partial class DedicatedServer
             {
                 continue;
             }
-            目标.Enqueue(NetFrameType.聊天, new 聊天帧
+            目标.Enqueue(网络帧类型.聊天, new 聊天帧
             {
                 频道 = 帧.频道,
                 发送者 = 发送方.Team,
@@ -110,20 +110,20 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>地图信号只转发给同队队员，发送方本地即时绘制、无需回传。</summary>
-    private void 转发地图信号(ClientChannel 发送方, 地图信号帧 帧)
+    private void 转发地图信号(客户端通道 发送方, 地图信号帧 帧)
     {
-        List<ClientChannel> 接收者;
+        List<客户端通道> 接收者;
         lock (_clientsGate)
         {
-            接收者 = new List<ClientChannel>(_clients);
+            接收者 = new List<客户端通道>(_clients);
         }
-        foreach (ClientChannel 目标 in 接收者)
+        foreach (客户端通道 目标 in 接收者)
         {
             if (!目标.Alive || 目标 == 发送方 || !双方同队(发送方, 目标))
             {
                 continue;
             }
-            目标.Enqueue(NetFrameType.地图信号, new 地图信号帧
+            目标.Enqueue(网络帧类型.地图信号, new 地图信号帧
             {
                 发送者 = 发送方.Team,
                 格子X = 帧.格子X,
@@ -133,18 +133,18 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>两名连接当前是否友好：对局中以玩家外交关系为准，大厅阶段用座位选定的同盟组。</summary>
-    private bool 双方同队(ClientChannel 左, ClientChannel 右) =>
+    private bool 双方同队(客户端通道 左, 客户端通道 右) =>
         _server != null
             ? _server.Sim.Teams.IsFriendly(左.Team, 右.Team)
             : 左.AllianceTeam == 右.AllianceTeam;
 
-    private void HandleLobbyMessage(ClientChannel channel, LobbyMessage message)
+    private void 处理大厅消息(客户端通道 channel, LobbyMessage message)
     {
         lock (_clientsGate)
         {
-            if (_matchRunning || IsLobby == false)
+            if (_matchRunning || 处于大厅 == false)
             {
-                SendLobbyError(channel, "对局已经开始");
+                发送大厅错误(channel, "对局已经开始");
                 return;
             }
             if (message.Kind == LobbyMessage.KindJoin || message.Kind == LobbyMessage.KindProfile)
@@ -164,20 +164,20 @@ public sealed partial class DedicatedServer
             {
                 if (channel.Team != 0)
                 {
-                    SendLobbyError(channel, "只有房主可以开始对局");
+                    发送大厅错误(channel, "只有房主可以开始对局");
                     return;
                 }
-                if (!TryStartMatch(out string error))
+                if (!尝试开始对局(out string error))
                 {
-                    SendLobbyError(channel, error);
+                    发送大厅错误(channel, error);
                     return;
                 }
             }
             else if (message.Kind == LobbyMessage.KindSeat)
             {
-                if (!ApplySeatSettings(channel, message, out string error))
+                if (!应用座位设置(channel, message, out string error))
                 {
-                    SendLobbyError(channel, error);
+                    发送大厅错误(channel, error);
                     return;
                 }
             }
@@ -185,12 +185,12 @@ public sealed partial class DedicatedServer
             {
                 if (channel.Team != 0)
                 {
-                    SendLobbyError(channel, "只有房主可以设置座位类型");
+                    发送大厅错误(channel, "只有房主可以设置座位类型");
                     return;
                 }
-                if (!ApplySeatType(message, out string error))
+                if (!应用座位类型(message, out string error))
                 {
-                    SendLobbyError(channel, error);
+                    发送大厅错误(channel, error);
                     return;
                 }
             }
@@ -198,26 +198,26 @@ public sealed partial class DedicatedServer
             {
                 if (channel.Team != 0)
                 {
-                    SendLobbyError(channel, "只有房主可以设置地图与胜利条件");
+                    发送大厅错误(channel, "只有房主可以设置地图与胜利条件");
                     return;
                 }
-                if (!ApplyRules(message, out string error))
+                if (!应用规则(message, out string error))
                 {
-                    SendLobbyError(channel, error);
+                    发送大厅错误(channel, error);
                     return;
                 }
             }
             else
             {
-                SendLobbyError(channel, "未知的大厅请求");
+                发送大厅错误(channel, "未知的大厅请求");
                 return;
             }
         }
-        BroadcastRoomState();
+        广播房间状态();
     }
 
     /// <summary>改座位队伍/文明：本人只能改自己，房主可改任意座位；数值越界一律夹到合法范围。</summary>
-    private bool ApplySeatSettings(ClientChannel sender, LobbyMessage message, out string error)
+    private bool 应用座位设置(客户端通道 sender, LobbyMessage message, out string error)
     {
         long targetSeat = message.Seat;
         if (sender.Team != 0 && targetSeat != sender.Team)
@@ -225,8 +225,8 @@ public sealed partial class DedicatedServer
             error = "只能修改自己的队伍与文明";
             return false;
         }
-        ClientChannel? target = null;
-        foreach (ClientChannel channel in _clients)
+        客户端通道? target = null;
+        foreach (客户端通道 channel in _clients)
         {
             if (channel.Team == targetSeat)
             {
@@ -254,7 +254,7 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>房主设置空座位的类型：开放、电脑或关闭；电脑座位同时记录 AI 难度。真人占用中的座位不可改。</summary>
-    private bool ApplySeatType(LobbyMessage message, out string error)
+    private bool 应用座位类型(LobbyMessage message, out string error)
     {
         long capacity = _lobbyRules!.MaxPlayers;
         long seat = message.Seat;
@@ -263,7 +263,7 @@ public sealed partial class DedicatedServer
             error = "目标座位不存在";
             return false;
         }
-        foreach (ClientChannel channel in _clients)
+        foreach (客户端通道 channel in _clients)
         {
             if (channel.Team == seat)
             {
@@ -292,7 +292,7 @@ public sealed partial class DedicatedServer
     }
 
     /// <summary>房主设置地图、胜利条件、尺寸、种子、起始资源与起始时代；越界值夹到合法范围。</summary>
-    private bool ApplyRules(LobbyMessage message, out string error)
+    private bool 应用规则(LobbyMessage message, out string error)
     {
         if (message.MapType < (long)MapType.Arabia || message.MapType > (long)MapType.竞技场)
         {
@@ -354,16 +354,16 @@ public sealed partial class DedicatedServer
     private const int MinLobbyMapSize = 32;
     private const int MaxLobbyMapSize = 256;
 
-    private bool TryStartMatch(out string error)
+    private bool 尝试开始对局(out string error)
     {
         if (_clients.Count == 0)
         {
             error = "房间里还没有玩家";
             return false;
         }
-        List<ClientChannel> clients = new(_clients);
+        List<客户端通道> clients = new(_clients);
         clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-        foreach (ClientChannel channel in clients)
+        foreach (客户端通道 channel in clients)
         {
             if (channel.Team != 0 && !channel.Ready)
             {
@@ -372,8 +372,8 @@ public sealed partial class DedicatedServer
             }
         }
         // 参战座位 = 真人座位 ∪ 电脑座位；关闭与空置的开放座位都不参战。
-        var humansBySeat = new SortedDictionary<long, ClientChannel>();
-        foreach (ClientChannel channel in clients)
+        var humansBySeat = new SortedDictionary<long, 客户端通道>();
+        foreach (客户端通道 channel in clients)
         {
             humansBySeat[channel.Team] = channel;
         }
@@ -402,7 +402,7 @@ public sealed partial class DedicatedServer
         }
         var civs = new long[playerCount];
         var teams = new long[playerCount];
-        foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
+        foreach (KeyValuePair<long, 客户端通道> entry in humansBySeat)
         {
             int index = indexBySeat[entry.Key];
             civs[index] = entry.Value.Civ;
@@ -454,7 +454,7 @@ public sealed partial class DedicatedServer
         }
         // 真人按压缩后的玩家下标重排：之后快照按该下标裁剪视野，Welcome 也据此更新。
         var rewritten = new Dictionary<long, long>();
-        foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
+        foreach (KeyValuePair<long, 客户端通道> entry in humansBySeat)
         {
             int index = indexBySeat[entry.Key];
             rewritten[entry.Key] = index;
@@ -462,7 +462,7 @@ public sealed partial class DedicatedServer
         lock (_clientsGate)
         {
             _assignedTeams.Clear();
-            foreach (KeyValuePair<long, ClientChannel> entry in humansBySeat)
+            foreach (KeyValuePair<long, 客户端通道> entry in humansBySeat)
             {
                 entry.Value.Team = rewritten[entry.Key];
                 _assignedTeams.Add(entry.Value.Team);
@@ -498,29 +498,29 @@ public sealed partial class DedicatedServer
             HostSeat = 0,
         };
         clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-        foreach (ClientChannel channel in clients)
+        foreach (客户端通道 channel in clients)
         {
             channel.Enqueue(
-                NetFrameType.Welcome,
-                MakeWelcome(channel.Team).Encode());
-            channel.Enqueue(NetFrameType.StaticMap, _staticMapPayload!);
-            channel.Enqueue(NetFrameType.Lobby, started.Encode());
+                网络帧类型.欢迎,
+                生成欢迎帧(channel.Team).Encode());
+            channel.Enqueue(网络帧类型.静态地图, _staticMapPayload!);
+            channel.Enqueue(网络帧类型.大厅, started.Encode());
         }
-        StartSimulationLoop();
+        启动模拟循环();
         error = "";
         return true;
     }
 
-    private void SendLobbyError(ClientChannel channel, string error)
+    private void 发送大厅错误(客户端通道 channel, string error)
     {
-        channel.Enqueue(NetFrameType.Lobby, new LobbyMessage
+        channel.Enqueue(网络帧类型.大厅, new LobbyMessage
         {
             Kind = LobbyMessage.KindError,
             Error = error,
         }.Encode());
     }
 
-    private void BroadcastRoomState()
+    private void 广播房间状态()
     {
         lock (_clientsGate)
         {
@@ -528,10 +528,10 @@ public sealed partial class DedicatedServer
             {
                 return;
             }
-            List<ClientChannel> clients = new(_clients);
+            List<客户端通道> clients = new(_clients);
             clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-            var humansBySeat = new Dictionary<long, ClientChannel>();
-            foreach (ClientChannel channel in clients)
+            var humansBySeat = new Dictionary<long, 客户端通道>();
+            foreach (客户端通道 channel in clients)
             {
                 humansBySeat[channel.Team] = channel;
             }
@@ -540,7 +540,7 @@ public sealed partial class DedicatedServer
             long playerCount = 0;
             for (int seat = 0; seat < capacity; seat++)
             {
-                if (humansBySeat.TryGetValue(seat, out ClientChannel? channel))
+                if (humansBySeat.TryGetValue(seat, out 客户端通道? channel))
                 {
                     slots[seat] = new LobbySlot(
                         seat, channel.Name, channel.Color, channel.Ready,
@@ -588,9 +588,9 @@ public sealed partial class DedicatedServer
                 参与玩家数 = playerCount,
                 Slots = slots,
             }.Encode();
-            foreach (ClientChannel channel in clients)
+            foreach (客户端通道 channel in clients)
             {
-                channel.Enqueue(NetFrameType.Lobby, payload);
+                channel.Enqueue(网络帧类型.大厅, payload);
             }
         }
     }

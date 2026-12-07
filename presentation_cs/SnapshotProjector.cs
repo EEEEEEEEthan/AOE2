@@ -98,6 +98,10 @@ internal sealed class SnapshotProjector
             };
             foreach (AoeSim.实体快照列.列定义 列 in AoeSim.实体快照列.全部)
             {
+                if (!列.参与投影)
+                {
+                    continue;
+                }
                 条目[列.投影键] = 列.投影类型 == AoeSim.实体快照列.投影类型.定点
                     ? AoeSim.Fixed.ToFloat(列.读取(entity))
                     : 列.读取(entity);

@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     /// <summary>无队伍上下文的地形放置校验：供地图生成与不涉及敌我关系的既有场景使用。</summary>
     public static bool CanPlace(NavGrid grid, TerrainGrid terrain, long type, int originX, int originY) =>
@@ -80,7 +80,7 @@ public static partial class BuildingSystem
     private static bool IsInEnemyExclusionZone(
         SimWorld world, long type, int originX, int originY, long team)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         int targetMaxX = originX + BuildingTypes.SizeWidth(type) - 1;
         int targetMaxY = originY + BuildingTypes.SizeHeight(type) - 1;
         int radius = BuildingTypes.EnemyExclusionRadius;

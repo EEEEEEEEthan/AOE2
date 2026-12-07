@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     /// <summary>
     /// 空田重播：只对已完工且已耗尽的农田生效，重置食物节点剩余量。
@@ -10,7 +10,7 @@ public static partial class BuildingSystem
     /// </summary>
     public static bool ReseedFarm(SimWorld world, long id)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(id) || !l.建筑.组件.Has(id))
         {
             return false;
@@ -39,7 +39,7 @@ public static partial class BuildingSystem
     public static void StepAutoReseed(GameSim sim)
     {
         SimWorld world = sim.World;
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         ComponentStore buildingStore = l.建筑.组件.Store;
         if (buildingStore.Count == 0)
         {
@@ -79,7 +79,7 @@ public static partial class BuildingSystem
     public static bool IssueReseedFarm(GameSim sim, long building, long player)
     {
         SimWorld world = sim.World;
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
         {
             return false;

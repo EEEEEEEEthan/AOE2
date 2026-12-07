@@ -2,11 +2,11 @@ using System.Collections.Generic;
 
 namespace AoeSim;
 
-public static partial class BuildingSystem
+public static partial class 建筑系统
 {
     public static long Place(SimWorld world, NavGrid grid, TerrainGrid terrain, long type, int originX, int originY, long team)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!CanPlace(grid, terrain, type, originX, originY))
         {
             return -1;
@@ -59,7 +59,7 @@ public static partial class BuildingSystem
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         ComponentStore constructStore = l.施工.组件.Store;
         if (constructStore.Count == 0)
         {
@@ -74,7 +74,7 @@ public static partial class BuildingSystem
     /// <summary>施工完工结算：写满进度、转完成态并一次性发放该建筑的人口上限。</summary>
     public static void Complete(SimWorld world, long id)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!l.建筑.组件.Has(id))
         {
             return;
@@ -110,7 +110,7 @@ public static partial class BuildingSystem
         }
     }
 
-    private static void StepWorker(SimWorld world, in BuildingLayout l, NavGrid grid, TerrainGrid terrain, long id)
+    private static void StepWorker(SimWorld world, in 建筑列组 l, NavGrid grid, TerrainGrid terrain, long id)
     {
         long buildingId = l.施工.组件.Get(id, l.施工.TargetBase);
         if (!IsConstructable(world, l, buildingId))
@@ -139,7 +139,7 @@ public static partial class BuildingSystem
         Approach(world, grid, terrain, id, workerX, workerY, originX, originY, sizeWidth, sizeHeight);
     }
 
-    private static bool IsConstructable(SimWorld world, in BuildingLayout l, long buildingId)
+    private static bool IsConstructable(SimWorld world, in 建筑列组 l, long buildingId)
     {
         if (!world.IsAlive(buildingId) || !l.建筑.组件.Has(buildingId))
         {
@@ -162,7 +162,7 @@ public static partial class BuildingSystem
         return distanceX <= 1 && distanceY <= 1;
     }
 
-    private static void AdvanceProgress(SimWorld world, in BuildingLayout l, long workerId, long buildingId)
+    private static void AdvanceProgress(SimWorld world, in 建筑列组 l, long workerId, long buildingId)
     {
         // 建造速度科技（踏轮起重机）以定点比例叠加到每 tick 工作量；无科技时恰为 1 格/tick。
         long team = l.阵营.组件.Has(buildingId)
@@ -183,7 +183,7 @@ public static partial class BuildingSystem
         l.建筑.组件.Set(buildingId, l.建筑.Progress, progress);
     }
 
-    private static void AddPopulationCap(SimWorld world, in BuildingLayout l, long id, long sign = 1)
+    private static void AddPopulationCap(SimWorld world, in 建筑列组 l, long id, long sign = 1)
     {
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
         long cap = BuildingTypes.PopulationCap(type);
@@ -198,7 +198,7 @@ public static partial class BuildingSystem
     /// <summary>村民开工：把已落位的地基交给 Construct 组件，清空采集状态并卸下修理。</summary>
     public static void IssueConstruct(SimWorld world, long villager, long building)
     {
-        var l = new BuildingLayout(world);
+        var l = new 建筑列组(world);
         if (!world.IsAlive(villager) || !l.移动.组件.Has(villager))
         {
             return;
