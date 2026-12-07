@@ -36,7 +36,7 @@
 - **客户端提前提交**：`RemoteClient` 用 Ping/Echo 帧持续采样 RTT（EWMA 平滑、超时丢弃），`SubmitCommands` 据此经 `InputTiming.LookaheadForLatency` 动态换算提前量并以最近快照回合为基准填 `CommandFrame.Turn`；无有效样本或样本过期时回退 `InputTiming.DefaultLookaheadTurns`，显式传入则覆盖实测。握手帧随 `Welcome` 下发每回合 tick 数与模拟频率，客户端不再硬编码对局节奏。服务器与客户端共用的窗口上限只有 `InputTiming.MaxLookaheadTurns` 一处定义，避免两处魔数漂移。否则高 RTT 下帧到达时回合已过会被整帧丢弃。`ServerSelfTest` 用 300ms 单向延迟回归守住「不丢指令 + 本地/联机校验和一致」，并验证 Ping/Echo 采样链路。
 - **瘦客户端**：`SimulationClient` 只保存解码后的快照用于渲染，从不直接读服务器模拟对象；本地局用 `LocalSession` 内嵌本机服务器，快照同样走编码/解码。
 - **表现层**：`presentation/` 通过 `GameBridge` 读快照渲染，不再引用任何模拟类；`WorldView` 在相邻两次快照之间按帧时间插值单位位置，快照降到 10~15Hz 也不会跳格，且只改渲染状态、不影响模拟与校验和。
-- **确定性**：整数/定点、`String` 内容排序、FNV 校验和、实体升序迭代全部保留；`tests/模拟流程.gd` 用固化黄金校验和守住回归，`tests/模拟内核.gd` 覆盖各模块语义。
+- **确定性**：整数/定点、`String` 内容排序、FNV 校验和、实体升序迭代全部保留；`tests/模拟流程.gd` 用固化黄金校验和守住回归，`kernel_tests/` 覆盖各模块语义（纯内核、不加载 Godot），引擎档只保留依赖桥接的 `tests/投影.gd`。
 
 ## 战争迷雾
 
@@ -107,7 +107,7 @@
 - 采集差异：尸体食物采集速度 ×2、浆果 ×1.5，树木/矿脉维持原速，同样受 `GatherSystem` 携带上限约束。
 - 手推车/大粮车科技还原原作：不再提升采集速度，改为提高村民移动速度（两档各 +10%）并增加携带量（手推车 +3、大粮车 +4）；携带量上限提高不打断在途村民，新造村民按当前研究位图直接继承。`KernelSelfTest.CheckTechEffects` 覆盖研究前后移速、携带量与采集速率不变。
 - 地图：阿拉伯与群岛生成器按子类型成簇（树、浆果丛、金矿、石矿），阿拉伯另在起始点附近成簇投放羊群与少量鹿/野猪并沿中轴镜像；`MapSetup` 落图时生成动物，初始村民优先采浆果。
-- 自测：`HuntingSelfTest`（`tests/模拟内核.gd`）覆盖子类型成簇、击杀→尸体→采集→腐烂、gaia 不被自动索敌与全流程确定性；黄金校验和已更新。
+- 自测：`HuntingSelfTest`（`kernel_tests/`）覆盖子类型成簇、击杀→尸体→采集→腐烂、gaia 不被自动索敌与全流程确定性；黄金校验和已更新。
 
 ## 市场交易、商队与进贡
 
