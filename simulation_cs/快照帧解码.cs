@@ -114,6 +114,9 @@ public sealed partial class SnapshotFrame
             int samples = reader.ReadInt32();
             frame.HistoryTicks = new long[samples];
             frame.HistoryScores = new long[samples][];
+            frame.HistoryMilitaryScores = new long[samples][];
+            frame.HistoryEconomyScores = new long[samples][];
+            frame.HistoryTechScores = new long[samples][];
             for (int index = 0; index < samples; index++)
             {
                 frame.HistoryTicks[index] = reader.ReadInt64();
@@ -124,9 +127,24 @@ public sealed partial class SnapshotFrame
                     values[scoreIndex] = reader.ReadInt64();
                 }
                 frame.HistoryScores[index] = values;
+                frame.HistoryMilitaryScores[index] = ReadHistoryLine(reader);
+                frame.HistoryEconomyScores[index] = ReadHistoryLine(reader);
+                frame.HistoryTechScores[index] = ReadHistoryLine(reader);
             }
         }
         return frame;
+    }
+
+    /// <summary>读取一条分类分数曲线（逐队/逐玩家）。</summary>
+    private static long[] ReadHistoryLine(BinaryReader reader)
+    {
+        int length = reader.ReadInt32();
+        var values = new long[length];
+        for (int index = 0; index < length; index++)
+        {
+            values[index] = reader.ReadInt64();
+        }
+        return values;
     }
 
     /// <summary>把增量帧合并到上一帧完整快照：替换变化实体、删除消失实体；视野未下发时沿用上一帧。</summary>
@@ -176,6 +194,9 @@ public sealed partial class SnapshotFrame
             HasHistory = HasHistory || previous.HasHistory,
             HistoryTicks = HasHistory ? HistoryTicks : previous.HistoryTicks,
             HistoryScores = HasHistory ? HistoryScores : previous.HistoryScores,
+            HistoryMilitaryScores = HasHistory ? HistoryMilitaryScores : previous.HistoryMilitaryScores,
+            HistoryEconomyScores = HasHistory ? HistoryEconomyScores : previous.HistoryEconomyScores,
+            HistoryTechScores = HasHistory ? HistoryTechScores : previous.HistoryTechScores,
             Entities = merged,
             VisionWidth = HasVision ? VisionWidth : previous.VisionWidth,
             VisionHeight = HasVision ? VisionHeight : previous.VisionHeight,

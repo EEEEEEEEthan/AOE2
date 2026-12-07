@@ -217,7 +217,7 @@ internal static class GameQueries
         return result;
     }
 
-    /// <summary>分数曲线：由服务器按固定间隔采样，随快照下发；每项为 {tick, scores:[逐队总分]}。</summary>
+    /// <summary>分数曲线：由服务器按固定间隔采样，随快照下发；每项为 {tick, scores, scores_military, scores_economy, scores_tech}。</summary>
     public static Godot.Collections.Array<Godot.Collections.Dictionary> ScoreTimeline(
         AoeSim.SnapshotFrame? frame)
     {
@@ -228,18 +228,29 @@ internal static class GameQueries
         }
         for (int index = 0; index < frame.HistoryTicks.Length; index++)
         {
-            var scores = new Godot.Collections.Array<long>();
-            foreach (long score in frame.HistoryScores[index])
-            {
-                scores.Add(score);
-            }
             result.Add(new Godot.Collections.Dictionary
             {
                 { "tick", frame.HistoryTicks[index] },
-                { "scores", scores },
+                { "scores", ToArray(frame.HistoryScores, index) },
+                { "scores_military", ToArray(frame.HistoryMilitaryScores, index) },
+                { "scores_economy", ToArray(frame.HistoryEconomyScores, index) },
+                { "scores_tech", ToArray(frame.HistoryTechScores, index) },
             });
         }
         return result;
+    }
+
+    private static Godot.Collections.Array<long> ToArray(long[][] lines, int index)
+    {
+        var values = new Godot.Collections.Array<long>();
+        if (index < lines.Length)
+        {
+            foreach (long value in lines[index])
+            {
+                values.Add(value);
+            }
+        }
+        return values;
     }
 
     public static Godot.Collections.Array<Godot.Collections.Dictionary> BuildingOptions()

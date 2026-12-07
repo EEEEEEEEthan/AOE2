@@ -260,14 +260,43 @@ func _build_score_chart() -> void:
 	var last_tick := int(samples[-1]["tick"]) if not samples.is_empty() else -1
 	if last_tick < end_tick:
 		var scores: Array = []
+		var military: Array = []
+		var economy: Array = []
+		var tech: Array = []
 		for player: Dictionary in bridge.PlayerStates():
 			scores.append(int(player["score"]))
-		samples.append({"tick": end_tick, "scores": scores})
+			military.append(int(player["score_military"]))
+			economy.append(int(player["score_economy"]))
+			tech.append(int(player["score_tech"]))
+		samples.append({
+			"tick": end_tick,
+			"scores": scores,
+			"scores_military": military,
+			"scores_economy": economy,
+			"scores_tech": tech,
+		})
 	var colors: Array = []
 	var player_count := bridge.PlayerStates().size()
 	for team in player_count:
 		colors.append(_team_color(team))
 	%ScoreChart.set_series(samples, player_count, colors, end_tick)
+	_build_score_category_buttons()
+
+
+func _build_score_category_buttons() -> void:
+	for child in %ScoreCategoryRow.get_children():
+		child.free()
+	for category in ["总分", "军事", "经济", "科技"]:
+		var button := Button.new()
+		button.text = tr(category)
+		button.toggle_mode = true
+		button.button_pressed = category == "总分"
+		button.pressed.connect(_on_score_category_selected.bind(category))
+		%ScoreCategoryRow.add_child(button)
+
+
+func _on_score_category_selected(category: String) -> void:
+	%ScoreChart.set_category(category)
 
 
 func _team_color(team: int) -> Color:

@@ -24,7 +24,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 18;
+    public const int Version = 19;
 }
 
 /// <summary>聊天频道：全体广播所有连接，队伍只在同队玩家之间转发。</summary>

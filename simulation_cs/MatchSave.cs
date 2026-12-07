@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 8;
+    public const int FormatVersion = 9;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -159,7 +159,7 @@ public sealed class MatchSaveData
             data.NavResourceBlocked = ReadBytes(reader);
         }
         data.ServerState = ReadServerState(reader);
-        data.MatchRuntime = ReadMatchRuntime(reader);
+        data.MatchRuntime = ReadMatchRuntime(reader, data.Format);
         int visionCount = reader.ReadInt32();
         if (visionCount < 0 || visionCount > 64)
         {
@@ -389,9 +389,36 @@ public sealed class MatchSaveData
         {
             WriteLongs(writer, sample);
         }
+        WriteHistorySamples(writer, state.HistoryMilitaryScores);
+        WriteHistorySamples(writer, state.HistoryEconomyScores);
+        WriteHistorySamples(writer, state.HistoryTechScores);
     }
 
-    private static MatchRuntimeState? ReadMatchRuntime(BinaryReader reader)
+    private static void WriteHistorySamples(BinaryWriter writer, System.Collections.Generic.List<long[]> samples)
+    {
+        writer.Write(samples.Count);
+        foreach (long[] sample in samples)
+        {
+            WriteLongs(writer, sample);
+        }
+    }
+
+    private static void ReadHistorySamples(
+        BinaryReader reader,
+        System.Collections.Generic.List<long[]> target)
+    {
+        int count = reader.ReadInt32();
+        if (count < 0)
+        {
+            throw new InvalidDataException("存档分类分数样本数量非法");
+        }
+        for (int index = 0; index < count; index++)
+        {
+            target.Add(ReadLongs(reader));
+        }
+    }
+
+    private static MatchRuntimeState? ReadMatchRuntime(BinaryReader reader, int format)
     {
         if (!reader.ReadBoolean())
         {
@@ -425,6 +452,12 @@ public sealed class MatchSaveData
         for (int index = 0; index < sampleCount; index++)
         {
             state.HistoryScores.Add(ReadLongs(reader));
+        }
+        if (format >= 9)
+        {
+            ReadHistorySamples(reader, state.HistoryMilitaryScores);
+            ReadHistorySamples(reader, state.HistoryEconomyScores);
+            ReadHistorySamples(reader, state.HistoryTechScores);
         }
         return state;
     }
