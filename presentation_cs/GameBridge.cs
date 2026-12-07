@@ -43,6 +43,8 @@ public partial class GameBridge : Node, 对局服务上下文
     // 玩家名与文明仅供展示：不进入快照/校验和，避免影响确定性。
     private string[] _playerNames = System.Array.Empty<string>();
     private long[] _playerCivs = System.Array.Empty<long>();
+    // 每位玩家所选配色下标，仅供表现层与重开透传：不进入快照/校验和，避免影响确定性。
+    private int[] _玩家颜色 = System.Array.Empty<int>();
     private readonly SnapshotProjector _snapshotProjector = new();
 
     public GameBridge()

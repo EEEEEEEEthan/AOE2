@@ -74,6 +74,21 @@ public static class MatchSelfTest
         Expect(failures, sim.Match != null && sim.Match.Kills[0] == 1, "winner credited with the kill");
         Expect(failures, sim.Match != null && sim.Match.Losses[1] == 1, "loser records the loss");
         Expect(failures, sim.Match != null && sim.Match.HistoryTicks.Count > 0, "score history sampled on match end");
+        if (sim.Match != null)
+        {
+            MatchState 对局 = sim.Match;
+            int 末尾下标 = 对局.HistoryScores.Count - 1;
+            Expect(failures, 对局.军事分数历史.Count == 对局.HistoryScores.Count, "military history aligned");
+            Expect(failures, 对局.经济分数历史.Count == 对局.HistoryScores.Count, "economy history aligned");
+            Expect(failures, 对局.科技分数历史.Count == 对局.HistoryScores.Count, "tech history aligned");
+            Expect(failures, 对局.军事分数历史[末尾下标][0] == 对局.MilitaryScore[0], "military history matches current");
+            SnapshotFrame 帧 = SnapshotFrame.Decode(
+                SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match).Encode());
+            Expect(failures,
+                帧.军事分数历史.Length == 帧.HistoryTicks.Length
+                    && 帧.军事分数历史[^1][0] == 对局.MilitaryScore[0],
+                "military history survives snapshot roundtrip");
+        }
     }
 
     private static void CheckRegicide(List<string> failures)

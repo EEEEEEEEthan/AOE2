@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 8;
+    public const int FormatVersion = 9;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -159,7 +159,7 @@ public sealed class MatchSaveData
             data.NavResourceBlocked = ReadBytes(reader);
         }
         data.ServerState = ReadServerState(reader);
-        data.MatchRuntime = ReadMatchRuntime(reader);
+        data.MatchRuntime = ReadMatchRuntime(reader, data.Format);
         int visionCount = reader.ReadInt32();
         if (visionCount < 0 || visionCount > 64)
         {
@@ -389,9 +389,36 @@ public sealed class MatchSaveData
         {
             WriteLongs(writer, sample);
         }
+        写分类历史(writer, state.军事分数历史);
+        写分类历史(writer, state.经济分数历史);
+        写分类历史(writer, state.科技分数历史);
     }
 
-    private static MatchRuntimeState? ReadMatchRuntime(BinaryReader reader)
+    private static void 写分类历史(BinaryWriter writer, System.Collections.Generic.List<long[]> 样本集)
+    {
+        writer.Write(样本集.Count);
+        foreach (long[] 样本 in 样本集)
+        {
+            WriteLongs(writer, 样本);
+        }
+    }
+
+    private static void 读分类历史(
+        BinaryReader reader,
+        System.Collections.Generic.List<long[]> 目标)
+    {
+        int 数量 = reader.ReadInt32();
+        if (数量 < 0)
+        {
+            throw new InvalidDataException("存档分类分数样本数量非法");
+        }
+        for (int 下标 = 0; 下标 < 数量; 下标++)
+        {
+            目标.Add(ReadLongs(reader));
+        }
+    }
+
+    private static MatchRuntimeState? ReadMatchRuntime(BinaryReader reader, int format)
     {
         if (!reader.ReadBoolean())
         {
@@ -425,6 +452,12 @@ public sealed class MatchSaveData
         for (int index = 0; index < sampleCount; index++)
         {
             state.HistoryScores.Add(ReadLongs(reader));
+        }
+        if (format >= 9)
+        {
+            读分类历史(reader, state.军事分数历史);
+            读分类历史(reader, state.经济分数历史);
+            读分类历史(reader, state.科技分数历史);
         }
         return state;
     }

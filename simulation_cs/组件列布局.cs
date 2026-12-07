@@ -670,6 +670,9 @@ internal readonly struct 弹道列
     public readonly ColumnSlot ProjectileDamage;
     public readonly ColumnSlot ProjectileImpactX;
     public readonly ColumnSlot ProjectileImpactY;
+    public readonly ColumnSlot ProjectileOriginX;
+    public readonly ColumnSlot ProjectileOriginY;
+    public readonly ColumnSlot ProjectilePierce;
     public readonly ColumnSlot ProjectileRadius;
     public readonly ColumnSlot ProjectileRawDamage;
     public readonly ColumnSlot ProjectileSource;
@@ -684,6 +687,9 @@ internal readonly struct 弹道列
         ProjectileDamage = 组件.Slot(SimComponents.ProjectileDamage);
         ProjectileImpactX = 组件.Slot(SimComponents.ProjectileImpactX);
         ProjectileImpactY = 组件.Slot(SimComponents.ProjectileImpactY);
+        ProjectileOriginX = 组件.Slot(SimComponents.ProjectileOriginX);
+        ProjectileOriginY = 组件.Slot(SimComponents.ProjectileOriginY);
+        ProjectilePierce = 组件.Slot(SimComponents.ProjectilePierce);
         ProjectileRadius = 组件.Slot(SimComponents.ProjectileRadius);
         ProjectileRawDamage = 组件.Slot(SimComponents.ProjectileRawDamage);
         ProjectileSource = 组件.Slot(SimComponents.ProjectileSource);

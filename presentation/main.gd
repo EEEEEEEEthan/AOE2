@@ -22,6 +22,7 @@ var _last_tick := -1
 var _result_built_tick := -1
 var _result_hidden := false
 var _profile_recorded := false
+var _分数分类按钮组 := ButtonGroup.new()
 
 
 func _ready() -> void:
@@ -87,6 +88,10 @@ func _adopt_prepared_match() -> void:
 
 
 func _finish_setup() -> void:
+	# 不论单人还是联机都先清上一局自定义配色，避免单人选色残留到多人对局。
+	PlayerColors.重置自定义()
+	if not bridge.IsMultiplayer:
+		_应用玩家颜色()
 	_apply_player_profiles()
 	_apply_default_speed()
 	%WorldView.refresh(bridge)
@@ -97,8 +102,30 @@ func _finish_setup() -> void:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
+## 单人对局按设置里的「玩家颜色」写入每位玩家的配色；玩家编号即座位下标，
+## 单位/建筑、小地图、玩家列表与胜利横幅都从 PlayerColors 取色，因此一处写入即可全局生效。
+## 同时把颜色下标记进桥接，供暂停菜单「重新开始」按原设置恢复。
+func _应用玩家颜色() -> void:
+	var 玩家颜色 := _转整数数组(MatchSetup.config.get("玩家颜色", []))
+	for player in 玩家颜色.size():
+		var 颜色下标 := clampi(int(玩家颜色[player]), 0, PlayerColors.MAX_PLAYERS - 1)
+		PlayerColors.set_color(player, PlayerColors.DEFAULT_TEAMS[颜色下标]["color"])
+	bridge.设置玩家颜色(玩家颜色)
+
+
+## 桥接返回的数值数组在 GDScript 侧可能是 PackedInt64Array，统一收敛成 PackedInt32Array，
+## 让重开后的配置与设置界面写入的类型一致，避免强类型赋值报错。
+func _转整数数组(值: Variant) -> PackedInt32Array:
+	var 结果 := PackedInt32Array()
+	if 值 == null:
+		return 结果
+	for item in 值:
+		结果.append(int(item))
+	return 结果
+
+
 ## 把本局玩家名同步到全局配色表，让依赖 PlayerColors.name_of 的各地（目标面板、
-## 胜利横幅等）与玩家列表共用同一套名称；颜色仍由队伍决定。
+## 胜利横幅等）与玩家列表共用同一套名称；颜色由 _应用玩家颜色 单独写入。
 func _apply_player_profiles() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team := int(player.get("team", -1))
@@ -260,14 +287,44 @@ func _build_score_chart() -> void:
 	var last_tick := int(samples[-1]["tick"]) if not samples.is_empty() else -1
 	if last_tick < end_tick:
 		var scores: Array = []
+		var 军事: Array = []
+		var 经济: Array = []
+		var 科技: Array = []
 		for player: Dictionary in bridge.PlayerStates():
 			scores.append(int(player["score"]))
-		samples.append({"tick": end_tick, "scores": scores})
+			军事.append(int(player["score_military"]))
+			经济.append(int(player["score_economy"]))
+			科技.append(int(player["score_tech"]))
+		samples.append({
+			"tick": end_tick,
+			"scores": scores,
+			"scores_military": 军事,
+			"scores_economy": 经济,
+			"scores_tech": 科技,
+		})
 	var colors: Array = []
 	var player_count := bridge.PlayerStates().size()
 	for team in player_count:
 		colors.append(_team_color(team))
-	%ScoreChart.set_series(samples, player_count, colors, end_tick)
+	%ScoreChart.设置序列(samples, player_count, colors, end_tick)
+	_构建分数分类按钮()
+
+
+func _构建分数分类按钮() -> void:
+	for child in %ScoreCategoryRow.get_children():
+		child.free()
+	for 分类 in ["总分", "军事", "经济", "科技"]:
+		var 按钮 := Button.new()
+		按钮.text = tr(分类)
+		按钮.toggle_mode = true
+		按钮.button_group = _分数分类按钮组
+		按钮.button_pressed = 分类 == "总分"
+		按钮.pressed.connect(_选中分数分类.bind(分类))
+		%ScoreCategoryRow.add_child(按钮)
+
+
+func _选中分数分类(分类: String) -> void:
+	%ScoreChart.设置分类(分类)
 
 
 func _team_color(team: int) -> Color:
@@ -444,10 +501,11 @@ func _store_restart_config() -> void:
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
 		"ai_difficulty": int(restart.get("ai_difficulty", 2)),
-		"civ_ids": restart.get("civ_ids", PackedInt32Array()),
+		"civ_ids": _转整数数组(restart.get("civ_ids", [])),
+		"玩家颜色": _转整数数组(restart.get("玩家颜色", [])),
 		"map_width": int(restart.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		"map_height": int(restart.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
-		"player_teams": restart.get("player_teams", PackedInt32Array()),
+		"player_teams": _转整数数组(restart.get("player_teams", [])),
 		"victory_rules": int(restart.get("victory_rules", MatchSetup.standard_victory_rules())),
 		"starting_wood": int(restart.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD)),
 		"starting_food": int(restart.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),
