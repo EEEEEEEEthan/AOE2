@@ -836,6 +836,12 @@ public partial class GameBridge
         _session.Step();
     }
 
+    /// <summary>记录每位玩家所选配色下标，供重开时按原设置恢复；仅供表现层使用。</summary>
+    public void 设置玩家颜色(int[] 颜色)
+    {
+        _玩家颜色 = 颜色 ?? System.Array.Empty<int>();
+    }
+
     /// <summary>
     /// 当前本地对局的开局参数快照，供暂停菜单「重新开始」以相同设置重开新对局。
     /// 只读，不改变任何模拟状态；联机/录像对局返回空字典，表现层据此禁用重开。
@@ -862,6 +868,7 @@ public partial class GameBridge
                 { "tutorial_id", _tutorialId },
                 { "ai_difficulty", _aiDifficulty },
                 { "civ_ids", civIds },
+                { "玩家颜色", _玩家颜色 },
                 { "map_width", _terrain?.Width ?? AoeSim.ArabiaMapGenerator.DefaultWidth },
                 { "map_height", _terrain?.Height ?? AoeSim.ArabiaMapGenerator.DefaultHeight },
                 { "player_teams", _session.Server.Sim.Teams.Snapshot() },

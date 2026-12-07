@@ -50,12 +50,12 @@ func _ready() -> void:
 	%RoomError.hide()
 	%StartButton.hide()
 	_localize_static_ui()
-	var color_names: Array = []
+	var 颜色名称: Array = []
 	for entry: Dictionary in PlayerColors.DEFAULT_TEAMS:
-		color_names.append(entry["name"])
-	for index in color_names.size():
-		%ColorOption.add_item(tr(str(color_names[index])), index)
-	_bind_option_items(%ColorOption, color_names)
+		颜色名称.append(entry["name"])
+	for index in 颜色名称.size():
+		%ColorOption.add_item(tr(str(颜色名称[index])), index)
+	_bind_option_items(%ColorOption, 颜色名称)
 	_civ_names = _load_civ_names()
 	_build_host_settings()
 	_set_status(tr("输入名称后创建房间，或填写房主地址加入。"))

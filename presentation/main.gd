@@ -87,9 +87,10 @@ func _adopt_prepared_match() -> void:
 
 
 func _finish_setup() -> void:
+	# 不论单人还是联机都先清上一局自定义配色，避免单人选色残留到多人对局。
+	PlayerColors.重置自定义()
 	if not bridge.IsMultiplayer:
-		PlayerColors.reset_custom()
-		_apply_player_colors()
+		_应用玩家颜色()
 	_apply_player_profiles()
 	_apply_default_speed()
 	%WorldView.refresh(bridge)
@@ -100,17 +101,30 @@ func _finish_setup() -> void:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
-## 单人对局按设置里的 player_colors 写入每位玩家的配色；玩家编号即座位下标，
+## 单人对局按设置里的「玩家颜色」写入每位玩家的配色；玩家编号即座位下标，
 ## 单位/建筑、小地图、玩家列表与胜利横幅都从 PlayerColors 取色，因此一处写入即可全局生效。
-func _apply_player_colors() -> void:
-	var colors: PackedInt32Array = MatchSetup.config.get("player_colors", PackedInt32Array())
-	for player in colors.size():
-		var color_index := clampi(int(colors[player]), 0, PlayerColors.MAX_PLAYERS - 1)
-		PlayerColors.set_color(player, PlayerColors.DEFAULT_TEAMS[color_index]["color"])
+## 同时把颜色下标记进桥接，供暂停菜单「重新开始」按原设置恢复。
+func _应用玩家颜色() -> void:
+	var 玩家颜色 := _转整数数组(MatchSetup.config.get("玩家颜色", []))
+	for player in 玩家颜色.size():
+		var 颜色下标 := clampi(int(玩家颜色[player]), 0, PlayerColors.MAX_PLAYERS - 1)
+		PlayerColors.set_color(player, PlayerColors.DEFAULT_TEAMS[颜色下标]["color"])
+	bridge.设置玩家颜色(玩家颜色)
+
+
+## 桥接返回的数值数组在 GDScript 侧可能是 PackedInt64Array，统一收敛成 PackedInt32Array，
+## 让重开后的配置与设置界面写入的类型一致，避免强类型赋值报错。
+func _转整数数组(值: Variant) -> PackedInt32Array:
+	var 结果 := PackedInt32Array()
+	if 值 == null:
+		return 结果
+	for item in 值:
+		结果.append(int(item))
+	return 结果
 
 
 ## 把本局玩家名同步到全局配色表，让依赖 PlayerColors.name_of 的各地（目标面板、
-## 胜利横幅等）与玩家列表共用同一套名称；颜色由 _apply_player_colors 单独写入。
+## 胜利横幅等）与玩家列表共用同一套名称；颜色由 _应用玩家颜色 单独写入。
 func _apply_player_profiles() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team := int(player.get("team", -1))
@@ -452,10 +466,11 @@ func _store_restart_config() -> void:
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
 		"ai_difficulty": int(restart.get("ai_difficulty", 1)),
-		"civ_ids": restart.get("civ_ids", PackedInt32Array()),
+		"civ_ids": _转整数数组(restart.get("civ_ids", [])),
+		"玩家颜色": _转整数数组(restart.get("玩家颜色", [])),
 		"map_width": int(restart.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		"map_height": int(restart.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT)),
-		"player_teams": restart.get("player_teams", PackedInt32Array()),
+		"player_teams": _转整数数组(restart.get("player_teams", [])),
 		"victory_rules": int(restart.get("victory_rules", MatchSetup.standard_victory_rules())),
 		"starting_wood": int(restart.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD)),
 		"starting_food": int(restart.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD)),

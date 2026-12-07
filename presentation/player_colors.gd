@@ -46,6 +46,6 @@ static func 设置名称(team: int, display_name: String) -> void:
 
 
 ## 清空按局自定义的颜色与名称，让新一局回退到座位默认配色，避免上一局的设置泄漏到下一局。
-static func reset_custom() -> void:
+static func 重置自定义() -> void:
 	_custom_colors.clear()
 	_custom_names.clear()

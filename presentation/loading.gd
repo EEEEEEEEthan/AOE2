@@ -46,19 +46,19 @@ func _populate_info() -> void:
 		child.queue_free()
 	var civ_names := _civilization_names()
 	var civ_ids: PackedInt32Array = config.get("civ_ids", PackedInt32Array())
-	var player_colors: PackedInt32Array = config.get("player_colors", PackedInt32Array())
+	var 玩家颜色: PackedInt32Array = config.get("玩家颜色", PackedInt32Array())
 	for team in int(config.get("player_count", 2)):
-		var color_index := int(player_colors[team]) if team < player_colors.size() else team
-		color_index = clampi(color_index, 0, PlayerColors.MAX_PLAYERS - 1)
+		var 颜色下标 := int(玩家颜色[team]) if team < 玩家颜色.size() else team
+		颜色下标 = clampi(颜色下标, 0, PlayerColors.MAX_PLAYERS - 1)
 		var row := HBoxContainer.new()
 		var swatch := ColorRect.new()
 		swatch.custom_minimum_size = Vector2(18, 18)
-		swatch.color = PlayerColors.DEFAULT_TEAMS[color_index]["color"]
+		swatch.color = PlayerColors.DEFAULT_TEAMS[颜色下标]["color"]
 		var label := Label.new()
 		var civ := int(civ_ids[team]) if team < civ_ids.size() else 0
 		var civ_name := civ_names[civ] if civ >= 0 and civ < civ_names.size() else tr("通用")
 		label.text = tr("%s　文明：%s") % [
-			tr(str(PlayerColors.DEFAULT_TEAMS[color_index]["name"])), civ_name]
+			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), civ_name]
 		row.add_child(swatch)
 		row.add_child(label)
 		%PlayersList.add_child(row)

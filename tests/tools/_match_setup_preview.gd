@@ -32,10 +32,10 @@ func _capture() -> void:
 	if player_rows.size() >= 2:
 		(player_rows[0] as HBoxContainer).get_node("CivOption").select(0)
 		(player_rows[1] as HBoxContainer).get_node("CivOption").select(1)
-		var first_color := (player_rows[0] as HBoxContainer).get_node("ColorOption") as OptionButton
+		var first_color := (player_rows[0] as HBoxContainer).get_node("颜色选项") as OptionButton
 		first_color.select(4)
 		first_color.item_selected.emit(4)
-		var second_color := (player_rows[1] as HBoxContainer).get_node("ColorOption") as OptionButton
+		var second_color := (player_rows[1] as HBoxContainer).get_node("颜色选项") as OptionButton
 		second_color.select(6)
 		second_color.item_selected.emit(6)
 	var visibility := dialog.get_node("Center/Panel/Margin/Content/VisibilityRow/VisibilityOption") as OptionButton
