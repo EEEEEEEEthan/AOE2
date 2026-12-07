@@ -128,46 +128,46 @@ internal sealed class FlowFieldCache
     /// 的八邻域存在可达格，或目标本身落在矩形内（原先被挡住的落点恢复可站），该流场才可能变化；
     /// 其余流场路径不变，直接保留，避免团战拆建筑时整表 BFS 重算。
     /// </summary>
-    public void InvalidateForUnblockedRect(int originX, int originY, int width, int height)
+    public void 解除阻挡矩形失效(int 起点X, int 起点Y, int 宽, int 高)
     {
         if (_fields.Count == 0)
         {
             return;
         }
-        List<long>? dirty = null;
+        List<long>? 待失效 = null;
         foreach (KeyValuePair<long, FlowField> entry in _fields)
         {
-            if (FieldTouchesUnblockedRect(entry.Value, originX, originY, width, height))
+            if (触及解除阻挡矩形(entry.Value, 起点X, 起点Y, 宽, 高))
             {
-                (dirty ??= new List<long>()).Add(entry.Key);
+                (待失效 ??= new List<long>()).Add(entry.Key);
             }
         }
-        if (dirty == null)
+        if (待失效 == null)
         {
             return;
         }
-        foreach (long key in dirty)
+        foreach (long key in 待失效)
         {
             RemoveField(key);
         }
     }
 
-    private static bool FieldTouchesUnblockedRect(FlowField field, int originX, int originY, int width, int height)
+    private static bool 触及解除阻挡矩形(FlowField field, int 起点X, int 起点Y, int 宽, int 高)
     {
-        if (field.GoalX >= originX && field.GoalX < originX + width
-            && field.GoalY >= originY && field.GoalY < originY + height)
+        if (field.GoalX >= 起点X && field.GoalX < 起点X + 宽
+            && field.GoalY >= 起点Y && field.GoalY < 起点Y + 高)
         {
             return true;
         }
-        int minX = System.Math.Max(originX, 0);
-        int minY = System.Math.Max(originY, 0);
-        int maxX = System.Math.Min(originX + width, field.Width);
-        int maxY = System.Math.Min(originY + height, field.Height);
-        for (int y = minY; y < maxY; y++)
+        int 最小X = System.Math.Max(起点X, 0);
+        int 最小Y = System.Math.Max(起点Y, 0);
+        int 最大X = System.Math.Min(起点X + 宽, field.Width);
+        int 最大Y = System.Math.Min(起点Y + 高, field.Height);
+        for (int 格Y = 最小Y; 格Y < 最大Y; 格Y++)
         {
-            for (int x = minX; x < maxX; x++)
+            for (int 格X = 最小X; 格X < 最大X; 格X++)
             {
-                if (HasReachableNeighbor(field, x, y))
+                if (存在可达邻格(field, 格X, 格Y))
                 {
                     return true;
                 }
@@ -176,17 +176,17 @@ internal sealed class FlowFieldCache
         return false;
     }
 
-    private static bool HasReachableNeighbor(FlowField field, int x, int y)
+    private static bool 存在可达邻格(FlowField field, int 格X, int 格Y)
     {
-        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        for (int 偏移Y = -1; 偏移Y <= 1; 偏移Y++)
         {
-            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            for (int 偏移X = -1; 偏移X <= 1; 偏移X++)
             {
-                if (offsetX == 0 && offsetY == 0)
+                if (偏移X == 0 && 偏移Y == 0)
                 {
                     continue;
                 }
-                if (field.CostAt(x + offsetX, y + offsetY) >= 0)
+                if (field.CostAt(格X + 偏移X, 格Y + 偏移Y) >= 0)
                 {
                     return true;
                 }

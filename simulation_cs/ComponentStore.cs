@@ -49,8 +49,8 @@ public sealed class ComponentStore
     private List<bool> _active = new();
     private List<string>? _sortedColumnNames;
     private int[] _sortedColumnIds = Array.Empty<int>();
-    private long[] _activeIdsBuffer = Array.Empty<long>();
-    private int _activeIdsCount;
+    private long[] _活跃编号缓冲 = Array.Empty<long>();
+    private int _活跃编号数;
     private bool _activeIdsDirty = true;
 
     public int Count { get; private set; }
@@ -66,34 +66,34 @@ public sealed class ComponentStore
     {
         if (_activeIdsDirty)
         {
-            EnsureActiveIdsCapacity(Count);
-            int write = 0;
+            确保活跃编号容量(Count);
+            int 写出 = 0;
             for (int id = 0; id < _active.Count; id++)
             {
                 if (_active[id])
                 {
-                    _activeIdsBuffer[write] = id;
-                    write += 1;
+                    _活跃编号缓冲[写出] = id;
+                    写出 += 1;
                 }
             }
-            _activeIdsCount = write;
+            _活跃编号数 = 写出;
             _activeIdsDirty = false;
         }
-        return _activeIdsBuffer.AsSpan(0, _activeIdsCount);
+        return _活跃编号缓冲.AsSpan(0, _活跃编号数);
     }
 
-    private void EnsureActiveIdsCapacity(int capacity)
+    private void 确保活跃编号容量(int 需求量)
     {
-        if (_activeIdsBuffer.Length >= capacity)
+        if (_活跃编号缓冲.Length >= 需求量)
         {
             return;
         }
-        int next = _activeIdsBuffer.Length == 0 ? 64 : _activeIdsBuffer.Length;
-        while (next < capacity)
+        int 容量 = _活跃编号缓冲.Length == 0 ? 64 : _活跃编号缓冲.Length;
+        while (容量 < 需求量)
         {
-            next *= 2;
+            容量 *= 2;
         }
-        _activeIdsBuffer = new long[next];
+        _活跃编号缓冲 = new long[容量];
     }
 
     public void Add(long id)

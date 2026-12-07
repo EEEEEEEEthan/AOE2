@@ -73,7 +73,7 @@ public sealed partial class GameSim
             {
                 GarrisonSystem.ReleaseAll(World, Grid, Terrain, id);
                 BuildingSystem.Ruin(World, Grid, id);
-                InvalidateFieldsForUnblockedBuilding(id);
+                失效建筑解除阻挡流场(id);
                 continue;
             }
             if (World.HasComponent(id, SimComponents.Transport))
@@ -90,18 +90,18 @@ public sealed partial class GameSim
     }
 
     /// <summary>建筑倒塌后按占地矩形局部失效流场，避免整张共享缓存归零引发多张全图 BFS。</summary>
-    private void InvalidateFieldsForUnblockedBuilding(long id)
+    private void 失效建筑解除阻挡流场(long id)
     {
         if (!World.HasComponent(id, SimComponents.Building)
             || !World.HasComponent(id, SimComponents.Position))
         {
             return;
         }
-        int originX = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.X));
-        int originY = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.Y));
-        int width = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
-        int height = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
-        _fieldCache.InvalidateForUnblockedRect(originX, originY, width, height);
+        int 起点X = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.X));
+        int 起点Y = (int)Fixed.ToInt(World.GetValue(id, SimComponents.Position, SimComponents.Y));
+        int 宽 = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeWidth);
+        int 高 = (int)World.GetValue(id, SimComponents.Building, SimComponents.SizeHeight);
+        _fieldCache.解除阻挡矩形失效(起点X, 起点Y, 宽, 高);
     }
 
     /// <summary>把本 tick 的击杀归属并入对局统计；同一目标被多次致死结算只记一次。</summary>
@@ -154,8 +154,8 @@ public sealed partial class GameSim
     internal void InvalidateFieldsForBlockedRect(int originX, int originY, int width, int height) =>
         _fieldCache.InvalidateForBlockedRect(originX, originY, width, height);
 
-    internal void InvalidateFieldsForUnblockedRect(int originX, int originY, int width, int height) =>
-        _fieldCache.InvalidateForUnblockedRect(originX, originY, width, height);
+    internal void 失效解除阻挡矩形(int 起点X, int 起点Y, int 宽, int 高) =>
+        _fieldCache.解除阻挡矩形失效(起点X, 起点Y, 宽, 高);
 
     private FlowField FieldProvider(int targetX, int targetY, long domain) =>
         _fieldCache.Get(targetX, targetY, domain);

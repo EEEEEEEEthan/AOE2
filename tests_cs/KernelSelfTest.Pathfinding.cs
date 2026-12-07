@@ -220,23 +220,23 @@ public static partial class KernelSelfTest
             "invalidated goal rebuilds on demand");
 
         // 拆除阻挡改为按矩形局部失效：被静态墙隔开、且离拆除点一派不通的目标流场应保留。
-        var unblockGrid = new NavGrid(16, 16);
-        for (int wallY = 0; wallY < 16; wallY++)
+        var 拆除网格 = new NavGrid(16, 16);
+        for (int 墙Y = 0; 墙Y < 16; 墙Y++)
         {
-            unblockGrid.SetBlocked(8, wallY, true);
+            拆除网格.SetBlocked(8, 墙Y, true);
         }
-        var demolition = new GameSim(unblockGrid, 905, 1, 6);
-        demolition.AddResource(0, GameSim.ResourceWood, 200);
-        FlowField leftKeep = demolition.FieldFor(2, 2);
-        demolition.FieldFor(14, 14);
-        long house = demolition.IssuePlaceBuilding(BuildingTypes.House, 12, 12, 0);
-        Expect(failures, house >= 0, "house placed on the right bank before demolition");
-        demolition.FieldFor(14, 14);
-        long createdBeforeDelete = demolition.FieldsCreatedTotal;
-        Expect(failures, demolition.DeleteEntity(house), "placed house can be deleted to reopen its cells");
-        Expect(failures, ReferenceEquals(leftKeep, demolition.FieldFor(2, 2)),
+        var 拆除模拟 = new GameSim(拆除网格, 905, 1, 6);
+        拆除模拟.AddResource(0, GameSim.ResourceWood, 200);
+        FlowField 保留流场 = 拆除模拟.FieldFor(2, 2);
+        拆除模拟.FieldFor(14, 14);
+        long 房屋 = 拆除模拟.IssuePlaceBuilding(BuildingTypes.House, 12, 12, 0);
+        Expect(failures, 房屋 >= 0, "house placed on the right bank before demolition");
+        拆除模拟.FieldFor(14, 14);
+        long 拆除前新建数 = 拆除模拟.FieldsCreatedTotal;
+        Expect(failures, 拆除模拟.DeleteEntity(房屋), "placed house can be deleted to reopen its cells");
+        Expect(failures, ReferenceEquals(保留流场, 拆除模拟.FieldFor(2, 2)),
             "demolition keeps the disconnected goal's cached flow field");
-        Expect(failures, demolition.FieldsCreatedTotal == createdBeforeDelete,
+        Expect(failures, 拆除模拟.FieldsCreatedTotal == 拆除前新建数,
             "demolition does not force rebuilding the disconnected goal");
     }
 
