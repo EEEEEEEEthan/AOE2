@@ -30,8 +30,14 @@ func _capture() -> void:
 	var civ_rows: VBoxContainer = dialog.get_node("Center/Panel/Margin/Content/CivRows")
 	var player_rows := civ_rows.get_children()
 	if player_rows.size() >= 2:
-		(player_rows[0] as HBoxContainer).get_child(1).select(0)
-		(player_rows[1] as HBoxContainer).get_child(1).select(1)
+		(player_rows[0] as HBoxContainer).get_node("CivOption").select(0)
+		(player_rows[1] as HBoxContainer).get_node("CivOption").select(1)
+		var first_color := (player_rows[0] as HBoxContainer).get_node("ColorOption") as OptionButton
+		first_color.select(4)
+		first_color.item_selected.emit(4)
+		var second_color := (player_rows[1] as HBoxContainer).get_node("ColorOption") as OptionButton
+		second_color.select(6)
+		second_color.item_selected.emit(6)
 	var visibility := dialog.get_node("Center/Panel/Margin/Content/VisibilityRow/VisibilityOption") as OptionButton
 	if visibility != null:
 		visibility.select(2)

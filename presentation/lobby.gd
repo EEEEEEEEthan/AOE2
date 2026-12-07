@@ -3,17 +3,6 @@ extends Control
 
 const MENU_SCENE := "res://presentation/main_menu.tscn"
 const MATCH_SCENE := "res://presentation/main.tscn"
-const COLOR_NAMES := ["蓝", "红", "绿", "黄", "橙", "紫", "青", "灰"]
-const COLOR_VALUES := [
-	Color(0.28, 0.52, 0.95),
-	Color(0.9, 0.3, 0.28),
-	Color(0.3, 0.75, 0.42),
-	Color(0.88, 0.75, 0.2),
-	Color(0.85, 0.5, 0.2),
-	Color(0.62, 0.38, 0.85),
-	Color(0.25, 0.75, 0.78),
-	Color(0.7, 0.7, 0.72),
-]
 const MAP_IDS := [
 	MatchSetup.ARABIA_MAP_TYPE,
 	MatchSetup.ISLANDS_MAP_TYPE,
@@ -61,9 +50,12 @@ func _ready() -> void:
 	%RoomError.hide()
 	%StartButton.hide()
 	_localize_static_ui()
-	for index in COLOR_NAMES.size():
-		%ColorOption.add_item(tr(COLOR_NAMES[index]), index)
-	_bind_option_items(%ColorOption, COLOR_NAMES)
+	var color_names: Array = []
+	for entry: Dictionary in PlayerColors.DEFAULT_TEAMS:
+		color_names.append(entry["name"])
+	for index in color_names.size():
+		%ColorOption.add_item(tr(str(color_names[index])), index)
+	_bind_option_items(%ColorOption, color_names)
 	_civ_names = _load_civ_names()
 	_build_host_settings()
 	_set_status(tr("输入名称后创建房间，或填写房主地址加入。"))
@@ -414,7 +406,7 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		civ_option.disabled = not editable_human
 		civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id))
 		row.add_child(civ_option)
-		swatch.color = COLOR_VALUES[int(slot["color"]) % COLOR_VALUES.size()]
+		swatch.color = PlayerColors.DEFAULT_TEAMS[int(slot["color"]) % PlayerColors.MAX_PLAYERS]["color"]
 		row.add_child(swatch)
 		state.text = tr("已准备") if bool(slot["ready"]) else (tr("未准备") if occupied else tr("空位"))
 		row.add_child(state)
@@ -454,7 +446,7 @@ func _update_own_controls(slots: Array, my_seat: int) -> void:
 	for slot: Dictionary in slots:
 		if int(slot["seat"]) != my_seat:
 			continue
-		%ColorOption.select(int(slot["color"]) % COLOR_NAMES.size())
+		%ColorOption.select(int(slot["color"]) % PlayerColors.MAX_PLAYERS)
 		%ReadyCheck.set_pressed_no_signal(bool(slot["ready"]))
 		return
 

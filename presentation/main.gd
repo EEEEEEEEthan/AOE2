@@ -87,6 +87,9 @@ func _adopt_prepared_match() -> void:
 
 
 func _finish_setup() -> void:
+	if not bridge.IsMultiplayer:
+		PlayerColors.reset_custom()
+		_apply_player_colors()
 	_apply_player_profiles()
 	_apply_default_speed()
 	%WorldView.refresh(bridge)
@@ -97,8 +100,17 @@ func _finish_setup() -> void:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
+## 单人对局按设置里的 player_colors 写入每位玩家的配色；玩家编号即座位下标，
+## 单位/建筑、小地图、玩家列表与胜利横幅都从 PlayerColors 取色，因此一处写入即可全局生效。
+func _apply_player_colors() -> void:
+	var colors: PackedInt32Array = MatchSetup.config.get("player_colors", PackedInt32Array())
+	for player in colors.size():
+		var color_index := clampi(int(colors[player]), 0, PlayerColors.MAX_PLAYERS - 1)
+		PlayerColors.set_color(player, PlayerColors.DEFAULT_TEAMS[color_index]["color"])
+
+
 ## 把本局玩家名同步到全局配色表，让依赖 PlayerColors.name_of 的各地（目标面板、
-## 胜利横幅等）与玩家列表共用同一套名称；颜色仍由队伍决定。
+## 胜利横幅等）与玩家列表共用同一套名称；颜色由 _apply_player_colors 单独写入。
 func _apply_player_profiles() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team := int(player.get("team", -1))
