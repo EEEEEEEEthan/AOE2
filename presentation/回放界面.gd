@@ -17,7 +17,6 @@ var _kind_villager := 0
 var _kind_building := 0
 var _kind_transport_ship := 0
 var _state_foundation := 0
-var _building_gate := 0
 var _gate_state_closed := 0
 var _gate_state_open := 0
 var _gate_state_locked := 0
@@ -47,7 +46,6 @@ func setup(桥接: GameBridge, 摄像机: IsoCamera) -> void:
 	_kind_building = int(桥接.KindBuilding)
 	_kind_transport_ship = int(桥接.KindTransportShip)
 	_state_foundation = int(桥接.BuildingStateFoundation)
-	_building_gate = int(桥接.BuildingTypeGate)
 	_gate_state_closed = int(桥接.GateStateClosed)
 	_gate_state_open = int(桥接.GateStateOpen)
 	_gate_state_locked = int(桥接.GateStateLocked)

@@ -118,8 +118,13 @@ public static class PresentationCatalog
     /// <summary>物种是否有专属模型，供表现层回退判断与测试遍历。</summary>
     public static bool HasAnimalModel(long species) => AnimalModelPath(species).Length > 0;
 
-    /// <summary>城门打开时的专属模型。</summary>
-    public const string GateOpenModelPath = "res://assets/vox/城门开启.vox";
+    /// <summary>城门打开时的专属模型：按城门类型区分，石制与木栅栏门外观不同。</summary>
+    public static string GateOpenModelPath(long buildingType) => buildingType switch
+    {
+        BuildingTypes.Gate => "res://assets/vox/城门开启.vox",
+        BuildingTypes.PalisadeGate => "res://assets/vox/木栅栏城门开启.vox",
+        _ => "",
+    };
 
     /// <summary>
     /// 建筑类型对应的完工模型路径。未建模返回空串，由表现层走带建筑名的统一占位；

@@ -407,8 +407,10 @@ func _update_building(building: Node3D, entity: Dictionary) -> void:
 		if path.is_empty():
 			_show_building_placeholder(building, entity)
 			return
-		if type == _bridge.BuildingTypeGate and int(entity.get("gate_state", 0)) == _bridge.GateStateOpen:
-			path = _bridge.GateOpenModelPath
+		if _bridge.BuildingTypeIsGate(type) and int(entity.get("gate_state", 0)) == _bridge.GateStateOpen:
+			var 开启模型: String = _bridge.GateOpenModelPath(type)
+			if not 开启模型.is_empty():
+				path = 开启模型
 		_show_building_model(building, entity, path)
 	else:
 		_清除类型名标签(building)

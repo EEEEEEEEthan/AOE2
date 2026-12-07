@@ -201,6 +201,20 @@ func _体素() -> void:
 		if mesh != null:
 			check((mesh as ArrayMesh).get_aabb().size.length() > 0.0, "building model %s has volume" % path)
 
+	var 桥接 := GameBridge.new()
+	add_child(桥接)
+	for 城门类型 in [桥接.BuildingTypeGate, 桥接.BuildingTypePalisadeGate]:
+		var 开启路径: String = 桥接.GateOpenModelPath(城门类型)
+		check(not 开启路径.is_empty(), "gate type %d has an open model" % 城门类型)
+		if not 开启路径.is_empty():
+			var 开启模型: Dictionary = 体素模型.加载模型(开启路径, Color(0.82, 0.22, 0.2), 0.125)
+			var 开启网格: Variant = 开启模型["网格"]
+			check(开启网格 != null, "gate open model %s loads" % 开启路径)
+			if 开启网格 != null:
+				check((开启网格 as ArrayMesh).get_aabb().size.length() > 0.0,
+					"gate open model %s has volume" % 开启路径)
+	桥接.queue_free()
+
 
 func _资产引用() -> void:
 	# 资产自检：assets/vox 只放 PresentationCatalog 运行时引用的模型（生成器零件已移到
@@ -221,9 +235,11 @@ func _资产引用() -> void:
 		var building_path: String = bridge.BuildingModelPath(type)
 		if not building_path.is_empty():
 			referenced[building_path] = true
+		var gate_open_path: String = bridge.GateOpenModelPath(type)
+		if not gate_open_path.is_empty():
+			referenced[gate_open_path] = true
 	for species in range(1, int(bridge.AnimalSpeciesMaxKnown) + 1):
 		referenced[bridge.AnimalModelPath(species)] = true
-	referenced[bridge.GateOpenModelPath] = true
 
 	var directory := DirAccess.open("res://assets/vox")
 	check(directory != null, "assets/vox 目录可打开")
