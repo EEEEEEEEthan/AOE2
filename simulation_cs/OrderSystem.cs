@@ -25,6 +25,7 @@ public static class OrderSystem
         public readonly 阵营列 阵营;
         public readonly 贸易列 贸易;
         public readonly 速度列 速度;
+        public readonly 僧侣列 僧侣;
 
         public OrderLayout(SimWorld world)
         {
@@ -41,6 +42,7 @@ public static class OrderSystem
             阵营 = new 阵营列(world);
             贸易 = new 贸易列(world);
             速度 = new 速度列(world);
+            僧侣 = new 僧侣列(world);
         }
     }
 
@@ -223,6 +225,7 @@ public static class OrderSystem
         }
         ClearOrders(id, l);
         ClearFormation(id, l);
+        InterruptMonkConversion(id, l);
         l.移动.组件.Set(id, l.移动.TargetX, cellX);
         l.移动.组件.Set(id, l.移动.TargetY, cellY);
         l.移动.组件.Set(id, l.移动.Active, 1);
@@ -241,6 +244,7 @@ public static class OrderSystem
             return;
         }
         ClearOrders(id, l);
+        InterruptMonkConversion(id, l);
         l.移动.组件.Set(id, l.移动.TargetX, slotX);
         l.移动.组件.Set(id, l.移动.TargetY, slotY);
         l.移动.组件.Set(id, l.移动.Active, 1);
@@ -284,6 +288,25 @@ public static class OrderSystem
         {
             l.移动.组件.Set(id, l.移动.FormationActive, 0);
         }
+    }
+
+    /// <summary>
+    /// 移动指令打断招降：原作中僧侣移动会中断正在进行中的招降。仅在招降状态下
+    /// 才回写状态列，避免给从未招降过的单位凭空写列、改变既有场景校验和。
+    /// </summary>
+    private static void InterruptMonkConversion(long id, OrderLayout l)
+    {
+        if (!l.僧侣.组件.Has(id))
+        {
+            return;
+        }
+        if (l.僧侣.组件.Get(id, l.僧侣.State) != MonkSystem.StateConverting)
+        {
+            return;
+        }
+        l.僧侣.组件.Set(id, l.僧侣.State, MonkSystem.StateIdle);
+        l.僧侣.组件.Set(id, l.僧侣.TargetEntity, -1);
+        l.僧侣.组件.Set(id, l.僧侣.ConvertProgress, 0);
     }
 
     public static void IssueStop(SimWorld world, long id)
