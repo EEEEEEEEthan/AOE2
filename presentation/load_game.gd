@@ -1,10 +1,19 @@
+class_name LoadGame
 extends Control
+
+signal close_requested
 
 const MENU_SCENE := "res://presentation/main_menu.tscn"
 const MATCH_SCENE := "res://presentation/main.tscn"
 
 var bridge: GameBridge
 var _saves: Array = []
+var _embedded_in_match := false
+
+
+## 由对局暂停菜单调用：作为浮层内嵌时，「返回」只关闭自己而不是退回主菜单。
+func configure_embedded() -> void:
+	_embedded_in_match = true
 
 
 func _ready() -> void:
@@ -67,6 +76,7 @@ func _on_load_pressed() -> void:
 	if path.is_empty():
 		return
 	MatchSetup.set_pending_save(path)
+	get_tree().paused = false
 	get_tree().change_scene_to_file(MATCH_SCENE)
 
 
@@ -85,6 +95,9 @@ func _on_delete_pressed() -> void:
 
 
 func _on_back_pressed() -> void:
+	if _embedded_in_match:
+		close_requested.emit()
+		return
 	get_tree().change_scene_to_file(MENU_SCENE)
 
 
