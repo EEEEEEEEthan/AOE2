@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AoeSim;
 
@@ -24,7 +24,7 @@ public static class MapSelfTest
         CheckSpawnedMatch(failures);
         CheckStartingScouts(failures);
         CheckPlayerSettings(failures);
-        CheckPlayerAlliance(failures);
+        检查玩家外交队伍(failures);
         CheckConfigurableMatch(failures);
         CheckAdditionalMapVariants(failures);
         CheckEightPlayerSupport(failures);
@@ -502,7 +502,7 @@ public static class MapSelfTest
     }
 
     /// <summary>玩家外交队伍：同队同盟、异队敌对，随 JSON 存读，并驱动开局外交关系。</summary>
-    private static void CheckPlayerAlliance(List<string> failures)
+    private static void 检查玩家外交队伍(List<string> failures)
     {
         MapData baseMap = Generate();
         var players = new List<PlayerSetting>
@@ -514,26 +514,26 @@ public static class MapSelfTest
         var map = new MapData(
             baseMap.Name, baseMap.Seed, baseMap.Terrain, baseMap.Nav,
             baseMap.Placements, baseMap.Resources, baseMap.Starts, baseMap.Animals, players);
-        Expect(failures, map.TeamsForMatch(3)[0] == 0 && map.TeamsForMatch(3)[1] == 0
-            && map.TeamsForMatch(3)[2] == 1, "map exposes alliance teams per player");
+        Expect(failures, map.开局队伍(3)[0] == 0 && map.开局队伍(3)[1] == 0
+            && map.开局队伍(3)[2] == 1, "map exposes alliance teams per player");
 
         MapData restored = MapData.FromJson(map.ToJson());
         Expect(failures, restored.Checksum() == map.Checksum(), "alliance survives json roundtrip");
-        Expect(failures, restored.PlayerSettingFor(1)?.Alliance == 0,
+        Expect(failures, restored.PlayerSettingFor(1)?.队伍 == 0,
             "restored map keeps shared alliance team");
-        Expect(failures, restored.PlayerSettingFor(2)?.Alliance == 1,
+        Expect(failures, restored.PlayerSettingFor(2)?.队伍 == 1,
             "restored map keeps separate alliance team");
 
         GameSim sim = MapSetup.BuildGeneratedMatch(
-            restored, restored.Seed, 3, 6, MatchConfig.Standard, null, restored.TeamsForMatch(3));
+            restored, restored.Seed, 3, 6, MatchConfig.Standard, null, restored.开局队伍(3));
         Expect(failures, sim.Teams.SameTeam(0, 1) && !sim.Teams.SameTeam(0, 2),
             "saved alliance teams drive starting diplomacy");
 
         var legacy = new MapData(
             baseMap.Name, baseMap.Seed, baseMap.Terrain, baseMap.Nav,
             baseMap.Placements, baseMap.Resources, baseMap.Starts, baseMap.Animals);
-        long[] legacyTeams = legacy.TeamsForMatch(2);
-        Expect(failures, legacyTeams[0] == 0 && legacyTeams[1] == 1,
+        long[] 旧队伍 = legacy.开局队伍(2);
+        Expect(failures, 旧队伍[0] == 0 && 旧队伍[1] == 1,
             "legacy map defaults to one team per player");
     }
 

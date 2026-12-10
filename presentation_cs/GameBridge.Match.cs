@@ -120,13 +120,13 @@ public partial class GameBridge
         _sourceMapPath = "";
         _存档服务.重置自动存档();
         long[]? matchCivs = ToLongs(civIds);
-        long[]? matchTeams = ToLongs(playerTeams);
+        long[]? 队伍 = ToLongs(playerTeams);
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
         AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode, populationCapMax, gameMode);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
-            map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
         _grid = sim.Grid;
         _terrain = sim.Terrain;
@@ -196,17 +196,17 @@ public partial class GameBridge
         long[]? matchCivs = map.HasPlayerSettings
             ? map.CivIdsForMatch(playerCount)
             : ToLongs(civIds);
-        long[]? matchTeams = ToLongs(playerTeams);
-        if ((matchTeams == null || matchTeams.Length == 0) && map.HasPlayerSettings)
+        long[]? 队伍 = ToLongs(playerTeams);
+        if ((队伍 == null || 队伍.Length == 0) && map.HasPlayerSettings)
         {
-            matchTeams = map.TeamsForMatch(playerCount);
+            队伍 = map.开局队伍(playerCount);
         }
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
         AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode, populationCapMax, gameMode);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
-            map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, matchTeams,
+            map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
         _grid = sim.Grid;
         _terrain = sim.Terrain;

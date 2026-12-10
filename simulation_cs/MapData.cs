@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace AoeSim;
 
@@ -56,13 +57,13 @@ public sealed class PlayerStart
 
 /// <summary>
 /// 一名玩家的开局配置：文明、四项起始资源与外交队伍，按 team（玩家编号）索引。
-/// <see cref="Alliance"/> 是同队分组编号：同值即同盟、异值即敌对；缺省时（旧地图或未设置）
+/// <see cref="队伍"/> 是同队分组编号：同值即同盟、异值即敌对；缺省时（旧地图或未设置）
 /// 退回玩家编号，即各自成队、互为敌对，保持原有行为。
 /// </summary>
 public sealed class PlayerSetting
 {
     public PlayerSetting(
-        int team, int civ, long wood, long food, long gold, long stone, int alliance = -1)
+        int team, int civ, long wood, long food, long gold, long stone, int 队伍 = -1)
     {
         Team = team;
         Civ = civ;
@@ -70,7 +71,7 @@ public sealed class PlayerSetting
         Food = food;
         Gold = gold;
         Stone = stone;
-        Alliance = alliance < 0 ? team : alliance;
+        this.队伍 = 队伍 < 0 ? team : 队伍;
     }
 
     public int Team { get; }
@@ -80,7 +81,7 @@ public sealed class PlayerSetting
     public long Gold { get; }
     public long Stone { get; }
     /// <summary>外交队伍编号：同值同盟、异值敌对，缺省时等于玩家编号。</summary>
-    public int Alliance { get; }
+    public int 队伍 { get; }
 
     public static PlayerSetting Default(int team) => new(
         team, 0, MapSetup.StartingWood, MapSetup.StartingFood,
@@ -173,12 +174,12 @@ public sealed class MapData
     /// 按 team 顺序产出外交队伍数组，供 GameSim 的 playerTeams 入口使用。
     /// 地图未记录玩家配置时按玩家编号各自成队，等价于旧地图的默认行为。
     /// </summary>
-    public long[] TeamsForMatch(int playerCount)
+    public long[] 开局队伍(int playerCount)
     {
         var teams = new long[playerCount];
         for (int team = 0; team < playerCount; team++)
         {
-            teams[team] = PlayerSettingFor(team)?.Alliance ?? team;
+            teams[team] = PlayerSettingFor(team)?.队伍 ?? team;
         }
         return teams;
     }
@@ -274,7 +275,7 @@ public sealed class MapData
                     Food = player.Food,
                     Gold = player.Gold,
                     Stone = player.Stone,
-                    Alliance = player.Alliance,
+                    队伍 = player.队伍,
                 };
             }
         }
@@ -384,7 +385,7 @@ public sealed class MapData
             {
                 players.Add(new PlayerSetting(
                     player.Team, player.Civ, player.Wood, player.Food, player.Gold,
-                    player.Stone, player.Alliance ?? -1));
+                    player.Stone, player.队伍 ?? -1));
             }
         }
         return new MapData(
@@ -448,7 +449,7 @@ public sealed class MapData
             hash = SimWorld.HashInt(hash, player.Food);
             hash = SimWorld.HashInt(hash, player.Gold);
             hash = SimWorld.HashInt(hash, player.Stone);
-            hash = SimWorld.HashInt(hash, player.Alliance);
+            hash = SimWorld.HashInt(hash, player.队伍);
         }
         return hash;
     }
@@ -513,6 +514,7 @@ public sealed class MapData
         public long Food { get; set; }
         public long Gold { get; set; }
         public long Stone { get; set; }
-        public int? Alliance { get; set; }
+        [JsonPropertyName("alliance")]
+        public int? 队伍 { get; set; }
     }
 }

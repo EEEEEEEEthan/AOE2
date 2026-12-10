@@ -97,15 +97,15 @@ func set_player_count(count: int) -> void:
 	if player_settings.size() > count:
 		player_settings.resize(count)
 	player_count = count
-	_clamp_alliances()
+	_校正外交队伍()
 
 
 ## 外交队伍编号越界时退回玩家编号，保证每名玩家都能落到有效队伍。
-func _clamp_alliances() -> void:
+func _校正外交队伍() -> void:
 	for index in player_settings.size():
 		var player: Dictionary = player_settings[index]
-		var alliance := int(player.get("alliance", index))
-		if alliance < 0 or alliance >= player_count:
+		var 队伍编号 := int(player.get("alliance", index))
+		if 队伍编号 < 0 or 队伍编号 >= player_count:
 			player["alliance"] = index
 
 
@@ -123,11 +123,11 @@ func set_player_civ(index: int, civ: int) -> void:
 
 
 ## 设置某玩家的外交队伍；同队即同盟、异队即敌对，编号限定在现有玩家范围内。
-func set_player_alliance(index: int, alliance: int) -> void:
+func 设置玩家外交队伍(index: int, 队伍编号: int) -> void:
 	var player := player_at(index)
 	if player.is_empty():
 		return
-	player["alliance"] = clampi(alliance, 0, maxi(player_count - 1, 0))
+	player["alliance"] = clampi(队伍编号, 0, maxi(player_count - 1, 0))
 
 
 func set_player_resource(index: int, key: String, value: int) -> void:
@@ -388,7 +388,7 @@ func _load_players(data: Dictionary) -> void:
 	player_count = clampi(int(data.get("player_count", player_settings.size())), 1, 8)
 	while player_settings.size() < player_count:
 		player_settings.append(_default_player(player_settings.size()))
-	_clamp_alliances()
+	_校正外交队伍()
 
 
 func _cell_vertices(cell_x: int, cell_y: int) -> Array[Vector2i]:

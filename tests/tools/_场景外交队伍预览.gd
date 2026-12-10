@@ -1,4 +1,4 @@
-extends Node
+﻿extends Node
 
 const WARMUP_FRAMES := 20
 
@@ -15,8 +15,8 @@ func _ready() -> void:
 	model.add_placement(MapEditorModel.KIND_SPAWN, 6, 16, 0, 0, 0)
 	model.add_placement(MapEditorModel.KIND_SPAWN, 25, 16, 1, 0, 0)
 	model.end_stroke()
-	model.set_player_alliance(0, 0)
-	model.set_player_alliance(1, 0)
+	model.设置玩家外交队伍(0, 0)
+	model.设置玩家外交队伍(1, 0)
 	scene.call("_sync_player_controls")
 	scene.call("_mark_dirty")
 	for frame in WARMUP_FRAMES:
@@ -24,7 +24,7 @@ func _ready() -> void:
 	await _save_panel(scene, "aoe365_panel_ally.png")
 	var player_select := scene.get_node("%PlayerSelect") as OptionButton
 	player_select.select(1)
-	model.set_player_alliance(1, 1)
+	model.设置玩家外交队伍(1, 1)
 	scene.call("_refresh_player_fields")
 	for frame in 4:
 		await get_tree().process_frame

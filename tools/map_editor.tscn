@@ -463,14 +463,14 @@ size_flags_horizontal = 3
 max_value = 10000.0
 value = 200.0
 
-[node name="AllianceRow" type="HBoxContainer" parent="Hud/PlayerPanel/PlayerBox"]
+[node name="外交队伍行" type="HBoxContainer" parent="Hud/PlayerPanel/PlayerBox"]
 layout_mode = 2
 
-[node name="AllianceLabel" type="Label" parent="Hud/PlayerPanel/PlayerBox/AllianceRow"]
+[node name="外交队伍标签" type="Label" parent="Hud/PlayerPanel/PlayerBox/外交队伍行"]
 layout_mode = 2
 text = "外交队伍"
 
-[node name="AllianceOption" type="OptionButton" parent="Hud/PlayerPanel/PlayerBox/AllianceRow"]
+[node name="外交队伍选项" type="OptionButton" parent="Hud/PlayerPanel/PlayerBox/外交队伍行"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -489,7 +489,7 @@ size_flags_horizontal = 3
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/PlayerCountRow/PlayerCountSpin" to="." method="_on_player_count_changed"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/PlayerSelectRow/PlayerSelect" to="." method="_on_player_selected"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/CivRow/CivOption" to="." method="_on_civ_selected"]
-[connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/AllianceRow/AllianceOption" to="." method="_on_alliance_selected"]
+[connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/外交队伍行/外交队伍选项" to="." method="_外交队伍选择"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/WoodRow/StartWoodSpin" to="." method="_on_start_wood_changed"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/FoodRow/StartFoodSpin" to="." method="_on_start_food_changed"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/GoldRow/StartGoldSpin" to="." method="_on_start_gold_changed"]
