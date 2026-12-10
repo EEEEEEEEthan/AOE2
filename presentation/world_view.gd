@@ -49,6 +49,12 @@ class 单位批次:
 	var 已用时长 := PackedFloat32Array()
 	var 总时长 := PackedFloat32Array()
 	var 活动槽位 := PackedInt32Array()
+	# 上一帧「单位 -> 槽位」映射与上一帧实例总数：用于仅为本帧新增/换槽的单位写初始变换，
+	# 静止单位只要槽位没变就沿用 MultiMesh 里已有的变换，不再每快照重传。
+	var 上次槽位: Dictionary = {}
+	var 当前槽位: Dictionary = {}
+	var 需初始化槽位 := PackedInt32Array()
+	var 上次实例数 := 0
 
 	func 清空状态() -> void:
 		单位编号.clear()
@@ -57,15 +63,25 @@ class 单位批次:
 		已用时长.clear()
 		总时长.clear()
 		活动槽位.clear()
+		当前槽位.clear()
+		需初始化槽位.clear()
 
 	func 追加(单位: int, 起点位置: Vector3, 终点位置: Vector3, 时长: float, 是否移动: bool) -> void:
+		var 槽位 := 单位编号.size()
 		单位编号.append(单位)
 		起点.append(起点位置)
 		终点.append(终点位置)
 		已用时长.append(0.0)
 		总时长.append(时长)
 		if 是否移动:
-			活动槽位.append(单位编号.size() - 1)
+			活动槽位.append(槽位)
+		当前槽位[单位] = 槽位
+		if int(上次槽位.get(单位, -1)) != 槽位:
+			需初始化槽位.append(槽位)
+
+	func 提交后记录槽位() -> void:
+		上次槽位 = 当前槽位
+		当前槽位 = {}
 
 var _voxel_material: StandardMaterial3D
 var _models: Dictionary = {}
@@ -89,6 +105,8 @@ var _bridge: GameBridge
 var _selected_ids: Array = []
 var _render_positions: Dictionary = {}
 var _last_snapshot_ms := 0
+# _提交单位批次 实际调用 set_instance_transform 的累计次数，供表现层自测断言静止单位不再被重传。
+var _初始变换写入次数 := 0
 var _selection_mesh: MultiMeshInstance3D
 var _placement_mesh: MeshInstance3D
 var _placement_material: StandardMaterial3D
@@ -337,11 +355,20 @@ func _提交单位批次() -> void:
 	for 批次: 单位批次 in _单位批次表.values():
 		var 多重网格 := 批次.多重网格
 		var 数量 := 批次.单位编号.size()
-		多重网格.instance_count = 数量
 		var 偏移 := 批次.偏移
-		for 槽位 in 数量:
-			多重网格.set_instance_transform(
-				槽位, Transform3D(Basis(), 批次.起点[槽位] + 偏移))
+		if 数量 != 批次.上次实例数:
+			# instance_count 变化会重置实例缓冲，此时必须全量重写。
+			多重网格.instance_count = 数量
+			批次.上次实例数 = 数量
+			for 槽位 in 数量:
+				多重网格.set_instance_transform(槽位, Transform3D(Basis(), 批次.起点[槽位] + 偏移))
+				_初始变换写入次数 += 1
+		else:
+			# 数量未变：只初始化本帧新增或换槽的单位，静止单位沿用已有变换。
+			for 槽位 in 批次.需初始化槽位:
+				多重网格.set_instance_transform(槽位, Transform3D(Basis(), 批次.起点[槽位] + 偏移))
+				_初始变换写入次数 += 1
+		批次.提交后记录槽位()
 
 
 func _process(delta: float) -> void:
