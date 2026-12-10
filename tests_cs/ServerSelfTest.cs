@@ -22,6 +22,7 @@ public static class ServerSelfTest
         CheckLockstepTurns(failures);
         CheckHighLatencyCommands(failures);
         CheckRttLookahead(failures);
+        CheckLatencyBroadcast(failures);
         CheckLocalServerParity(failures);
         CheckMultiClient(failures);
         CheckDeltaSnapshots(failures);
@@ -616,6 +617,61 @@ public static class ServerSelfTest
         finally
         {
             client.Disconnect();
+            server.Stop();
+        }
+    }
+
+    /// <summary>
+    /// 延迟广播链路：大厅里两条连接各自上报平滑 RTT 后，服务器把逐座位延迟与在线状态
+    /// 广播给所有客户端，界面据此显示每位玩家的 ping。
+    /// </summary>
+    private static void CheckLatencyBroadcast(List<string> failures)
+    {
+        var server = new 专用服务器(0, new LobbyRules(), 30);
+        var first = new 远程客户端();
+        var second = new 远程客户端();
+        server.Start();
+        try
+        {
+            first.ConnectLobby("127.0.0.1", server.Port);
+            first.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "甲" });
+            second.ConnectLobby("127.0.0.1", server.Port);
+            second.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "乙" });
+
+            long deadline = System.Environment.TickCount64 + 5000;
+            var entries = System.Array.Empty<延迟帧.条目>();
+            while (System.Environment.TickCount64 < deadline)
+            {
+                first.Poll();
+                second.Poll();
+                entries = first.延迟条目;
+                bool listsBoth = System.Array.Exists(entries, entry => entry.座位 == 0)
+                    && System.Array.Exists(entries, entry => entry.座位 == 1);
+                bool sampled = System.Array.Exists(
+                    entries, entry => entry.往返毫秒 >= 0 && entry.在线);
+                if (listsBoth && sampled)
+                {
+                    break;
+                }
+                Thread.Sleep(5);
+            }
+
+            Expect(failures, System.Array.Exists(entries, entry => entry.座位 == 0),
+                "latency broadcast lists the first seat");
+            Expect(failures, System.Array.Exists(entries, entry => entry.座位 == 1),
+                "latency broadcast lists the second seat");
+            Expect(failures, System.Array.Exists(
+                entries, entry => entry.往返毫秒 >= 0 && entry.在线),
+                "latency broadcast carries a measured RTT marked online");
+        }
+        catch (System.Exception error)
+        {
+            failures.Add($"latency broadcast threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            first.Disconnect();
+            second.Disconnect();
             server.Stop();
         }
     }

@@ -16,6 +16,7 @@ public sealed class 远程客户端
     private bool _readyForPing;
     private readonly System.Collections.Generic.Queue<聊天帧> _收到聊天 = new();
     private readonly System.Collections.Generic.Queue<地图信号帧> _收到地图信号 = new();
+    private 延迟帧.条目[] _延迟条目 = System.Array.Empty<延迟帧.条目>();
 
     public 远程客户端(System.Func<long>? clock = null)
     {
@@ -45,6 +46,9 @@ public sealed class 远程客户端
 
     /// <summary>平滑往返毫秒；从未采样时为 -1。</summary>
     public double SmoothedRttMilliseconds => _rttTracker.SmoothedRttMilliseconds;
+
+    /// <summary>服务器最近一次广播的逐座位延迟与在线状态；进入大厅前为空。</summary>
+    public 延迟帧.条目[] 延迟条目 => _延迟条目;
 
     /// <summary>当前应使用的输入提前量：有新鲜 RTT 样本按其换算，否则回退默认值。</summary>
     public int LookaheadTurns => _rttTracker.LookaheadFor(TicksPerTurn, TicksPerSecond);
@@ -195,7 +199,14 @@ public sealed class 远程客户端
         清理过期心跳(now);
         long sequence = _nextPingSequence++;
         _pendingPings[sequence] = now;
-        网络分帧.写入帧(_stream!, 网络帧类型.心跳, new PingFrame { Sequence = sequence }.Encode());
+        long reportedRtt = _rttTracker.SmoothedRttMilliseconds < 0
+            ? -1
+            : (long)System.Math.Round(_rttTracker.SmoothedRttMilliseconds);
+        网络分帧.写入帧(_stream!, 网络帧类型.心跳, new PingFrame
+        {
+            Sequence = sequence,
+            RttMilliseconds = reportedRtt,
+        }.Encode());
     }
 
     private void 清理过期心跳(long now)
@@ -272,6 +283,11 @@ public sealed class 远程客户端
         {
             Room = LobbyMessage.Decode(payload);
             LobbyVersion += 1;
+            return true;
+        }
+        if (frameType == 网络帧类型.延迟)
+        {
+            _延迟条目 = 延迟帧.Decode(payload).条目列表;
             return true;
         }
         return false;

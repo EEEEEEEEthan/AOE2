@@ -40,6 +40,39 @@ public partial class MultiplayerSession : Node
 
     public long LobbyVersion => _client?.LobbyVersion ?? 0;
 
+    /// <summary>本机平滑往返毫秒；尚未采样时为 -1。</summary>
+    public long MyRttMilliseconds
+    {
+        get
+        {
+            double smoothed = _client?.SmoothedRttMilliseconds ?? -1;
+            return smoothed < 0 ? -1 : (long)System.Math.Round(smoothed);
+        }
+    }
+
+    /// <summary>
+    /// 服务器广播的逐座位延迟快照，供大厅槽位与玩家列表只读展示：
+    /// 每项含 seat、rtt_ms（-1 连接中，-2 电脑）与 online（掉线为 false）。
+    /// </summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> LatencyBySeat()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (_client == null)
+        {
+            return result;
+        }
+        foreach (AoeSim.延迟帧.条目 entry in _client.延迟条目)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "seat", entry.座位 },
+                { "rtt_ms", entry.往返毫秒 },
+                { "online", entry.在线 },
+            });
+        }
+        return result;
+    }
+
     public Color TeamColor(long team) =>
         TeamPalette[System.Math.Clamp(team, 0, TeamPalette.Length - 1)];
 

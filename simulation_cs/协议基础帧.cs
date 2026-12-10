@@ -213,10 +213,16 @@ public sealed class WelcomeFrame
     }
 }
 
-/// <summary>往返采样帧（Ping/Echo 共用载荷）：客户端填本地序号，服务器原样回显，客户端据回显时刻算 RTT。</summary>
+/// <summary>
+/// 往返采样帧（Ping/Echo 共用载荷）：客户端填本地序号与本端平滑 RTT，服务器据此掌握每条连接的延迟，
+/// 原样回显后客户端再据回显时刻算新的 RTT。RttMilliseconds 为 -1 表示尚无有效样本。
+/// </summary>
 public sealed class PingFrame
 {
     public long Sequence;
+
+    /// <summary>客户端上报的平滑往返毫秒；服务器按连接保存并转发给表现层。</summary>
+    public long RttMilliseconds = -1;
 
     public byte[] Encode()
     {
@@ -224,6 +230,7 @@ public sealed class PingFrame
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
         {
             writer.Write(Sequence);
+            writer.Write(RttMilliseconds);
         }
         return stream.ToArray();
     }
@@ -232,6 +239,11 @@ public sealed class PingFrame
     {
         using var stream = new MemoryStream(data);
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-        return new PingFrame { Sequence = reader.ReadInt64() };
+        var frame = new PingFrame { Sequence = reader.ReadInt64() };
+        if (stream.Position < stream.Length)
+        {
+            frame.RttMilliseconds = reader.ReadInt64();
+        }
+        return frame;
     }
 }

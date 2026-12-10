@@ -20,6 +20,12 @@ public partial class GameBridge
 
     public void StartDedicatedServer(int port) => _联机会话.启动专用服务器(port);
 
+    /// <summary>本机到服务器的平滑往返毫秒；非联机或尚未采样时为 -1。</summary>
+    public long MyRttMilliseconds => _联机会话.我的延迟毫秒;
+
+    /// <summary>服务器广播的逐座位延迟快照（seat / rtt_ms / online），供玩家列表只读展示。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> PlayerLatency() => _联机会话.玩家延迟();
+
     /// <summary>接管大厅里已经连上的客户端：对局状态只来自服务器快照，本机不再跑模拟。</summary>
     public void AdoptMultiplayer(MultiplayerSession session)
     {

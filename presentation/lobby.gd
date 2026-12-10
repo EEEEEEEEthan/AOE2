@@ -41,6 +41,7 @@ var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
 var _slot_kinds: Dictionary = {}
 var _slot_difficulties: Dictionary = {}
+var _slot_ping_labels: Dictionary = {}
 
 
 func _ready() -> void:
@@ -250,6 +251,7 @@ func _process(_delta: float) -> void:
 	if int(room.get("version", -1)) != _room_version:
 		_room_version = int(room.get("version", -1))
 		_refresh_room(room)
+	_refresh_ping_labels()
 	var error: String = str(room.get("error", ""))
 	if not error.is_empty():
 		_set_status("")
@@ -296,6 +298,7 @@ func _refresh_room(room: Dictionary) -> void:
 		_slot_difficulties[int(slot["seat"])] = int(slot.get("difficulty", 2))
 	_refresh_host_settings(room)
 	var locked_teams := int(room.get("lock_teams", 0)) != 0
+	_slot_ping_labels.clear()
 	for child in %SlotsList.get_children():
 		child.queue_free()
 	var all_ready := true
@@ -410,6 +413,11 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		row.add_child(swatch)
 		state.text = tr("已准备") if bool(slot["ready"]) else (tr("未准备") if occupied else tr("空位"))
 		row.add_child(state)
+		if occupied:
+			var ping := Label.new()
+			ping.custom_minimum_size = Vector2(90, 0)
+			row.add_child(ping)
+			_slot_ping_labels[seat_id] = ping
 
 	var kind_option := OptionButton.new()
 	kind_option.custom_minimum_size = Vector2(90, 0)
@@ -440,6 +448,32 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 	tag_label.text = " ".join(tags)
 	row.add_child(tag_label)
 	return row
+
+
+## 每帧按服务器广播的延迟快照刷新槽位 ping 文本；房间未重建时也会更新。
+func _refresh_ping_labels() -> void:
+	if _slot_ping_labels.is_empty():
+		return
+	var latency := {}
+	for entry: Dictionary in _network.LatencyBySeat():
+		latency[int(entry["seat"])] = entry
+	var my_seat := int(_network.MySeat)
+	for seat: int in _slot_ping_labels:
+		var label: Label = _slot_ping_labels[seat]
+		label.text = _ping_text(latency.get(seat), seat, my_seat)
+
+
+func _ping_text(entry: Variant, seat: int, my_seat: int) -> String:
+	if entry == null:
+		return tr("连接中")
+	if not bool(entry["online"]):
+		return tr("掉线")
+	var rtt := int(entry["rtt_ms"])
+	if rtt < 0:
+		return tr("连接中")
+	if seat == my_seat:
+		return tr("本地 %d ms") % rtt
+	return "%d ms" % rtt
 
 
 func _update_own_controls(slots: Array, my_seat: int) -> void:

@@ -14,6 +14,7 @@ public static class 网络帧类型
     public const byte 回声 = 6;
     public const byte 聊天 = 7;
     public const byte 地图信号 = 8;
+    public const byte 延迟 = 9;
 }
 
 /// <summary>长度前缀分帧：[type:1][len:4 LE][payload:len]。</summary>

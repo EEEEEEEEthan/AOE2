@@ -47,6 +47,12 @@ public sealed partial class 专用服务器
         /// <summary>大厅里选定的文明 id。</summary>
         public long Civ { get; set; }
 
+        /// <summary>客户端最近上报的平滑往返毫秒；-1 表示尚未测到。</summary>
+        public long ReportedRttMilliseconds = -1;
+
+        /// <summary>最近一次收到心跳的单调时钟时刻，用于判定是否掉线。</summary>
+        public long LastHeartbeatAt = System.Environment.TickCount64;
+
         public SnapshotDelta Delta { get; } = new();
 
         /// <summary>写线程与读线程回 echo 共用同一 NetworkStream，靠此锁避免五字节分帧交织。</summary>
@@ -171,8 +177,12 @@ public sealed partial class 专用服务器
 
     /// <summary>房主为「无真人占用」的座位预设的类型与电脑难度；有真人落座时以真人为准。</summary>
     private readonly Dictionary<long, (long 类型, long 难度)> _座位配置 = new();
+
+    /// <summary>对局中由电脑接管的玩家下标；延迟帧据此给电脑座位打上独立标记。</summary>
+    private readonly HashSet<long> _电脑座位 = new();
     private Thread? _acceptThread;
     private Thread? _simThread;
+    private Thread? _latencyThread;
     private volatile bool _running;
     private volatile bool _matchRunning;
     private 固定节拍调度器? _节拍调度器;
@@ -220,6 +230,8 @@ public sealed partial class 专用服务器
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _acceptThread = new Thread(接受连接循环) { IsBackground = true };
         _acceptThread.Start();
+        _latencyThread = new Thread(延迟广播循环) { IsBackground = true };
+        _latencyThread.Start();
         if (_server != null)
         {
             启动模拟循环();
@@ -249,6 +261,7 @@ public sealed partial class 专用服务器
             channels = new List<客户端通道>(_clients);
             _clients.Clear();
             _assignedTeams.Clear();
+            _电脑座位.Clear();
         }
         foreach (客户端通道 channel in channels)
         {
@@ -256,6 +269,7 @@ public sealed partial class 专用服务器
         }
         _acceptThread?.Join(1000);
         _simThread?.Join(1000);
+        _latencyThread?.Join(1000);
     }
 
     private void 接受连接循环()
@@ -386,6 +400,12 @@ public sealed partial class 专用服务器
                 }
                 else if (frameType == 网络帧类型.心跳)
                 {
+                    PingFrame heartbeat = PingFrame.Decode(payload);
+                    channel.LastHeartbeatAt = System.Environment.TickCount64;
+                    if (heartbeat.RttMilliseconds >= 0)
+                    {
+                        channel.ReportedRttMilliseconds = heartbeat.RttMilliseconds;
+                    }
                     channel.Echo(payload);
                 }
                 else if (frameType == 网络帧类型.聊天)
@@ -529,6 +549,51 @@ public sealed partial class 专用服务器
             if (removed)
             {
                 清理断开连接();
+            }
+        }
+    }
+
+    /// <summary>大厅与对局都定期广播延迟快照，让所有客户端看到每位玩家的 ping 与掉线状态。</summary>
+    private void 延迟广播循环()
+    {
+        while (_running)
+        {
+            广播延迟();
+            Thread.Sleep(500);
+        }
+    }
+
+    /// <summary>
+    /// 汇总各连接的平滑 RTT 与在线状态，补上电脑座位后广播；心跳超时的连接标为掉线但仍保留，
+    /// 连接被移除后其座位自然从快照消失。
+    /// </summary>
+    private void 广播延迟()
+    {
+        List<客户端通道> clients;
+        List<long> computers;
+        lock (_clientsGate)
+        {
+            clients = new List<客户端通道>(_clients);
+            computers = new List<long>(_电脑座位);
+        }
+        long now = System.Environment.TickCount64;
+        var entries = new List<延迟帧.条目>(clients.Count + computers.Count);
+        foreach (客户端通道 channel in clients)
+        {
+            bool online = channel.Alive
+                && now - channel.LastHeartbeatAt <= RttTracker.SampleTimeoutMilliseconds;
+            entries.Add(new 延迟帧.条目(channel.Team, channel.ReportedRttMilliseconds, online));
+        }
+        foreach (long seat in computers)
+        {
+            entries.Add(new 延迟帧.条目(seat, 延迟帧.电脑, true));
+        }
+        byte[] payload = new 延迟帧 { 条目列表 = entries.ToArray() }.Encode();
+        foreach (客户端通道 channel in clients)
+        {
+            if (channel.Alive)
+            {
+                channel.Enqueue(网络帧类型.延迟, payload);
             }
         }
     }

@@ -3,7 +3,7 @@ extends RefCounted
 ## 两个对话框都只在可见时刷新，避免常驻开销。
 
 const AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
-const 玩家列表列名 := ["玩家", "文明", "总分", "军事", "经济", "科技", "时代", "击杀", "损失", "采集", "状态"]
+const 玩家列表列名 := ["玩家", "文明", "总分", "军事", "经济", "科技", "时代", "击杀", "损失", "采集", "延迟", "状态"]
 
 var _hud
 var _objectives_dialog: AcceptDialog
@@ -129,6 +129,7 @@ func _新建玩家列表单元格(列号: int, 是表头: bool) -> Label:
 
 func 填充玩家列表表格(列表: Array) -> void:
 	var 我的队伍 = int(_hud._bridge.MyTeam)
+	var 延迟表 := _延迟表()
 	for 行号 in 列表.size():
 		var 玩家: Dictionary = 列表[行号]
 		var 队伍 = int(玩家.get("team", -1))
@@ -148,6 +149,7 @@ func 填充玩家列表表格(列表: Array) -> void:
 			str(int(玩家.get("kills", 0))),
 			str(int(玩家.get("losses", 0))),
 			str(int(玩家.get("gathered", 0))),
+			_延迟文本(玩家, 延迟表),
 			_玩家状态文本(玩家),
 		]
 		for 列号 in 单元格文本.size():
@@ -172,6 +174,36 @@ func 排序后的玩家列表() -> Array:
 			return int(左.get("team", 0)) < int(右.get("team", 0))
 		return 左分 > 右分)
 	return 列表
+
+
+## 以队伍号索引的延迟快照；单人局为空。
+func _延迟表() -> Dictionary:
+	var 表 := {}
+	if not _hud._bridge.IsMultiplayer:
+		return 表
+	for 条目: Dictionary in _hud._bridge.PlayerLatency():
+		表[int(条目["seat"])] = 条目
+	return 表
+
+
+## 延迟列：单人局显示「本地」，联机局按服务器广播显示 ping、连接中、掉线或电脑。
+func _延迟文本(玩家: Dictionary, 延迟表: Dictionary) -> String:
+	var 队伍 := int(玩家.get("team", -1))
+	if not _hud._bridge.IsMultiplayer:
+		return tr("本地")
+	if not 延迟表.has(队伍):
+		return tr("掉线")
+	var 条目: Dictionary = 延迟表[队伍]
+	var 往返 := int(条目["rtt_ms"])
+	if 往返 == -2:
+		return tr("电脑")
+	if not bool(条目["online"]):
+		return tr("掉线")
+	if 往返 < 0:
+		return tr("连接中")
+	if 队伍 == int(_hud._bridge.MyTeam):
+		return tr("本地 %d ms") % 往返
+	return "%d ms" % 往返
 
 
 func _玩家状态文本(玩家: Dictionary) -> String:

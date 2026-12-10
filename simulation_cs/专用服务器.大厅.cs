@@ -467,6 +467,11 @@ public sealed partial class 专用服务器
                 entry.Value.Team = rewritten[entry.Key];
                 _assignedTeams.Add(entry.Value.Team);
             }
+            _电脑座位.Clear();
+            foreach (long seat in computersBySeat.Keys)
+            {
+                _电脑座位.Add(indexBySeat[seat]);
+            }
         }
         _staticMapPayload = StaticMapFrame.FromTerrain(sim.Terrain).Encode();
         _ticksPerSecond = System.Math.Max(
