@@ -28,9 +28,9 @@ internal sealed class 联机会话
         _联机对局?.DrainMapSignals() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
 
     public Godot.Collections.Array<Godot.Collections.Dictionary> 玩家延迟() =>
-        _联机对局?.LatencyBySeat() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        _联机对局?.逐座位延迟() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
 
-    public long 我的延迟毫秒 => _联机对局?.MyRttMilliseconds ?? -1;
+    public long 我的延迟毫秒 => _联机对局?.我的延迟毫秒 ?? -1;
 
     public void 启动专用服务器(int port)
     {

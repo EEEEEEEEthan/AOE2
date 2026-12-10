@@ -181,7 +181,7 @@ func _延迟表() -> Dictionary:
 	var 表 := {}
 	if not _hud._bridge.IsMultiplayer:
 		return 表
-	for 条目: Dictionary in _hud._bridge.PlayerLatency():
+	for 条目: Dictionary in _hud._bridge.玩家延迟():
 		表[int(条目["seat"])] = 条目
 	return 表
 

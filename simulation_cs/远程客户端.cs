@@ -199,13 +199,13 @@ public sealed class 远程客户端
         清理过期心跳(now);
         long sequence = _nextPingSequence++;
         _pendingPings[sequence] = now;
-        long reportedRtt = _rttTracker.SmoothedRttMilliseconds < 0
+        long 上报往返毫秒 = _rttTracker.SmoothedRttMilliseconds < 0
             ? -1
             : (long)System.Math.Round(_rttTracker.SmoothedRttMilliseconds);
-        网络分帧.写入帧(_stream!, 网络帧类型.心跳, new PingFrame
+        网络分帧.写入帧(_stream!, 网络帧类型.心跳, new 往返采样帧
         {
-            Sequence = sequence,
-            RttMilliseconds = reportedRtt,
+            序号 = sequence,
+            往返毫秒 = 上报往返毫秒,
         }.Encode());
     }
 
@@ -250,7 +250,7 @@ public sealed class 远程客户端
         }
         if (frameType == 网络帧类型.回声)
         {
-            long sequence = PingFrame.Decode(payload).Sequence;
+            long sequence = 往返采样帧.Decode(payload).序号;
             if (_pendingPings.Remove(sequence, out long sentAt))
             {
                 _rttTracker.Record(_clock() - sentAt);

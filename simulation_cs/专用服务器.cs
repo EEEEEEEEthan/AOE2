@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -48,10 +48,10 @@ public sealed partial class 专用服务器
         public long Civ { get; set; }
 
         /// <summary>客户端最近上报的平滑往返毫秒；-1 表示尚未测到。</summary>
-        public long ReportedRttMilliseconds = -1;
+        public long 上报往返毫秒 = -1;
 
         /// <summary>最近一次收到心跳的单调时钟时刻，用于判定是否掉线。</summary>
-        public long LastHeartbeatAt = System.Environment.TickCount64;
+        public long 最近心跳时刻 = System.Environment.TickCount64;
 
         public SnapshotDelta Delta { get; } = new();
 
@@ -182,7 +182,7 @@ public sealed partial class 专用服务器
     private readonly HashSet<long> _电脑座位 = new();
     private Thread? _acceptThread;
     private Thread? _simThread;
-    private Thread? _latencyThread;
+    private Thread? _延迟广播线程;
     private volatile bool _running;
     private volatile bool _matchRunning;
     private 固定节拍调度器? _节拍调度器;
@@ -230,8 +230,8 @@ public sealed partial class 专用服务器
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _acceptThread = new Thread(接受连接循环) { IsBackground = true };
         _acceptThread.Start();
-        _latencyThread = new Thread(延迟广播循环) { IsBackground = true };
-        _latencyThread.Start();
+        _延迟广播线程 = new Thread(延迟广播循环) { IsBackground = true };
+        _延迟广播线程.Start();
         if (_server != null)
         {
             启动模拟循环();
@@ -269,7 +269,7 @@ public sealed partial class 专用服务器
         }
         _acceptThread?.Join(1000);
         _simThread?.Join(1000);
-        _latencyThread?.Join(1000);
+        _延迟广播线程?.Join(1000);
     }
 
     private void 接受连接循环()
@@ -400,11 +400,11 @@ public sealed partial class 专用服务器
                 }
                 else if (frameType == 网络帧类型.心跳)
                 {
-                    PingFrame heartbeat = PingFrame.Decode(payload);
-                    channel.LastHeartbeatAt = System.Environment.TickCount64;
-                    if (heartbeat.RttMilliseconds >= 0)
+                    往返采样帧 心跳 = 往返采样帧.Decode(payload);
+                    channel.最近心跳时刻 = System.Environment.TickCount64;
+                    if (心跳.往返毫秒 >= 0)
                     {
-                        channel.ReportedRttMilliseconds = heartbeat.RttMilliseconds;
+                        channel.上报往返毫秒 = 心跳.往返毫秒;
                     }
                     channel.Echo(payload);
                 }
@@ -569,31 +569,31 @@ public sealed partial class 专用服务器
     /// </summary>
     private void 广播延迟()
     {
-        List<客户端通道> clients;
-        List<long> computers;
+        List<客户端通道> 连接列表;
+        List<long> 电脑座位列表;
         lock (_clientsGate)
         {
-            clients = new List<客户端通道>(_clients);
-            computers = new List<long>(_电脑座位);
+            连接列表 = new List<客户端通道>(_clients);
+            电脑座位列表 = new List<long>(_电脑座位);
         }
-        long now = System.Environment.TickCount64;
-        var entries = new List<延迟帧.条目>(clients.Count + computers.Count);
-        foreach (客户端通道 channel in clients)
+        long 当前时刻 = System.Environment.TickCount64;
+        var 延迟条目 = new List<延迟帧.条目>(连接列表.Count + 电脑座位列表.Count);
+        foreach (客户端通道 通道 in 连接列表)
         {
-            bool online = channel.Alive
-                && now - channel.LastHeartbeatAt <= RttTracker.SampleTimeoutMilliseconds;
-            entries.Add(new 延迟帧.条目(channel.Team, channel.ReportedRttMilliseconds, online));
+            bool 在线 = 通道.Alive
+                && 当前时刻 - 通道.最近心跳时刻 <= RttTracker.SampleTimeoutMilliseconds;
+            延迟条目.Add(new 延迟帧.条目(通道.Team, 通道.上报往返毫秒, 在线));
         }
-        foreach (long seat in computers)
+        foreach (long 座位 in 电脑座位列表)
         {
-            entries.Add(new 延迟帧.条目(seat, 延迟帧.电脑, true));
+            延迟条目.Add(new 延迟帧.条目(座位, 延迟帧.电脑, true));
         }
-        byte[] payload = new 延迟帧 { 条目列表 = entries.ToArray() }.Encode();
-        foreach (客户端通道 channel in clients)
+        byte[] 载荷 = new 延迟帧 { 条目列表 = 延迟条目.ToArray() }.Encode();
+        foreach (客户端通道 通道 in 连接列表)
         {
-            if (channel.Alive)
+            if (通道.Alive)
             {
-                channel.Enqueue(网络帧类型.延迟, payload);
+                通道.Enqueue(网络帧类型.延迟, 载荷);
             }
         }
     }
