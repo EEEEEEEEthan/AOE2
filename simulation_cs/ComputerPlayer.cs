@@ -112,7 +112,10 @@ public sealed class ComputerPlayer
         }
     }
 
-    /// <summary>建造阶梯：兵营在 <see cref="PlanBuildings"/> 里优先单独处理，本表按经济→军事→防御→攻城/城堡排序。</summary>
+    /// <summary>
+    /// 建造阶梯：兵营在 <see cref="PlanBuildings"/> 里优先单独处理，本表按经济→军事→防御→攻城/城堡排序。
+    /// 市场两座供贸易往返、修道院供僧侣、城门补防御，奇观用满科技后的大额盈余施压；码头两座支撑贸易船。
+    /// </summary>
     private static readonly BuildingStep[] BuildingLadder =
     {
         new(BuildingTypes.LumberCamp, 1),
@@ -121,12 +124,22 @@ public sealed class ComputerPlayer
         new(BuildingTypes.ArcheryRange, 1),
         new(BuildingTypes.Stable, 1),
         new(BuildingTypes.Blacksmith, 1),
-        new(BuildingTypes.Tower, 1),
+        new(BuildingTypes.Market, 2),
+        new(BuildingTypes.Tower, 2),
+        new(BuildingTypes.Monastery, 1),
+        new(BuildingTypes.Gate, 1),
         new(BuildingTypes.SiegeWorkshop, 1),
         new(BuildingTypes.University, 1),
         new(BuildingTypes.Castle, 1),
-        new(BuildingTypes.Dock, 1),
+        new(BuildingTypes.Dock, 2),
+        new(BuildingTypes.Wonder, 1),
     };
+
+    /// <summary>奇观预留的盈余阈值：四种资源都超过造价这一额度才动工，避免拖垮经济。</summary>
+    private const long WonderSurplus = 500;
+
+    /// <summary>防御城墙的单段长度；短线加两端空隙，既形成城墙又不会把村民封在家里。</summary>
+    private const int WallSegmentLength = 4;
 
     /// <summary>研究优先表：经济科技先行，再铁匠铺攻防、兵种升级、大学与攻城补强；逐项校验时代/承载建筑/前置后取第一项可研究。</summary>
     private static readonly long[] ResearchPlan =
@@ -160,12 +173,22 @@ public sealed class ComputerPlayer
         TechCatalog.TechSiegeOnager,
         TechCatalog.TechArchitecture, TechCatalog.TechChemistry,
         TechCatalog.TechSiegeEngineers,
+        TechCatalog.TechCartography, TechCatalog.TechCoinage,
+        TechCatalog.TechCaravan, TechCatalog.TechBanking, TechCatalog.TechGuilds,
+        TechCatalog.TechSanctity, TechCatalog.TechFervor, TechCatalog.TechFaith,
+        TechCatalog.TechTheocracy, TechCatalog.TechIllumination,
+        TechCatalog.TechBlockPrinting, TechCatalog.TechRedemption,
+        TechCatalog.TechAtonement, TechCatalog.TechHeresy,
     };
 
     private sealed class WorldScan
     {
         public readonly List<long> Villagers = new();
+        public readonly List<long> FishingShips = new();
         public readonly List<long> Military = new();
+        public readonly List<long> Monks = new();
+        public readonly List<long> Transports = new();
+        public readonly List<long> TradeUnits = new();
         public readonly Dictionary<long, List<long>> CompleteBuildings = new();
         public readonly Dictionary<long, int> FoundationCounts = new();
         public readonly List<long> Foundations = new();
@@ -174,6 +197,7 @@ public sealed class ComputerPlayer
         public int TownCenterY;
         public int HouseCount;
         public int HouseFoundationCount;
+        public int WaterFoodNodes;
 
         public int CompleteCount(long type) =>
             CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
@@ -275,15 +299,23 @@ public sealed class ComputerPlayer
         WorldScan scan = ScanWorld();
         PlanEconomy(commands, scan);
         PlanBuildings(commands, scan);
+        PlanWalls(commands, scan);
         PlanGather(commands, scan);
+        PlanFishing(commands, scan);
         PlanConstruction(commands, scan);
+        PlanCivilianProduction(commands, scan);
         PlanMilitaryProduction(commands, scan);
+        PlanTradeRoutes(commands, scan);
+        PlanMonks(commands, scan);
         if (!PlanAge(commands, scan))
         {
             PlanResearch(commands, scan);
         }
         PlanRally(commands, scan);
-        PlanAttack(commands, scan, turn);
+        if (!PlanIslandWar(commands, scan))
+        {
+            PlanAttack(commands, scan, turn);
+        }
         return commands;
     }
 
@@ -293,7 +325,25 @@ public sealed class ComputerPlayer
         SimWorld world = Sim.World;
         foreach (long id in world.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Team))
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            if (world.HasComponent(id, SimComponents.ResourceNode))
+            {
+                if (world.GetValue(id, SimComponents.ResourceNode, SimComponents.Remaining) > 0
+                    && world.GetValue(id, SimComponents.ResourceNode, SimComponents.NodeType)
+                        == GameSim.ResourceFood)
+                {
+                    CellOf(id, out int nodeX, out int nodeY);
+                    if (Sim.Terrain.IsWater(nodeX, nodeY))
+                    {
+                        scan.WaterFoodNodes += 1;
+                    }
+                }
+                continue;
+            }
+            if (!world.HasComponent(id, SimComponents.Team))
             {
                 continue;
             }
@@ -306,11 +356,34 @@ public sealed class ComputerPlayer
                 ScanBuilding(scan, id);
                 continue;
             }
+            if (world.HasComponent(id, SimComponents.Transport))
+            {
+                scan.Transports.Add(id);
+                continue;
+            }
+            if (world.HasComponent(id, SimComponents.Trade))
+            {
+                scan.TradeUnits.Add(id);
+                continue;
+            }
+            if (world.HasComponent(id, SimComponents.Monk))
+            {
+                scan.Monks.Add(id);
+                continue;
+            }
             if (world.HasComponent(id, SimComponents.Gather))
             {
-                scan.Villagers.Add(id);
+                if (Traversal.DomainOf(world, id) == MovementDomain.Water)
+                {
+                    scan.FishingShips.Add(id);
+                }
+                else
+                {
+                    scan.Villagers.Add(id);
+                }
+                continue;
             }
-            else if (world.HasComponent(id, SimComponents.Combat))
+            if (world.HasComponent(id, SimComponents.Combat))
             {
                 scan.Military.Add(id);
             }
@@ -384,7 +457,25 @@ public sealed class ComputerPlayer
             return;
         }
         SimWorld world = Sim.World;
-        bool canTrainVillager = scan.Villagers.Count < _profile.TargetVillagers
+        // 为民用单位预留人口：水图留渔船/运输船，陆图留贸易车与僧侣，避免村民把额度占满。
+        int reserve = 0;
+        if (Difficulty >= AiDifficulty.普通)
+        {
+            if (scan.TradeUnits.Count == 0)
+            {
+                reserve += 1;
+            }
+            if (scan.Monks.Count == 0)
+            {
+                reserve += 1;
+            }
+        }
+        if (scan.WaterFoodNodes > 0)
+        {
+            reserve += 3;
+        }
+        int villagerTarget = Math.Max(3, _profile.TargetVillagers - reserve);
+        bool canTrainVillager = scan.Villagers.Count < villagerTarget
             && Sim.Resource(Team, GameSim.ResourceFood)
                 >= UnitDefs.Cost(UnitDefs.Villager).AmountOf(GameSim.ResourceFood)
             && Sim.CanSpawnPopulation(Team, 1)
@@ -423,6 +514,13 @@ public sealed class ComputerPlayer
         {
             return;
         }
+        // 水图优先起码头，好尽早开渔业与渡海，避免被陆上产能和人口挤掉。
+        if (scan.WaterFoodNodes > 0 && OccupiesType(scan, BuildingTypes.Dock) == 0
+            && CanAffordBuilding(BuildingTypes.Dock)
+            && TryPlace(commands, BuildingTypes.Dock, scan, Reach()))
+        {
+            return;
+        }
         foreach (BuildingStep step in BuildingLadder)
         {
             if (OccupiesType(scan, step.Type) >= step.MaxCount)
@@ -430,6 +528,10 @@ public sealed class ComputerPlayer
                 continue;
             }
             if (BuildingTypes.AgeOf(step.Type) > Sim.PlayerAge(Team))
+            {
+                continue;
+            }
+            if (step.Type == BuildingTypes.Wonder && !CanStartWonder())
             {
                 continue;
             }
@@ -444,7 +546,148 @@ public sealed class ComputerPlayer
         }
     }
 
-    /// <summary>以城镇中心旁的可站立格为起点做一次流场，用来筛掉虽然地形合法却走不到的选点，避免地基卡死在无法贴边处。</summary>
+    /// <summary>奇观只在帝王时代、且四种资源都留有盈余时动工，避免挤压军队与科技。</summary>
+    private bool CanStartWonder()
+    {
+        if (Sim.PlayerAge(Team) < TechCatalog.AgeImperial)
+        {
+            return false;
+        }
+        ResourceCost cost = BuildingTypes.Cost(BuildingTypes.Wonder);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            if (Sim.Resource(Team, kind) < cost.AmountOf(kind) + WonderSurplus)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// 防御城墙：在城镇中心外一圈找一条可连续落位的短线，用城墙段指令一次性铺好。
+    /// 只铺一段而非围死，两端留有空隙，保证村民仍能自由进出。
+    /// </summary>
+    private void PlanWalls(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.TownCenter < 0 || OccupiesType(scan, BuildingTypes.Wall) > 0)
+        {
+            return;
+        }
+        if (Sim.PlayerAge(Team) < TechCatalog.AgeCastle)
+        {
+            return;
+        }
+        var cost = BuildingTypes.Cost(BuildingTypes.Wall);
+        if (Sim.Resource(Team, GameSim.ResourceStone) < cost.AmountOf(GameSim.ResourceStone) * WallSegmentLength)
+        {
+            return;
+        }
+        FlowField? reach = BuildReachabilityField(scan);
+        if (reach == null)
+        {
+            return;
+        }
+        if (!TryFindWallLine(scan, reach, out int startX, out int startY, out int endX, out int endY))
+        {
+            return;
+        }
+        commands.Add(new LockstepCommand(
+            Team, LockstepCommand.KindPlaceWallSegment,
+            cellX: startX, cellY: startY, cell2X: endX, cell2Y: endY, aux: BuildingTypes.Wall));
+    }
+
+    private bool TryFindWallLine(
+        WorldScan scan, FlowField reach, out int startX, out int startY, out int endX, out int endY)
+    {
+        TryFindEnemyAnchor(scan, out int enemyX, out int enemyY);
+        int corridorX = enemyX - scan.TownCenterX;
+        int corridorY = enemyY - scan.TownCenterY;
+        for (int radius = 8; radius <= 12; radius++)
+        {
+            for (int offsetY = -radius; offsetY <= radius; offsetY++)
+            {
+                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                {
+                    if (Math.Max(Math.Abs(offsetX), Math.Abs(offsetY)) != radius)
+                    {
+                        continue;
+                    }
+                    int originX = scan.TownCenterX + offsetX;
+                    int originY = scan.TownCenterY + offsetY;
+                    int lineEndX = originX + WallSegmentLength - 1;
+                    bool usable = true;
+                    for (int cellX = originX; cellX <= lineEndX; cellX++)
+                    {
+                        if (InMarchingCorridor(scan, cellX, originY, corridorX, corridorY)
+                            || !建筑系统.CanPlace(
+                                Sim.World, Sim.Grid, Sim.Terrain,
+                                BuildingTypes.Wall, cellX, originY, Team)
+                            || !FootprintHasClearance(BuildingTypes.Wall, cellX, originY)
+                            || !HasWallSideApproach(cellX, originY, reach))
+                        {
+                            usable = false;
+                            break;
+                        }
+                    }
+                    if (usable)
+                    {
+                        startX = originX;
+                        startY = originY;
+                        endX = lineEndX;
+                        endY = originY;
+                        return true;
+                    }
+                }
+            }
+        }
+        startX = 0;
+        startY = 0;
+        endX = 0;
+        endY = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// 城墙格必须能从垂直于墙线的两侧之一贴上去施工，避免落位后左右相邻墙格把唯一通道堵死、
+    /// 村民永远走不到正上方/正下方而卡在建墙任务里。
+    /// </summary>
+    private bool HasWallSideApproach(int cellX, int cellY, FlowField reach)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            int probeY = cellY + side;
+            if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, probeY, MovementDomain.Land)
+                && !InsideAnyBuildingFootprint(cellX, probeY)
+                && reach.Reachable(cellX, probeY))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 城墙不得压在城镇中心通往敌方的直线走廊上，否则会把自己出击与采集的部队堵死。
+    /// 只做整型的点到线段距离判定，离线宽超过 4 格即视为不在走廊内。
+    /// </summary>
+    private bool InMarchingCorridor(WorldScan scan, int cellX, int cellY, int dirX, int dirY)
+    {
+        long lengthSquared = (long)dirX * dirX + (long)dirY * dirY;
+        if (lengthSquared == 0)
+        {
+            return false;
+        }
+        long relX = cellX - scan.TownCenterX;
+        long relY = cellY - scan.TownCenterY;
+        long cross = relX * dirY - relY * dirX;
+        long dot = relX * dirX + relY * dirY;
+        const long corridorHalfWidthSquared = 4L * 4L;
+        return dot > 0 && dot < lengthSquared
+            && cross * cross <= corridorHalfWidthSquared * lengthSquared;
+    }
+
+
     private FlowField? BuildReachabilityField(WorldScan scan)
     {
         if (scan.Villagers.Count == 0)
@@ -727,10 +970,10 @@ public sealed class ComputerPlayer
                 continue;
             }
             long desired = GatherMix[_rng.NextIntRange(0, GatherMix.Length - 1)];
-            long node = FindNearestNode(villager, desired);
+            long node = FindNearestNode(villager, desired, water: false);
             if (node < 0)
             {
-                node = FindNearestNode(villager, -1);
+                node = FindNearestNode(villager, -1, water: false);
             }
             if (node >= 0)
             {
@@ -741,10 +984,39 @@ public sealed class ComputerPlayer
         }
     }
 
-    private long FindNearestNode(long villager, long resourceType)
+    /// <summary>渔船采集：空闲渔船就近开往水面鱼群，由码头自动接收食物。</summary>
+    private void PlanFishing(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.FishingShips.Count == 0)
+        {
+            return;
+        }
+        SimWorld world = Sim.World;
+        foreach (long ship in scan.FishingShips)
+        {
+            if (world.GetValue(ship, SimComponents.Gather, SimComponents.GatherState)
+                != GatherSystem.GatherStateIdle)
+            {
+                continue;
+            }
+            long node = FindNearestNode(ship, GameSim.ResourceFood, water: true);
+            if (node < 0)
+            {
+                node = FindNearestNode(ship, -1, water: true);
+            }
+            if (node >= 0)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindGather, entity: ship, targetEntity: node,
+                    dropEntity: -1));
+            }
+        }
+    }
+
+    private long FindNearestNode(long unit, long resourceType, bool water)
     {
         SimWorld world = Sim.World;
-        CellOf(villager, out int fromX, out int fromY);
+        CellOf(unit, out int fromX, out int fromY);
         long bestNode = -1;
         long bestDistance = long.MaxValue;
         foreach (long id in world.Entities())
@@ -764,7 +1036,7 @@ public sealed class ComputerPlayer
                 continue;
             }
             CellOf(id, out int nodeX, out int nodeY);
-            if (Sim.Terrain.IsWater(nodeX, nodeY))
+            if (Sim.Terrain.IsWater(nodeX, nodeY) != water)
             {
                 continue;
             }
@@ -847,6 +1119,273 @@ public sealed class ComputerPlayer
         return uniqueUnit >= 0
             ? new[] { uniqueUnit, UnitDefs.Trebuchet }
             : new[] { UnitDefs.Trebuchet };
+    }
+
+    /// <summary>
+    /// 民用与水上产能：市场出贸易车、修道院出僧侣、码头出渔船/运输船（够两座码头再补贸易船）。
+    /// 与军事轮询分开，避免非战斗单位被军事上限卡死、也不挤占军事产能。
+    /// </summary>
+    private void PlanCivilianProduction(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (!Sim.CanSpawnPopulation(Team, 1))
+        {
+            return;
+        }
+        int tradeTarget = Difficulty >= AiDifficulty.普通 ? 1 : 0;
+        if (scan.TradeUnits.Count < tradeTarget)
+        {
+            long market = FirstCompleteWithRoom(scan, BuildingTypes.Market);
+            if (market >= 0 && CanAfford(UnitDefs.TradeCart)
+                && TryTrain(commands, market, UnitDefs.TradeCart))
+            {
+                return;
+            }
+        }
+        int monkTarget = Difficulty >= AiDifficulty.普通 ? 1 : 0;
+        if (scan.Monks.Count < monkTarget)
+        {
+            long monastery = FirstCompleteWithRoom(scan, BuildingTypes.Monastery);
+            if (monastery >= 0 && CanAfford(UnitDefs.Monk)
+                && TryTrain(commands, monastery, UnitDefs.Monk))
+            {
+                return;
+            }
+        }
+        if (scan.WaterFoodNodes > 0)
+        {
+            long dock = FirstCompleteWithRoom(scan, BuildingTypes.Dock);
+            if (dock >= 0 && scan.FishingShips.Count < 2
+                && CanAfford(UnitDefs.FishingShip)
+                && TryTrain(commands, dock, UnitDefs.FishingShip))
+            {
+                return;
+            }
+        }
+        long bestDock = FirstCompleteWithRoom(scan, BuildingTypes.Dock);
+        if (bestDock >= 0 && scan.Transports.Count < 1 && CanAfford(UnitDefs.TransportShip)
+            && TryTrain(commands, bestDock, UnitDefs.TransportShip))
+        {
+            return;
+        }
+        if (scan.CompleteCount(BuildingTypes.Dock) >= 2 && scan.TradeUnits.Count < 1
+            && CanAfford(UnitDefs.TradeShip)
+            && TryTrain(commands, bestDock, UnitDefs.TradeShip))
+        {
+            return;
+        }
+    }
+
+    private long FirstCompleteWithRoom(WorldScan scan, long buildingType)
+    {
+        List<long>? buildings = scan.CompleteBuildingsOfType(buildingType);
+        if (buildings == null)
+        {
+            return -1;
+        }
+        foreach (long building in buildings)
+        {
+            if (QueuedTotal(Sim.World, building) < 1)
+            {
+                return building;
+            }
+        }
+        return -1;
+    }
+
+    private bool TryTrain(List<LockstepCommand> commands, long building, long unitType)
+    {
+        if (!Sim.CanTrain(building, Team, unitType))
+        {
+            return false;
+        }
+        commands.Add(TrainCommand(building, unitType));
+        return true;
+    }
+
+    /// <summary>贸易路线：空闲贸易车就近对接同队市场、贸易船对接码头，两端不同且同域。</summary>
+    private void PlanTradeRoutes(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.TradeUnits.Count == 0)
+        {
+            return;
+        }
+        SimWorld world = Sim.World;
+        foreach (long unit in scan.TradeUnits)
+        {
+            if (world.GetValue(unit, SimComponents.Trade, SimComponents.TradeHome) >= 0)
+            {
+                continue;
+            }
+            long stopType = Traversal.DomainOf(world, unit) == MovementDomain.Water
+                ? BuildingTypes.Dock
+                : BuildingTypes.Market;
+            List<long>? stops = scan.CompleteBuildingsOfType(stopType);
+            if (stops == null || stops.Count < 2)
+            {
+                continue;
+            }
+            CellOf(unit, out int unitX, out int unitY);
+            long home = -1;
+            long homeDistance = long.MaxValue;
+            long target = -1;
+            foreach (long stop in stops)
+            {
+                CellOf(stop, out int stopX, out int stopY);
+                long distance = DistanceSquared(unitX, unitY, stopX, stopY);
+                if (home < 0 || distance < homeDistance)
+                {
+                    home = stop;
+                    homeDistance = distance;
+                }
+            }
+            foreach (long stop in stops)
+            {
+                if (stop != home)
+                {
+                    target = stop;
+                    break;
+                }
+            }
+            if (home >= 0 && target >= 0)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindTradeRoute, entity: unit,
+                    targetEntity: target, dropEntity: home));
+            }
+        }
+    }
+
+    /// <summary>僧侣：空闲时优先拾取附近无主圣物，其次治疗附近受伤友军，再次招降视野内敌军。</summary>
+    private void PlanMonks(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.Monks.Count == 0)
+        {
+            return;
+        }
+        SimWorld world = Sim.World;
+        VisionGrid? vision = Sim.VisionFor(Team);
+        foreach (long monk in scan.Monks)
+        {
+            if (world.GetValue(monk, SimComponents.Monk, SimComponents.State) != MonkSystem.StateIdle)
+            {
+                continue;
+            }
+            CellOf(monk, out int monkX, out int monkY);
+            long relic = FindNearestRelic(monkX, monkY);
+            if (relic >= 0)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindPickupRelic, entity: monk, targetEntity: relic));
+                continue;
+            }
+            long wounded = FindNearestWoundedAlly(monk, monkX, monkY);
+            if (wounded >= 0)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindHeal, entity: monk, targetEntity: wounded));
+                continue;
+            }
+            long enemy = FindNearestVisibleEnemy(monkX, monkY, vision);
+            if (enemy >= 0)
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindConvert, entity: monk, targetEntity: enemy));
+            }
+        }
+    }
+
+    private long FindNearestRelic(int fromX, int fromY)
+    {
+        SimWorld world = Sim.World;
+        long best = -1;
+        long bestDistance = long.MaxValue;
+        foreach (long id in world.Entities())
+        {
+            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Relic))
+            {
+                continue;
+            }
+            if (world.GetValue(id, SimComponents.Relic, SimComponents.Carrier) >= 0
+                || world.GetValue(id, SimComponents.Relic, SimComponents.StoredIn) >= 0)
+            {
+                continue;
+            }
+            CellOf(id, out int cellX, out int cellY);
+            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
+            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            {
+                bestDistance = distance;
+                best = id;
+            }
+        }
+        return best;
+    }
+
+    private long FindNearestWoundedAlly(long monk, int fromX, int fromY)
+    {
+        SimWorld world = Sim.World;
+        long best = -1;
+        long bestDistance = long.MaxValue;
+        foreach (long id in world.Entities())
+        {
+            if (!world.IsAlive(id) || id == monk || !world.HasComponent(id, SimComponents.Health)
+                || world.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (!world.HasComponent(id, SimComponents.Team)
+                || world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != Team)
+            {
+                continue;
+            }
+            long hp = world.GetValue(id, SimComponents.Health, SimComponents.Hp);
+            long maxHp = world.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
+            if (hp >= maxHp)
+            {
+                continue;
+            }
+            CellOf(id, out int cellX, out int cellY);
+            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
+            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            {
+                bestDistance = distance;
+                best = id;
+            }
+        }
+        return best;
+    }
+
+    private long FindNearestVisibleEnemy(int fromX, int fromY, VisionGrid? vision)
+    {
+        SimWorld world = Sim.World;
+        long best = -1;
+        long bestDistance = long.MaxValue;
+        foreach (long id in world.Entities())
+        {
+            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Health)
+                || world.HasComponent(id, SimComponents.Building)
+                || !world.HasComponent(id, SimComponents.Team))
+            {
+                continue;
+            }
+            long owner = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
+            if (owner == Team || owner == GameSim.GaiaTeam)
+            {
+                continue;
+            }
+            CellOf(id, out int cellX, out int cellY);
+            if (vision != null && !vision.VisibleAt(cellX, cellY))
+            {
+                continue;
+            }
+            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
+            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            {
+                bestDistance = distance;
+                best = id;
+            }
+        }
+        return best;
     }
 
     private bool PlanAge(List<LockstepCommand> commands, WorldScan scan)
@@ -947,6 +1486,280 @@ public sealed class ComputerPlayer
                     cellX: rallyX, cellY: rallyY, targetEntity: -1));
             }
         }
+    }
+
+    /// <summary>
+    /// 水图登陆战：当敌方与己方不在同一块陆地时，改用运输船渡海。
+    /// 己方岛上的地面部队集结到岸边由空运输船装船，满载后驶向敌岛近岸水域卸载，
+    /// 卸载后的部队在敌岛上就地推进。返回 true 表示本回合接管了地面部队，跳过常规陆路进攻。
+    /// </summary>
+    private bool PlanIslandWar(List<LockstepCommand> commands, WorldScan scan)
+    {
+        if (scan.TownCenter < 0
+            || (scan.CompleteCount(BuildingTypes.Dock) == 0 && scan.Transports.Count == 0))
+        {
+            return false;
+        }
+        if (!TryFindEnemyAnchor(scan, out int anchorX, out int anchorY)
+            || !TryApproachCell(anchorX, anchorY, out int enemyX, out int enemyY))
+        {
+            return false;
+        }
+        var enemyField = new FlowField(Sim.Grid, Sim.Terrain, MovementDomain.Land);
+        if (!enemyField.Compute(Sim.Grid, enemyX, enemyY))
+        {
+            return false;
+        }
+        TryFindTownCenterApproachCell(scan, out int ownX, out int ownY);
+        if (enemyField.Reachable(ownX, ownY))
+        {
+
+            return false;
+        }
+
+        TryFindShoreWater(anchorX, anchorY, (cx, cy) => enemyField.Reachable(cx, cy),
+            out int enemyWaterX, out int enemyWaterY);
+        TryFindShoreWater(ownX, ownY, (cx, cy) => !enemyField.Reachable(cx, cy),
+            out int homeWaterX, out int homeWaterY);
+
+        foreach (long unit in scan.Military)
+        {
+            if (Traversal.DomainOf(Sim.World, unit) != MovementDomain.Land)
+            {
+                continue;
+            }
+            CellOf(unit, out int unitX, out int unitY);
+            if (enemyField.Reachable(unitX, unitY))
+            {
+                if (!IsMarchingTo(unit, enemyX, enemyY))
+                {
+                    commands.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindAttackMove, entity: unit,
+                        cellX: enemyX, cellY: enemyY));
+                }
+            }
+        }
+
+        foreach (long ship in scan.Transports)
+        {
+            CellOf(ship, out int shipX, out int shipY);
+            long aboard = Sim.World.GetValue(ship, SimComponents.Transport, SimComponents.Count);
+            if (aboard > 0)
+            {
+                if (ShoreReaches(shipX, shipY, enemyField.Reachable))
+                {
+                    commands.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindTransportUnload, entity: ship));
+                }
+                else if (enemyWaterX >= 0)
+                {
+                    commands.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindMove, entity: ship,
+                        cellX: enemyWaterX, cellY: enemyWaterY));
+                }
+                continue;
+            }
+            LoadOrStageShip(commands, scan, ship, shipX, shipY, enemyField,
+                homeWaterX, homeWaterY);
+        }
+        return true;
+    }
+
+    /// <summary>空船：已在岸边就把附近地面部队装船，否则驶回己方岸边并把部队调过来待装。</summary>
+    private void LoadOrStageShip(
+        List<LockstepCommand> commands, WorldScan scan, long ship,
+        int shipX, int shipY, FlowField enemyField, int homeWaterX, int homeWaterY)
+    {
+        var stagingCells = new List<(int X, int Y)>();
+        CollectShoreLandCells(shipX, shipY, enemyField, stagingCells);
+
+        if (stagingCells.Count == 0)
+        {
+            // 脚下没有可站立的岸边空地（常被码头占地挡住），换一处能上岸的水面停靠。
+            if (TryFindStagingWater(shipX, shipY, enemyField, out int stageX, out int stageY)
+                && (stageX != shipX || stageY != shipY))
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindMove, entity: ship,
+                    cellX: stageX, cellY: stageY));
+            }
+            else if (homeWaterX >= 0 && (homeWaterX != shipX || homeWaterY != shipY))
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindMove, entity: ship,
+                    cellX: homeWaterX, cellY: homeWaterY));
+            }
+            return;
+        }
+        long capacity = TransportSystem.Capacity(Sim.World, ship);
+        int assigned = 0;
+        foreach (long unit in scan.Military)
+        {
+            if (assigned >= capacity)
+            {
+                break;
+            }
+            if (Traversal.DomainOf(Sim.World, unit) != MovementDomain.Land
+                || !Sim.World.HasComponent(unit, SimComponents.Position))
+            {
+                continue;
+            }
+            CellOf(unit, out int unitX, out int unitY);
+            if (enemyField.Reachable(unitX, unitY))
+            {
+                continue;
+            }
+            if (TransportSystem.CanLoad(Sim.World, Sim.Grid, Sim.Terrain, unit, ship))
+            {
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindTransportLoad, entity: unit, targetEntity: ship));
+            }
+            else
+            {
+                (int cellX, int cellY) = stagingCells[assigned % stagingCells.Count];
+                if (!IsWalkingTo(unit, cellX, cellY))
+                {
+                    commands.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindMove, entity: unit, cellX: cellX, cellY: cellY));
+                }
+            }
+            assigned += 1;
+        }
+    }
+
+    private bool IsWalkingTo(long unit, int cellX, int cellY)
+    {
+        SimWorld world = Sim.World;
+        if (!world.HasComponent(unit, SimComponents.Move))
+        {
+            return false;
+        }
+        return world.GetValue(unit, SimComponents.Move, SimComponents.TargetX) == cellX
+            && world.GetValue(unit, SimComponents.Move, SimComponents.TargetY) == cellY;
+    }
+
+    /// <summary>船体附近找一处岸边有可站立空地的水面，供运输船靠岸装人。</summary>
+    private bool TryFindStagingWater(
+        int shipX, int shipY, FlowField enemyField, out int waterX, out int waterY)
+    {
+        waterX = -1;
+        waterY = -1;
+        var probe = new List<(int X, int Y)>();
+        for (int radius = 1; radius <= 8; radius++)
+        {
+            for (int offsetY = -radius; offsetY <= radius; offsetY++)
+            {
+                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                {
+                    if (Math.Max(Math.Abs(offsetX), Math.Abs(offsetY)) != radius)
+                    {
+                        continue;
+                    }
+                    int cellX = shipX + offsetX;
+                    int cellY = shipY + offsetY;
+                    if (!Traversal.CellPassable(
+                        Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Water))
+                    {
+                        continue;
+                    }
+                    probe.Clear();
+                    CollectShoreLandCells(cellX, cellY, enemyField, probe);
+                    if (probe.Count > 0)
+                    {
+                        waterX = cellX;
+                        waterY = cellY;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>收集船体周边可站立、且不属于敌岛的陆地格，作为待装部队的集结位。</summary>
+    private void CollectShoreLandCells(
+        int shipX, int shipY, FlowField enemyField, List<(int X, int Y)> cells)
+    {
+        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        {
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            {
+                if (offsetX == 0 && offsetY == 0)
+                {
+                    continue;
+                }
+                int cellX = shipX + offsetX;
+                int cellY = shipY + offsetY;
+                if (!Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Land))
+                {
+                    continue;
+                }
+                if (enemyField.Reachable(cellX, cellY))
+                {
+                    continue;
+                }
+                cells.Add((cellX, cellY));
+            }
+        }
+    }
+
+    /// <summary>船体周边是否有属于指定陆块的可站立陆地格（用于判断是否已抵达敌岛岸边）。</summary>
+    private bool ShoreReaches(int shipX, int shipY, Func<int, int, bool> reachable)
+    {
+        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        {
+            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            {
+                if (offsetX == 0 && offsetY == 0)
+                {
+                    continue;
+                }
+                int cellX = shipX + offsetX;
+                int cellY = shipY + offsetY;
+                if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Land)
+                    && reachable(cellX, cellY))
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /// <summary>在锚点附近找一格可航行水面，且至少有一邻格是满足条件的陆地（己方岸或敌岛岸）。</summary>
+    private bool TryFindShoreWater(
+        int anchorX, int anchorY, Func<int, int, bool> landMatches, out int waterX, out int waterY)
+    {
+        waterX = -1;
+        waterY = -1;
+        long bestDistance = long.MaxValue;
+        const int maxRadius = 14;
+        for (int offsetY = -maxRadius; offsetY <= maxRadius; offsetY++)
+        {
+            for (int offsetX = -maxRadius; offsetX <= maxRadius; offsetX++)
+            {
+                int cellX = anchorX + offsetX;
+                int cellY = anchorY + offsetY;
+                if (!Traversal.CellPassable(
+                    Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Water))
+                {
+                    continue;
+                }
+                if (!ShoreReaches(cellX, cellY, landMatches))
+                {
+                    continue;
+                }
+                long distance = (long)offsetX * offsetX + (long)offsetY * offsetY;
+                if (distance < bestDistance
+                    || (distance == bestDistance && (cellX < waterX || (cellX == waterX && cellY < waterY))))
+                {
+                    bestDistance = distance;
+                    waterX = cellX;
+                    waterY = cellY;
+                }
+            }
+        }
+        return waterX >= 0;
     }
 
     private void PlanAttack(List<LockstepCommand> commands, WorldScan scan, long turn)

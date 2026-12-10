@@ -26,6 +26,9 @@ public static class ComputerPlayerSelfTest
             ("难度", CheckDifficultyDiffers),
             ("升时代", CheckAgeUpAndResearch),
             ("多建筑", CheckMultiBuildingProduction),
+            ("市场修院城墙", CheckMarketMonasteryWall),
+            ("市场贸易", CheckTradeRoute),
+            ("水图渔业登陆", CheckWaterFishingAndLanding),
         };
         var 全部失败 = new System.Collections.Concurrent.ConcurrentBag<string>();
         System.Threading.Tasks.Parallel.ForEach(各组, 组 =>
@@ -315,5 +318,210 @@ public static class ComputerPlayerSelfTest
             }
         }
         return false;
+    }
+
+    /// <summary>陆图：困难 AI 应在城堡阶段补出市场、修道院与城墙，并让贸易车队跑起来。</summary>
+    private static void CheckMarketMonasteryWall(List<string> failures)
+    {
+        SimulationServer server = Build(731, AiDifficulty.困难, rich: true, out GameSim sim);
+        Advance(server, 5000);
+
+        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Market),
+            "ai builds a market");
+        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Monastery),
+            "ai builds a monastery");
+        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Wall),
+            "ai raises a defensive wall");
+        Expect(failures, CountComplete(sim, 1, BuildingTypes.Tower) >= 2,
+            "ai raises extra towers");
+    }
+
+    private static int CountComplete(GameSim sim, long team, long type)
+    {
+        int count = 0;
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Building))
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team
+                || sim.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != type
+                || sim.World.GetValue(id, SimComponents.Building, SimComponents.State) != 建筑系统.StateComplete)
+            {
+                continue;
+            }
+            count += 1;
+        }
+        return count;
+    }
+
+    private static bool HasTradeRoute(GameSim sim, long team)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Trade))
+            {
+                continue;
+            }
+            if (!sim.World.HasComponent(id, SimComponents.Team)
+                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Trade, SimComponents.TradeHome) >= 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>受控陆图：预置两座市场，验证 AI 会产出贸易车并为其设定往返路线，随后靠贸易产金。</summary>
+    private static void CheckTradeRoute(List<string> failures)
+    {
+        const int width = 40;
+        const int height = 24;
+        TerrainGrid terrain = TerrainGrid.Flat(width, height);
+        var nav = new NavGrid(width, height);
+        long seed = 741;
+        GameSim sim = new(nav, seed, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(1, kind, 2000);
+        }
+        sim.AddPopulationCap(1, 20);
+        sim.SpawnCompletedBuilding(4, 4, 1, BuildingTypes.TownCenter);
+        sim.SpawnCompletedBuilding(4, 12, 1, BuildingTypes.Market);
+        sim.SpawnCompletedBuilding(30, 12, 1, BuildingTypes.Market);
+        sim.SpawnCompletedBuilding(14, 4, 1, BuildingTypes.Barracks);
+        for (int index = 0; index < 3; index++)
+        {
+            sim.SpawnVillager(8 + index, 9, 1, 0.2, 10, 0.5);
+        }
+        sim.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.TownCenter);
+        var starts = new List<PlayerStart>
+        {
+            new(1, 4, 4),
+            new(0, 34, 4),
+        };
+        long goldBefore = sim.Resource(1, GameSim.ResourceGold);
+        var server = new SimulationServer(sim);
+        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.普通, starts, seed));
+        Advance(server, 1400);
+
+        Expect(failures, HasTradeRoute(sim, 1), "ai routes a trade cart between two markets");
+        Expect(failures, sim.Resource(1, GameSim.ResourceGold) > goldBefore,
+            "ai trade cart generates gold along its route");
+    }
+
+    /// <summary>
+    /// 水图：两侧陆地夹一条水道的受控场景，验证 AI 造渔船采鱼、并靠运输船把地面部队渡到对岸。
+    /// </summary>
+    private static void CheckWaterFishingAndLanding(List<string> failures)
+    {
+        RunWaterScenario(761, out GameSim sim, out long firstFish);
+        Expect(failures, CountWaterGatherer(sim, 1) > 0, "ai trains fishing ships on a water map");
+        Expect(failures,
+            firstFish >= 0 && sim.World.IsAlive(firstFish)
+                && sim.World.GetValue(firstFish, SimComponents.ResourceNode, SimComponents.Remaining)
+                    < 500,
+            "ai fishing ships actually harvest a fish node");
+        Expect(failures, CountLandUnitsOnEnemyIsland(sim, 1) > 0,
+            "ai ferries ground troops onto the enemy island");
+    }
+
+    private static void RunWaterScenario(long seed, out GameSim sim, out long firstFish)
+    {
+        const int width = 32;
+        const int height = 16;
+        TerrainGrid terrain = TerrainGrid.Flat(width, height);
+        var nav = new NavGrid(width, height);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 10; x <= 21; x++)
+            {
+                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
+                nav.SetBlocked(x, y, true);
+            }
+        }
+        sim = new GameSim(nav, seed, 2, 6, null, terrain);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(1, kind, 6000);
+        }
+        sim.AddPopulationCap(1, 30);
+        sim.SpawnCompletedBuilding(4, 6, 1, BuildingTypes.TownCenter);
+        sim.SpawnCompletedBuilding(7, 3, 1, BuildingTypes.Dock);
+        sim.SpawnCompletedBuilding(3, 2, 1, BuildingTypes.Barracks);
+        for (int index = 0; index < 4; index++)
+        {
+            sim.SpawnVillager(3 + index, 11, 1, 0.2, 10, 0.5);
+        }
+        for (int index = 0; index < 5; index++)
+        {
+            sim.SpawnUnit(4 + index, 12, 1, UnitDefs.Swordsman, CombatStance.Aggressive);
+        }
+        firstFish = sim.SpawnResourceNode(18, 4, GameSim.ResourceFood, 500);
+        sim.SpawnResourceNode(19, 7, GameSim.ResourceFood, 500);
+        sim.SpawnResourceNode(18, 10, GameSim.ResourceFood, 500);
+        sim.SpawnCompletedBuilding(26, 6, 0, BuildingTypes.TownCenter);
+        var starts = new List<PlayerStart>
+        {
+            new(1, 4, 6),
+            new(0, 26, 6),
+        };
+        var server = new SimulationServer(sim);
+        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.困难, starts, seed));
+        Advance(server, 5000);
+    }
+
+    private static int CountWaterGatherer(GameSim sim, long team)
+    {
+        int count = 0;
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Gather))
+            {
+                continue;
+            }
+            if (!sim.World.HasComponent(id, SimComponents.Team)
+                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            if (Traversal.DomainOf(sim.World, id) == MovementDomain.Water)
+            {
+                count += 1;
+            }
+        }
+        return count;
+    }
+
+    private static int CountLandUnitsOnEnemyIsland(GameSim sim, long team)
+    {
+        int count = 0;
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Combat)
+                || sim.World.HasComponent(id, SimComponents.Building)
+                || !sim.World.HasComponent(id, SimComponents.Position))
+            {
+                continue;
+            }
+            if (!sim.World.HasComponent(id, SimComponents.Team)
+                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team
+                || Traversal.DomainOf(sim.World, id) != MovementDomain.Land)
+            {
+                continue;
+            }
+            int cellX = (int)Fixed.ToInt(
+                sim.World.GetValue(id, SimComponents.Position, SimComponents.X));
+            if (cellX >= 22)
+            {
+                count += 1;
+            }
+        }
+        return count;
     }
 }
