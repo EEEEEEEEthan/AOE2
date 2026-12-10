@@ -50,6 +50,9 @@ public sealed class LobbyRules
     /// <summary>锁定队伍后，非房主只能改自己的文明，不能改队伍。</summary>
     public bool 锁定队伍;
 
+    /// <summary>可选房间密码；非空时加入者必须在 KindJoin 里带对同一密码。</summary>
+    public string 房间密码 = "";
+
     /// <summary>档位对应的模拟速度倍率；越界时回退 1×。</summary>
     public static double 游戏速度倍率(int 档位) =>
         档位 >= 0 && 档位 < 游戏速度倍率档位.Length ? 游戏速度倍率档位[档位] : 1.0;
@@ -132,6 +135,8 @@ public sealed class LobbyMessage
     public const byte KindRules = 8;
     /// <summary>房主改空座位的类型（开放 / 电脑 / 关闭）与电脑难度。</summary>
     public const byte KindSeatType = 9;
+    /// <summary>房主踢出目标座位上的玩家。</summary>
+    public const byte KindKick = 10;
 
     public byte Kind;
     public string Name = "";
@@ -186,6 +191,12 @@ public sealed class LobbyMessage
     /// <summary>KindRoom 的参战人数：真人与电脑之和，关闭与空置座位不计入。</summary>
     public long 参与玩家数;
 
+    /// <summary>KindJoin 携带的房间密码；服务器不往房间快照回写明文。</summary>
+    public string 密码 = "";
+
+    /// <summary>KindRoom 回显房间是否设置了密码，供客户端提示输入，不泄露明文。</summary>
+    public bool 有密码;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -232,6 +243,8 @@ public sealed class LobbyMessage
             writer.Write(参与玩家数);
             writer.Write(座位类型);
             writer.Write(电脑难度);
+            writer.Write(密码);
+            writer.Write(有密码);
         }
         return stream.ToArray();
     }
@@ -298,6 +311,14 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.电脑难度 = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.密码 = reader.ReadString();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.有密码 = reader.ReadBoolean();
         }
         return message;
     }

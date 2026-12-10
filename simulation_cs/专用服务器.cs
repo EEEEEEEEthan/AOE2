@@ -52,6 +52,8 @@ public sealed partial class 专用服务器
         /// <summary>写线程与读线程回 echo 共用同一 NetworkStream，靠此锁避免五字节分帧交织。</summary>
         public object WriteGate { get; } = new();
         public volatile bool Alive = true;
+        /// <summary>是否已通过房间密码校验；未入场时不计入房间人数、不参与开局。</summary>
+        public bool 已入场 = true;
         public Thread? Reader { get; set; }
         public Thread? Writer { get; set; }
 
@@ -300,6 +302,8 @@ public sealed partial class 专用服务器
             return;
         }
         var channel = new 客户端通道(client, team);
+        // 有密码的房间先挂起：等首条 KindJoin 带对密码再入场，未入场不占房间人数。
+        channel.已入场 = _lobbyRules == null || string.IsNullOrEmpty(_lobbyRules.房间密码);
         bool sentMap = false;
         // 先入册再握手：客户端一旦读到 Welcome / StaticMap 就必然已被广播覆盖，
         // 否则并发接入时对方可能先发聊天/快照，连接尚未入册而漏收。

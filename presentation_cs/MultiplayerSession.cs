@@ -57,16 +57,22 @@ public partial class MultiplayerSession : Node
         }
     }
 
-    public bool HostRoom(int port, string playerName)
+    public bool HostRoom(int port, string playerName, string 房间密码 = "")
     {
         Teardown();
         try
         {
-            _hostServer = new 专用服务器(port, new AoeSim.LobbyRules());
+            var 房间规则 = new AoeSim.LobbyRules { 房间密码 = 房间密码 ?? "" };
+            _hostServer = new 专用服务器(port, 房间规则);
             _hostServer.Start();
             _client = new 远程客户端();
             _client.ConnectLobby("127.0.0.1", _hostServer.Port);
-            _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
+            _client.SendLobby(new AoeSim.LobbyMessage
+            {
+                Kind = AoeSim.LobbyMessage.KindJoin,
+                Name = playerName,
+                密码 = 房间密码 ?? "",
+            });
             LastError = "";
             return true;
         }
@@ -78,14 +84,19 @@ public partial class MultiplayerSession : Node
         }
     }
 
-    public bool JoinRoom(string address, int port, string playerName)
+    public bool JoinRoom(string address, int port, string playerName, string 房间密码 = "")
     {
         Teardown();
         try
         {
             _client = new 远程客户端();
             _client.ConnectLobby(address, port);
-            _client.SendLobby(new AoeSim.LobbyMessage { Kind = AoeSim.LobbyMessage.KindJoin, Name = playerName });
+            _client.SendLobby(new AoeSim.LobbyMessage
+            {
+                Kind = AoeSim.LobbyMessage.KindJoin,
+                Name = playerName,
+                密码 = 房间密码 ?? "",
+            });
             LastError = "";
             return true;
         }
@@ -133,6 +144,14 @@ public partial class MultiplayerSession : Node
             Seat = seat,
             座位类型 = kind,
             电脑难度 = difficulty,
+        });
+
+    /// <summary>房主踢出目标座位上的玩家；非房主由服务器拒绝。</summary>
+    public void 踢出座位(long seat) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindKick,
+            Seat = seat,
         });
 
     /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度与队伍锁定。</summary>
@@ -339,6 +358,7 @@ public partial class MultiplayerSession : Node
             { "game_mode", room?.GameMode ?? (long)AoeSim.GameMode.Standard },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "player_count", room?.参与玩家数 ?? 0 },
+            { "has_password", room?.有密码 ?? false },
             { "host_seat", room?.HostSeat ?? -1 },
             { "my_seat", MySeat },
             { "version", LobbyVersion },

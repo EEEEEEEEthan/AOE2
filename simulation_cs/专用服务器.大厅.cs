@@ -140,11 +140,32 @@ public sealed partial class 专用服务器
 
     private void 处理大厅消息(客户端通道 channel, LobbyMessage message)
     {
+        bool 座位需要压实 = false;
         lock (_clientsGate)
         {
             if (_matchRunning || 处于大厅 == false)
             {
                 发送大厅错误(channel, "对局已经开始");
+                return;
+            }
+            if (message.Kind == LobbyMessage.KindJoin && !channel.已入场)
+            {
+                string 房间密码要求 = _lobbyRules?.房间密码 ?? "";
+                if (!string.Equals(message.密码 ?? "", 房间密码要求, System.StringComparison.Ordinal))
+                {
+                    // 密码不符：直接写一帧错误再断开，客户端能读到明确提示而不是无声掉线。
+                    直接发送大厅错误并断开(
+                        channel,
+                        string.IsNullOrEmpty(message.密码) ? "需要密码" : "密码错误");
+                    _clients.Remove(channel);
+                    _assignedTeams.Remove(channel.Team);
+                    座位需要压实 = true;
+                    return;
+                }
+                channel.已入场 = true;
+            }
+            if (!channel.已入场 && message.Kind != LobbyMessage.KindJoin)
+            {
                 return;
             }
             if (message.Kind == LobbyMessage.KindJoin || message.Kind == LobbyMessage.KindProfile)
@@ -172,6 +193,32 @@ public sealed partial class 专用服务器
                     发送大厅错误(channel, error);
                     return;
                 }
+            }
+            else if (message.Kind == LobbyMessage.KindKick)
+            {
+                if (channel.Team != 0)
+                {
+                    发送大厅错误(channel, "只有房主可以踢出玩家");
+                    return;
+                }
+                客户端通道? 目标连接 = null;
+                foreach (客户端通道 其他连接 in _clients)
+                {
+                    if (其他连接 != channel && 其他连接.已入场 && 其他连接.Team == message.Seat)
+                    {
+                        目标连接 = 其他连接;
+                        break;
+                    }
+                }
+                if (目标连接 == null)
+                {
+                    发送大厅错误(channel, "目标座位没有玩家");
+                    return;
+                }
+                直接发送大厅错误并断开(目标连接, "你已被房主移出房间");
+                _clients.Remove(目标连接);
+                _assignedTeams.Remove(目标连接.Team);
+                座位需要压实 = true;
             }
             else if (message.Kind == LobbyMessage.KindSeat)
             {
@@ -213,7 +260,31 @@ public sealed partial class 专用服务器
                 return;
             }
         }
+        if (座位需要压实)
+        {
+            压密大厅座位();
+        }
         广播房间状态();
+    }
+
+    /// <summary>直接写一帧大厅错误（绕过出站队列），随后由调用方断开连接，保证对端一定读到原因。</summary>
+    private static void 直接发送大厅错误并断开(客户端通道 channel, string error)
+    {
+        try
+        {
+            lock (channel.WriteGate)
+            {
+                网络分帧.写入帧(
+                    channel.Stream,
+                    网络帧类型.大厅,
+                    new LobbyMessage { Kind = LobbyMessage.KindError, Error = error }.Encode());
+            }
+        }
+        catch (System.Exception)
+        {
+            // 对端已经断开时无需再提示。
+        }
+        channel.Close();
     }
 
     /// <summary>改座位队伍/文明：本人只能改自己，房主可改任意座位；数值越界一律夹到合法范围。</summary>
@@ -356,12 +427,13 @@ public sealed partial class 专用服务器
 
     private bool 尝试开始对局(out string error)
     {
-        if (_clients.Count == 0)
+        List<客户端通道> clients = new(_clients);
+        clients.RemoveAll(连接 => !连接.已入场 || !连接.Alive);
+        if (clients.Count == 0)
         {
             error = "房间里还没有玩家";
             return false;
         }
-        List<客户端通道> clients = new(_clients);
         clients.Sort((left, right) => left.Team.CompareTo(right.Team));
         foreach (客户端通道 channel in clients)
         {
@@ -533,6 +605,10 @@ public sealed partial class 专用服务器
             var humansBySeat = new Dictionary<long, 客户端通道>();
             foreach (客户端通道 channel in clients)
             {
+                if (!channel.Alive || !channel.已入场)
+                {
+                    continue;
+                }
                 humansBySeat[channel.Team] = channel;
             }
             int capacity = (int)System.Math.Max(1, _lobbyRules?.MaxPlayers ?? MapGenerator.MaxPlayers);
@@ -587,6 +663,7 @@ public sealed partial class 专用服务器
                 Started = _matchRunning,
                 参与玩家数 = playerCount,
                 Slots = slots,
+                有密码 = !string.IsNullOrEmpty(_lobbyRules?.房间密码),
             }.Encode();
             foreach (客户端通道 channel in clients)
             {

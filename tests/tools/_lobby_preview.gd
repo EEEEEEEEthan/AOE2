@@ -19,12 +19,14 @@ func _capture() -> void:
 		await get_tree().process_frame
 	var lobby := get_tree().current_scene
 	get_window().size = Vector2i(1440, 900)
+	lobby.get_node("%房间密码输入").text = "roompass"
+	await _save("multiplayer_lobby_password.png")
 	lobby.get_node("%HostButton").pressed.emit()
 	for frame in 40:
 		await get_tree().process_frame
 	var guest := MultiplayerSession.new()
 	add_child(guest)
-	guest.JoinRoom("127.0.0.1", int(lobby.get_node("%PortSpin").value), "客人")
+	guest.JoinRoom("127.0.0.1", int(lobby.get_node("%PortSpin").value), "客人", "roompass")
 	for frame in 20:
 		await get_tree().process_frame
 	guest.SetProfile("客人", 3)
