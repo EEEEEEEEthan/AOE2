@@ -197,6 +197,10 @@ public partial class GameBridge
             ? map.CivIdsForMatch(playerCount)
             : ToLongs(civIds);
         long[]? matchTeams = ToLongs(playerTeams);
+        if ((matchTeams == null || matchTeams.Length == 0) && map.HasPlayerSettings)
+        {
+            matchTeams = map.TeamsForMatch(playerCount);
+        }
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;

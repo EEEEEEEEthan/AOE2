@@ -97,6 +97,16 @@ func set_player_count(count: int) -> void:
 	if player_settings.size() > count:
 		player_settings.resize(count)
 	player_count = count
+	_clamp_alliances()
+
+
+## 外交队伍编号越界时退回玩家编号，保证每名玩家都能落到有效队伍。
+func _clamp_alliances() -> void:
+	for index in player_settings.size():
+		var player: Dictionary = player_settings[index]
+		var alliance := int(player.get("alliance", index))
+		if alliance < 0 or alliance >= player_count:
+			player["alliance"] = index
 
 
 func player_at(index: int) -> Dictionary:
@@ -110,6 +120,14 @@ func set_player_civ(index: int, civ: int) -> void:
 	if player.is_empty():
 		return
 	player["civ"] = civ
+
+
+## 设置某玩家的外交队伍；同队即同盟、异队即敌对，编号限定在现有玩家范围内。
+func set_player_alliance(index: int, alliance: int) -> void:
+	var player := player_at(index)
+	if player.is_empty():
+		return
+	player["alliance"] = clampi(alliance, 0, maxi(player_count - 1, 0))
 
 
 func set_player_resource(index: int, key: String, value: int) -> void:
@@ -351,6 +369,7 @@ func _reset_players(count: int) -> void:
 func _default_player(index: int) -> Dictionary:
 	return {
 		"team": index,
+		"alliance": index,
 		"civ": 0,
 		"wood": DEFAULT_STARTING_WOOD,
 		"food": DEFAULT_STARTING_FOOD,
@@ -362,10 +381,14 @@ func _default_player(index: int) -> Dictionary:
 func _load_players(data: Dictionary) -> void:
 	player_settings = []
 	for entry: Variant in data.get("players", []):
-		player_settings.append((entry as Dictionary).duplicate(true))
+		var player: Dictionary = (entry as Dictionary).duplicate(true)
+		if not player.has("alliance"):
+			player["alliance"] = int(player.get("team", player_settings.size()))
+		player_settings.append(player)
 	player_count = clampi(int(data.get("player_count", player_settings.size())), 1, 8)
 	while player_settings.size() < player_count:
 		player_settings.append(_default_player(player_settings.size()))
+	_clamp_alliances()
 
 
 func _cell_vertices(cell_x: int, cell_y: int) -> Array[Vector2i]:
