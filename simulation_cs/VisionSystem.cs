@@ -4,7 +4,7 @@ namespace AoeSim;
 
 /// <summary>
 /// 增量视野：只为「本 tick 位置/队伍/视距变化」的实体更新视野贡献，静止实体整 tick 零处理。
-/// 候选来源是世界维护的视野脏集（<see cref="SimWorld.VisionDirtySorted"/>），只有位置、footprint、
+/// 候选来源是世界维护的视野脏集（<see cref="SimWorld.视野待重算排序快照"/>），只有位置、footprint、
 /// 队伍、兵种、建筑类型、僧侣变化的实体入集；首帧、外交关系变动或队伍研究（制图学/视距/间谍）变化
 /// 时回退到「全部带队伍实体」整表重建，平时静止 tick 处理实体数为 0。
 /// 每个实体缓存自己揭示过的格子列表，移动时先把旧贡献从同队各玩家网格撤销，再写入新贡献；
@@ -39,10 +39,10 @@ public sealed class VisionSystem
     private readonly Dictionary<long, EntityVision> _cache = new();
 
     /// <summary>本 tick 待处理的候选实体：整表重建时为全部带队伍实体，增量时为视野脏集。</summary>
-    private readonly List<long> _candidates = new();
+    private readonly List<long> 候选实体 = new();
 
     /// <summary>各队伍上一 tick 的研究位图，用于发现视野科技（视距/间谍）变化并触发整表重建。</summary>
-    private readonly Dictionary<long, 研究位图> _researchSnapshot = new();
+    private readonly Dictionary<long, 研究位图> 研究快照 = new();
 
     /// <summary>本 tick 各队伍的研究位图快照，避免逐实体重复读取玩家进度实体。</summary>
     private readonly Dictionary<long, 研究位图> _teamResearch = new();
@@ -60,7 +60,7 @@ public sealed class VisionSystem
     public int LastRevealedEntities { get; private set; }
 
     /// <summary>最近一次 <see cref="Step"/> 中处理的候选实体数；静止 tick 为 0，供增量维护的回归测试断言。</summary>
-    public int LastProcessedEntities { get; private set; }
+    public int 最近处理实体数 { get; private set; }
 
     /// <summary>
     /// 实体的最终视野半径（Fixed 定点，含科技加成）。建筑按类型取基础视野（哨站远高于普通建筑）
@@ -109,7 +109,7 @@ public sealed class VisionSystem
     /// 视距科技、间谍科技等只改玩家进度实体（不动单位位置），须靠此变化检测触发整表重建，
     /// 否则静止单位的新视距/披露不会同步。
     /// </summary>
-    private bool RefreshResearchSnapshot(SimWorld world)
+    private bool 刷新研究快照(SimWorld world)
     {
         bool changed = false;
         _teamResearch.Clear();
@@ -122,9 +122,9 @@ public sealed class VisionSystem
             }
             研究位图 mask = 读取队伍研究位图(world, team);
             _teamResearch[team] = mask;
-            if (!_researchSnapshot.TryGetValue(team, out 研究位图 previous) || previous != mask)
+            if (!研究快照.TryGetValue(team, out 研究位图 previous) || previous != mask)
             {
-                _researchSnapshot[team] = mask;
+                研究快照[team] = mask;
                 changed = true;
             }
         }
@@ -238,12 +238,12 @@ public sealed class VisionSystem
         }
 
         bool cartographyChanged = RefreshCartographySnapshot(world, teams);
-        bool researchChanged = RefreshResearchSnapshot(world);
+        bool 研究变化 = 刷新研究快照(world);
         // 首帧（含读档后第一帧）、外交关系变动，或制图学/视距/间谍等队伍研究变化时，
         // 网格里的可见贡献按旧规则展开，需整体清空重建。
-        bool rebuild = !_initialized || teams.Version != _relationVersion
-            || cartographyChanged || researchChanged;
-        if (rebuild)
+        bool 需整表重建 = !_initialized || teams.Version != _relationVersion
+            || cartographyChanged || 研究变化;
+        if (需整表重建)
         {
             for (int player = 0; player < grids.Count; player++)
             {
@@ -255,28 +255,28 @@ public sealed class VisionSystem
         }
 
         LastRevealedEntities = 0;
-        _candidates.Clear();
-        System.ReadOnlySpan<long> dirty = world.VisionDirtySorted();
-        if (rebuild)
+        候选实体.Clear();
+        System.ReadOnlySpan<long> 视野脏集快照 = world.视野待重算排序快照();
+        if (需整表重建)
         {
             foreach (long id in teamAccess.Store.ActiveIds())
             {
-                _candidates.Add(id);
+                候选实体.Add(id);
             }
         }
         else
         {
-            for (int dirtyIndex = 0; dirtyIndex < dirty.Length; dirtyIndex++)
+            for (int 脏集序号 = 0; 脏集序号 < 视野脏集快照.Length; 脏集序号++)
             {
-                _candidates.Add(dirty[dirtyIndex]);
+                候选实体.Add(视野脏集快照[脏集序号]);
             }
         }
-        LastProcessedEntities = _candidates.Count;
+        最近处理实体数 = 候选实体.Count;
 
         long spyTeamMask = SpyTeamMask(world);
-        for (int candidateIndex = 0; candidateIndex < _candidates.Count; candidateIndex++)
+        for (int 候选序号 = 0; 候选序号 < 候选实体.Count; 候选序号++)
         {
-            long id = _candidates[candidateIndex];
+            long id = 候选实体[候选序号];
             if (!world.IsAlive(id) || !positionAccess.Has(id))
             {
                 撤销缓存条目(grids, teams, id);

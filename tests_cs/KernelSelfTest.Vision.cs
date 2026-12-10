@@ -109,17 +109,17 @@ public static partial class KernelSelfTest
         }
         AdvanceTicks(still, 10);
         long stillReveals = 0;
-        long stillProcessed = 0;
+        long 静止处理数 = 0;
         for (int tick = 0; tick < 20; tick++)
         {
             still.SimulateTick();
             stillReveals += still.VisionRevealsThisTick;
-            stillProcessed += still.VisionProcessedThisTick;
+            静止处理数 += still.每帧视野处理实体数;
         }
         Expect(failures, stillReveals == 0,
             $"static army should reveal nothing after warmup (got {stillReveals})");
-        Expect(failures, stillProcessed == 0,
-            $"static army should process zero entities per tick (got {stillProcessed})");
+        Expect(failures, 静止处理数 == 0,
+            $"static army should process zero entities per tick (got {静止处理数})");
 
         var moving = new GameSim(new NavGrid(64, 64), 612);
         var movingIds = new long[100];
@@ -151,32 +151,32 @@ public static partial class KernelSelfTest
     /// 视野脏集完整性：静止 tick 处理量为 0；移动、改队、研究视距科技三类变化都必须进入候选集，
     /// 让静止但参数改变的实体也能刷新视野贡献。
     /// </summary>
-    private static void CheckVisionDirtyCoverage(List<string> failures)
+    private static void 检查视野脏集完整性(List<string> failures)
     {
-        var sim = new GameSim(new NavGrid(32, 32), 613, 2, 6);
-        long unit = sim.SpawnUnit(5, 5, 0, UnitDefs.Scout);
-        long building = sim.SpawnBuilding(20, 20, 0, 100);
-        AdvanceTicks(sim, 5);
+        var 模拟 = new GameSim(new NavGrid(32, 32), 613, 2, 6);
+        long 侦骑 = 模拟.SpawnUnit(5, 5, 0, UnitDefs.Scout);
+        long 建筑物 = 模拟.SpawnBuilding(20, 20, 0, 100);
+        AdvanceTicks(模拟, 5);
 
-        sim.SimulateTick();
-        Expect(failures, sim.VisionProcessedThisTick == 0,
-            $"resting tick must process no entities (got {sim.VisionProcessedThisTick})");
+        模拟.SimulateTick();
+        Expect(failures, 模拟.每帧视野处理实体数 == 0,
+            $"resting tick must process no entities (got {模拟.每帧视野处理实体数})");
 
-        SetTile(sim, unit, 8, 8);
-        sim.SimulateTick();
-        Expect(failures, sim.VisionProcessedThisTick == 1 && sim.VisionRevealsThisTick == 1,
+        SetTile(模拟, 侦骑, 8, 8);
+        模拟.SimulateTick();
+        Expect(failures, 模拟.每帧视野处理实体数 == 1 && 模拟.VisionRevealsThisTick == 1,
             "moved unit is the only entity reprocessed");
 
-        sim.World.SetValue(unit, SimComponents.Team, SimComponents.TeamId, 1);
-        sim.SimulateTick();
-        Expect(failures, sim.VisionRevealsThisTick == 1
-            && sim.VisionFor(1)!.VisibleAt(8, 8),
+        模拟.World.SetValue(侦骑, SimComponents.Team, SimComponents.TeamId, 1);
+        模拟.SimulateTick();
+        Expect(failures, 模拟.VisionRevealsThisTick == 1
+            && 模拟.VisionFor(1)!.VisibleAt(8, 8),
             "team change reprocesses a static unit onto the new owner's grid");
 
-        sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
-        sim.SimulateTick();
-        Expect(failures, sim.VisionProcessedThisTick > 1
-            && sim.VisionFor(0)!.VisibleAt(20, 25),
+        模拟.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);
+        模拟.SimulateTick();
+        Expect(failures, 模拟.每帧视野处理实体数 > 1
+            && 模拟.VisionFor(0)!.VisibleAt(20, 25),
             "sight tech research triggers a rebuild that extends building sight");
     }
 
