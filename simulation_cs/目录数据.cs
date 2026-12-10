@@ -25,6 +25,9 @@ internal sealed class 建筑记录
     public long 攻击射程 { get; init; }
     public long 攻击力 { get; init; }
     public long 攻击冷却 { get; init; }
+    public long 近战护甲 { get; init; }
+    public long 远程护甲 { get; init; }
+    public long 攻城护甲 { get; init; }
 }
 
 /// <summary>兵种表一条记录：战斗数值与视野，编号为兵种类型 id（含负编号专用单位）。</summary>
