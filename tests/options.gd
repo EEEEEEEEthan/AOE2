@@ -17,6 +17,7 @@ func run() -> void:
 	_check_conflict(store)
 	_check_persistence(store)
 	_check_default_difficulty(store)
+	_检查默认游戏速度(store)
 	_检查血条(store)
 	_check_options_scene(store)
 	_check_locale(store)
@@ -111,6 +112,26 @@ func _check_default_difficulty(store: SettingsStore) -> void:
 			"hardest difficulty index passes through the five-tier range")
 	check_eq(SettingsStore.DIFFICULTY_LABELS.size(), 5,
 			"difficulty selector offers five tiers")
+
+
+func _检查默认游戏速度(store: SettingsStore) -> void:
+	store.set_value(SettingsStore.SECTION_GAME, "game_speed", 3)
+	MatchSetup.reset_config()
+	check_eq(int(MatchSetup.config["game_speed"]), 3,
+			"new match uses the configured default game speed")
+	check_eq(MatchSetup.游戏速度下标(), 3,
+			"match setup exposes the default speed index")
+	store.set_value(SettingsStore.SECTION_GAME, "game_speed", 0)
+	MatchSetup.reset_config()
+	check_eq(int(MatchSetup.config["game_speed"]), 0,
+			"default game speed follows the settings index")
+	MatchSetup.config["game_speed"] = 99
+	check_eq(MatchSetup.游戏速度下标(), SettingsStore.GAME_SPEED_LABELS.size() - 1,
+			"out-of-range match speed clamps to the last tier")
+	check_eq(MatchSetup.全局默认游戏速度下标(), 0,
+			"global default speed ignores the per-match override")
+	store.set_value(SettingsStore.SECTION_GAME, "game_speed", 1)
+	MatchSetup.reset_config()
 
 
 func _检查血条(store: SettingsStore) -> void:

@@ -118,7 +118,7 @@ func run() -> void:
 		check_true(restart_colors.size() == 2 and int(restart_colors[0]) == 4
 				and int(restart_colors[1]) == 6,
 				"restart config carries player colors")
-		match_root.call("_store_restart_config")
+		match_root.call("_写入重开配置")
 		var stored: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
 		check_true(stored == PackedInt32Array([4, 6]),
 				"restart keeps player colors in match setup config")
@@ -144,9 +144,12 @@ func run() -> void:
 			for option_name in ["MapTypeRow/MapTypeOption", "MapSizeRow/MapSizeOption",
 					"DifficultyRow/DifficultyOption", "VictoryRow/VictoryOption",
 					"ResourcesRow/ResourcesOption", "AgeRow/AgeOption",
-					"VisibilityRow/VisibilityOption"]:
+					"VisibilityRow/VisibilityOption", "游戏速度行/游戏速度选项"]:
 				check(content.get_node_or_null(option_name) is OptionButton,
 						"match setup dialog exposes %s" % option_name)
+			var 游戏速度 := content.get_node_or_null("游戏速度行/游戏速度选项") as OptionButton
+			check_true(游戏速度 != null and 游戏速度.item_count == SettingsStore.GAME_SPEED_LABELS.size(),
+					"match setup dialog offers every game speed tier")
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,
 					"match setup dialog exposes a seed field")
 			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
@@ -166,10 +169,14 @@ func run() -> void:
 				if second_color != null:
 					second_color.select(6)
 					second_color.item_selected.emit(6)
+				if 游戏速度 != null:
+					游戏速度.select(3)
 				var start := content.get_node_or_null("ButtonRow/StartButton") as Button
 				check_true(start != null, "match setup dialog exposes the start button")
 				if start != null:
 					start.pressed.emit()
+				check_eq(int(MatchSetup.config.get("game_speed", -1)), 3,
+						"confirming the dialog writes the chosen game speed")
 				var colors: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
 				check_true(colors.size() >= 2, "confirming the dialog writes player colors")
 				check_eq(int(colors[1]) if colors.size() > 1 else -1, 6,
