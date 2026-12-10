@@ -3,12 +3,14 @@ using System.Collections.Generic;
 namespace AoeSim;
 
 /// <summary>
-/// 增量视野：只为「本 tick 位置/队伍/视距变化」的实体更新视野贡献，静止实体沿用上一 tick 的结果。
+/// 增量视野：只为「本 tick 位置/队伍/视距变化」的实体更新视野贡献，静止实体整 tick 零处理。
+/// 候选来源是世界维护的视野脏集（<see cref="SimWorld.视野待重算排序快照"/>），只有位置、footprint、
+/// 队伍、兵种、建筑类型、僧侣变化的实体入集；首帧、外交关系变动或队伍研究（制图学/视距/间谍）变化
+/// 时回退到「全部带队伍实体」整表重建，平时静止 tick 处理实体数为 0。
 /// 每个实体缓存自己揭示过的格子列表，移动时先把旧贡献从同队各玩家网格撤销，再写入新贡献；
 /// 同一格由多个实体覆盖时用每格覆盖计数区分，避免撤销一个实体的贡献时误熄仍被他人覆盖的格子。
 /// 视野网格仍按玩家持有；研究制图学后同队玩家共享揭示结果（各自保留独立的已探索记录），
 /// 未研究前仅揭示自己网格。
-/// 候选实体取「有队伍」组件的实体集合（单位/建筑/哨塔），跳过资源、弹道、尸体等。
 /// 视距按实体区分：作战单位读取 <see cref="UnitDefs"/> 的兵种视野，建筑以基础视野叠加科技，
 /// 村民/贸易/运输等非战斗单位沿用基础视野，僧侣单独给定。
 /// </summary>
@@ -24,7 +26,6 @@ public sealed class VisionSystem
         public long OwnerPlayer;
         public int[] Cells = System.Array.Empty<int>();
         public int CellCount;
-        public int Generation;
 
         /// <summary>因「间谍」科技而额外看到该实体的队伍位掩码（不含其本队）。</summary>
         public long SpyMask;
@@ -36,12 +37,16 @@ public sealed class VisionSystem
     private readonly int[] _spyCellBuffer = new int[1];
 
     private readonly Dictionary<long, EntityVision> _cache = new();
-    private readonly List<long> _stale = new();
+
+    /// <summary>本 tick 待处理的候选实体：整表重建时为全部带队伍实体，增量时为视野脏集。</summary>
+    private readonly List<long> 候选实体 = new();
+
+    /// <summary>各队伍上一 tick 的研究位图，用于发现视野科技（视距/间谍）变化并触发整表重建。</summary>
+    private readonly Dictionary<long, 研究位图> 研究快照 = new();
 
     /// <summary>本 tick 各队伍的研究位图快照，避免逐实体重复读取玩家进度实体。</summary>
     private readonly Dictionary<long, 研究位图> _teamResearch = new();
     private long[] _gridTeams = System.Array.Empty<long>();
-    private int _generation;
     private bool _initialized;
     private long _relationVersion = -1;
 
@@ -53,6 +58,9 @@ public sealed class VisionSystem
 
     /// <summary>最近一次 <see cref="Step"/> 中实际重新揭示的实体数，供增量维护的回归测试断言。</summary>
     public int LastRevealedEntities { get; private set; }
+
+    /// <summary>最近一次 <see cref="Step"/> 中处理的候选实体数；静止 tick 为 0，供增量维护的回归测试断言。</summary>
+    public int 最近处理实体数 { get; private set; }
 
     /// <summary>
     /// 实体的最终视野半径（Fixed 定点，含科技加成）。建筑按类型取基础视野（哨站远高于普通建筑）
@@ -94,6 +102,33 @@ public sealed class VisionSystem
         mask = 读取队伍研究位图(world, entityTeam);
         _teamResearch[entityTeam] = mask;
         return mask;
+    }
+
+    /// <summary>
+    /// 预填本 tick 各队伍研究位图快照，并与上一 tick 比较；任一队伍研究位图变化即返回 true。
+    /// 视距科技、间谍科技等只改玩家进度实体（不动单位位置），须靠此变化检测触发整表重建，
+    /// 否则静止单位的新视距/披露不会同步。
+    /// </summary>
+    private bool 刷新研究快照(SimWorld world)
+    {
+        bool changed = false;
+        _teamResearch.Clear();
+        for (int player = 0; player < _gridTeams.Length; player++)
+        {
+            long team = _gridTeams[player];
+            if (team < 0 || _teamResearch.ContainsKey(team))
+            {
+                continue;
+            }
+            研究位图 mask = 读取队伍研究位图(world, team);
+            _teamResearch[team] = mask;
+            if (!研究快照.TryGetValue(team, out 研究位图 previous) || previous != mask)
+            {
+                研究快照[team] = mask;
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /// <summary>
@@ -203,9 +238,12 @@ public sealed class VisionSystem
         }
 
         bool cartographyChanged = RefreshCartographySnapshot(world, teams);
-        // 首帧（含读档后第一帧）、外交关系变动或制图学研究状态变动时，网格里的可见贡献按旧规则展开，
-        // 需整体清空重建。
-        if (!_initialized || teams.Version != _relationVersion || cartographyChanged)
+        bool 研究变化 = 刷新研究快照(world);
+        // 首帧（含读档后第一帧）、外交关系变动，或制图学/视距/间谍等队伍研究变化时，
+        // 网格里的可见贡献按旧规则展开，需整体清空重建。
+        bool 需整表重建 = !_initialized || teams.Version != _relationVersion
+            || cartographyChanged || 研究变化;
+        if (需整表重建)
         {
             for (int player = 0; player < grids.Count; player++)
             {
@@ -216,20 +254,39 @@ public sealed class VisionSystem
             _initialized = true;
         }
 
-        _generation += 1;
         LastRevealedEntities = 0;
-        _teamResearch.Clear();
-        long spyTeamMask = SpyTeamMask(world);
-        foreach (long id in teamAccess.Store.ActiveIds())
+        候选实体.Clear();
+        System.ReadOnlySpan<long> 视野脏集快照 = world.视野待重算排序快照();
+        if (需整表重建)
         {
+            foreach (long id in teamAccess.Store.ActiveIds())
+            {
+                候选实体.Add(id);
+            }
+        }
+        else
+        {
+            for (int 脏集序号 = 0; 脏集序号 < 视野脏集快照.Length; 脏集序号++)
+            {
+                候选实体.Add(视野脏集快照[脏集序号]);
+            }
+        }
+        最近处理实体数 = 候选实体.Count;
+
+        long spyTeamMask = SpyTeamMask(world);
+        for (int 候选序号 = 0; 候选序号 < 候选实体.Count; 候选序号++)
+        {
+            long id = 候选实体[候选序号];
             if (!world.IsAlive(id) || !positionAccess.Has(id))
             {
+                撤销缓存条目(grids, teams, id);
                 continue;
             }
             long ownerPlayer = teamAccess.Get(id, teamIdColumn);
             long entityTeam = teams.TeamOf(ownerPlayer);
             if (entityTeam < 0 || ownerPlayer < 0)
             {
+                撤销缓存条目(grids, teams, id);
                 continue;
             }
             long positionX = positionAccess.Get(id, xColumn);
@@ -275,7 +332,6 @@ public sealed class VisionSystem
                 && entry.SpyMask == spyMask && entry.SpyCell == spyCell)
             {
                 // 静止且参数未变：整 tick 零开销，直接沿用上一帧贡献。
-                entry.Generation = _generation;
                 continue;
             }
 
@@ -297,37 +353,12 @@ public sealed class VisionSystem
             entry.OwnerPlayer = ownerPlayer;
             entry.SpyMask = spyMask;
             entry.SpyCell = spyCell;
-            entry.Generation = _generation;
             RevealOnFriendlyGrids(grids, teams, ownerPlayer, entry.Cells, entry.CellCount, CartographyFor(ownerPlayer));
             if (spyMask != 0)
             {
                 RevealSpyCellOnTeams(grids, spyMask, spyCell);
             }
             LastRevealedEntities += 1;
-        }
-
-        // 本 tick 未再出现的缓存（死亡、移除队伍、被移出视野候选）要把它的旧贡献撤掉。
-        _stale.Clear();
-        foreach (KeyValuePair<long, EntityVision> pair in _cache)
-        {
-            if (pair.Value.Generation != _generation)
-            {
-                _stale.Add(pair.Key);
-            }
-        }
-        for (int index = 0; index < _stale.Count; index++)
-        {
-            long id = _stale[index];
-            EntityVision entry = _cache[id];
-            if (entry.CellCount > 0)
-            {
-                ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount, CartographyFor(entry.OwnerPlayer));
-            }
-            if (entry.SpyMask != 0 && entry.SpyCell >= 0)
-            {
-                ClearSpyCellOnTeams(grids, entry.SpyMask, entry.SpyCell);
-            }
-            _cache.Remove(id);
         }
 
         // 「显示地图」档位只影响可视性网格本身：已探索补全地形信息，全图再补全当前可见。
@@ -345,6 +376,27 @@ public sealed class VisionSystem
                 grids[player].ExploreAll();
             }
         }
+    }
+
+    /// <summary>
+    /// 撤销某实体缓存的旧贡献并从缓存移除：用于本 tick 死亡、移除队伍或丢失位置的实体。
+    /// 只在该实体进入视野脏集时调用，避免每 tick 全量扫描缓存找过期项。
+    /// </summary>
+    private void 撤销缓存条目(IReadOnlyList<VisionGrid> grids, TeamAlliance teams, long id)
+    {
+        if (!_cache.TryGetValue(id, out EntityVision? entry))
+        {
+            return;
+        }
+        if (entry.CellCount > 0)
+        {
+            ClearOnFriendlyGrids(grids, teams, entry.OwnerPlayer, entry.Cells, entry.CellCount, CartographyFor(entry.OwnerPlayer));
+        }
+        if (entry.SpyMask != 0 && entry.SpyCell >= 0)
+        {
+            ClearSpyCellOnTeams(grids, entry.SpyMask, entry.SpyCell);
+        }
+        _cache.Remove(id);
     }
 
     /// <summary>本 tick 研究完成间谍的队伍位掩码；队伍编号用于位下标。</summary>

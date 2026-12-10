@@ -37,6 +37,10 @@ public sealed class SimWorld
     private readonly Dictionary<long, (string Component, long Team)> _playerEntityOwner = new();
     private ComponentStore? _positionStore;
     private ComponentStore? _footprintStore;
+    private ComponentStore? 队伍组件存储;
+    private ComponentStore? 战斗组件存储;
+    private ComponentStore? 建筑组件存储;
+    private ComponentStore? 僧侣组件存储;
     private int _reservedEntityCapacity;
 
     /// <summary>
@@ -46,6 +50,13 @@ public sealed class SimWorld
     /// </summary>
     private readonly 脏集合 _occupancyDirty = new();
     private readonly 脏集合 _spatialDirty = new();
+
+    /// <summary>
+    /// 视野待重算实体：位置、footprint、队伍、兵种、建筑类型、僧侣中任一变化即记入。
+    /// 与占位/空间哈希脏集不同，它只在视野系统执行时消费，因此不受移动同步的清除影响；
+    /// 静止实体不入集，静止 tick 视野处理量为 0。
+    /// </summary>
+    private readonly 脏集合 视野脏集 = new();
 
     /// <summary>
     /// 实体 id 脏集合：用按 id 下标标记的位数组取代哈希集合，产出升序快照时顺序扫描即可，
@@ -188,6 +199,7 @@ public sealed class SimWorld
         _cacheDirty = true;
         _occupancyDirty.Add(id);
         _spatialDirty.Add(id);
+        视野脏集.Add(id);
         for (int index = 0; index < _stores.Count; index++)
         {
             _stores[index].Remove(id);
@@ -310,6 +322,22 @@ public sealed class SimWorld
         {
             _footprintStore = store;
         }
+        else if (component == SimComponents.Team)
+        {
+            队伍组件存储 = store;
+        }
+        else if (component == SimComponents.Combat)
+        {
+            战斗组件存储 = store;
+        }
+        else if (component == SimComponents.Building)
+        {
+            建筑组件存储 = store;
+        }
+        else if (component == SimComponents.Monk)
+        {
+            僧侣组件存储 = store;
+        }
         return componentId;
     }
 
@@ -364,6 +392,12 @@ public sealed class SimWorld
             _occupancyDirty.Add(id);
             _spatialDirty.Add(id);
         }
+        if (ReferenceEquals(store, _positionStore) || ReferenceEquals(store, _footprintStore)
+            || ReferenceEquals(store, 队伍组件存储) || ReferenceEquals(store, 战斗组件存储)
+            || ReferenceEquals(store, 建筑组件存储) || ReferenceEquals(store, 僧侣组件存储))
+        {
+            视野脏集.Add(id);
+        }
     }
 
     /// <summary>
@@ -379,6 +413,12 @@ public sealed class SimWorld
     public ReadOnlySpan<long> SpatialDirtySorted()
     {
         return _spatialDirty.排序快照();
+    }
+
+    /// <summary>视野待重算实体，升序保证增量落章顺序与全量重建一致。返回常驻缓冲前缀，语义同上。</summary>
+    public ReadOnlySpan<long> 视野待重算排序快照()
+    {
+        return 视野脏集.排序快照();
     }
 
     public long GetValue(long id, string component, string column) =>
