@@ -978,6 +978,9 @@ public static class BuildingSelfTest
                 && BuildingTypes.Cost(BuildingTypes.PalisadeWall).Stone == 0,
             "palisade wall costs wood only");
         Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.PalisadeWall).Wood == 2,
+            "palisade wall costs 2 wood per segment like the original");
+        Expect(failures,
             BuildingTypes.Cost(BuildingTypes.Gate).Stone > 0
                 && BuildingTypes.Cost(BuildingTypes.FortifiedWall).Stone
                     > BuildingTypes.Cost(BuildingTypes.Wall).Stone,
@@ -1286,6 +1289,9 @@ public static class BuildingSelfTest
             BuildingTypes.Cost(BuildingTypes.PalisadeGate).Wood > 0
                 && BuildingTypes.Cost(BuildingTypes.PalisadeGate).Stone == 0,
             "palisade gate costs wood only");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.PalisadeGate).Wood == 30,
+            "palisade gate costs 30 wood like the original");
         Expect(failures,
             BuildingTypes.MaxHp(BuildingTypes.PalisadeGate) > BuildingTypes.MaxHp(BuildingTypes.PalisadeWall)
                 && BuildingTypes.MaxHp(BuildingTypes.PalisadeGate) < BuildingTypes.MaxHp(BuildingTypes.Gate),

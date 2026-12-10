@@ -41,6 +41,7 @@ public static class CombatSystem
         public readonly 建筑列 建筑;
         public readonly 占地列 占地;
         public readonly 投石机列 投石机;
+        public readonly 驻军列 驻军;
 
         public CombatLayout(SimWorld world)
         {
@@ -58,6 +59,7 @@ public static class CombatSystem
             建筑 = new 建筑列(world);
             占地 = new 占地列(world);
             投石机 = new 投石机列(world);
+            驻军 = new 驻军列(world);
         }
     }
 
@@ -574,6 +576,100 @@ public static class CombatSystem
         else
         {
             ProjectileSystem.Launch(world, attacker, target, damage);
+            // 可驻军建筑每次齐射按驻军人数逐支追加箭矢：多箭可分别索敌、各自结算护甲与附加伤害。
+            long extraArrows = 0;
+            if (layout.建筑.组件.Has(attacker) && layout.驻军.组件.Has(attacker))
+            {
+                extraArrows = layout.驻军.组件.Get(attacker, layout.驻军.Count);
+            }
+            if (extraArrows > 0)
+            {
+                FireExtraArrows(world, layout, terrain, spatial, attacker, target, damage, extraArrows);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 驻军齐射的追加箭矢：按最近优先、id 升序在射程内为每支箭挑选尚未被本轮锁定的敌方目标，
+    /// 目标不够时多余的箭继续打主目标。每支箭独立结算伤害，可同时命中多个目标。
+    /// </summary>
+    private static void FireExtraArrows(
+        SimWorld world,
+        in CombatLayout layout,
+        TerrainGrid terrain,
+        SpatialHash spatial,
+        long attacker,
+        long primaryTarget,
+        long primaryDamage,
+        long extraArrows)
+    {
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
+        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
+        long x = layout.位置.组件.Get(attacker, layout.位置.X);
+        long y = layout.位置.组件.Get(attacker, layout.位置.Y);
+        long queryRadius = Fixed.Add(Fixed.FromInt(rangeMax * 2), Fixed.Half);
+        List<long> candidates = _candidates ??= new List<long>();
+        spatial.QueryRadius(x, y, queryRadius, candidates);
+        // QueryRadius 返回桶内插入序，先按 id 升序保证跨端确定性，再按距离挑选。
+        candidates.Sort();
+        var chosen = new List<long>();
+        for (long arrow = 0; arrow < extraArrows; arrow++)
+        {
+            long best = -1;
+            long bestCellDistance = 0;
+            long bestDistanceSq = 0;
+            foreach (long candidate in candidates)
+            {
+                if (candidate == attacker || candidate == primaryTarget || chosen.Contains(candidate))
+                {
+                    continue;
+                }
+                if (!world.IsAlive(candidate)
+                    || !layout.生命.组件.Has(candidate)
+                    || !layout.位置.组件.Has(candidate)
+                    || !layout.阵营.组件.Has(candidate))
+                {
+                    continue;
+                }
+                long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
+                if (!world.Teams.AreHostile(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+                {
+                    continue;
+                }
+                long cellDistance = FootprintDistance(layout, attacker, candidate);
+                if (cellDistance < rangeMin || cellDistance > 有效最大射程(layout, terrain, attacker, candidate))
+                {
+                    continue;
+                }
+                long deltaX = Fixed.Sub(layout.位置.组件.Get(candidate, layout.位置.X), x);
+                long deltaY = Fixed.Sub(layout.位置.组件.Get(candidate, layout.位置.Y), y);
+                long distanceSq = Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY));
+                if (best < 0
+                    || cellDistance < bestCellDistance
+                    || (cellDistance == bestCellDistance
+                        && (distanceSq < bestDistanceSq || (distanceSq == bestDistanceSq && candidate < best))))
+                {
+                    best = candidate;
+                    bestCellDistance = cellDistance;
+                    bestDistanceSq = distanceSq;
+                }
+            }
+            if (best < 0)
+            {
+                break;
+            }
+            chosen.Add(best);
+        }
+        foreach (long target in chosen)
+        {
+            long damage = ResolveDamage(world, layout, terrain, attacker, target);
+            ProjectileSystem.Launch(world, attacker, target, damage);
+        }
+        // 敌人少于箭数时，余下的箭继续打主目标，直观呈现「驻军越多箭越多」。
+        for (int index = chosen.Count; index < extraArrows; index++)
+        {
+            ProjectileSystem.Launch(world, attacker, primaryTarget, primaryDamage);
         }
     }
 
