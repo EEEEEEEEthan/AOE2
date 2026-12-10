@@ -96,7 +96,7 @@ func 结算待建造() -> void:
 			continue
 		for id in villagers:
 			claimed[id] = true
-		控制器.bridge.ConstructUnits(PackedInt64Array(villagers), int(entry["id"]))
+		控制器.bridge.建造单位(PackedInt64Array(villagers), int(entry["id"]))
 		控制器.hud.set_notice("村民前往施工")
 	_pending_constructions = remaining
 

@@ -70,7 +70,7 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 	if unit_ids.is_empty():
 		return
 	if not target.is_empty() and _is_foundation_target(target):
-		_issue_construct(
+		_下达建造(
 			unit_ids, int(target["id"]), Vector2i(int(target["x"]), int(target["y"])), _排队())
 		return
 	if not target.is_empty():
@@ -81,10 +81,10 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 				if 控制器.编号种类(id) == 控制器.村民种类:
 					villagers.append(id)
 			if not villagers.is_empty():
-				控制器.bridge.GatherUnits(villagers, int(target["id"]), _排队())
+				控制器.bridge.采集单位(villagers, int(target["id"]), _排队())
 				控制器.闪烁标记(cell, Color(1.0, 0.85, 0.3))
 				控制器.hud.set_notice("村民前往采集")
-			_move_ids(_without_ids(unit_ids, villagers), cell, _排队())
+			_移动单位(_without_ids(unit_ids, villagers), cell, _排队())
 			return
 		if kind == 控制器.猎动物种类:
 			var drivers: Array = []
@@ -104,7 +104,7 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 			控制器.hud.set_notice("已下达贸易路线，商队将在本队码头/市场与目标之间往返产金")
 			return
 		if int(target["team"]) != 控制器.本方队伍:
-			控制器.bridge.AttackUnits(unit_ids, int(target["id"]), _排队())
+			控制器.bridge.攻击单位(unit_ids, int(target["id"]), _排队())
 			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
 			控制器.hud.set_notice("已下达攻击指令")
 			return
@@ -114,7 +114,7 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 				return
 		if kind == 控制器.运输船种类 and _load_onto_transport(unit_ids, int(target["id"]), cell):
 			return
-	_move_ids(unit_ids, cell, _排队())
+	_移动单位(unit_ids, cell, _排队())
 
 
 func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) -> bool:
@@ -195,22 +195,22 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 	控制器.hud.set_notice("已设置集结点")
 
 
-func _move_ids(ids: Array, cell: Vector2i, 排队: bool) -> void:
-	if ids.is_empty():
+func _移动单位(编号列表: Array, 格坐标: Vector2i, 排队: bool) -> void:
+	if 编号列表.is_empty():
 		return
-	var 全军事 := ids.size() >= 2
+	var 全军事 := 编号列表.size() >= 2
 	if 全军事:
-		for id in ids:
-			if 控制器.编号种类(id) != 控制器.单位种类 or 控制器.编号队伍(id) != 控制器.本方队伍:
+		for 编号 in 编号列表:
+			if 控制器.编号种类(编号) != 控制器.单位种类 or 控制器.编号队伍(编号) != 控制器.本方队伍:
 				全军事 = false
 				break
 	# 编队移动复用 Queue 字段承载阵型序号，暂不接 Shift 排队；非编队逐单位下发的移动才透传排队标记。
 	if 全军事:
-		阵型.下达移动(控制器.bridge, _阵型, ids, cell, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
+		阵型.下达移动(控制器.bridge, _阵型, 编号列表, 格坐标, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
 	else:
-		for id in ids:
-			控制器.bridge.MoveUnits(PackedInt64Array([id]), cell.x, cell.y, 排队)
-	控制器.闪烁标记(cell, Color(0.4, 1.0, 0.5))
+		for 编号 in 编号列表:
+			控制器.bridge.移动单位(PackedInt64Array([编号]), 格坐标.x, 格坐标.y, 排队)
+	控制器.闪烁标记(格坐标, Color(0.4, 1.0, 0.5))
 	控制器.hud.set_notice("已排队移动指令" if 排队 else "已下达移动指令")
 
 
@@ -253,19 +253,19 @@ func _is_foundation_target(entry: Dictionary) -> bool:
 	return int(entry["building_state"]) == 控制器.地基状态
 
 
-func _issue_construct(unit_ids: Array, foundation: int, cell: Vector2i, 排队: bool) -> void:
+func _下达建造(编号列表: Array, 地基: int, 格坐标: Vector2i, 排队: bool) -> void:
 	var villagers: Array = []
-	for id in unit_ids:
-		if 控制器.编号种类(id) == 控制器.村民种类:
-			villagers.append(id)
+	for 编号 in 编号列表:
+		if 控制器.编号种类(编号) == 控制器.村民种类:
+			villagers.append(编号)
 	if villagers.is_empty():
-		var nearest = 控制器.bridge.NearestAvailableVillager(cell.x, cell.y)
+		var nearest = 控制器.bridge.NearestAvailableVillager(格坐标.x, 格坐标.y)
 		if nearest >= 0:
 			villagers.append(nearest)
 	if villagers.is_empty():
 		控制器.hud.set_notice("缺少可用村民施工")
 		return
-	控制器.bridge.ConstructUnits(PackedInt64Array(villagers), foundation, 排队)
+	控制器.bridge.建造单位(PackedInt64Array(villagers), 地基, 排队)
 	控制器.hud.set_notice("村民前往施工")
 
 
@@ -395,14 +395,14 @@ func 确认待命动作(position: Vector2) -> void:
 		战斗判定.ACTION_ATTACK_MOVE:
 			if cell.x < 0:
 				return
-			控制器.bridge.AttackMoveUnits(PackedInt64Array(ids), cell.x, cell.y, _排队())
+			控制器.bridge.攻击移动单位(PackedInt64Array(ids), cell.x, cell.y, _排队())
 			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
 			控制器.hud.set_notice("已下达攻击移动指令")
 		战斗判定.ACTION_PATROL:
 			if cell.x < 0:
 				return
 			var center = 控制器.选择中心()
-			控制器.bridge.PatrolUnits(
+			控制器.bridge.巡逻单位(
 				PackedInt64Array(ids), floori(center.x), floori(center.z), cell.x, cell.y, _排队())
 			控制器.闪烁标记(cell, Color(0.45, 0.85, 1.0))
 			控制器.hud.set_notice("已下达巡逻指令")
@@ -410,7 +410,7 @@ func 确认待命动作(position: Vector2) -> void:
 			if target.is_empty():
 				控制器.hud.set_notice("请选择要守卫的目标")
 				return
-			控制器.bridge.GuardUnits(PackedInt64Array(ids), int(target["id"]), _排队())
+			控制器.bridge.守卫单位(PackedInt64Array(ids), int(target["id"]), _排队())
 			控制器.hud.set_notice("已下达守卫指令")
 		战斗判定.ACTION_REPAIR:
 			if not 可修理(target):
@@ -423,7 +423,7 @@ func 确认待命动作(position: Vector2) -> void:
 			if villagers.is_empty():
 				控制器.hud.set_notice("只有村民可以修理")
 				return
-			控制器.bridge.RepairUnits(PackedInt64Array(villagers), int(target["id"]), _排队())
+			控制器.bridge.修理单位(PackedInt64Array(villagers), int(target["id"]), _排队())
 			控制器.hud.set_notice("已下达修理指令")
 		战斗判定.ACTION_HEAL:
 			if not 可治疗(target):

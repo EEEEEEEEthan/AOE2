@@ -19,9 +19,10 @@ internal static class 指令工厂
 
     private static AoeSim.LockstepCommand[] Single(AoeSim.LockstepCommand command) => new[] { command };
 
-    public static AoeSim.LockstepCommand[] Move(long team, long[] ids, long cellX, long cellY, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindMove, id, cellX, cellY, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 移动(
+        long 队伍, long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindMove, 编号, 格X, 格Y, queue: 排队 ? 1 : 0));
 
     /// <summary>
     /// 编队移动：每条指令携带锚点、阵型编号、队伍人数与序号，模拟层据此展开各自槽位，
@@ -40,16 +41,18 @@ internal static class 指令工厂
         return commands;
     }
 
-    public static AoeSim.LockstepCommand[] Attack(long team, long[] ids, long target, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindAttack, id, 0, 0, target, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 攻击(
+        long 队伍, long[] 编号列表, long 目标, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindAttack, 编号, 0, 0, 目标, queue: 排队 ? 1 : 0));
 
     public static AoeSim.LockstepCommand[] AttackGround(long team, long[] ids, long cellX, long cellY) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindAttackGround, id, cellX, cellY));
 
-    public static AoeSim.LockstepCommand[] Gather(long team, long[] ids, long node, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindGather, id, 0, 0, node, -1, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 采集(
+        long 队伍, long[] 编号列表, long 资源, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindGather, 编号, 0, 0, 资源, -1, queue: 排队 ? 1 : 0));
 
     /// <summary>驱赶/诱捕中立动物：每个村民一条指令，目标动物与目的地一并携带。</summary>
     public static AoeSim.LockstepCommand[] Drive(long team, long[] ids, long animal, long cellX, long cellY) =>
@@ -76,27 +79,32 @@ internal static class 指令工厂
         PerEntity(ids, id => new AoeSim.LockstepCommand(
             team, AoeSim.LockstepCommand.KindStance, id, 0, 0, -1, -1, stance));
 
-    public static AoeSim.LockstepCommand[] AttackMove(long team, long[] ids, long cellX, long cellY, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindAttackMove, id, cellX, cellY, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 攻击移动(
+        long 队伍, long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindAttackMove, 编号, 格X, 格Y, queue: 排队 ? 1 : 0));
 
-    public static AoeSim.LockstepCommand[] Patrol(
-        long team, long[] ids, long firstX, long firstY, long secondX, long secondY, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindPatrol, id,
-            firstX, firstY, -1, -1, -1, secondX, secondY, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 巡逻(
+        long 队伍, long[] 编号列表,
+        long 首格X, long 首格Y, long 次格X, long 次格Y, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindPatrol, 编号,
+            首格X, 首格Y, -1, -1, -1, 次格X, 次格Y, queue: 排队 ? 1 : 0));
 
-    public static AoeSim.LockstepCommand[] Guard(long team, long[] ids, long target, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindGuard, id, 0, 0, target, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 守卫(
+        long 队伍, long[] 编号列表, long 目标, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindGuard, 编号, 0, 0, 目标, queue: 排队 ? 1 : 0));
 
-    public static AoeSim.LockstepCommand[] Repair(long team, long[] ids, long building, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindRepair, id, 0, 0, building, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 修理(
+        long 队伍, long[] 编号列表, long 建筑, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindRepair, 编号, 0, 0, 建筑, queue: 排队 ? 1 : 0));
 
-    public static AoeSim.LockstepCommand[] Construct(long team, long[] ids, long foundation, bool queue = false) =>
-        PerEntity(ids, id => new AoeSim.LockstepCommand(
-            team, AoeSim.LockstepCommand.KindConstruct, id, 0, 0, foundation, queue: queue ? 1 : 0));
+    public static AoeSim.LockstepCommand[] 建造(
+        long 队伍, long[] 编号列表, long 地基, bool 排队 = false) =>
+        PerEntity(编号列表, 编号 => new AoeSim.LockstepCommand(
+            队伍, AoeSim.LockstepCommand.KindConstruct, 编号, 0, 0, 地基, queue: 排队 ? 1 : 0));
 
     public static AoeSim.LockstepCommand[] Delete(long team, long[] ids) =>
         PerEntity(ids, id => new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindDelete, id));

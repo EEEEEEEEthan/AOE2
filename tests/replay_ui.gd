@@ -18,7 +18,7 @@ func _record_and_replay() -> void:
 	check_true(bridge.HasRecording, "generated match records by default")
 	var villager := _find_villager(bridge)
 	if not villager.is_empty():
-		bridge.MoveUnits(PackedInt64Array([int(villager["id"])]), int(villager["x"]) + 2, int(villager["y"]))
+		bridge.移动单位(PackedInt64Array([int(villager["id"])]), int(villager["x"]) + 2, int(villager["y"]))
 	bridge.FastForward(18)
 	var path: String = str(bridge.SaveReplay("ci_replay"))
 	check_true(not path.is_empty(), "replay saves to disk")
