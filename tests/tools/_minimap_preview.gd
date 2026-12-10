@@ -1,5 +1,5 @@
 extends Node
-## 抓取小地图四视图（地形/军事/经济/外交）与迷雾、实体显示，供性能改造后的截图回归。
+## 抓取小地图三视图（地形/军事/经济）与迷雾、实体显示，供性能改造后的截图回归。
 
 const 地图边长 := 96
 const 窗口尺寸 := Vector2i(680, 680)
@@ -28,7 +28,7 @@ func _capture() -> void:
 	小地图.position = Vector2((窗口尺寸.x - 控件边长) * 0.5, (窗口尺寸.y - 控件边长) * 0.5)
 	根.add_child(小地图)
 	_准备数据(小地图)
-	for 模式 in [Minimap.地图模式.地形, Minimap.地图模式.军事, Minimap.地图模式.经济, Minimap.地图模式.外交]:
+	for 模式 in [Minimap.地图模式.地形, Minimap.地图模式.军事, Minimap.地图模式.经济]:
 		小地图.设置地图模式(模式)
 		for frame in 3:
 			await get_tree().process_frame

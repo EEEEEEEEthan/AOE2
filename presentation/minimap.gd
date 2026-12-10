@@ -7,7 +7,7 @@ signal order_requested(world_position: Vector2)
 ## 受袭事件记录（新建或合并更新）后派发，供通知流生成可点击定位条目。
 signal 受袭事件(world_x: float, world_y: float, event_time: int, entity_id: int)
 
-enum 地图模式 { 地形, 外交, 经济, 军事 }
+enum 地图模式 { 地形, 经济, 军事 }
 
 const NEUTRAL_COLOR := Color(0.65, 0.58, 0.42)
 const RESOURCE_COLOR := Color(0.46, 0.36, 0.22)
@@ -25,9 +25,6 @@ const ALERT_COLOR := Color(1.0, 0.22, 0.18)
 const ALERT_DURATION_MS := 4000
 const SIGNAL_DURATION_MS := 6000
 
-const 己方外交色 := Color(0.32, 0.86, 0.42)
-const 敌方外交色 := Color(0.93, 0.24, 0.2)
-const 中立外交色 := Color(0.8, 0.77, 0.5)
 const 经济地形底色 := Color(0.07, 0.09, 0.07)
 const 经济资源色 := Color(0.96, 0.82, 0.24)
 const 经济建筑色 := Color(0.36, 0.92, 0.56)
@@ -382,10 +379,8 @@ func _填充实体方块(center: Vector2, extent: float, color: Color) -> void:
 		_实体图像.fill_rect(区域, color)
 
 
-## 外交视图压暗地形、经济视图换成暗底，军事视图进一步压暗地形让军队更醒目。
+## 经济视图换成暗底，军事视图进一步压暗地形让军队更醒目。
 func _地图底色(base: Color) -> Color:
-	if _地图模式 == 地图模式.外交:
-		return base.darkened(0.38)
 	if _地图模式 == 地图模式.经济:
 		return 经济地形底色
 	if _地图模式 == 地图模式.军事:
@@ -394,10 +389,6 @@ func _地图底色(base: Color) -> Color:
 
 
 func _实体颜色(index: int, kind: int, team: int) -> Color:
-	if _地图模式 == 地图模式.外交:
-		if team < 0:
-			return 中立外交色
-		return 己方外交色 if team == _my_team else 敌方外交色
 	if _地图模式 == 地图模式.经济:
 		if kind == _kind_building and _是经济建筑(index):
 			return 经济建筑色
