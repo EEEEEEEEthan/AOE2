@@ -200,7 +200,87 @@ public static class LobbySelfTest
             server.Stop();
         }
         failures.AddRange(RunComputerSeatFlows());
+        failures.AddRange(运行密码与踢人流程());
         return failures;
+    }
+
+    /// <summary>
+    /// 密码与踢人闭环：错误密码被拒、缺密码提示、正确密码入场、房主踢出后座位释放。
+    /// </summary>
+    private static List<string> 运行密码与踢人流程()
+    {
+        var 失败项 = new List<string>();
+        var 房间规则 = new LobbyRules { MaxPlayers = 2, MapName = "阿拉伯", 房间密码 = "open-sesame" };
+        var 服务器 = new 专用服务器(0, 房间规则, 60);
+        var 主机 = new 远程客户端();
+        服务器.Start();
+        try
+        {
+            主机.ConnectLobby("127.0.0.1", 服务器.Port);
+            主机.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "主机",
+                密码 = "open-sesame",
+            });
+            Expect(失败项, WaitUntil(
+                new[] { 主机 },
+                () => SlotName(主机.Room, 0) == "主机" && 主机.Room?.有密码 == true,
+                3000), "host with the right password enters a protected room");
+            Expect(失败项, SlotName(主机.Room, 1) == "",
+                "pending connections do not occupy a visible room seat");
+
+            var 错误密码端 = new 远程客户端();
+            错误密码端.ConnectLobby("127.0.0.1", 服务器.Port);
+            错误密码端.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "错误密码",
+                密码 = "wrong",
+            });
+            Expect(失败项, WaitUntil(new[] { 错误密码端 }, () => RoomError(错误密码端.Room) == "密码错误", 3000),
+                "wrong password is rejected with an explicit error");
+            Expect(失败项, WaitUntil(new[] { 主机 }, () => SlotName(主机.Room, 1) == "", 2000),
+                "rejected password does not leave a stale seat behind");
+
+            var 缺密码端 = new 远程客户端();
+            缺密码端.ConnectLobby("127.0.0.1", 服务器.Port);
+            缺密码端.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "无密码" });
+            Expect(失败项, WaitUntil(new[] { 缺密码端 }, () => RoomError(缺密码端.Room) == "需要密码", 3000),
+                "missing password reports that a password is required");
+
+            var 客人 = new 远程客户端();
+            客人.ConnectLobby("127.0.0.1", 服务器.Port);
+            客人.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "客人",
+                密码 = "open-sesame",
+            });
+            Expect(失败项, WaitUntil(
+                new[] { 客人, 主机 }, () => SlotName(主机.Room, 1) == "客人", 3000),
+                "correct password admits the guest into the room");
+
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindKick, Seat = 1 });
+            Expect(失败项, WaitUntil(new[] { 客人 }, () => RoomError(客人.Room) == "你已被房主移出房间", 3000),
+                "kicked guest receives an explicit removal notice");
+            Expect(失败项, WaitUntil(new[] { 主机 }, () => SlotName(主机.Room, 1) == "", 2000),
+                "host sees the kicked seat freed");
+
+            错误密码端.Disconnect();
+            缺密码端.Disconnect();
+            客人.Disconnect();
+        }
+        catch (System.Exception error)
+        {
+            失败项.Add($"password/kick flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            主机.Disconnect();
+            服务器.Stop();
+        }
+        return 失败项;
     }
 
     /// <summary>座位类型闭环：房主把空位设为电脑或关闭，电脑按难度参战、关闭位不占人数、非房主只读。</summary>
