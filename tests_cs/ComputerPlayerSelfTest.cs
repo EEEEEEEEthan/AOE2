@@ -26,9 +26,9 @@ public static class ComputerPlayerSelfTest
             ("难度", CheckDifficultyDiffers),
             ("升时代", CheckAgeUpAndResearch),
             ("多建筑", CheckMultiBuildingProduction),
-            ("市场修院城墙", CheckMarketMonasteryWall),
-            ("市场贸易", CheckTradeRoute),
-            ("水图渔业登陆", CheckWaterFishingAndLanding),
+        ("市场修院城墙", 检查市场修院城墙),
+        ("市场贸易", 检查市场贸易),
+        ("水图渔业登陆", 检查水图渔业登陆),
         };
         var 全部失败 = new System.Collections.Concurrent.ConcurrentBag<string>();
         System.Threading.Tasks.Parallel.ForEach(各组, 组 =>
@@ -321,55 +321,55 @@ public static class ComputerPlayerSelfTest
     }
 
     /// <summary>陆图：困难 AI 应在城堡阶段补出市场、修道院与城墙，并让贸易车队跑起来。</summary>
-    private static void CheckMarketMonasteryWall(List<string> failures)
+    private static void 检查市场修院城墙(List<string> 失败列表)
     {
-        SimulationServer server = Build(731, AiDifficulty.困难, rich: true, out GameSim sim);
-        Advance(server, 5000);
+        SimulationServer 服务器 = Build(731, AiDifficulty.困难, rich: true, out GameSim 模拟);
+        Advance(服务器, 5000);
 
-        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Market),
+        Expect(失败列表, HasCompleteBuildingType(模拟, 1, BuildingTypes.Market),
             "ai builds a market");
-        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Monastery),
+        Expect(失败列表, HasCompleteBuildingType(模拟, 1, BuildingTypes.Monastery),
             "ai builds a monastery");
-        Expect(failures, HasCompleteBuildingType(sim, 1, BuildingTypes.Wall),
+        Expect(失败列表, HasCompleteBuildingType(模拟, 1, BuildingTypes.Wall),
             "ai raises a defensive wall");
-        Expect(failures, CountComplete(sim, 1, BuildingTypes.Tower) >= 2,
+        Expect(失败列表, 统计完工数(模拟, 1, BuildingTypes.Tower) >= 2,
             "ai raises extra towers");
     }
 
-    private static int CountComplete(GameSim sim, long team, long type)
+    private static int 统计完工数(GameSim 模拟, long 队伍, long 类型)
     {
-        int count = 0;
-        foreach (long id in sim.World.Entities())
+        int 数量 = 0;
+        foreach (long 编号 in 模拟.World.Entities())
         {
-            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Building))
+            if (!模拟.World.IsAlive(编号) || !模拟.World.HasComponent(编号, SimComponents.Building))
             {
                 continue;
             }
-            if (sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team
-                || sim.World.GetValue(id, SimComponents.Building, SimComponents.BuildingType) != type
-                || sim.World.GetValue(id, SimComponents.Building, SimComponents.State) != 建筑系统.StateComplete)
+            if (模拟.World.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != 队伍
+                || 模拟.World.GetValue(编号, SimComponents.Building, SimComponents.BuildingType) != 类型
+                || 模拟.World.GetValue(编号, SimComponents.Building, SimComponents.State) != 建筑系统.StateComplete)
             {
                 continue;
             }
-            count += 1;
+            数量 += 1;
         }
-        return count;
+        return 数量;
     }
 
-    private static bool HasTradeRoute(GameSim sim, long team)
+    private static bool 已有贸易路线(GameSim 模拟, long 队伍)
     {
-        foreach (long id in sim.World.Entities())
+        foreach (long 编号 in 模拟.World.Entities())
         {
-            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Trade))
+            if (!模拟.World.IsAlive(编号) || !模拟.World.HasComponent(编号, SimComponents.Trade))
             {
                 continue;
             }
-            if (!sim.World.HasComponent(id, SimComponents.Team)
-                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (!模拟.World.HasComponent(编号, SimComponents.Team)
+                || 模拟.World.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != 队伍)
             {
                 continue;
             }
-            if (sim.World.GetValue(id, SimComponents.Trade, SimComponents.TradeHome) >= 0)
+            if (模拟.World.GetValue(编号, SimComponents.Trade, SimComponents.TradeHome) >= 0)
             {
                 return true;
             }
@@ -378,150 +378,150 @@ public static class ComputerPlayerSelfTest
     }
 
     /// <summary>受控陆图：预置两座市场，验证 AI 会产出贸易车并为其设定往返路线，随后靠贸易产金。</summary>
-    private static void CheckTradeRoute(List<string> failures)
+    private static void 检查市场贸易(List<string> 失败列表)
     {
-        const int width = 40;
-        const int height = 24;
-        TerrainGrid terrain = TerrainGrid.Flat(width, height);
-        var nav = new NavGrid(width, height);
-        long seed = 741;
-        GameSim sim = new(nav, seed, 2, 6, null, terrain);
-        for (long kind = 0; kind < 4; kind++)
+        const int 宽 = 40;
+        const int 高 = 24;
+        TerrainGrid 地形 = TerrainGrid.Flat(宽, 高);
+        var 导航 = new NavGrid(宽, 高);
+        long 种子 = 741;
+        GameSim 模拟 = new(导航, 种子, 2, 6, null, 地形);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
         {
-            sim.AddResource(1, kind, 2000);
+            模拟.AddResource(1, 资源种类, 2000);
         }
-        sim.AddPopulationCap(1, 20);
-        sim.SpawnCompletedBuilding(4, 4, 1, BuildingTypes.TownCenter);
-        sim.SpawnCompletedBuilding(4, 12, 1, BuildingTypes.Market);
-        sim.SpawnCompletedBuilding(30, 12, 1, BuildingTypes.Market);
-        sim.SpawnCompletedBuilding(14, 4, 1, BuildingTypes.Barracks);
-        for (int index = 0; index < 3; index++)
+        模拟.AddPopulationCap(1, 20);
+        模拟.SpawnCompletedBuilding(4, 4, 1, BuildingTypes.TownCenter);
+        模拟.SpawnCompletedBuilding(4, 12, 1, BuildingTypes.Market);
+        模拟.SpawnCompletedBuilding(30, 12, 1, BuildingTypes.Market);
+        模拟.SpawnCompletedBuilding(14, 4, 1, BuildingTypes.Barracks);
+        for (int 序号 = 0; 序号 < 3; 序号++)
         {
-            sim.SpawnVillager(8 + index, 9, 1, 0.2, 10, 0.5);
+            模拟.SpawnVillager(8 + 序号, 9, 1, 0.2, 10, 0.5);
         }
-        sim.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.TownCenter);
-        var starts = new List<PlayerStart>
+        模拟.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.TownCenter);
+        var 出生点 = new List<PlayerStart>
         {
             new(1, 4, 4),
             new(0, 34, 4),
         };
-        long goldBefore = sim.Resource(1, GameSim.ResourceGold);
-        var server = new SimulationServer(sim);
-        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.普通, starts, seed));
-        Advance(server, 1400);
+        long 启动前金矿 = 模拟.Resource(1, GameSim.ResourceGold);
+        var 服务器 = new SimulationServer(模拟);
+        服务器.AddComputerPlayer(new ComputerPlayer(模拟, 1, AiDifficulty.普通, 出生点, 种子));
+        Advance(服务器, 1400);
 
-        Expect(failures, HasTradeRoute(sim, 1), "ai routes a trade cart between two markets");
-        Expect(failures, sim.Resource(1, GameSim.ResourceGold) > goldBefore,
+        Expect(失败列表, 已有贸易路线(模拟, 1), "ai routes a trade cart between two markets");
+        Expect(失败列表, 模拟.Resource(1, GameSim.ResourceGold) > 启动前金矿,
             "ai trade cart generates gold along its route");
     }
 
     /// <summary>
     /// 水图：两侧陆地夹一条水道的受控场景，验证 AI 造渔船采鱼、并靠运输船把地面部队渡到对岸。
     /// </summary>
-    private static void CheckWaterFishingAndLanding(List<string> failures)
+    private static void 检查水图渔业登陆(List<string> 失败列表)
     {
-        RunWaterScenario(761, out GameSim sim, out long firstFish);
-        Expect(failures, CountWaterGatherer(sim, 1) > 0, "ai trains fishing ships on a water map");
-        Expect(failures,
-            firstFish >= 0 && sim.World.IsAlive(firstFish)
-                && sim.World.GetValue(firstFish, SimComponents.ResourceNode, SimComponents.Remaining)
+        运行水图场景(761, out GameSim 模拟, out long 首条鱼);
+        Expect(失败列表, 统计水面采集者(模拟, 1) > 0, "ai trains fishing ships on a water map");
+        Expect(失败列表,
+            首条鱼 >= 0 && 模拟.World.IsAlive(首条鱼)
+                && 模拟.World.GetValue(首条鱼, SimComponents.ResourceNode, SimComponents.Remaining)
                     < 500,
             "ai fishing ships actually harvest a fish node");
-        Expect(failures, CountLandUnitsOnEnemyIsland(sim, 1) > 0,
+        Expect(失败列表, 统计敌岛陆军(模拟, 1) > 0,
             "ai ferries ground troops onto the enemy island");
     }
 
-    private static void RunWaterScenario(long seed, out GameSim sim, out long firstFish)
+    private static void 运行水图场景(long 种子, out GameSim 模拟, out long 首条鱼)
     {
-        const int width = 32;
-        const int height = 16;
-        TerrainGrid terrain = TerrainGrid.Flat(width, height);
-        var nav = new NavGrid(width, height);
-        for (int y = 0; y < height; y++)
+        const int 宽 = 32;
+        const int 高 = 16;
+        TerrainGrid 地形 = TerrainGrid.Flat(宽, 高);
+        var 导航 = new NavGrid(宽, 高);
+        for (int 行 = 0; 行 < 高; 行++)
         {
-            for (int x = 10; x <= 21; x++)
+            for (int 列 = 10; 列 <= 21; 列++)
             {
-                terrain.Set(x, y, TerrainGrid.TypeWater, 0);
-                nav.SetBlocked(x, y, true);
+                地形.Set(列, 行, TerrainGrid.TypeWater, 0);
+                导航.SetBlocked(列, 行, true);
             }
         }
-        sim = new GameSim(nav, seed, 2, 6, null, terrain);
-        for (long kind = 0; kind < 4; kind++)
+        模拟 = new GameSim(导航, 种子, 2, 6, null, 地形);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
         {
-            sim.AddResource(1, kind, 6000);
+            模拟.AddResource(1, 资源种类, 6000);
         }
-        sim.AddPopulationCap(1, 30);
-        sim.SpawnCompletedBuilding(4, 6, 1, BuildingTypes.TownCenter);
-        sim.SpawnCompletedBuilding(7, 3, 1, BuildingTypes.Dock);
-        sim.SpawnCompletedBuilding(3, 2, 1, BuildingTypes.Barracks);
-        for (int index = 0; index < 4; index++)
+        模拟.AddPopulationCap(1, 30);
+        模拟.SpawnCompletedBuilding(4, 6, 1, BuildingTypes.TownCenter);
+        模拟.SpawnCompletedBuilding(7, 3, 1, BuildingTypes.Dock);
+        模拟.SpawnCompletedBuilding(3, 2, 1, BuildingTypes.Barracks);
+        for (int 序号 = 0; 序号 < 4; 序号++)
         {
-            sim.SpawnVillager(3 + index, 11, 1, 0.2, 10, 0.5);
+            模拟.SpawnVillager(3 + 序号, 11, 1, 0.2, 10, 0.5);
         }
-        for (int index = 0; index < 5; index++)
+        for (int 序号 = 0; 序号 < 5; 序号++)
         {
-            sim.SpawnUnit(4 + index, 12, 1, UnitDefs.Swordsman, CombatStance.Aggressive);
+            模拟.SpawnUnit(4 + 序号, 12, 1, UnitDefs.Swordsman, CombatStance.Aggressive);
         }
-        firstFish = sim.SpawnResourceNode(18, 4, GameSim.ResourceFood, 500);
-        sim.SpawnResourceNode(19, 7, GameSim.ResourceFood, 500);
-        sim.SpawnResourceNode(18, 10, GameSim.ResourceFood, 500);
-        sim.SpawnCompletedBuilding(26, 6, 0, BuildingTypes.TownCenter);
-        var starts = new List<PlayerStart>
+        首条鱼 = 模拟.SpawnResourceNode(18, 4, GameSim.ResourceFood, 500);
+        模拟.SpawnResourceNode(19, 7, GameSim.ResourceFood, 500);
+        模拟.SpawnResourceNode(18, 10, GameSim.ResourceFood, 500);
+        模拟.SpawnCompletedBuilding(26, 6, 0, BuildingTypes.TownCenter);
+        var 出生点 = new List<PlayerStart>
         {
             new(1, 4, 6),
             new(0, 26, 6),
         };
-        var server = new SimulationServer(sim);
-        server.AddComputerPlayer(new ComputerPlayer(sim, 1, AiDifficulty.困难, starts, seed));
-        Advance(server, 5000);
+        var 服务器 = new SimulationServer(模拟);
+        服务器.AddComputerPlayer(new ComputerPlayer(模拟, 1, AiDifficulty.困难, 出生点, 种子));
+        Advance(服务器, 5000);
     }
 
-    private static int CountWaterGatherer(GameSim sim, long team)
+    private static int 统计水面采集者(GameSim 模拟, long 队伍)
     {
-        int count = 0;
-        foreach (long id in sim.World.Entities())
+        int 数量 = 0;
+        foreach (long 编号 in 模拟.World.Entities())
         {
-            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Gather))
+            if (!模拟.World.IsAlive(编号) || !模拟.World.HasComponent(编号, SimComponents.Gather))
             {
                 continue;
             }
-            if (!sim.World.HasComponent(id, SimComponents.Team)
-                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            if (!模拟.World.HasComponent(编号, SimComponents.Team)
+                || 模拟.World.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != 队伍)
             {
                 continue;
             }
-            if (Traversal.DomainOf(sim.World, id) == MovementDomain.Water)
+            if (Traversal.DomainOf(模拟.World, 编号) == MovementDomain.Water)
             {
-                count += 1;
+                数量 += 1;
             }
         }
-        return count;
+        return 数量;
     }
 
-    private static int CountLandUnitsOnEnemyIsland(GameSim sim, long team)
+    private static int 统计敌岛陆军(GameSim 模拟, long 队伍)
     {
-        int count = 0;
-        foreach (long id in sim.World.Entities())
+        int 数量 = 0;
+        foreach (long 编号 in 模拟.World.Entities())
         {
-            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Combat)
-                || sim.World.HasComponent(id, SimComponents.Building)
-                || !sim.World.HasComponent(id, SimComponents.Position))
+            if (!模拟.World.IsAlive(编号) || !模拟.World.HasComponent(编号, SimComponents.Combat)
+                || 模拟.World.HasComponent(编号, SimComponents.Building)
+                || !模拟.World.HasComponent(编号, SimComponents.Position))
             {
                 continue;
             }
-            if (!sim.World.HasComponent(id, SimComponents.Team)
-                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team
-                || Traversal.DomainOf(sim.World, id) != MovementDomain.Land)
+            if (!模拟.World.HasComponent(编号, SimComponents.Team)
+                || 模拟.World.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != 队伍
+                || Traversal.DomainOf(模拟.World, 编号) != MovementDomain.Land)
             {
                 continue;
             }
-            int cellX = (int)Fixed.ToInt(
-                sim.World.GetValue(id, SimComponents.Position, SimComponents.X));
-            if (cellX >= 22)
+            int 格X = (int)Fixed.ToInt(
+                模拟.World.GetValue(编号, SimComponents.Position, SimComponents.X));
+            if (格X >= 22)
             {
-                count += 1;
+                数量 += 1;
             }
         }
-        return count;
+        return 数量;
     }
 }

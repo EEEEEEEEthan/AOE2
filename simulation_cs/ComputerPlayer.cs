@@ -136,10 +136,10 @@ public sealed class ComputerPlayer
     };
 
     /// <summary>奇观预留的盈余阈值：四种资源都超过造价这一额度才动工，避免拖垮经济。</summary>
-    private const long WonderSurplus = 500;
+    private const long 奇观盈余 = 500;
 
     /// <summary>防御城墙的单段长度；短线加两端空隙，既形成城墙又不会把村民封在家里。</summary>
-    private const int WallSegmentLength = 4;
+    private const int 城墙段长度 = 4;
 
     /// <summary>研究优先表：经济科技先行，再铁匠铺攻防、兵种升级、大学与攻城补强；逐项校验时代/承载建筑/前置后取第一项可研究。</summary>
     private static readonly long[] ResearchPlan =
@@ -184,11 +184,11 @@ public sealed class ComputerPlayer
     private sealed class WorldScan
     {
         public readonly List<long> Villagers = new();
-        public readonly List<long> FishingShips = new();
+        public readonly List<long> 渔船 = new();
         public readonly List<long> Military = new();
-        public readonly List<long> Monks = new();
-        public readonly List<long> Transports = new();
-        public readonly List<long> TradeUnits = new();
+        public readonly List<long> 僧侣 = new();
+        public readonly List<long> 运输船 = new();
+        public readonly List<long> 贸易单位 = new();
         public readonly Dictionary<long, List<long>> CompleteBuildings = new();
         public readonly Dictionary<long, int> FoundationCounts = new();
         public readonly List<long> Foundations = new();
@@ -197,7 +197,7 @@ public sealed class ComputerPlayer
         public int TownCenterY;
         public int HouseCount;
         public int HouseFoundationCount;
-        public int WaterFoodNodes;
+        public int 水域食物节点数;
 
         public int CompleteCount(long type) =>
             CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
@@ -299,20 +299,20 @@ public sealed class ComputerPlayer
         WorldScan scan = ScanWorld();
         PlanEconomy(commands, scan);
         PlanBuildings(commands, scan);
-        PlanWalls(commands, scan);
+        规划城墙(commands, scan);
         PlanGather(commands, scan);
-        PlanFishing(commands, scan);
+        规划渔业(commands, scan);
         PlanConstruction(commands, scan);
-        PlanCivilianProduction(commands, scan);
+        规划民用生产(commands, scan);
         PlanMilitaryProduction(commands, scan);
-        PlanTradeRoutes(commands, scan);
-        PlanMonks(commands, scan);
+        规划贸易路线(commands, scan);
+        规划僧侣(commands, scan);
         if (!PlanAge(commands, scan))
         {
             PlanResearch(commands, scan);
         }
         PlanRally(commands, scan);
-        if (!PlanIslandWar(commands, scan))
+        if (!规划渡海登陆(commands, scan))
         {
             PlanAttack(commands, scan, turn);
         }
@@ -335,10 +335,10 @@ public sealed class ComputerPlayer
                     && world.GetValue(id, SimComponents.ResourceNode, SimComponents.NodeType)
                         == GameSim.ResourceFood)
                 {
-                    CellOf(id, out int nodeX, out int nodeY);
-                    if (Sim.Terrain.IsWater(nodeX, nodeY))
+                    CellOf(id, out int 节点X, out int 节点Y);
+                    if (Sim.Terrain.IsWater(节点X, 节点Y))
                     {
-                        scan.WaterFoodNodes += 1;
+                        scan.水域食物节点数 += 1;
                     }
                 }
                 continue;
@@ -358,24 +358,24 @@ public sealed class ComputerPlayer
             }
             if (world.HasComponent(id, SimComponents.Transport))
             {
-                scan.Transports.Add(id);
+                scan.运输船.Add(id);
                 continue;
             }
             if (world.HasComponent(id, SimComponents.Trade))
             {
-                scan.TradeUnits.Add(id);
+                scan.贸易单位.Add(id);
                 continue;
             }
             if (world.HasComponent(id, SimComponents.Monk))
             {
-                scan.Monks.Add(id);
+                scan.僧侣.Add(id);
                 continue;
             }
             if (world.HasComponent(id, SimComponents.Gather))
             {
                 if (Traversal.DomainOf(world, id) == MovementDomain.Water)
                 {
-                    scan.FishingShips.Add(id);
+                    scan.渔船.Add(id);
                 }
                 else
                 {
@@ -458,29 +458,29 @@ public sealed class ComputerPlayer
         }
         SimWorld world = Sim.World;
         // 为民用单位预留人口：水图留渔船/运输船，陆图留贸易车与僧侣，避免村民把额度占满。
-        int reserve = 0;
+        int 预留人口 = 0;
         if (Difficulty >= AiDifficulty.普通)
         {
-            if (scan.TradeUnits.Count == 0)
+            if (scan.贸易单位.Count == 0)
             {
-                reserve += 1;
+                预留人口 += 1;
             }
-            if (scan.Monks.Count == 0)
+            if (scan.僧侣.Count == 0)
             {
-                reserve += 1;
+                预留人口 += 1;
             }
         }
-        if (scan.WaterFoodNodes > 0)
+        if (scan.水域食物节点数 > 0)
         {
-            reserve += 3;
+            预留人口 += 3;
         }
-        int villagerTarget = Math.Max(3, _profile.TargetVillagers - reserve);
-        bool canTrainVillager = scan.Villagers.Count < villagerTarget
+        int 村民目标 = Math.Max(3, _profile.TargetVillagers - 预留人口);
+        bool 可训练村民 = scan.Villagers.Count < 村民目标
             && Sim.Resource(Team, GameSim.ResourceFood)
                 >= UnitDefs.Cost(UnitDefs.Villager).AmountOf(GameSim.ResourceFood)
             && Sim.CanSpawnPopulation(Team, 1)
             && QueuedTotal(world, scan.TownCenter) < 1;
-        if (canTrainVillager)
+        if (可训练村民)
         {
             commands.Add(TrainCommand(scan.TownCenter, UnitDefs.Villager));
         }
@@ -515,7 +515,7 @@ public sealed class ComputerPlayer
             return;
         }
         // 水图优先起码头，好尽早开渔业与渡海，避免被陆上产能和人口挤掉。
-        if (scan.WaterFoodNodes > 0 && OccupiesType(scan, BuildingTypes.Dock) == 0
+        if (scan.水域食物节点数 > 0 && OccupiesType(scan, BuildingTypes.Dock) == 0
             && CanAffordBuilding(BuildingTypes.Dock)
             && TryPlace(commands, BuildingTypes.Dock, scan, Reach()))
         {
@@ -531,7 +531,7 @@ public sealed class ComputerPlayer
             {
                 continue;
             }
-            if (step.Type == BuildingTypes.Wonder && !CanStartWonder())
+            if (step.Type == BuildingTypes.Wonder && !可开工奇观())
             {
                 continue;
             }
@@ -547,16 +547,16 @@ public sealed class ComputerPlayer
     }
 
     /// <summary>奇观只在帝王时代、且四种资源都留有盈余时动工，避免挤压军队与科技。</summary>
-    private bool CanStartWonder()
+    private bool 可开工奇观()
     {
         if (Sim.PlayerAge(Team) < TechCatalog.AgeImperial)
         {
             return false;
         }
-        ResourceCost cost = BuildingTypes.Cost(BuildingTypes.Wonder);
-        for (long kind = 0; kind < 4; kind++)
+        ResourceCost 造价 = BuildingTypes.Cost(BuildingTypes.Wonder);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
         {
-            if (Sim.Resource(Team, kind) < cost.AmountOf(kind) + WonderSurplus)
+            if (Sim.Resource(Team, 资源种类) < 造价.AmountOf(资源种类) + 奇观盈余)
             {
                 return false;
             }
@@ -568,9 +568,9 @@ public sealed class ComputerPlayer
     /// 防御城墙：在城镇中心外一圈找一条可连续落位的短线，用城墙段指令一次性铺好。
     /// 只铺一段而非围死，两端留有空隙，保证村民仍能自由进出。
     /// </summary>
-    private void PlanWalls(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划城墙(List<LockstepCommand> 指令, WorldScan 扫描)
     {
-        if (scan.TownCenter < 0 || OccupiesType(scan, BuildingTypes.Wall) > 0)
+        if (扫描.TownCenter < 0 || OccupiesType(扫描, BuildingTypes.Wall) > 0)
         {
             return;
         }
@@ -578,73 +578,73 @@ public sealed class ComputerPlayer
         {
             return;
         }
-        var cost = BuildingTypes.Cost(BuildingTypes.Wall);
-        if (Sim.Resource(Team, GameSim.ResourceStone) < cost.AmountOf(GameSim.ResourceStone) * WallSegmentLength)
+        var 城墙造价 = BuildingTypes.Cost(BuildingTypes.Wall);
+        if (Sim.Resource(Team, GameSim.ResourceStone) < 城墙造价.AmountOf(GameSim.ResourceStone) * 城墙段长度)
         {
             return;
         }
-        FlowField? reach = BuildReachabilityField(scan);
-        if (reach == null)
+        FlowField? 可达域 = BuildReachabilityField(扫描);
+        if (可达域 == null)
         {
             return;
         }
-        if (!TryFindWallLine(scan, reach, out int startX, out int startY, out int endX, out int endY))
+        if (!尝试寻找城墙线(扫描, 可达域, out int 起点X, out int 起点Y, out int 终点X, out int 终点Y))
         {
             return;
         }
-        commands.Add(new LockstepCommand(
+        指令.Add(new LockstepCommand(
             Team, LockstepCommand.KindPlaceWallSegment,
-            cellX: startX, cellY: startY, cell2X: endX, cell2Y: endY, aux: BuildingTypes.Wall));
+            cellX: 起点X, cellY: 起点Y, cell2X: 终点X, cell2Y: 终点Y, aux: BuildingTypes.Wall));
     }
 
-    private bool TryFindWallLine(
-        WorldScan scan, FlowField reach, out int startX, out int startY, out int endX, out int endY)
+    private bool 尝试寻找城墙线(
+        WorldScan 扫描, FlowField 可达域, out int 起点X, out int 起点Y, out int 终点X, out int 终点Y)
     {
-        TryFindEnemyAnchor(scan, out int enemyX, out int enemyY);
-        int corridorX = enemyX - scan.TownCenterX;
-        int corridorY = enemyY - scan.TownCenterY;
-        for (int radius = 8; radius <= 12; radius++)
+        TryFindEnemyAnchor(扫描, out int 敌方X, out int 敌方Y);
+        int 走廊X方向 = 敌方X - 扫描.TownCenterX;
+        int 走廊Y方向 = 敌方Y - 扫描.TownCenterY;
+        for (int 半径 = 8; 半径 <= 12; 半径++)
         {
-            for (int offsetY = -radius; offsetY <= radius; offsetY++)
+            for (int 偏移Y = -半径; 偏移Y <= 半径; 偏移Y++)
             {
-                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                for (int 偏移X = -半径; 偏移X <= 半径; 偏移X++)
                 {
-                    if (Math.Max(Math.Abs(offsetX), Math.Abs(offsetY)) != radius)
+                    if (Math.Max(Math.Abs(偏移X), Math.Abs(偏移Y)) != 半径)
                     {
                         continue;
                     }
-                    int originX = scan.TownCenterX + offsetX;
-                    int originY = scan.TownCenterY + offsetY;
-                    int lineEndX = originX + WallSegmentLength - 1;
-                    bool usable = true;
-                    for (int cellX = originX; cellX <= lineEndX; cellX++)
+                    int 起点格X = 扫描.TownCenterX + 偏移X;
+                    int 起点格Y = 扫描.TownCenterY + 偏移Y;
+                    int 线段末X = 起点格X + 城墙段长度 - 1;
+                    bool 可用 = true;
+                    for (int 格X = 起点格X; 格X <= 线段末X; 格X++)
                     {
-                        if (InMarchingCorridor(scan, cellX, originY, corridorX, corridorY)
+                        if (位于出击走廊(扫描, 格X, 起点格Y, 走廊X方向, 走廊Y方向)
                             || !建筑系统.CanPlace(
                                 Sim.World, Sim.Grid, Sim.Terrain,
-                                BuildingTypes.Wall, cellX, originY, Team)
-                            || !FootprintHasClearance(BuildingTypes.Wall, cellX, originY)
-                            || !HasWallSideApproach(cellX, originY, reach))
+                                BuildingTypes.Wall, 格X, 起点格Y, Team)
+                            || !FootprintHasClearance(BuildingTypes.Wall, 格X, 起点格Y)
+                            || !城墙临侧可施工(格X, 起点格Y, 可达域))
                         {
-                            usable = false;
+                            可用 = false;
                             break;
                         }
                     }
-                    if (usable)
+                    if (可用)
                     {
-                        startX = originX;
-                        startY = originY;
-                        endX = lineEndX;
-                        endY = originY;
+                        起点X = 起点格X;
+                        起点Y = 起点格Y;
+                        终点X = 线段末X;
+                        终点Y = 起点格Y;
                         return true;
                     }
                 }
             }
         }
-        startX = 0;
-        startY = 0;
-        endX = 0;
-        endY = 0;
+        起点X = 0;
+        起点Y = 0;
+        终点X = 0;
+        终点Y = 0;
         return false;
     }
 
@@ -652,14 +652,14 @@ public sealed class ComputerPlayer
     /// 城墙格必须能从垂直于墙线的两侧之一贴上去施工，避免落位后左右相邻墙格把唯一通道堵死、
     /// 村民永远走不到正上方/正下方而卡在建墙任务里。
     /// </summary>
-    private bool HasWallSideApproach(int cellX, int cellY, FlowField reach)
+    private bool 城墙临侧可施工(int 格X, int 格Y, FlowField 可达域)
     {
-        for (int side = -1; side <= 1; side += 2)
+        for (int 侧 = -1; 侧 <= 1; 侧 += 2)
         {
-            int probeY = cellY + side;
-            if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, probeY, MovementDomain.Land)
-                && !InsideAnyBuildingFootprint(cellX, probeY)
-                && reach.Reachable(cellX, probeY))
+            int 探测Y = 格Y + 侧;
+            if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, 格X, 探测Y, MovementDomain.Land)
+                && !InsideAnyBuildingFootprint(格X, 探测Y)
+                && 可达域.Reachable(格X, 探测Y))
             {
                 return true;
             }
@@ -671,20 +671,20 @@ public sealed class ComputerPlayer
     /// 城墙不得压在城镇中心通往敌方的直线走廊上，否则会把自己出击与采集的部队堵死。
     /// 只做整型的点到线段距离判定，离线宽超过 4 格即视为不在走廊内。
     /// </summary>
-    private bool InMarchingCorridor(WorldScan scan, int cellX, int cellY, int dirX, int dirY)
+    private bool 位于出击走廊(WorldScan 扫描, int 格X, int 格Y, int 方向X, int 方向Y)
     {
-        long lengthSquared = (long)dirX * dirX + (long)dirY * dirY;
-        if (lengthSquared == 0)
+        long 长度平方 = (long)方向X * 方向X + (long)方向Y * 方向Y;
+        if (长度平方 == 0)
         {
             return false;
         }
-        long relX = cellX - scan.TownCenterX;
-        long relY = cellY - scan.TownCenterY;
-        long cross = relX * dirY - relY * dirX;
-        long dot = relX * dirX + relY * dirY;
-        const long corridorHalfWidthSquared = 4L * 4L;
-        return dot > 0 && dot < lengthSquared
-            && cross * cross <= corridorHalfWidthSquared * lengthSquared;
+        long 相对X = 格X - 扫描.TownCenterX;
+        long 相对Y = 格Y - 扫描.TownCenterY;
+        long 叉积 = 相对X * 方向Y - 相对Y * 方向X;
+        long 点积 = 相对X * 方向X + 相对Y * 方向Y;
+        const long 走廊半宽平方 = 4L * 4L;
+        return 点积 > 0 && 点积 < 长度平方
+            && 叉积 * 叉积 <= 走廊半宽平方 * 长度平方;
     }
 
 
@@ -970,10 +970,10 @@ public sealed class ComputerPlayer
                 continue;
             }
             long desired = GatherMix[_rng.NextIntRange(0, GatherMix.Length - 1)];
-            long node = FindNearestNode(villager, desired, water: false);
+            long node = 寻找最近节点(villager, desired, 取水域: false);
             if (node < 0)
             {
-                node = FindNearestNode(villager, -1, water: false);
+                node = 寻找最近节点(villager, -1, 取水域: false);
             }
             if (node >= 0)
             {
@@ -985,70 +985,70 @@ public sealed class ComputerPlayer
     }
 
     /// <summary>渔船采集：空闲渔船就近开往水面鱼群，由码头自动接收食物。</summary>
-    private void PlanFishing(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划渔业(List<LockstepCommand> 指令, WorldScan 扫描)
     {
-        if (scan.FishingShips.Count == 0)
+        if (扫描.渔船.Count == 0)
         {
             return;
         }
-        SimWorld world = Sim.World;
-        foreach (long ship in scan.FishingShips)
+        SimWorld 世界 = Sim.World;
+        foreach (long 船只 in 扫描.渔船)
         {
-            if (world.GetValue(ship, SimComponents.Gather, SimComponents.GatherState)
+            if (世界.GetValue(船只, SimComponents.Gather, SimComponents.GatherState)
                 != GatherSystem.GatherStateIdle)
             {
                 continue;
             }
-            long node = FindNearestNode(ship, GameSim.ResourceFood, water: true);
-            if (node < 0)
+            long 节点 = 寻找最近节点(船只, GameSim.ResourceFood, 取水域: true);
+            if (节点 < 0)
             {
-                node = FindNearestNode(ship, -1, water: true);
+                节点 = 寻找最近节点(船只, -1, 取水域: true);
             }
-            if (node >= 0)
+            if (节点 >= 0)
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindGather, entity: ship, targetEntity: node,
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindGather, entity: 船只, targetEntity: 节点,
                     dropEntity: -1));
             }
         }
     }
 
-    private long FindNearestNode(long unit, long resourceType, bool water)
+    private long 寻找最近节点(long 单位, long 资源类型, bool 取水域)
     {
-        SimWorld world = Sim.World;
-        CellOf(unit, out int fromX, out int fromY);
-        long bestNode = -1;
-        long bestDistance = long.MaxValue;
-        foreach (long id in world.Entities())
+        SimWorld 世界 = Sim.World;
+        CellOf(单位, out int 起点X, out int 起点Y);
+        long 最佳节点 = -1;
+        long 最近距离 = long.MaxValue;
+        foreach (long 编号 in 世界.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.ResourceNode))
+            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.ResourceNode))
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.ResourceNode, SimComponents.Remaining) <= 0)
+            if (世界.GetValue(编号, SimComponents.ResourceNode, SimComponents.Remaining) <= 0)
             {
                 continue;
             }
-            if (resourceType >= 0
-                && world.GetValue(id, SimComponents.ResourceNode, SimComponents.NodeType)
-                    != resourceType)
+            if (资源类型 >= 0
+                && 世界.GetValue(编号, SimComponents.ResourceNode, SimComponents.NodeType)
+                    != 资源类型)
             {
                 continue;
             }
-            CellOf(id, out int nodeX, out int nodeY);
-            if (Sim.Terrain.IsWater(nodeX, nodeY) != water)
+            CellOf(编号, out int 节点X, out int 节点Y);
+            if (Sim.Terrain.IsWater(节点X, 节点Y) != 取水域)
             {
                 continue;
             }
-            long distance = DistanceSquared(fromX, fromY, nodeX, nodeY);
-            if (distance < bestDistance || (distance == bestDistance
-                && (bestNode < 0 || id < bestNode)))
+            long 距离 = DistanceSquared(起点X, 起点Y, 节点X, 节点Y);
+            if (距离 < 最近距离 || (距离 == 最近距离
+                && (最佳节点 < 0 || 编号 < 最佳节点)))
             {
-                bestDistance = distance;
-                bestNode = id;
+                最近距离 = 距离;
+                最佳节点 = 编号;
             }
         }
-        return bestNode;
+        return 最佳节点;
     }
 
     /// <summary>
@@ -1125,267 +1125,267 @@ public sealed class ComputerPlayer
     /// 民用与水上产能：市场出贸易车、修道院出僧侣、码头出渔船/运输船（够两座码头再补贸易船）。
     /// 与军事轮询分开，避免非战斗单位被军事上限卡死、也不挤占军事产能。
     /// </summary>
-    private void PlanCivilianProduction(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划民用生产(List<LockstepCommand> 指令, WorldScan 扫描)
     {
         if (!Sim.CanSpawnPopulation(Team, 1))
         {
             return;
         }
-        int tradeTarget = Difficulty >= AiDifficulty.普通 ? 1 : 0;
-        if (scan.TradeUnits.Count < tradeTarget)
+        int 贸易车目标 = Difficulty >= AiDifficulty.普通 ? 1 : 0;
+        if (扫描.贸易单位.Count < 贸易车目标)
         {
-            long market = FirstCompleteWithRoom(scan, BuildingTypes.Market);
-            if (market >= 0 && CanAfford(UnitDefs.TradeCart)
-                && TryTrain(commands, market, UnitDefs.TradeCart))
+            long 市场 = 首个有空位的完工建筑(扫描, BuildingTypes.Market);
+            if (市场 >= 0 && CanAfford(UnitDefs.TradeCart)
+                && 尝试训练(指令, 市场, UnitDefs.TradeCart))
             {
                 return;
             }
         }
-        int monkTarget = Difficulty >= AiDifficulty.普通 ? 1 : 0;
-        if (scan.Monks.Count < monkTarget)
+        int 僧侣目标 = Difficulty >= AiDifficulty.普通 ? 1 : 0;
+        if (扫描.僧侣.Count < 僧侣目标)
         {
-            long monastery = FirstCompleteWithRoom(scan, BuildingTypes.Monastery);
-            if (monastery >= 0 && CanAfford(UnitDefs.Monk)
-                && TryTrain(commands, monastery, UnitDefs.Monk))
+            long 修道院 = 首个有空位的完工建筑(扫描, BuildingTypes.Monastery);
+            if (修道院 >= 0 && CanAfford(UnitDefs.Monk)
+                && 尝试训练(指令, 修道院, UnitDefs.Monk))
             {
                 return;
             }
         }
-        if (scan.WaterFoodNodes > 0)
+        if (扫描.水域食物节点数 > 0)
         {
-            long dock = FirstCompleteWithRoom(scan, BuildingTypes.Dock);
-            if (dock >= 0 && scan.FishingShips.Count < 2
+            long 码头 = 首个有空位的完工建筑(扫描, BuildingTypes.Dock);
+            if (码头 >= 0 && 扫描.渔船.Count < 2
                 && CanAfford(UnitDefs.FishingShip)
-                && TryTrain(commands, dock, UnitDefs.FishingShip))
+                && 尝试训练(指令, 码头, UnitDefs.FishingShip))
             {
                 return;
             }
         }
-        long bestDock = FirstCompleteWithRoom(scan, BuildingTypes.Dock);
-        if (bestDock >= 0 && scan.Transports.Count < 1 && CanAfford(UnitDefs.TransportShip)
-            && TryTrain(commands, bestDock, UnitDefs.TransportShip))
+        long 最佳码头 = 首个有空位的完工建筑(扫描, BuildingTypes.Dock);
+        if (最佳码头 >= 0 && 扫描.运输船.Count < 1 && CanAfford(UnitDefs.TransportShip)
+            && 尝试训练(指令, 最佳码头, UnitDefs.TransportShip))
         {
             return;
         }
-        if (scan.CompleteCount(BuildingTypes.Dock) >= 2 && scan.TradeUnits.Count < 1
+        if (扫描.CompleteCount(BuildingTypes.Dock) >= 2 && 扫描.贸易单位.Count < 1
             && CanAfford(UnitDefs.TradeShip)
-            && TryTrain(commands, bestDock, UnitDefs.TradeShip))
+            && 尝试训练(指令, 最佳码头, UnitDefs.TradeShip))
         {
             return;
         }
     }
 
-    private long FirstCompleteWithRoom(WorldScan scan, long buildingType)
+    private long 首个有空位的完工建筑(WorldScan 扫描, long 建筑类型)
     {
-        List<long>? buildings = scan.CompleteBuildingsOfType(buildingType);
-        if (buildings == null)
+        List<long>? 建筑列表 = 扫描.CompleteBuildingsOfType(建筑类型);
+        if (建筑列表 == null)
         {
             return -1;
         }
-        foreach (long building in buildings)
+        foreach (long 建筑 in 建筑列表)
         {
-            if (QueuedTotal(Sim.World, building) < 1)
+            if (QueuedTotal(Sim.World, 建筑) < 1)
             {
-                return building;
+                return 建筑;
             }
         }
         return -1;
     }
 
-    private bool TryTrain(List<LockstepCommand> commands, long building, long unitType)
+    private bool 尝试训练(List<LockstepCommand> 指令, long 建筑, long 单位类型)
     {
-        if (!Sim.CanTrain(building, Team, unitType))
+        if (!Sim.CanTrain(建筑, Team, 单位类型))
         {
             return false;
         }
-        commands.Add(TrainCommand(building, unitType));
+        指令.Add(TrainCommand(建筑, 单位类型));
         return true;
     }
 
     /// <summary>贸易路线：空闲贸易车就近对接同队市场、贸易船对接码头，两端不同且同域。</summary>
-    private void PlanTradeRoutes(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划贸易路线(List<LockstepCommand> 指令, WorldScan 扫描)
     {
-        if (scan.TradeUnits.Count == 0)
+        if (扫描.贸易单位.Count == 0)
         {
             return;
         }
-        SimWorld world = Sim.World;
-        foreach (long unit in scan.TradeUnits)
+        SimWorld 世界 = Sim.World;
+        foreach (long 单位 in 扫描.贸易单位)
         {
-            if (world.GetValue(unit, SimComponents.Trade, SimComponents.TradeHome) >= 0)
+            if (世界.GetValue(单位, SimComponents.Trade, SimComponents.TradeHome) >= 0)
             {
                 continue;
             }
-            long stopType = Traversal.DomainOf(world, unit) == MovementDomain.Water
+            long 站点类型 = Traversal.DomainOf(世界, 单位) == MovementDomain.Water
                 ? BuildingTypes.Dock
                 : BuildingTypes.Market;
-            List<long>? stops = scan.CompleteBuildingsOfType(stopType);
-            if (stops == null || stops.Count < 2)
+            List<long>? 站点列表 = 扫描.CompleteBuildingsOfType(站点类型);
+            if (站点列表 == null || 站点列表.Count < 2)
             {
                 continue;
             }
-            CellOf(unit, out int unitX, out int unitY);
-            long home = -1;
-            long homeDistance = long.MaxValue;
-            long target = -1;
-            foreach (long stop in stops)
+            CellOf(单位, out int 单位X, out int 单位Y);
+            long 家乡 = -1;
+            long 家乡距离 = long.MaxValue;
+            long 目标 = -1;
+            foreach (long 站点 in 站点列表)
             {
-                CellOf(stop, out int stopX, out int stopY);
-                long distance = DistanceSquared(unitX, unitY, stopX, stopY);
-                if (home < 0 || distance < homeDistance)
+                CellOf(站点, out int 站点X, out int 站点Y);
+                long 距离 = DistanceSquared(单位X, 单位Y, 站点X, 站点Y);
+                if (家乡 < 0 || 距离 < 家乡距离)
                 {
-                    home = stop;
-                    homeDistance = distance;
+                    家乡 = 站点;
+                    家乡距离 = 距离;
                 }
             }
-            foreach (long stop in stops)
+            foreach (long 站点 in 站点列表)
             {
-                if (stop != home)
+                if (站点 != 家乡)
                 {
-                    target = stop;
+                    目标 = 站点;
                     break;
                 }
             }
-            if (home >= 0 && target >= 0)
+            if (家乡 >= 0 && 目标 >= 0)
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindTradeRoute, entity: unit,
-                    targetEntity: target, dropEntity: home));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindTradeRoute, entity: 单位,
+                    targetEntity: 目标, dropEntity: 家乡));
             }
         }
     }
 
     /// <summary>僧侣：空闲时优先拾取附近无主圣物，其次治疗附近受伤友军，再次招降视野内敌军。</summary>
-    private void PlanMonks(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划僧侣(List<LockstepCommand> 指令, WorldScan 扫描)
     {
-        if (scan.Monks.Count == 0)
+        if (扫描.僧侣.Count == 0)
         {
             return;
         }
-        SimWorld world = Sim.World;
-        VisionGrid? vision = Sim.VisionFor(Team);
-        foreach (long monk in scan.Monks)
+        SimWorld 世界 = Sim.World;
+        VisionGrid? 视野 = Sim.VisionFor(Team);
+        foreach (long 僧侣 in 扫描.僧侣)
         {
-            if (world.GetValue(monk, SimComponents.Monk, SimComponents.State) != MonkSystem.StateIdle)
+            if (世界.GetValue(僧侣, SimComponents.Monk, SimComponents.State) != MonkSystem.StateIdle)
             {
                 continue;
             }
-            CellOf(monk, out int monkX, out int monkY);
-            long relic = FindNearestRelic(monkX, monkY);
-            if (relic >= 0)
+            CellOf(僧侣, out int 僧侣X, out int 僧侣Y);
+            long 圣物 = 寻找最近圣物(僧侣X, 僧侣Y);
+            if (圣物 >= 0)
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindPickupRelic, entity: monk, targetEntity: relic));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindPickupRelic, entity: 僧侣, targetEntity: 圣物));
                 continue;
             }
-            long wounded = FindNearestWoundedAlly(monk, monkX, monkY);
-            if (wounded >= 0)
+            long 伤员 = 寻找最近受伤友军(僧侣, 僧侣X, 僧侣Y);
+            if (伤员 >= 0)
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindHeal, entity: monk, targetEntity: wounded));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindHeal, entity: 僧侣, targetEntity: 伤员));
                 continue;
             }
-            long enemy = FindNearestVisibleEnemy(monkX, monkY, vision);
-            if (enemy >= 0)
+            long 敌军 = 寻找最近可见敌军(僧侣X, 僧侣Y, 视野);
+            if (敌军 >= 0)
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindConvert, entity: monk, targetEntity: enemy));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindConvert, entity: 僧侣, targetEntity: 敌军));
             }
         }
     }
 
-    private long FindNearestRelic(int fromX, int fromY)
+    private long 寻找最近圣物(int 起点X, int 起点Y)
     {
-        SimWorld world = Sim.World;
-        long best = -1;
-        long bestDistance = long.MaxValue;
-        foreach (long id in world.Entities())
+        SimWorld 世界 = Sim.World;
+        long 最佳 = -1;
+        long 最近距离 = long.MaxValue;
+        foreach (long 编号 in 世界.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Relic))
+            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.Relic))
             {
                 continue;
             }
-            if (world.GetValue(id, SimComponents.Relic, SimComponents.Carrier) >= 0
-                || world.GetValue(id, SimComponents.Relic, SimComponents.StoredIn) >= 0)
+            if (世界.GetValue(编号, SimComponents.Relic, SimComponents.Carrier) >= 0
+                || 世界.GetValue(编号, SimComponents.Relic, SimComponents.StoredIn) >= 0)
             {
                 continue;
             }
-            CellOf(id, out int cellX, out int cellY);
-            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
-            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            CellOf(编号, out int 格X, out int 格Y);
+            long 距离 = DistanceSquared(起点X, 起点Y, 格X, 格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
             {
-                bestDistance = distance;
-                best = id;
+                最近距离 = 距离;
+                最佳 = 编号;
             }
         }
-        return best;
+        return 最佳;
     }
 
-    private long FindNearestWoundedAlly(long monk, int fromX, int fromY)
+    private long 寻找最近受伤友军(long 僧侣, int 起点X, int 起点Y)
     {
-        SimWorld world = Sim.World;
-        long best = -1;
-        long bestDistance = long.MaxValue;
-        foreach (long id in world.Entities())
+        SimWorld 世界 = Sim.World;
+        long 最佳 = -1;
+        long 最近距离 = long.MaxValue;
+        foreach (long 编号 in 世界.Entities())
         {
-            if (!world.IsAlive(id) || id == monk || !world.HasComponent(id, SimComponents.Health)
-                || world.HasComponent(id, SimComponents.Building))
+            if (!世界.IsAlive(编号) || 编号 == 僧侣 || !世界.HasComponent(编号, SimComponents.Health)
+                || 世界.HasComponent(编号, SimComponents.Building))
             {
                 continue;
             }
-            if (!world.HasComponent(id, SimComponents.Team)
-                || world.GetValue(id, SimComponents.Team, SimComponents.TeamId) != Team)
+            if (!世界.HasComponent(编号, SimComponents.Team)
+                || 世界.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != Team)
             {
                 continue;
             }
-            long hp = world.GetValue(id, SimComponents.Health, SimComponents.Hp);
-            long maxHp = world.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
-            if (hp >= maxHp)
+            long 生命 = 世界.GetValue(编号, SimComponents.Health, SimComponents.Hp);
+            long 最大生命 = 世界.GetValue(编号, SimComponents.Health, SimComponents.MaxHp);
+            if (生命 >= 最大生命)
             {
                 continue;
             }
-            CellOf(id, out int cellX, out int cellY);
-            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
-            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            CellOf(编号, out int 格X, out int 格Y);
+            long 距离 = DistanceSquared(起点X, 起点Y, 格X, 格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
             {
-                bestDistance = distance;
-                best = id;
+                最近距离 = 距离;
+                最佳 = 编号;
             }
         }
-        return best;
+        return 最佳;
     }
 
-    private long FindNearestVisibleEnemy(int fromX, int fromY, VisionGrid? vision)
+    private long 寻找最近可见敌军(int 起点X, int 起点Y, VisionGrid? 视野)
     {
-        SimWorld world = Sim.World;
-        long best = -1;
-        long bestDistance = long.MaxValue;
-        foreach (long id in world.Entities())
+        SimWorld 世界 = Sim.World;
+        long 最佳 = -1;
+        long 最近距离 = long.MaxValue;
+        foreach (long 编号 in 世界.Entities())
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Health)
-                || world.HasComponent(id, SimComponents.Building)
-                || !world.HasComponent(id, SimComponents.Team))
+            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.Health)
+                || 世界.HasComponent(编号, SimComponents.Building)
+                || !世界.HasComponent(编号, SimComponents.Team))
             {
                 continue;
             }
-            long owner = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-            if (owner == Team || owner == GameSim.GaiaTeam)
+            long 归属 = 世界.GetValue(编号, SimComponents.Team, SimComponents.TeamId);
+            if (归属 == Team || 归属 == GameSim.GaiaTeam)
             {
                 continue;
             }
-            CellOf(id, out int cellX, out int cellY);
-            if (vision != null && !vision.VisibleAt(cellX, cellY))
+            CellOf(编号, out int 格X, out int 格Y);
+            if (视野 != null && !视野.VisibleAt(格X, 格Y))
             {
                 continue;
             }
-            long distance = DistanceSquared(fromX, fromY, cellX, cellY);
-            if (distance < bestDistance || (distance == bestDistance && (best < 0 || id < best)))
+            long 距离 = DistanceSquared(起点X, 起点Y, 格X, 格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
             {
-                bestDistance = distance;
-                best = id;
+                最近距离 = 距离;
+                最佳 = 编号;
             }
         }
-        return best;
+        return 最佳;
     }
 
     private bool PlanAge(List<LockstepCommand> commands, WorldScan scan)
@@ -1493,181 +1493,180 @@ public sealed class ComputerPlayer
     /// 己方岛上的地面部队集结到岸边由空运输船装船，满载后驶向敌岛近岸水域卸载，
     /// 卸载后的部队在敌岛上就地推进。返回 true 表示本回合接管了地面部队，跳过常规陆路进攻。
     /// </summary>
-    private bool PlanIslandWar(List<LockstepCommand> commands, WorldScan scan)
+    private bool 规划渡海登陆(List<LockstepCommand> 指令, WorldScan 扫描)
     {
-        if (scan.TownCenter < 0
-            || (scan.CompleteCount(BuildingTypes.Dock) == 0 && scan.Transports.Count == 0))
+        if (扫描.TownCenter < 0
+            || (扫描.CompleteCount(BuildingTypes.Dock) == 0 && 扫描.运输船.Count == 0))
         {
             return false;
         }
-        if (!TryFindEnemyAnchor(scan, out int anchorX, out int anchorY)
-            || !TryApproachCell(anchorX, anchorY, out int enemyX, out int enemyY))
+        if (!TryFindEnemyAnchor(扫描, out int 锚点X, out int 锚点Y)
+            || !TryApproachCell(锚点X, 锚点Y, out int 敌方X, out int 敌方Y))
         {
             return false;
         }
-        var enemyField = new FlowField(Sim.Grid, Sim.Terrain, MovementDomain.Land);
-        if (!enemyField.Compute(Sim.Grid, enemyX, enemyY))
+        var 敌方场 = new FlowField(Sim.Grid, Sim.Terrain, MovementDomain.Land);
+        if (!敌方场.Compute(Sim.Grid, 敌方X, 敌方Y))
         {
             return false;
         }
-        TryFindTownCenterApproachCell(scan, out int ownX, out int ownY);
-        if (enemyField.Reachable(ownX, ownY))
+        TryFindTownCenterApproachCell(扫描, out int 己方X, out int 己方Y);
+        if (敌方场.Reachable(己方X, 己方Y))
         {
+            return false;
+        }
 
-            return false;
-        }
+        尝试寻找靠岸水域(锚点X, 锚点Y, (格X, 格Y) => 敌方场.Reachable(格X, 格Y),
+            out int 敌方水域X, out int 敌方水域Y);
+        尝试寻找靠岸水域(己方X, 己方Y, (格X, 格Y) => !敌方场.Reachable(格X, 格Y),
+            out int 己方水域X, out int 己方水域Y);
 
-        TryFindShoreWater(anchorX, anchorY, (cx, cy) => enemyField.Reachable(cx, cy),
-            out int enemyWaterX, out int enemyWaterY);
-        TryFindShoreWater(ownX, ownY, (cx, cy) => !enemyField.Reachable(cx, cy),
-            out int homeWaterX, out int homeWaterY);
-
-        foreach (long unit in scan.Military)
+        foreach (long 单位 in 扫描.Military)
         {
-            if (Traversal.DomainOf(Sim.World, unit) != MovementDomain.Land)
+            if (Traversal.DomainOf(Sim.World, 单位) != MovementDomain.Land)
             {
                 continue;
             }
-            CellOf(unit, out int unitX, out int unitY);
-            if (enemyField.Reachable(unitX, unitY))
+            CellOf(单位, out int 单位X, out int 单位Y);
+            if (敌方场.Reachable(单位X, 单位Y))
             {
-                if (!IsMarchingTo(unit, enemyX, enemyY))
+                if (!IsMarchingTo(单位, 敌方X, 敌方Y))
                 {
-                    commands.Add(new LockstepCommand(
-                        Team, LockstepCommand.KindAttackMove, entity: unit,
-                        cellX: enemyX, cellY: enemyY));
+                    指令.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindAttackMove, entity: 单位,
+                        cellX: 敌方X, cellY: 敌方Y));
                 }
             }
         }
 
-        foreach (long ship in scan.Transports)
+        foreach (long 船只 in 扫描.运输船)
         {
-            CellOf(ship, out int shipX, out int shipY);
-            long aboard = Sim.World.GetValue(ship, SimComponents.Transport, SimComponents.Count);
-            if (aboard > 0)
+            CellOf(船只, out int 船只X, out int 船只Y);
+            long 载员 = Sim.World.GetValue(船只, SimComponents.Transport, SimComponents.Count);
+            if (载员 > 0)
             {
-                if (ShoreReaches(shipX, shipY, enemyField.Reachable))
+                if (岸边可达陆块(船只X, 船只Y, 敌方场.Reachable))
                 {
-                    commands.Add(new LockstepCommand(
-                        Team, LockstepCommand.KindTransportUnload, entity: ship));
+                    指令.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindTransportUnload, entity: 船只));
                 }
-                else if (enemyWaterX >= 0)
+                else if (敌方水域X >= 0)
                 {
-                    commands.Add(new LockstepCommand(
-                        Team, LockstepCommand.KindMove, entity: ship,
-                        cellX: enemyWaterX, cellY: enemyWaterY));
+                    指令.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindMove, entity: 船只,
+                        cellX: 敌方水域X, cellY: 敌方水域Y));
                 }
                 continue;
             }
-            LoadOrStageShip(commands, scan, ship, shipX, shipY, enemyField,
-                homeWaterX, homeWaterY);
+            装船或集结(指令, 扫描, 船只, 船只X, 船只Y, 敌方场,
+                己方水域X, 己方水域Y);
         }
         return true;
     }
 
     /// <summary>空船：已在岸边就把附近地面部队装船，否则驶回己方岸边并把部队调过来待装。</summary>
-    private void LoadOrStageShip(
-        List<LockstepCommand> commands, WorldScan scan, long ship,
-        int shipX, int shipY, FlowField enemyField, int homeWaterX, int homeWaterY)
+    private void 装船或集结(
+        List<LockstepCommand> 指令, WorldScan 扫描, long 船只,
+        int 船只X, int 船只Y, FlowField 敌方场, int 己方水域X, int 己方水域Y)
     {
-        var stagingCells = new List<(int X, int Y)>();
-        CollectShoreLandCells(shipX, shipY, enemyField, stagingCells);
+        var 集结格 = new List<(int X, int Y)>();
+        收集岸边陆地格(船只X, 船只Y, 敌方场, 集结格);
 
-        if (stagingCells.Count == 0)
+        if (集结格.Count == 0)
         {
             // 脚下没有可站立的岸边空地（常被码头占地挡住），换一处能上岸的水面停靠。
-            if (TryFindStagingWater(shipX, shipY, enemyField, out int stageX, out int stageY)
-                && (stageX != shipX || stageY != shipY))
+            if (尝试寻找集结水域(船只X, 船只Y, 敌方场, out int 集结X, out int 集结Y)
+                && (集结X != 船只X || 集结Y != 船只Y))
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindMove, entity: ship,
-                    cellX: stageX, cellY: stageY));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindMove, entity: 船只,
+                    cellX: 集结X, cellY: 集结Y));
             }
-            else if (homeWaterX >= 0 && (homeWaterX != shipX || homeWaterY != shipY))
+            else if (己方水域X >= 0 && (己方水域X != 船只X || 己方水域Y != 船只Y))
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindMove, entity: ship,
-                    cellX: homeWaterX, cellY: homeWaterY));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindMove, entity: 船只,
+                    cellX: 己方水域X, cellY: 己方水域Y));
             }
             return;
         }
-        long capacity = TransportSystem.Capacity(Sim.World, ship);
-        int assigned = 0;
-        foreach (long unit in scan.Military)
+        long 载量 = TransportSystem.Capacity(Sim.World, 船只);
+        int 已分配 = 0;
+        foreach (long 单位 in 扫描.Military)
         {
-            if (assigned >= capacity)
+            if (已分配 >= 载量)
             {
                 break;
             }
-            if (Traversal.DomainOf(Sim.World, unit) != MovementDomain.Land
-                || !Sim.World.HasComponent(unit, SimComponents.Position))
+            if (Traversal.DomainOf(Sim.World, 单位) != MovementDomain.Land
+                || !Sim.World.HasComponent(单位, SimComponents.Position))
             {
                 continue;
             }
-            CellOf(unit, out int unitX, out int unitY);
-            if (enemyField.Reachable(unitX, unitY))
+            CellOf(单位, out int 单位X, out int 单位Y);
+            if (敌方场.Reachable(单位X, 单位Y))
             {
                 continue;
             }
-            if (TransportSystem.CanLoad(Sim.World, Sim.Grid, Sim.Terrain, unit, ship))
+            if (TransportSystem.CanLoad(Sim.World, Sim.Grid, Sim.Terrain, 单位, 船只))
             {
-                commands.Add(new LockstepCommand(
-                    Team, LockstepCommand.KindTransportLoad, entity: unit, targetEntity: ship));
+                指令.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindTransportLoad, entity: 单位, targetEntity: 船只));
             }
             else
             {
-                (int cellX, int cellY) = stagingCells[assigned % stagingCells.Count];
-                if (!IsWalkingTo(unit, cellX, cellY))
+                (int 格X, int 格Y) = 集结格[已分配 % 集结格.Count];
+                if (!正走向(单位, 格X, 格Y))
                 {
-                    commands.Add(new LockstepCommand(
-                        Team, LockstepCommand.KindMove, entity: unit, cellX: cellX, cellY: cellY));
+                    指令.Add(new LockstepCommand(
+                        Team, LockstepCommand.KindMove, entity: 单位, cellX: 格X, cellY: 格Y));
                 }
             }
-            assigned += 1;
+            已分配 += 1;
         }
     }
 
-    private bool IsWalkingTo(long unit, int cellX, int cellY)
+    private bool 正走向(long 单位, int 格X, int 格Y)
     {
-        SimWorld world = Sim.World;
-        if (!world.HasComponent(unit, SimComponents.Move))
+        SimWorld 世界 = Sim.World;
+        if (!世界.HasComponent(单位, SimComponents.Move))
         {
             return false;
         }
-        return world.GetValue(unit, SimComponents.Move, SimComponents.TargetX) == cellX
-            && world.GetValue(unit, SimComponents.Move, SimComponents.TargetY) == cellY;
+        return 世界.GetValue(单位, SimComponents.Move, SimComponents.TargetX) == 格X
+            && 世界.GetValue(单位, SimComponents.Move, SimComponents.TargetY) == 格Y;
     }
 
     /// <summary>船体附近找一处岸边有可站立空地的水面，供运输船靠岸装人。</summary>
-    private bool TryFindStagingWater(
-        int shipX, int shipY, FlowField enemyField, out int waterX, out int waterY)
+    private bool 尝试寻找集结水域(
+        int 船只X, int 船只Y, FlowField 敌方场, out int 水域X, out int 水域Y)
     {
-        waterX = -1;
-        waterY = -1;
-        var probe = new List<(int X, int Y)>();
-        for (int radius = 1; radius <= 8; radius++)
+        水域X = -1;
+        水域Y = -1;
+        var 探测格 = new List<(int X, int Y)>();
+        for (int 半径 = 1; 半径 <= 8; 半径++)
         {
-            for (int offsetY = -radius; offsetY <= radius; offsetY++)
+            for (int 偏移Y = -半径; 偏移Y <= 半径; 偏移Y++)
             {
-                for (int offsetX = -radius; offsetX <= radius; offsetX++)
+                for (int 偏移X = -半径; 偏移X <= 半径; 偏移X++)
                 {
-                    if (Math.Max(Math.Abs(offsetX), Math.Abs(offsetY)) != radius)
+                    if (Math.Max(Math.Abs(偏移X), Math.Abs(偏移Y)) != 半径)
                     {
                         continue;
                     }
-                    int cellX = shipX + offsetX;
-                    int cellY = shipY + offsetY;
+                    int 格X = 船只X + 偏移X;
+                    int 格Y = 船只Y + 偏移Y;
                     if (!Traversal.CellPassable(
-                        Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Water))
+                        Sim.Grid, Sim.Terrain, 格X, 格Y, MovementDomain.Water))
                     {
                         continue;
                     }
-                    probe.Clear();
-                    CollectShoreLandCells(cellX, cellY, enemyField, probe);
-                    if (probe.Count > 0)
+                    探测格.Clear();
+                    收集岸边陆地格(格X, 格Y, 敌方场, 探测格);
+                    if (探测格.Count > 0)
                     {
-                        waterX = cellX;
-                        waterY = cellY;
+                        水域X = 格X;
+                        水域Y = 格Y;
                         return true;
                     }
                 }
@@ -1677,47 +1676,47 @@ public sealed class ComputerPlayer
     }
 
     /// <summary>收集船体周边可站立、且不属于敌岛的陆地格，作为待装部队的集结位。</summary>
-    private void CollectShoreLandCells(
-        int shipX, int shipY, FlowField enemyField, List<(int X, int Y)> cells)
+    private void 收集岸边陆地格(
+        int 船只X, int 船只Y, FlowField 敌方场, List<(int X, int Y)> 陆地格)
     {
-        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        for (int 偏移Y = -1; 偏移Y <= 1; 偏移Y++)
         {
-            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            for (int 偏移X = -1; 偏移X <= 1; 偏移X++)
             {
-                if (offsetX == 0 && offsetY == 0)
+                if (偏移X == 0 && 偏移Y == 0)
                 {
                     continue;
                 }
-                int cellX = shipX + offsetX;
-                int cellY = shipY + offsetY;
-                if (!Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Land))
+                int 格X = 船只X + 偏移X;
+                int 格Y = 船只Y + 偏移Y;
+                if (!Traversal.CellPassable(Sim.Grid, Sim.Terrain, 格X, 格Y, MovementDomain.Land))
                 {
                     continue;
                 }
-                if (enemyField.Reachable(cellX, cellY))
+                if (敌方场.Reachable(格X, 格Y))
                 {
                     continue;
                 }
-                cells.Add((cellX, cellY));
+                陆地格.Add((格X, 格Y));
             }
         }
     }
 
     /// <summary>船体周边是否有属于指定陆块的可站立陆地格（用于判断是否已抵达敌岛岸边）。</summary>
-    private bool ShoreReaches(int shipX, int shipY, Func<int, int, bool> reachable)
+    private bool 岸边可达陆块(int 船只X, int 船只Y, Func<int, int, bool> 可达判定)
     {
-        for (int offsetY = -1; offsetY <= 1; offsetY++)
+        for (int 偏移Y = -1; 偏移Y <= 1; 偏移Y++)
         {
-            for (int offsetX = -1; offsetX <= 1; offsetX++)
+            for (int 偏移X = -1; 偏移X <= 1; 偏移X++)
             {
-                if (offsetX == 0 && offsetY == 0)
+                if (偏移X == 0 && 偏移Y == 0)
                 {
                     continue;
                 }
-                int cellX = shipX + offsetX;
-                int cellY = shipY + offsetY;
-                if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Land)
-                    && reachable(cellX, cellY))
+                int 格X = 船只X + 偏移X;
+                int 格Y = 船只Y + 偏移Y;
+                if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, 格X, 格Y, MovementDomain.Land)
+                    && 可达判定(格X, 格Y))
                 {
                     return true;
                 }
@@ -1727,39 +1726,39 @@ public sealed class ComputerPlayer
     }
 
     /// <summary>在锚点附近找一格可航行水面，且至少有一邻格是满足条件的陆地（己方岸或敌岛岸）。</summary>
-    private bool TryFindShoreWater(
-        int anchorX, int anchorY, Func<int, int, bool> landMatches, out int waterX, out int waterY)
+    private bool 尝试寻找靠岸水域(
+        int 锚点X, int 锚点Y, Func<int, int, bool> 陆地匹配, out int 水域X, out int 水域Y)
     {
-        waterX = -1;
-        waterY = -1;
-        long bestDistance = long.MaxValue;
-        const int maxRadius = 14;
-        for (int offsetY = -maxRadius; offsetY <= maxRadius; offsetY++)
+        水域X = -1;
+        水域Y = -1;
+        long 最近距离 = long.MaxValue;
+        const int 最大半径 = 14;
+        for (int 偏移Y = -最大半径; 偏移Y <= 最大半径; 偏移Y++)
         {
-            for (int offsetX = -maxRadius; offsetX <= maxRadius; offsetX++)
+            for (int 偏移X = -最大半径; 偏移X <= 最大半径; 偏移X++)
             {
-                int cellX = anchorX + offsetX;
-                int cellY = anchorY + offsetY;
+                int 格X = 锚点X + 偏移X;
+                int 格Y = 锚点Y + 偏移Y;
                 if (!Traversal.CellPassable(
-                    Sim.Grid, Sim.Terrain, cellX, cellY, MovementDomain.Water))
+                    Sim.Grid, Sim.Terrain, 格X, 格Y, MovementDomain.Water))
                 {
                     continue;
                 }
-                if (!ShoreReaches(cellX, cellY, landMatches))
+                if (!岸边可达陆块(格X, 格Y, 陆地匹配))
                 {
                     continue;
                 }
-                long distance = (long)offsetX * offsetX + (long)offsetY * offsetY;
-                if (distance < bestDistance
-                    || (distance == bestDistance && (cellX < waterX || (cellX == waterX && cellY < waterY))))
+                long 距离 = (long)偏移X * 偏移X + (long)偏移Y * 偏移Y;
+                if (距离 < 最近距离
+                    || (距离 == 最近距离 && (格X < 水域X || (格X == 水域X && 格Y < 水域Y))))
                 {
-                    bestDistance = distance;
-                    waterX = cellX;
-                    waterY = cellY;
+                    最近距离 = 距离;
+                    水域X = 格X;
+                    水域Y = 格Y;
                 }
             }
         }
-        return waterX >= 0;
+        return 水域X >= 0;
     }
 
     private void PlanAttack(List<LockstepCommand> commands, WorldScan scan, long turn)
