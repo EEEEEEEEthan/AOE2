@@ -15,7 +15,35 @@ public static class ProjectionSelfTest
         var failures = new List<string>();
         CheckResearchProjection(failures);
         CheckVillagerCarryProjection(failures);
+        检查克制加成查询(failures);
         return failures;
+    }
+
+    /// <summary>克制查询自测：长枪兵对骑兵、散兵对弓兵、冲车对建筑都要给出非零附加伤害。</summary>
+    private static void 检查克制加成查询(List<string> failures)
+    {
+        Expect(failures,
+            有克制加成(GameQueries.单位克制附加伤害(UnitDefs.Spearman), UnitArmorClass.Cavalry),
+            "counter bonus: spearman counters cavalry");
+        Expect(failures,
+            有克制加成(GameQueries.单位克制附加伤害(UnitDefs.Skirmisher), UnitArmorClass.Archer),
+            "counter bonus: skirmisher counters archer");
+        Expect(failures,
+            有克制加成(GameQueries.单位克制附加伤害(UnitDefs.BatteringRam), UnitArmorClass.Building),
+            "counter bonus: battering ram counters building");
+    }
+
+    private static bool 有克制加成(
+        Godot.Collections.Array<Godot.Collections.Dictionary> entries, long target)
+    {
+        foreach (Godot.Collections.Dictionary entry in entries)
+        {
+            if (entry["target"].AsInt64() == target && entry["bonus"].AsInt64() > 0)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void CheckVillagerCarryProjection(List<string> failures)
