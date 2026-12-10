@@ -19,6 +19,8 @@ func configure_embedded() -> void:
 func _ready() -> void:
 	bridge = GameBridge.new()
 	add_child(bridge)
+	if _embedded_in_match:
+		%BackButton.text = tr("返回游戏")
 	%LoadButton.pressed.connect(_on_load_pressed)
 	%RefreshButton.pressed.connect(_refresh_list)
 	%DeleteButton.pressed.connect(_on_delete_pressed)
