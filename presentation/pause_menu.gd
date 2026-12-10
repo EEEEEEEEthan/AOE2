@@ -6,8 +6,10 @@ signal return_to_menu_requested
 signal restart_requested
 
 const OPTIONS_SCENE := "res://presentation/options.tscn"
+const 读取存档场景 := "res://presentation/load_game.tscn"
 
 var _bridge = null
+var _读取存档浮层: 读取存档界面 = null
 
 
 func _ready() -> void:
@@ -20,18 +22,18 @@ func _ready() -> void:
 ## 由对局场景注入当前对局桥接，保存按钮据此写入完整模拟快照。
 func setup(bridge) -> void:
 	_bridge = bridge
-	_update_restart_available()
+	_更新对局菜单可用性()
 
 
-## 联机或录像对局不允许重开，避免破坏同步或回放基线：按钮置灰并给出提示。
-func _update_restart_available() -> void:
-	var button := %RestartButton as Button
-	if _bridge == null or _bridge.IsRemote or _bridge.IsReplay:
-		button.disabled = true
-		button.tooltip_text = tr("当前对局不支持重新开始")
-	else:
-		button.disabled = false
-		button.tooltip_text = ""
+## 联机或录像对局不允许重开或读档，避免破坏同步或回放基线：按钮置灰并给出提示。
+func _更新对局菜单可用性() -> void:
+	var 不可用: bool = _bridge == null or _bridge.IsRemote or _bridge.IsReplay
+	var 重开按钮 := %RestartButton as Button
+	重开按钮.disabled = 不可用
+	重开按钮.tooltip_text = tr("当前对局不支持重新开始") if 不可用 else ""
+	var 读档按钮 := %读取存档按钮 as Button
+	读档按钮.disabled = 不可用
+	读档按钮.tooltip_text = tr("联机或录像对局不支持读取存档") if 不可用 else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -42,8 +44,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event is InputEventKey:
 		return
 	var key_event := event as InputEventKey
-	if key_event.pressed and not key_event.echo and key_event.keycode == KEY_ESCAPE:
-		get_viewport().set_input_as_handled()
+	if not key_event.pressed or key_event.echo or key_event.keycode != KEY_ESCAPE:
+		return
+	get_viewport().set_input_as_handled()
+	if _读取存档浮层 != null:
+		_关闭读取存档()
+	else:
 		close()
 
 
@@ -53,6 +59,7 @@ func open() -> void:
 
 
 func close() -> void:
+	_关闭读取存档()
 	hide()
 	get_tree().paused = false
 
@@ -85,6 +92,27 @@ func _on_save_confirmed() -> void:
 	%PauseUnavailableDialog.title = tr("保存成功")
 	%PauseUnavailableDialog.dialog_text = tr("对局已保存，可在主菜单「读取存档」中继续。")
 	%PauseUnavailableDialog.popup_centered()
+
+
+## 对局内直接读档：把现有读档界面作为浮层挂到暂停菜单，选档后走原 main 场景载入流程。
+func _打开读取存档() -> void:
+	if _bridge == null or _bridge.IsRemote or _bridge.IsReplay:
+		_show_unavailable(tr("联机或录像对局不支持读取存档。"))
+		return
+	if _读取存档浮层 != null:
+		return
+	var 浮层: 读取存档界面 = load(读取存档场景).instantiate() as 读取存档界面
+	浮层.配置为内嵌模式()
+	浮层.请求关闭.connect(_关闭读取存档)
+	_读取存档浮层 = 浮层
+	%读取存档层.add_child(浮层)
+
+
+func _关闭读取存档() -> void:
+	if _读取存档浮层 == null:
+		return
+	_读取存档浮层.queue_free()
+	_读取存档浮层 = null
 
 
 func _on_restart_pressed() -> void:
