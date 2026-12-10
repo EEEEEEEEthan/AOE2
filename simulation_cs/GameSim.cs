@@ -71,6 +71,9 @@ public sealed partial class GameSim
     /// <summary>本 tick 视野系统实际重新揭示的实体数，供增量视野的回归测试断言。</summary>
     public int VisionRevealsThisTick => _visionSystem.LastRevealedEntities;
 
+    /// <summary>本 tick 视野系统处理的候选实体数；静止 tick 应为 0，供增量视野的回归测试断言。</summary>
+    public int VisionProcessedThisTick => _visionSystem.LastProcessedEntities;
+
     public GameSim(
         NavGrid grid,
         long seed = 1,
