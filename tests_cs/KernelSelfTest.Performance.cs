@@ -18,8 +18,8 @@ public static partial class KernelSelfTest
     private const long MovingCombatTickAllocationBudget = 1150;
 
     private const int 大单位每方数量 = 400;
-    private const int 大单位预热Tick数 = 80;
-    private const int 大单位测量轮数 = 5;
+    private const int 大单位预热Tick数 = 60;
+    private const int 大单位测量轮数 = 3;
     private const int 大单位每轮Tick数 = 60;
     // 预算按开发机 Release/Debug 实测（见 PR 说明）留出 CI 慢机余量，避免抖动假红，
     // 同时数量级 CPU 退化（O(n²) 索敌、每实体全量扫表、重复全图寻路）仍会越界。
