@@ -118,7 +118,7 @@ func run() -> void:
 		check_true(restart_colors.size() == 2 and int(restart_colors[0]) == 4
 				and int(restart_colors[1]) == 6,
 				"restart config carries player colors")
-		match_root.call("_store_restart_config")
+		match_root.call("_写入重开配置")
 		var stored: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
 		check_true(stored == PackedInt32Array([4, 6]),
 				"restart keeps player colors in match setup config")

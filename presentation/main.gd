@@ -42,7 +42,7 @@ func _ready() -> void:
 		_adopt_prepared_match()
 		return
 	if MatchSetup.has_pending_save():
-		_load_pending_save()
+		_加载待读存档()
 		%WorldView.build_terrain(bridge)
 		_finish_setup()
 		return
@@ -52,10 +52,10 @@ func _ready() -> void:
 
 
 ## 主菜单「读取存档」：桥接恢复对局后直接进入，不推进模拟。
-func _load_pending_save() -> void:
+func _加载待读存档() -> void:
 	var path := MatchSetup.take_pending_save()
 	# 读档不经过对局设置对话框，速度回退到选项里的全局默认，保持既有行为。
-	MatchSetup.config["game_speed"] = MatchSetup.游戏速度下标()
+	MatchSetup.config["game_speed"] = MatchSetup.全局默认游戏速度下标()
 	if bridge.LoadMatch(path):
 		# 存档若已是结束局，原局早该记过一次，读档不再重复累加。
 		_profile_recorded = bridge.MatchEnded()
@@ -95,7 +95,7 @@ func _finish_setup() -> void:
 	if not bridge.IsMultiplayer:
 		_应用玩家颜色()
 	_apply_player_profiles()
-	_apply_default_speed()
+	_应用默认游戏速度()
 	%WorldView.refresh(bridge)
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
@@ -138,7 +138,7 @@ func _apply_player_profiles() -> void:
 
 ## 本地对局采用本局设置里的「游戏速度」，缺失时回退选项里的“默认游戏速度”；
 ## 联机对局速度由房主决定并落在权威服务器，客户端不再套用本地 time_scale，避免与服务端推进叠加成双倍速。
-func _apply_default_speed() -> void:
+func _应用默认游戏速度() -> void:
 	if bridge.IsMultiplayer:
 		return
 	(get_node("Hud") as GameHud).apply_default_speed(MatchSetup.游戏速度下标())
@@ -404,7 +404,7 @@ func _result_title() -> String:
 
 
 ## 对局结束时把本地/自身玩家一方的结果写进「玩家档案」，每局只记一次。
-## 录像不计入统计；读档已结束的局由 _load_pending_save 预先标记跳过，避免重复累加。
+## 录像不计入统计；读档已结束的局由 _加载待读存档 预先标记跳过，避免重复累加。
 func _记录对局结果() -> void:
 	if _profile_recorded:
 		return
@@ -475,7 +475,7 @@ func _on_return_to_menu_pressed() -> void:
 ## 暂停菜单「重新开始」：按当前对局实际参数重写 MatchSetup.config，
 ## 再走加载场景同一条生成链路，保证新对局与当前设置一致。
 func _on_restart_requested() -> void:
-	_store_restart_config()
+	_写入重开配置()
 	MatchSetup.clear()
 	MatchSetup.clear_network()
 	MatchSetup.take_pending_save()
@@ -484,7 +484,7 @@ func _on_restart_requested() -> void:
 	get_tree().change_scene_to_file(LOADING_SCENE)
 
 
-func _store_restart_config() -> void:
+func _写入重开配置() -> void:
 	var restart: Dictionary = bridge.RestartConfig if bridge != null else {}
 	if restart.is_empty():
 		return

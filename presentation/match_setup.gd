@@ -281,6 +281,11 @@ func 游戏速度下标() -> int:
 	return clampi(int(config.get("game_speed", _默认游戏速度下标())), 0, SettingsStore.GAME_SPEED_LABELS.size() - 1)
 
 
+## 选项里的「默认游戏速度」档位下标，供不经过对局设置对话框的入口（如读档）使用。
+func 全局默认游戏速度下标() -> int:
+	return _默认游戏速度下标()
+
+
 func has_prepared() -> bool:
 	return _prepared_bridge != null and _prepared_world != null
 
