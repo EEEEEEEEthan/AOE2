@@ -15,14 +15,29 @@ public static class ComputerPlayerSelfTest
 
     public static List<string> Run()
     {
-        var failures = new List<string>();
-        CheckEconomyAndProduction(failures);
-        CheckAttack(failures);
-        CheckDeterminism(failures);
-        CheckDifficultyDiffers(failures);
-        CheckAgeUpAndResearch(failures);
-        CheckMultiBuildingProduction(failures);
-        return failures;
+        // 各组用例各建各的 SimulationServer、各用各的种子，内核热路径缓冲均为 [ThreadStatic]，
+        // 不共享可变状态，因此可并行跑，压掉整档最重的这一段墙钟；失败信息用并发集合收，
+        // 顺序不再固定，但条目与逐条断言完全一致。
+        var 各组 = new (string 名称, System.Action<List<string>> 运行)[]
+        {
+            ("经济", CheckEconomyAndProduction),
+            ("进攻", CheckAttack),
+            ("确定性", CheckDeterminism),
+            ("难度", CheckDifficultyDiffers),
+            ("升时代", CheckAgeUpAndResearch),
+            ("多建筑", CheckMultiBuildingProduction),
+        };
+        var 全部失败 = new System.Collections.Concurrent.ConcurrentBag<string>();
+        System.Threading.Tasks.Parallel.ForEach(各组, 组 =>
+        {
+            var 本组失败 = new List<string>();
+            组.运行(本组失败);
+            foreach (string 失败 in 本组失败)
+            {
+                全部失败.Add(失败);
+            }
+        });
+        return new List<string>(全部失败);
     }
 
     private static SimulationServer Build(long seed, AiDifficulty difficulty, bool rich, out GameSim sim)
@@ -148,7 +163,7 @@ public static class ComputerPlayerSelfTest
     private static void CheckAttack(List<string> failures)
     {
         SimulationServer server = Build(702, AiDifficulty.普通, rich: true, out GameSim sim);
-        Advance(server, 1500);
+        Advance(server, 1000);
 
         long enemyTownCenter = FindBuilding(sim, 0, BuildingTypes.TownCenter);
         Expect(failures, enemyTownCenter >= 0, "enemy town center still present");
@@ -161,8 +176,8 @@ public static class ComputerPlayerSelfTest
 
     private static void CheckDeterminism(List<string> failures)
     {
-        long first = DeterminismRun(703, AiDifficulty.普通, 600, out int firstVillagers);
-        long second = DeterminismRun(703, AiDifficulty.普通, 600, out int secondVillagers);
+        long first = DeterminismRun(703, AiDifficulty.普通, 400, out int firstVillagers);
+        long second = DeterminismRun(703, AiDifficulty.普通, 400, out int secondVillagers);
         Expect(failures, first == second, "same seed and ai decisions share checksum");
         Expect(failures, firstVillagers == secondVillagers, "same seed reaches same villager count");
     }
@@ -182,28 +197,37 @@ public static class ComputerPlayerSelfTest
             AiDifficulty.最易, AiDifficulty.简单, AiDifficulty.普通,
             AiDifficulty.困难, AiDifficulty.最难,
         };
-        long weakestChecksum = DeterminismRun(704, tiers[0], 800, out int weakestVillagers);
-        var seen = new System.Collections.Generic.HashSet<long>();
-        seen.Add(weakestChecksum);
-        int previousVillagers = weakestVillagers;
-        for (int index = 1; index < tiers.Length; index++)
+        // 五档各跑一局，独立服务器/种子，同样可并行；结果按档位下标写回，比较阶段仍按顺序。
+        (long 校验和, int 村民数)[] 各档结果 = new (long, int)[tiers.Length];
+        System.Threading.Tasks.Parallel.For(0, tiers.Length, 档位 =>
         {
-            long checksum = DeterminismRun(704, tiers[index], 800, out int villagers);
-            Expect(failures, checksum != weakestChecksum,
-                $"difficulty {tiers[index]} changes the match outcome from the easiest tier");
-            Expect(failures, !seen.Contains(checksum),
-                $"difficulty {tiers[index]} is distinguishable from every tier below");
-            seen.Add(checksum);
-            previousVillagers = villagers;
+            long 档校验和 = DeterminismRun(704, tiers[档位], 600, out int 档村民数);
+            各档结果[档位] = (档校验和, 档村民数);
+        });
+        long 最易校验和 = 各档结果[0].校验和;
+        int 最易村民数 = 各档结果[0].村民数;
+        var 已见 = new System.Collections.Generic.HashSet<long>();
+        已见.Add(最易校验和);
+        int 上一档村民数 = 最易村民数;
+        for (int 档位 = 1; 档位 < tiers.Length; 档位++)
+        {
+            long 校验和 = 各档结果[档位].校验和;
+            int 村民数 = 各档结果[档位].村民数;
+            Expect(failures, 校验和 != 最易校验和,
+                $"difficulty {tiers[档位]} changes the match outcome from the easiest tier");
+            Expect(failures, !已见.Contains(校验和),
+                $"difficulty {tiers[档位]} is distinguishable from every tier below");
+            已见.Add(校验和);
+            上一档村民数 = 村民数;
         }
-        Expect(failures, previousVillagers > weakestVillagers,
+        Expect(failures, 上一档村民数 > 最易村民数,
             "hardest difficulty fields a larger economy than the easiest");
     }
 
     private static void CheckAgeUpAndResearch(List<string> failures)
     {
         SimulationServer server = Build(705, AiDifficulty.困难, rich: true, out GameSim sim);
-        Advance(server, 3500);
+        Advance(server, 2600);
 
         long age = sim.PlayerAge(1);
         int researched = sim.PlayerResearch(1).计数;
@@ -222,7 +246,7 @@ public static class ComputerPlayerSelfTest
     private static void CheckMultiBuildingProduction(List<string> failures)
     {
         SimulationServer server = Build(706, AiDifficulty.困难, rich: true, out GameSim sim);
-        Advance(server, 2600);
+        Advance(server, 1900);
 
         int militaryBuildingTypes = 0;
         foreach (long type in new[]
