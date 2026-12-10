@@ -4,7 +4,7 @@ namespace AoeSim;
 
 /// <summary>
 /// 建筑驻军与城镇警钟：单位进入城镇中心/塔楼后移出世界占位（摘掉 Position 等运行时组件），
-/// 建筑按驻军数量与构成提升攻击；城镇警钟一键召集本玩家村民进最近的城镇中心，解除时按原工作复原。
+/// 建筑每次齐射按驻军人数逐支追加箭矢；城镇警钟一键召集本玩家村民进最近的城镇中心，解除时按原工作复原。
 /// 全部结算只用整数与实体 id 升序，随世界校验和同步。
 /// </summary>
 public static class GarrisonSystem
@@ -194,17 +194,13 @@ public static class GarrisonSystem
         {
             return false;
         }
-        long contribution = ContributionOf(world, l, unit);
         l.驻守.组件.Attach(unit);
         l.驻守.组件.Set(unit, l.驻守.TargetEntity, building);
         l.驻守.组件.Set(unit, l.驻守.TownBell, townBell ? TownBellSummoned : TownBellOff);
-        l.驻守.组件.Set(unit, l.驻守.Contribution, contribution);
         l.驻守.组件.Set(unit, l.驻守.HadGather, l.采集.组件.Has(unit) ? 1 : 0);
 
         long count = l.驻军.组件.Get(building, l.驻军.Count) + 1;
         l.驻军.组件.Set(building, l.驻军.Count, count);
-        long bonus = l.驻军.组件.Get(building, l.驻军.BonusDamage) + contribution;
-        l.驻军.组件.Set(building, l.驻军.BonusDamage, bonus);
 
         if (l.移动.组件.Has(unit))
         {
@@ -230,16 +226,12 @@ public static class GarrisonSystem
             return false;
         }
         long building = l.驻守.组件.Get(unit, l.驻守.TargetEntity);
-        long contribution = l.驻守.组件.Get(unit, l.驻守.Contribution);
         bool hadGather = l.驻守.组件.Get(unit, l.驻守.HadGather) != 0;
 
         if (world.IsAlive(building) && l.驻军.组件.Has(building))
         {
             long count = l.驻军.组件.Get(building, l.驻军.Count);
-            long bonus = l.驻军.组件.Get(building, l.驻军.BonusDamage);
             l.驻军.组件.Set(building, l.驻军.Count, count > 0 ? count - 1 : 0);
-            long next = bonus - contribution;
-            l.驻军.组件.Set(building, l.驻军.BonusDamage, next > 0 ? next : 0);
         }
 
         int cellX = 0;
@@ -411,7 +403,7 @@ public static class GarrisonSystem
         return dismissed;
     }
 
-    /// <summary>每 tick 让驻军单位按固定速率回血（封顶于上限），再按驻军数量刷新建筑伤害与冷却；弓兵（远程）计入双倍伤害，人数越多射速越快。</summary>
+    /// <summary>每 tick 让驻军单位按固定速率回血（封顶于上限），并把建筑伤害与冷却锁回不使用驻军加成的基础值。</summary>
     public static void Step(SimWorld world)
     {
         var l = new GarrisonLayout(world);
@@ -428,17 +420,9 @@ public static class GarrisonSystem
             {
                 continue;
             }
-            long baseDamage = l.驻军.组件.Get(id, l.驻军.BaseDamage);
-            long bonus = l.驻军.组件.Get(id, l.驻军.BonusDamage);
-            long baseCooldown = l.驻军.组件.Get(id, l.驻军.BaseCooldown);
-            long count = l.驻军.组件.Get(id, l.驻军.Count);
-            l.战斗.组件.Set(id, l.战斗.Damage, baseDamage + bonus);
-            long cooldown = baseCooldown - count / 5;
-            if (cooldown < 2)
-            {
-                cooldown = 2;
-            }
-            l.战斗.组件.Set(id, l.战斗.Cooldown, cooldown);
+            // 驻军不再叠伤害或缩短冷却，改由 CombatSystem 按人数逐支追加箭矢。
+            l.战斗.组件.Set(id, l.战斗.Damage, l.驻军.组件.Get(id, l.驻军.BaseDamage));
+            l.战斗.组件.Set(id, l.战斗.Cooldown, l.驻军.组件.Get(id, l.驻军.BaseCooldown));
         }
     }
 
@@ -472,17 +456,6 @@ public static class GarrisonSystem
             }
             l.生命.组件.Set(id, l.生命.Hp, System.Math.Min(maxHp, hp + HpPerTick));
         }
-    }
-
-    private static long ContributionOf(SimWorld world, in GarrisonLayout l, long unit)
-    {
-        if (!l.战斗.组件.Has(unit))
-        {
-            return 1;
-        }
-        long ranged = l.战斗.组件.Get(unit, l.战斗.IsRanged);
-        long unitType = l.战斗.组件.Get(unit, l.战斗.UnitType);
-        return ranged != 0 || unitType == UnitDefs.Archer ? 2 : 1;
     }
 
     private static (int, int) FindReleaseCell(

@@ -36,9 +36,6 @@ public static partial class KernelSelfTest
         Expect(failures,
             sim.World.GetValue(tc, SimComponents.Garrison, SimComponents.Count) == 1,
             "garrison count increments");
-        Expect(failures,
-            sim.World.GetValue(tc, SimComponents.Garrison, SimComponents.BonusDamage) == 2,
-            "ranged garrison adds double damage bonus");
 
         long enemy = sim.SpawnUnit(7, 2, 1, UnitDefs.Archer, CombatStance.NoAttack);
         long hpBefore = sim.World.GetValue(enemy, SimComponents.Health, SimComponents.Hp);
@@ -169,5 +166,106 @@ public static partial class KernelSelfTest
         Expect(failures,
             heal.World.GetValue(capped, SimComponents.Health, SimComponents.Hp) == patientMax,
             "garrison heal capped at max hp");
+
+        CheckGarrisonVolley(failures);
+    }
+
+    /// <summary>驻军齐射：箭数按驻军人数逐支追加，0 人单发、N 人 N+1 发，可同时命中多个目标。</summary>
+    private static void CheckGarrisonVolley(List<string> failures)
+    {
+        Expect(failures, 最大同时弹道(0) == 1, $"无驻军时单发齐射（箭数={最大同时弹道(0)}）");
+        Expect(failures, 最大同时弹道(1) == 2, $"1 人驻军齐射 2 箭（箭数={最大同时弹道(1)}）");
+        Expect(failures, 最大同时弹道(3) == 4, $"3 人驻军齐射 4 箭（箭数={最大同时弹道(3)}）");
+
+        var multi = new GameSim(new NavGrid(32, 32), 710, 2, 6);
+        multi.AddResource(0, GameSim.ResourceWood, 2000);
+        multi.AddResource(0, GameSim.ResourceStone, 2000);
+        long tc = multi.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
+        建筑系统.Complete(multi.World, tc);
+        for (int index = 0; index < 3; index++)
+        {
+            long unit = multi.SpawnUnit(12 + index, 30, 0, UnitDefs.Swordsman);
+            Expect(failures, multi.IssueGarrison(unit, tc), "volley garrison unit joins town center");
+        }
+        var targets = new long[3];
+        targets[0] = multi.SpawnUnit(7, 2, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        targets[1] = multi.SpawnUnit(7, 3, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        targets[2] = multi.SpawnUnit(7, 4, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        bool allSpawned = true;
+        foreach (long target in targets)
+        {
+            allSpawned &= target > 0;
+        }
+        Expect(failures, allSpawned, "volley targets spawn");
+        for (int tick = 0; tick < 120; tick++)
+        {
+            multi.SimulateTick();
+        }
+        bool allHit = true;
+        foreach (long target in targets)
+        {
+            allHit &= target > 0
+                && (!multi.World.IsAlive(target)
+                    || multi.World.GetValue(target, SimComponents.Health, SimComponents.Hp) < 100);
+        }
+        Expect(failures, allHit, "garrisoned town center volley hits multiple targets");
+        Expect(failures, 齐射场景校验和() == 齐射场景校验和(), "garrison volley checksum deterministic");
+    }
+
+    /// <summary>同一驻军齐射场景跑满固定 tick 后的世界校验和，用于确定性回归。</summary>
+    private static long 齐射场景校验和()
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 711, 2, 6);
+        sim.AddResource(0, GameSim.ResourceWood, 2000);
+        sim.AddResource(0, GameSim.ResourceStone, 2000);
+        long tc = sim.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
+        建筑系统.Complete(sim.World, tc);
+        for (int index = 0; index < 3; index++)
+        {
+            long unit = sim.SpawnUnit(12 + index, 30, 0, UnitDefs.Swordsman);
+            sim.IssueGarrison(unit, tc);
+        }
+        sim.SpawnUnit(7, 2, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        sim.SpawnUnit(7, 3, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        sim.SpawnUnit(7, 4, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
+    }
+
+    /// <summary>固定场景下同时存在的最大弹道数，用来反推一次齐射的箭数。</summary>
+    private static int 最大同时弹道(long garrison)
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 700 + (int)garrison, 2, 6);
+        sim.AddResource(0, GameSim.ResourceWood, 2000);
+        sim.AddResource(0, GameSim.ResourceStone, 2000);
+        long tc = sim.IssuePlaceBuilding(BuildingTypes.TownCenter, 2, 2, 0);
+        建筑系统.Complete(sim.World, tc);
+        for (long index = 0; index < garrison; index++)
+        {
+            long unit = sim.SpawnUnit(12 + (int)index, 30, 0, UnitDefs.Swordsman);
+            sim.IssueGarrison(unit, tc);
+        }
+        sim.SpawnUnit(7, 2, 1, UnitDefs.Archer, CombatStance.NoAttack);
+        int max = 0;
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+            int current = 0;
+            foreach (long id in sim.World.Entities())
+            {
+                if (sim.World.IsAlive(id) && sim.World.HasComponent(id, SimComponents.Projectile))
+                {
+                    current += 1;
+                }
+            }
+            if (current > max)
+            {
+                max = current;
+            }
+        }
+        return max;
     }
 }
