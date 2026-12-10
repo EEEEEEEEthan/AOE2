@@ -21,6 +21,12 @@ public static class CombatSystem
     [ThreadStatic]
     private static List<long>? _candidates;
 
+    [ThreadStatic]
+    private static List<long>? _已选目标列表;
+
+    [ThreadStatic]
+    private static HashSet<long>? _已选目标查重;
+
     /// <summary>最近一次爆破船自爆经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
     public static int LastDetonationCandidates { get; private set; }
 
@@ -592,7 +598,10 @@ public static class CombatSystem
         spatial.QueryRadius(x, y, queryRadius, candidates);
         // QueryRadius 返回桶内插入序，先按 id 升序保证跨端确定性，再按距离挑选。
         candidates.Sort();
-        var chosen = new List<long>();
+        List<long> 已选目标列表 = _已选目标列表 ??= new List<long>();
+        已选目标列表.Clear();
+        HashSet<long> 已选目标查重 = _已选目标查重 ??= new HashSet<long>();
+        已选目标查重.Clear();
         for (long arrow = 0; arrow < extraArrows; arrow++)
         {
             long best = -1;
@@ -600,7 +609,7 @@ public static class CombatSystem
             long bestDistanceSq = 0;
             foreach (long candidate in candidates)
             {
-                if (candidate == attacker || candidate == primaryTarget || chosen.Contains(candidate))
+                if (candidate == attacker || candidate == primaryTarget || 已选目标查重.Contains(candidate))
                 {
                     continue;
                 }
@@ -638,15 +647,16 @@ public static class CombatSystem
             {
                 break;
             }
-            chosen.Add(best);
+            已选目标列表.Add(best);
+            已选目标查重.Add(best);
         }
-        foreach (long target in chosen)
+        foreach (long target in 已选目标列表)
         {
             long damage = ResolveDamage(world, layout, terrain, attacker, target);
             ProjectileSystem.Launch(world, attacker, target, damage);
         }
         // 敌人少于箭数时，余下的箭继续打主目标，直观呈现「驻军越多箭越多」。
-        for (int index = chosen.Count; index < extraArrows; index++)
+        for (int index = 已选目标列表.Count; index < extraArrows; index++)
         {
             ProjectileSystem.Launch(world, attacker, primaryTarget, primaryDamage);
         }
