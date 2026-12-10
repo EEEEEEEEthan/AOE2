@@ -360,15 +360,6 @@ toggle_mode = true
 button_group = SubResource("ButtonGroup_map_mode")
 text = "经济"
 
-[node name="MapModeDiplomacyButton" type="Button" parent="Hud/MinimapPanel/Margin/Layout/ModeRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
-toggle_mode = true
-button_group = SubResource("ButtonGroup_map_mode")
-text = "外交"
-
 [node name="Minimap" type="Control" parent="Hud/MinimapPanel/Margin/Layout"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 80)
