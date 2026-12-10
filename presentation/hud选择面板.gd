@@ -11,6 +11,8 @@ const TREBUCHET_STATE_UNPACKING := 1
 const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
 const STANCE_NAMES := ["进攻", "防御", "坚守", "不还击"]
+## 护甲类名称下标与内核 UnitArmorClass 常量一一对应：步兵/弓兵/骑兵/建筑/船/骑射手。
+const ARMOR_CLASS_NAMES := ["步兵", "弓兵", "骑兵", "建筑", "船", "骑射手"]
 
 var _hud
 var _selection_icons_signature = ""
@@ -180,6 +182,7 @@ func _属性文本(entry: Dictionary) -> PackedStringArray:
 		if cooldown > 0.0:
 			lines.append(tr("攻击间隔 %.1f 秒") % cooldown)
 		lines.append(tr("高地：居高增伤，远程额外增程"))
+		lines.append_array(_克制加成文本(entry))
 	var speed = float(entry.get("speed", 0.0)) * TICKS_PER_SECOND
 	if speed > 0.0:
 		lines.append(tr("移速 %.2f 格/秒") % speed)
@@ -187,6 +190,27 @@ func _属性文本(entry: Dictionary) -> PackedStringArray:
 	if sight > 0.0:
 		lines.append(tr("视野 %.0f 格") % sight)
 	return lines
+
+
+## 兵种克制附加伤害：只读查询该单位对各护甲类的非零加成，按「对骑兵 +N」逐条展示。
+func _克制加成文本(entry: Dictionary) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var unit_type := int(entry.get("unit_type", -1))
+	if _hud._bridge == null or unit_type < 0:
+		return lines
+	for 加成: Dictionary in _hud._bridge.UnitBonusDamages(unit_type):
+		var target := int(加成.get("target", -1))
+		var bonus := int(加成.get("bonus", 0))
+		if bonus <= 0:
+			continue
+		lines.append(tr("对%s +%d") % [_护甲类名(target), bonus])
+	return lines
+
+
+func _护甲类名(护甲类: int) -> String:
+	if 护甲类 >= 0 and 护甲类 < ARMOR_CLASS_NAMES.size():
+		return tr(ARMOR_CLASS_NAMES[护甲类])
+	return tr("未知")
 
 
 ## 仅作战单位展示战斗姿态；村民、僧侣与非战斗实体不显示。

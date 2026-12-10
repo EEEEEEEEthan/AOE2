@@ -380,6 +380,34 @@ internal static class GameQueries
         };
     }
 
+    /// <summary>
+    /// 单位对各护甲类的克制附加伤害（只读，与战斗结算同源）：仅返回非零项，
+    /// target 为护甲类编号（<see cref="AoeSim.UnitArmorClass"/>），bonus 为附加伤害，
+    /// 供选择面板与悬停提示展示「对骑兵 +N」这类克制信息。
+    /// </summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> UnitBonusDamages(long unitType)
+    {
+        var entries = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (unitType < 0)
+        {
+            return entries;
+        }
+        for (long armorClass = 0; armorClass <= AoeSim.UnitArmorClass.CavalryArcher; armorClass++)
+        {
+            long bonus = AoeSim.UnitDefs.BonusDamage(unitType, armorClass);
+            if (bonus <= 0)
+            {
+                continue;
+            }
+            entries.Add(new Godot.Collections.Dictionary
+            {
+                { "target", armorClass },
+                { "bonus", bonus },
+            });
+        }
+        return entries;
+    }
+
     private static Godot.Collections.Dictionary UnitOption(
         long civ, long type, AoeSim.研究位图 researchMask)
     {

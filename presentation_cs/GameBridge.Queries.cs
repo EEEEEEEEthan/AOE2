@@ -150,6 +150,10 @@ public partial class GameBridge
     /// <summary>按塔等级取显示名：箭塔 / 警戒塔 / 大型箭塔 / 要塞。</summary>
     public string TowerName(long towerLevel) => AoeSim.BuildingTypes.TowerDisplayName(towerLevel);
 
+    /// <summary>单位对各护甲类的非零克制附加伤害，供选择面板与悬停提示按「对 X +N」展示。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> UnitBonusDamages(long unitType) =>
+        GameQueries.UnitBonusDamages(unitType);
+
     public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
 
     public int BuildingHeight(long buildingType) => AoeSim.BuildingTypes.SizeHeight(buildingType);

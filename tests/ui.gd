@@ -27,6 +27,7 @@ func run() -> void:
 	_hud_tech_menu_follows_building()
 	_hud_multi_selection_shows_icon_array()
 	_hud_villager_shows_task_and_carry()
+	_hud_selection_shows_counter_bonus()
 	_聊天快捷键与屏上消息()
 
 
@@ -487,6 +488,34 @@ func _hud_villager_shows_task_and_carry() -> void:
 	hud.show_selection([villager])
 	check_true(detail_label.text.contains("搬运中"), "满载村民显示搬运中")
 	check_true(detail_label.text.contains("木材 20 / 20"), "满载显示满额数量")
+	scene.queue_free()
+	bridge.queue_free()
+
+
+## 选择面板展示兵种克制附加伤害：长枪兵对骑兵、散兵对弓兵、冲车对建筑都显示「对 X +N」。
+func _hud_selection_shows_counter_bonus() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	hud.setup(bridge)
+	var detail_label: Label = scene.get_node("%SelectionDetail")
+	var cases := [
+		{"unit_type": 1, "name": "长枪兵", "expect": "对骑兵 +"},
+		{"unit_type": 13, "name": "散兵", "expect": "对弓兵 +"},
+		{"unit_type": 20, "name": "冲车", "expect": "对建筑 +"},
+	]
+	for 案例: Dictionary in cases:
+		hud.show_selection([{
+			"id": -1, "name": 案例["name"], "hp": 10, "max_hp": 10,
+			"kind": bridge.KindUnit, "team": 0, "unit_type": 案例["unit_type"],
+			"damage": 10, "armor_melee": 0, "armor_pierce": 0, "armor_siege": 0,
+			"range_max": 0, "cooldown": 0, "speed": 0.0, "sight": 0.0,
+		}])
+		check_true(detail_label.text.contains(案例["expect"]),
+			"%s 显示 %s" % [案例["name"], 案例["expect"]])
 	scene.queue_free()
 	bridge.queue_free()
 
