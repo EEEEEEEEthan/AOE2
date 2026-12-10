@@ -169,6 +169,13 @@ func _setup_team_options(player_count: int) -> void:
 		%TeamOption.add_item("玩家 %d" % (team + 1))
 
 
+## 外交队伍下拉：同队即同盟、异队即敌对，最多为每名玩家各成一队。
+func _设置外交队伍选项(player_count: int) -> void:
+	%外交队伍选项.clear()
+	for 队伍编号 in player_count:
+		%外交队伍选项.add_item("队伍 %d" % (队伍编号 + 1))
+
+
 func _setup_player_select() -> void:
 	%PlayerSelect.clear()
 	for index in _model.player_count:
@@ -181,6 +188,7 @@ func _sync_player_controls() -> void:
 	%PlayerCountSpin.value = _model.player_count
 	_syncing_player_ui = false
 	_setup_team_options(_model.player_count)
+	_设置外交队伍选项(_model.player_count)
 	_setup_player_select()
 	_refresh_player_fields()
 
@@ -192,6 +200,8 @@ func _refresh_player_fields() -> void:
 		return
 	_syncing_player_ui = true
 	%CivOption.select(clampi(int(player["civ"]), 0, maxi(%CivOption.item_count - 1, 0)))
+	%外交队伍选项.select(
+		clampi(int(player.get("alliance", index)), 0, maxi(%外交队伍选项.item_count - 1, 0)))
 	%StartWoodSpin.value = player["wood"]
 	%StartFoodSpin.value = player["food"]
 	%StartGoldSpin.value = player["gold"]
@@ -577,6 +587,7 @@ func _on_player_count_changed(value: float) -> void:
 		return
 	_model.set_player_count(int(value))
 	_setup_team_options(int(value))
+	_设置外交队伍选项(int(value))
 	_setup_player_select()
 	_refresh_player_fields()
 	_set_status("玩家数量：%d（出生点按阵营颜色区分）" % int(value))
@@ -590,6 +601,14 @@ func _on_civ_selected(index: int) -> void:
 	if _syncing_player_ui:
 		return
 	_model.set_player_civ(%PlayerSelect.selected, index)
+
+
+## 切换当前玩家的外交队伍：同队同盟、异队敌对，随地图保存并在测试开局生效。
+func _外交队伍选择(index: int) -> void:
+	if _syncing_player_ui:
+		return
+	_model.设置玩家外交队伍(%PlayerSelect.selected, index)
+	_set_status("玩家 %d 归入队伍 %d" % [%PlayerSelect.selected + 1, index + 1])
 
 
 func _on_start_wood_changed(value: float) -> void:
@@ -661,9 +680,12 @@ func _on_quick_test_pressed() -> void:
 	MatchSetup.config["map_name"] = String(%PathEdit.text.strip_edges()).get_file().get_basename()
 	MatchSetup.config["player_count"] = _model.player_count
 	var civ_ids := PackedInt32Array()
+	var 队伍数组 := PackedInt32Array()
 	for player: Dictionary in _model.player_settings:
 		civ_ids.append(int(player["civ"]))
+		队伍数组.append(int(player.get("alliance", player["team"])))
 	MatchSetup.config["civ_ids"] = civ_ids
+	MatchSetup.config["player_teams"] = 队伍数组
 	get_tree().change_scene_to_file("res://presentation/loading.tscn")
 
 

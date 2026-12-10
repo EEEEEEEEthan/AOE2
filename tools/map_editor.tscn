@@ -463,12 +463,17 @@ size_flags_horizontal = 3
 max_value = 10000.0
 value = 200.0
 
-[node name="DiplomacyButton" type="Button" parent="Hud/PlayerPanel/PlayerBox"]
+[node name="外交队伍行" type="HBoxContainer" parent="Hud/PlayerPanel/PlayerBox"]
+layout_mode = 2
+
+[node name="外交队伍标签" type="Label" parent="Hud/PlayerPanel/PlayerBox/外交队伍行"]
+layout_mode = 2
+text = "外交队伍"
+
+[node name="外交队伍选项" type="OptionButton" parent="Hud/PlayerPanel/PlayerBox/外交队伍行"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
-tooltip_text = "外交系统尚未实现"
-text = "外交（未实现）"
+size_flags_horizontal = 3
 
 [connection signal="pressed" from="Hud/MainMenuButton" to="." method="_on_main_menu_pressed"]
 [connection signal="item_selected" from="Hud/PalettePanel/PaletteBox/PaletteTabs/工具/ToolOption" to="." method="_on_tool_selected"]
@@ -484,6 +489,7 @@ text = "外交（未实现）"
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/PlayerCountRow/PlayerCountSpin" to="." method="_on_player_count_changed"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/PlayerSelectRow/PlayerSelect" to="." method="_on_player_selected"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/CivRow/CivOption" to="." method="_on_civ_selected"]
+[connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/外交队伍行/外交队伍选项" to="." method="_外交队伍选择"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/WoodRow/StartWoodSpin" to="." method="_on_start_wood_changed"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/FoodRow/StartFoodSpin" to="." method="_on_start_food_changed"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/GoldRow/StartGoldSpin" to="." method="_on_start_gold_changed"]

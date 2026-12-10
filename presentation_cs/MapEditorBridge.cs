@@ -283,7 +283,8 @@ public partial class MapEditorBridge : Node
                 TeamLongField(dict, "wood", AoeSim.MapSetup.StartingWood),
                 TeamLongField(dict, "food", AoeSim.MapSetup.StartingFood),
                 TeamLongField(dict, "gold", AoeSim.MapSetup.StartingGold),
-                TeamLongField(dict, "stone", AoeSim.MapSetup.StartingStone)));
+                TeamLongField(dict, "stone", AoeSim.MapSetup.StartingStone),
+                队伍字段(dict, team)));
         }
         return result;
     }
@@ -301,6 +302,7 @@ public partial class MapEditorBridge : Node
                 { "food", player.Food },
                 { "gold", player.Gold },
                 { "stone", player.Stone },
+                { "alliance", player.队伍 },
             });
         }
         return result;
@@ -309,6 +311,12 @@ public partial class MapEditorBridge : Node
     private static long TeamLongField(Godot.Collections.Dictionary dict, string key, long fallback)
     {
         return dict.TryGetValue(key, out Variant value) ? value.AsInt64() : fallback;
+    }
+
+    /// <summary>外交队伍字段缺失时退回玩家编号，兼容没有该字段的旧编辑器数据。</summary>
+    private static int 队伍字段(Godot.Collections.Dictionary dict, int team)
+    {
+        return dict.TryGetValue("alliance", out Variant value) ? value.AsInt32() : team;
     }
 
     private static Godot.Collections.Array ToGodotStarts(IReadOnlyList<AoeSim.PlayerStart> starts)
