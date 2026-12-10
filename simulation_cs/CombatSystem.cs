@@ -353,40 +353,15 @@ public static class CombatSystem
     }
 
     /// <summary>
-    /// 目标 footprint 的行列范围，origin 为左上角格、含端点。建筑的 Position 即其占地原点，
-    /// 单位的 footprint 为 1×1，因此两类目标都能套同一套距离口径。
-    /// </summary>
-    private static void FootprintRect(
-        in CombatLayout layout,
-        long target,
-        out int originX,
-        out int originY,
-        out int width,
-        out int height)
-    {
-        originX = (int)Fixed.ToInt(layout.位置.组件.Get(target, layout.位置.X));
-        originY = (int)Fixed.ToInt(layout.位置.组件.Get(target, layout.位置.Y));
-        width = 1;
-        height = 1;
-        if (layout.占地.组件.Has(target))
-        {
-            width = Math.Max(1, (int)layout.占地.组件.Get(target, layout.占地.FootprintWidth));
-            height = Math.Max(1, (int)layout.占地.组件.Get(target, layout.占地.FootprintHeight));
-        }
-    }
-
-    /// <summary>
     /// 攻击者格到目标 footprint 边缘的切比雪夫距离：贴边站立即为 1，落在占地内为 0。
-    /// 对建筑按边缘而非中心判定，近战单位站到相邻格即可进入射程。
+    /// 占地口径统一由 <see cref="占地几何"/> 提供，近战与弹道共用。
     /// </summary>
     private static long FootprintDistance(in CombatLayout layout, long attacker, long target)
     {
-        FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
+        占地矩形 矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
         int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
         int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
-        int deltaX = Math.Max(0, Math.Max(originX - attackerX, attackerX - (originX + width - 1)));
-        int deltaY = Math.Max(0, Math.Max(originY - attackerY, attackerY - (originY + height - 1)));
-        return Math.Max(deltaX, deltaY);
+        return 占地几何.边缘距离(矩形, attackerX, attackerY);
     }
 
     private static long CellDistanceBetween(long firstX, long firstY, long secondX, long secondY) =>
@@ -400,7 +375,11 @@ public static class CombatSystem
         {
             return;
         }
-        FootprintRect(layout, target, out int originX, out int originY, out int width, out int height);
+        占地矩形 目标矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
+        int originX = 目标矩形.原点X;
+        int originY = 目标矩形.原点Y;
+        int width = 目标矩形.宽;
+        int height = 目标矩形.高;
         int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
         int attackerY = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.Y));
         if (width > 1 || height > 1)
@@ -798,9 +777,8 @@ public static class CombatSystem
     {
         long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
         long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
-        long damage = Math.Max(baseDamage - ArmorValue(layout, target, attackClass), 1);
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        damage += UnitDefs.BonusDamage(attackerType, TargetArmorClass(layout, target));
+        long damage = 伤害结算.基础伤害(layout.战斗, layout.建筑, target, attackClass, baseDamage, attackerType);
         damage += ShipDamageBonus(world, layout, attacker, target);
         damage += BuildingDamageTechBonus(world, layout, attacker, target);
         damage += AntiSpearTechBonus(world, layout, attacker, target);
@@ -868,12 +846,12 @@ public static class CombatSystem
     /// </summary>
     private static int 高度档差(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
     {
-        FootprintRect(layout, attacker, out int 攻方X, out int 攻方Y, out int 攻方宽, out int 攻方高);
-        FootprintRect(layout, target, out int 目标X, out int 目标Y, out int 目标宽, out int 目标高);
-        int 攻方代表X = Math.Clamp(目标X, 攻方X, 攻方X + 攻方宽 - 1);
-        int 攻方代表Y = Math.Clamp(目标Y, 攻方Y, 攻方Y + 攻方高 - 1);
-        int 目标代表X = Math.Clamp(攻方X, 目标X, 目标X + 目标宽 - 1);
-        int 目标代表Y = Math.Clamp(攻方Y, 目标Y, 目标Y + 目标高 - 1);
+        占地矩形 攻方矩形 = 占地几何.矩形(layout.位置, layout.占地, attacker);
+        占地矩形 目标矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
+        int 攻方代表X = Math.Clamp(目标矩形.原点X, 攻方矩形.原点X, 攻方矩形.末X);
+        int 攻方代表Y = Math.Clamp(目标矩形.原点Y, 攻方矩形.原点Y, 攻方矩形.末Y);
+        int 目标代表X = Math.Clamp(攻方矩形.原点X, 目标矩形.原点X, 目标矩形.末X);
+        int 目标代表Y = Math.Clamp(攻方矩形.原点Y, 目标矩形.原点Y, 目标矩形.末Y);
         int 高差 = terrain.CellLevel(攻方代表X, 攻方代表Y) - terrain.CellLevel(目标代表X, 目标代表Y);
         return 高差 / 高地每档层数;
     }
@@ -922,29 +900,6 @@ public static class CombatSystem
                 world, team, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding)
             : 0;
     }
-
-    private static long ArmorValue(in CombatLayout layout, long target, long attackClass)
-    {
-        // 建筑没有 Combat 组件（或挂载后护甲列为 0），统一从建筑物表取护甲。
-        if (layout.建筑.组件.Has(target))
-        {
-            long type = layout.建筑.组件.Get(target, layout.建筑.BuildingType);
-            return BuildingTypes.Armor(type, attackClass);
-        }
-        ColumnSlot column = attackClass switch
-        {
-            UnitAttackClass.Pierce => layout.战斗.ArmorPierce,
-            UnitAttackClass.Siege => layout.战斗.ArmorSiege,
-            _ => layout.战斗.ArmorMelee,
-        };
-        return layout.战斗.组件.Get(target, column);
-    }
-
-    /// <summary>建筑没有 Combat 组件，按建筑护甲类型结算，才能吃到攻城单位的克制加成。</summary>
-    private static long TargetArmorClass(in CombatLayout layout, long target) =>
-        layout.建筑.组件.Has(target)
-            ? UnitArmorClass.Building
-            : layout.战斗.组件.Get(target, layout.战斗.ArmorClass);
 
     private static void ApplyDamage(
         in CombatLayout layout,
