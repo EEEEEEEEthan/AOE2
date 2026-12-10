@@ -53,6 +53,9 @@ public static class ProjectileSystem
     /// <summary>最近一次溅射经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
     public static int LastSplashCandidates { get; private set; }
 
+    /// <summary>最近一次弩炮穿透经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
+    public static int LastPierceCandidates { get; private set; }
+
     public static long Launch(SimWorld world, long attacker, long target, long damage)
     {
         var l = new ProjectileLayout(world);
@@ -172,7 +175,7 @@ public static class ProjectileSystem
             }
             if (l.弹道.组件.Get(id, l.弹道.ProjectilePierce) != 0)
             {
-                ApplyPierce(world, l, pierceCells, pierceCandidates, id, deaths, deathSet, killEvents);
+                ApplyPierce(world, l, spatial, pierceCells, pierceCandidates, id, deaths, deathSet, killEvents);
                 spentProjectiles.Add(id);
                 continue;
             }
@@ -284,6 +287,7 @@ public static class ProjectileSystem
     /// </summary>
     private static void ApplyPierce(
         SimWorld world, in ProjectileLayout l,
+        SpatialHash spatial,
         HashSet<long> cells,
         List<long> candidates,
         long projectile,
@@ -303,9 +307,40 @@ public static class ProjectileSystem
             ? l.阵营.组件.Get(projectile, l.阵营.TeamId)
             : -1;
         构建穿透格线(originX, originY, impactX, impactY, cells);
-        candidates.Clear();
-        foreach (long victim in world.Entities())
+        // 用穿透格线覆盖的包围盒换算成世界 fixed 坐标取空间哈希候选；
+        // 大建筑 origin 可能在包围盒外而占地仍覆盖格线，故按最大占地外扩再用占地覆盖格线精确过滤。
+        int minX = int.MaxValue;
+        int minY = int.MaxValue;
+        int maxX = int.MinValue;
+        int maxY = int.MinValue;
+        foreach (long key in cells)
         {
+            int cellX = (int)(key >> 32);
+            int cellY = (int)(key & 0xFFFF_FFFFL);
+            if (cellX < minX) minX = cellX;
+            if (cellX > maxX) maxX = cellX;
+            if (cellY < minY) minY = cellY;
+            if (cellY > maxY) maxY = cellY;
+        }
+        long minXFixed = Fixed.FromInt(minX);
+        long maxXFixed = Fixed.FromInt(maxX);
+        long minYFixed = Fixed.FromInt(minY);
+        long maxYFixed = Fixed.FromInt(maxY);
+        long centerX = (minXFixed + maxXFixed) / 2;
+        long centerY = (minYFixed + maxYFixed) / 2;
+        long halfX = Math.Max(centerX - minXFixed, maxXFixed - centerX);
+        long halfY = Math.Max(centerY - minYFixed, maxYFixed - centerY);
+        long queryRadius = Math.Max(halfX, halfY) + Fixed.FromInt(MaxFootprintEdgeCells);
+        spatial.QueryRadius(centerX, centerY, queryRadius, candidates);
+        // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
+        candidates.Sort();
+        LastPierceCandidates = candidates.Count;
+        // 原地压缩候选：仅保留占据穿透格线的可受伤实体，避免另开缓冲。
+        int count = candidates.Count;
+        int kept = 0;
+        for (int index = 0; index < count; index++)
+        {
+            long victim = candidates[index];
             if (victim == projectile || victim == source)
             {
                 continue;
@@ -318,10 +353,12 @@ public static class ProjectileSystem
             {
                 continue;
             }
-            candidates.Add(victim);
+            candidates[kept] = victim;
+            kept += 1;
         }
-        foreach (long victim in candidates)
+        for (int index = 0; index < kept; index++)
         {
+            long victim = candidates[index];
             long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
             long hp = l.生命.组件.Get(victim, l.生命.Hp) - damage;
             l.生命.组件.Set(victim, l.生命.Hp, hp);
