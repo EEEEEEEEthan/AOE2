@@ -29,8 +29,8 @@ public sealed partial class GameSim
         player.Surrendered = true;
     }
 
-    public void IssueMove(long id, long cellX, long cellY) =>
-        OrderSystem.IssueMove(World, id, cellX, cellY);
+    public void IssueMove(long id, long cellX, long cellY, bool queue = false) =>
+        OrderSystem.IssueMove(World, id, cellX, cellY, queue);
 
     /// <summary>
     /// 整队编队移动：按固定顺序为每个单位展开槽位，但全部共享同一个锚点格。
@@ -103,20 +103,36 @@ public sealed partial class GameSim
     public bool IssueReseedFarm(long building, long player) =>
         建筑系统.IssueReseedFarm(this, building, player);
 
-    public void IssueConstruct(long villager, long building) =>
+    public void IssueConstruct(long villager, long building, bool queue = false)
+    {
+        if (queue)
+        {
+            OrderSystem.IssueConstructQueued(World, villager, building);
+            return;
+        }
         建筑系统.IssueConstruct(World, villager, building);
+    }
 
-    public bool IssueRepair(long villager, long building, long player) =>
-        建筑系统.IssueRepair(World, villager, building, player);
+    public bool IssueRepair(long villager, long building, long player, bool queue = false) =>
+        queue
+            ? OrderSystem.IssueRepairQueued(World, villager, building, player)
+            : 建筑系统.IssueRepair(World, villager, building, player);
 
-    public void IssueAttack(long attacker, long target) =>
-        OrderSystem.IssueAttack(World, attacker, target);
+    public void IssueAttack(long attacker, long target, bool queue = false) =>
+        OrderSystem.IssueAttack(World, attacker, target, queue);
 
     public void IssueAttackGround(long attacker, long cellX, long cellY) =>
         OrderSystem.IssueAttackGround(World, attacker, cellX, cellY);
 
-    public void IssueGather(long villager, long node, long drop) =>
+    public void IssueGather(long villager, long node, long drop, bool queue = false)
+    {
+        if (queue)
+        {
+            OrderSystem.IssueGatherQueued(World, villager, node, drop);
+            return;
+        }
         GatherSystem.IssueGather(World, villager, node, drop);
+    }
 
     /// <summary>驱赶/诱捕中立动物；cellX/cellY 越界时动物或被诱村民自动前往最近己方食物投放点。</summary>
     public void IssueDrive(long villager, long animal, long cellX, long cellY) =>
@@ -324,7 +340,7 @@ public sealed partial class GameSim
         switch (command.Kind)
         {
             case LockstepCommand.KindMove:
-                IssueMove(command.Entity, command.CellX, command.CellY);
+                IssueMove(command.Entity, command.CellX, command.CellY, command.Queue != 0);
                 break;
             case LockstepCommand.KindFormationMove:
                 IssueFormationUnit(
@@ -332,7 +348,7 @@ public sealed partial class GameSim
                     command.Aux, (int)command.DropEntity, (int)command.Queue);
                 break;
             case LockstepCommand.KindAttack:
-                IssueAttack(command.Entity, command.TargetEntity);
+                IssueAttack(command.Entity, command.TargetEntity, command.Queue != 0);
                 break;
             case LockstepCommand.KindAttackGround:
                 IssueAttackGround(command.Entity, command.CellX, command.CellY);
@@ -341,7 +357,7 @@ public sealed partial class GameSim
                 Stop(command.Entity);
                 break;
             case LockstepCommand.KindGather:
-                IssueGather(command.Entity, command.TargetEntity, command.DropEntity);
+                IssueGather(command.Entity, command.TargetEntity, command.DropEntity, command.Queue != 0);
                 break;
             case LockstepCommand.KindDrive:
                 IssueDrive(command.Entity, command.TargetEntity, command.CellX, command.CellY);
@@ -409,7 +425,7 @@ public sealed partial class GameSim
                     command.Player);
                 break;
             case LockstepCommand.KindConstruct:
-                IssueConstruct(command.Entity, command.TargetEntity);
+                IssueConstruct(command.Entity, command.TargetEntity, command.Queue != 0);
                 break;
             case LockstepCommand.KindReseedFarm:
                 IssueReseedFarm(command.Entity, command.Player);
@@ -427,7 +443,7 @@ public sealed partial class GameSim
                 IssueTownBell(command.Player, command.Aux != 0);
                 break;
             case LockstepCommand.KindRepair:
-                IssueRepair(command.Entity, command.TargetEntity, command.Player);
+                IssueRepair(command.Entity, command.TargetEntity, command.Player, command.Queue != 0);
                 break;
             case LockstepCommand.KindMarketBuy:
                 return MarketSystem.Buy(this, command.Player, command.Aux, command.CellX);

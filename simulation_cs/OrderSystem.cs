@@ -22,6 +22,8 @@ public static class OrderSystem
         public readonly 位置列 位置;
         public readonly 集结点列 集结点;
         public readonly 修理列 修理;
+        public readonly 施工列 施工;
+        public readonly 采集列 采集;
         public readonly 阵营列 阵营;
         public readonly 贸易列 贸易;
         public readonly 速度列 速度;
@@ -39,6 +41,8 @@ public static class OrderSystem
             位置 = new 位置列(world);
             集结点 = new 集结点列(world);
             修理 = new 修理列(world);
+            施工 = new 施工列(world);
+            采集 = new 采集列(world);
             阵营 = new 阵营列(world);
             贸易 = new 贸易列(world);
             速度 = new 速度列(world);
@@ -52,6 +56,16 @@ public static class OrderSystem
     public const long TypeGuard = 3;
     public const long TypeFollow = 4;
     public const long TypeHold = 5;
+    /// <summary>普通移动作为可排队指令时的类型；到达目标格后推进队列。</summary>
+    public const long TypeMove = 6;
+    /// <summary>排队版显式攻击：目标死亡后推进队列。</summary>
+    public const long TypeAttack = 7;
+    /// <summary>排队版采集：采集任务结束时推进队列。</summary>
+    public const long TypeGather = 8;
+    /// <summary>排队版施工：施工组件结束（完工或失效）后推进队列。</summary>
+    public const long TypeConstruct = 9;
+    /// <summary>排队版修理：修理组件结束后推进队列。</summary>
+    public const long TypeRepair = 10;
 
     public const long StateIdle = 0;
     public const long StateMoving = 1;
@@ -216,11 +230,24 @@ public static class OrderSystem
         }
     }
 
-    public static void IssueMove(SimWorld world, long id, long cellX, long cellY)
+    public static void IssueMove(SimWorld world, long id, long cellX, long cellY, bool queue = false)
     {
         var l = new OrderLayout(world);
         if (!world.IsAlive(id) || !l.移动.组件.Has(id))
         {
+            return;
+        }
+        if (queue)
+        {
+            // 有未完成指令或正在进行的移动时追加，当前任务结束后再依次执行。
+            if (TryQueueAction(world, l, id, TypeMove, -1, cellX, cellY, 0, 0, 0))
+            {
+                return;
+            }
+            ClearOrders(id, l);
+            ClearFormation(id, l);
+            InterruptMonkConversion(id, l);
+            Begin(world, l, id, TypeMove, -1, cellX, cellY, 0, 0, 0, false);
             return;
         }
         ClearOrders(id, l);
@@ -327,7 +354,7 @@ public static class OrderSystem
         l.速度.组件.Set(id, l.速度.Y, 0);
     }
 
-    public static void IssueAttack(SimWorld world, long attacker, long target)
+    public static void IssueAttack(SimWorld world, long attacker, long target, bool queue = false)
     {
         var l = new OrderLayout(world);
         if (!world.IsAlive(attacker) || !l.战斗.组件.Has(attacker))
@@ -344,6 +371,16 @@ public static class OrderSystem
         {
             return;
         }
+        if (queue)
+        {
+            if (TryQueueAction(world, l, attacker, TypeAttack, target, 0, 0, 0, 0, 0))
+            {
+                return;
+            }
+            ClearOrders(attacker, l);
+            Begin(world, l, attacker, TypeAttack, target, 0, 0, 0, 0, 0, false);
+            return;
+        }
         if (l.移动.组件.Has(attacker))
         {
             l.移动.组件.Set(attacker, l.移动.Active, 0);
@@ -355,6 +392,58 @@ public static class OrderSystem
         l.攻地.组件.Detach(attacker);
         l.攻击目标.组件.Attach(attacker);
         l.攻击目标.组件.Set(attacker, l.攻击目标.TargetEntity, target);
+    }
+
+    /// <summary>排队版采集：无未完成指令时直接进入采集，否则追加到当前任务之后。</summary>
+    public static void IssueGatherQueued(SimWorld world, long villager, long node, long drop)
+    {
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(villager) || !l.采集.组件.Has(villager) || !GatherSystem.IsGatherable(world, node))
+        {
+            return;
+        }
+        if (TryQueueAction(world, l, villager, TypeGather, node, 0, 0, 0, 0, drop))
+        {
+            return;
+        }
+        ClearOrders(villager, l);
+        Begin(world, l, villager, TypeGather, node, 0, 0, 0, 0, drop, false);
+    }
+
+    /// <summary>排队版施工：无未完成指令时直接开工，否则追加到当前任务之后。</summary>
+    public static void IssueConstructQueued(SimWorld world, long villager, long building)
+    {
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(villager) || !l.移动.组件.Has(villager)
+            || !world.IsAlive(building) || !world.HasComponent(building, SimComponents.Building))
+        {
+            return;
+        }
+        if (TryQueueAction(world, l, villager, TypeConstruct, building, 0, 0, 0, 0, 0))
+        {
+            return;
+        }
+        ClearOrders(villager, l);
+        Begin(world, l, villager, TypeConstruct, building, 0, 0, 0, 0, 0, false);
+    }
+
+    /// <summary>排队版修理：无未完成指令时直接修理，否则追加到当前任务之后。</summary>
+    public static bool IssueRepairQueued(SimWorld world, long villager, long target, long player)
+    {
+        var l = new OrderLayout(world);
+        if (!world.IsAlive(villager) || !l.采集.组件.Has(villager)
+            || l.阵营.组件.Get(villager, l.阵营.TeamId) != player
+            || !RepairSystem.CanRepair(world, villager, target))
+        {
+            return false;
+        }
+        if (TryQueueAction(world, l, villager, TypeRepair, target, 0, 0, 0, 0, 0))
+        {
+            return true;
+        }
+        ClearOrders(villager, l);
+        Begin(world, l, villager, TypeRepair, target, 0, 0, 0, 0, 0, false);
+        return true;
     }
 
     /// <summary>
@@ -466,6 +555,79 @@ public static class OrderSystem
         l.指令.组件.Set(id, l.指令.QueueCount, count + 1);
     }
 
+    /// <summary>
+    /// 追加语义入口：已有未完成指令时直接入队；否则把当前进行中的任务（移动/采集/施工/修理/攻击）
+    /// 固化成一条指令作为队首，再追加新任务。返回 true 表示已处理（调用方无需另起当前指令）。
+    /// 都没有时为 false，由调用方把新任务设为当前指令。
+    /// </summary>
+    private static bool TryQueueAction(
+        SimWorld world, in OrderLayout l, long id,
+        long type, long target, long cellX, long cellY, long auxX, long auxY, long aux)
+    {
+        if (HasPendingOrder(world, l, id))
+        {
+            Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
+            return true;
+        }
+        if (TryMaterializeCurrent(world, l, id))
+        {
+            Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 把单位当前正在做的事固化为一条等价指令（队首），供队列在其完成后继续推进。
+    /// 优先级按「更具体的持续任务优先于底层移动」，避免把施工/采集误记成一次移动。
+    /// </summary>
+    private static bool TryMaterializeCurrent(SimWorld world, in OrderLayout l, long id)
+    {
+        if (l.施工.组件.Has(id))
+        {
+            Materialize(world, l, id, TypeConstruct, l.施工.组件.Get(id, l.施工.TargetBase), 0, 0, 0, 0, 0);
+            return true;
+        }
+        if (l.修理.组件.Has(id))
+        {
+            Materialize(world, l, id, TypeRepair, l.修理.组件.Get(id, l.修理.TargetBase), 0, 0, 0, 0, 0);
+            return true;
+        }
+        if (l.采集.组件.Has(id)
+            && l.采集.组件.Get(id, l.采集.GatherState) != GatherSystem.GatherStateIdle)
+        {
+            Materialize(world, l, id, TypeGather,
+                l.采集.组件.Get(id, l.采集.NodeEntity), 0, 0, 0, 0,
+                l.采集.组件.Get(id, l.采集.DropEntity));
+            return true;
+        }
+        if (l.攻击目标.组件.Has(id))
+        {
+            long target = l.攻击目标.组件.Get(id, l.攻击目标.TargetEntity);
+            if (target >= 0)
+            {
+                Materialize(world, l, id, TypeAttack, target, 0, 0, 0, 0, 0);
+                return true;
+            }
+        }
+        if (l.移动.组件.Has(id) && l.移动.组件.Get(id, l.移动.Active) != 0)
+        {
+            Materialize(world, l, id, TypeMove, -1,
+                l.移动.组件.Get(id, l.移动.TargetX), l.移动.组件.Get(id, l.移动.TargetY), 0, 0, 0);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>固化当前任务：按正常入口写入指令字段，并把状态标成「已在进行」以免下一步重复派发。</summary>
+    private static void Materialize(
+        SimWorld world, in OrderLayout l, long id,
+        long type, long target, long cellX, long cellY, long auxX, long auxY, long aux)
+    {
+        Begin(world, l, id, type, target, cellX, cellY, auxX, auxY, aux, false);
+        l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+    }
+
     private static void Complete(SimWorld world, in OrderLayout l, long id)
     {
         StopMoving(world, l, id);
@@ -525,6 +687,110 @@ public static class OrderSystem
             case TypeHold:
                 StepHold(world, l, id);
                 break;
+            case TypeMove:
+                StepMove(world, l, id);
+                break;
+            case TypeAttack:
+                StepAttack(world, l, id);
+                break;
+            case TypeGather:
+                StepGather(world, l, id);
+                break;
+            case TypeConstruct:
+                StepConstruct(world, l, id);
+                break;
+            case TypeRepair:
+                StepRepair(world, l, id);
+                break;
+        }
+    }
+
+    private static void StepMove(SimWorld world, in OrderLayout l, long id)
+    {
+        long targetX = l.指令.组件.Get(id, l.指令.TargetX);
+        long targetY = l.指令.组件.Get(id, l.指令.TargetY);
+        CellOf(world, l, id, out int cellX, out int cellY);
+        if (cellX == targetX && cellY == targetY)
+        {
+            Complete(world, l, id);
+            return;
+        }
+        MoveTowards(world, l, id, targetX, targetY);
+    }
+
+    private static void StepAttack(SimWorld world, in OrderLayout l, long id)
+    {
+        long target = l.指令.组件.Get(id, l.指令.TargetEntity);
+        if (l.指令.组件.Get(id, l.指令.OrderState) == StateIdle)
+        {
+            if (!IsValidEntity(world, l, target))
+            {
+                Complete(world, l, id);
+                return;
+            }
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+            EnsureAttackTarget(l, id, target);
+            return;
+        }
+        if (!IsValidEntity(world, l, target))
+        {
+            Complete(world, l, id);
+            return;
+        }
+        EnsureAttackTarget(l, id, target);
+    }
+
+    private static void EnsureAttackTarget(in OrderLayout l, long id, long target)
+    {
+        if (!l.攻击目标.组件.Has(id))
+        {
+            l.攻击目标.组件.Attach(id);
+            l.攻击目标.组件.Set(id, l.攻击目标.TargetEntity, target);
+        }
+    }
+
+    private static void StepGather(SimWorld world, in OrderLayout l, long id)
+    {
+        if (l.指令.组件.Get(id, l.指令.OrderState) == StateIdle)
+        {
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+            GatherSystem.IssueGather(
+                world, id, l.指令.组件.Get(id, l.指令.TargetEntity), l.指令.组件.Get(id, l.指令.Aux));
+            return;
+        }
+        if (!l.采集.组件.Has(id)
+            || l.采集.组件.Get(id, l.采集.GatherState) == GatherSystem.GatherStateIdle)
+        {
+            Complete(world, l, id);
+        }
+    }
+
+    private static void StepConstruct(SimWorld world, in OrderLayout l, long id)
+    {
+        if (l.指令.组件.Get(id, l.指令.OrderState) == StateIdle)
+        {
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+            建筑系统.IssueConstruct(world, id, l.指令.组件.Get(id, l.指令.TargetEntity));
+            return;
+        }
+        if (!l.施工.组件.Has(id))
+        {
+            Complete(world, l, id);
+        }
+    }
+
+    private static void StepRepair(SimWorld world, in OrderLayout l, long id)
+    {
+        if (l.指令.组件.Get(id, l.指令.OrderState) == StateIdle)
+        {
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+            long team = l.阵营.组件.Get(id, l.阵营.TeamId);
+            建筑系统.IssueRepair(world, id, l.指令.组件.Get(id, l.指令.TargetEntity), team);
+            return;
+        }
+        if (!l.修理.组件.Has(id))
+        {
+            Complete(world, l, id);
         }
     }
 

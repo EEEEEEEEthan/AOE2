@@ -16,6 +16,7 @@ public static class ReplaySelfTest
     {
         var failures = new List<string>();
         CheckRecordReplayRoundTrip(failures);
+        CheckMoveQueueReplayRoundTrip(failures);
         CheckCivRoundTrip(failures);
         CheckMatchSettingsRoundTrip(failures);
         CheckReplayInfoMetadata(failures);
@@ -79,6 +80,63 @@ public static class ReplaySelfTest
             }
             Expect(failures, !replay.ChecksumMismatch,
                 "settings replay checksum matches the recording");
+        }
+        finally
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+
+    /// <summary>排队移动指令随录像往返：第二段 move（Queue=1）回放后校验和与录制时一致。</summary>
+    private static void CheckMoveQueueReplayRoundTrip(List<string> failures)
+    {
+        MapData map = MapGenerator.Generate(MapType.Arabia, Seed + 4, PlayerCount);
+        GameSim sim = MapSetup.BuildGeneratedMatch(map, Seed + 4, PlayerCount);
+        var session = new LocalSession(sim);
+        var recorder = new ReplayRecorder(map, Seed + 4, PlayerCount, sim.Lockstep.TicksPerTurn, sim.Match!.Config);
+        session.Server.Recorder = recorder;
+
+        long villager = FindEntity(sim, 0, SimComponents.Gather);
+        Expect(failures, villager >= 0, "generated match spawns a villager for queued move replay");
+        if (villager >= 0)
+        {
+            session.Submit(new CommandFrame
+            {
+                Player = 0,
+                Turn = 0,
+                Commands = new[]
+                {
+                    new LockstepCommand(0, LockstepCommand.KindMove, villager, 6, 6),
+                    new LockstepCommand(0, LockstepCommand.KindMove, villager, 9, 7, queue: 1),
+                },
+            });
+        }
+
+        for (int tick = 0; tick < 80; tick++)
+        {
+            session.Step();
+            recorder.NoteTick(sim.World.Tick);
+        }
+
+        ReplayData data = recorder.Build(session.Checksum());
+        string path = Path.Combine(Path.GetTempPath(), $"aoe2_replay_movequeue_{System.Guid.NewGuid():N}.aoe2rep");
+        try
+        {
+            data.Save(path);
+            ReplayData loaded = ReplayData.Load(path);
+            var replay = new ReplaySession(loaded);
+            int guard = (int)loaded.FinalTick + 30;
+            while (!replay.Finished && guard-- > 0)
+            {
+                replay.Step();
+            }
+            Expect(failures, !replay.ChecksumMismatch,
+                "queued move replay checksum matches the recording");
+            Expect(failures, replay.Server.Checksum() == loaded.FinalChecksum,
+                "queued move replay final checksum equals the recorded checksum");
         }
         finally
         {

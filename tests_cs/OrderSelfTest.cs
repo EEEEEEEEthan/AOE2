@@ -21,6 +21,9 @@ public static class OrderSelfTest
         CheckRallyGather(failures);
         CheckDelete(failures);
         CheckQueue(failures);
+        CheckMoveQueue(failures);
+        CheckMoveOverride(failures);
+        CheckMoveQueueDeterminism(failures);
         CheckTargetDeath(failures);
         CheckDeterminism(failures);
         return failures;
@@ -194,6 +197,74 @@ public static class OrderSelfTest
             sim.SimulateTick();
         }
         Expect(failures, CellX(sim, id) == 16 && CellY(sim, id) == 2, "queued order runs after current finishes");
+    }
+
+    private static void CheckMoveQueue(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(30, 30), 313);
+        long id = sim.SpawnUnit(2, 2, 0, 100, 0, 0.0, 0.0, 0.2);
+        sim.IssueMove(id, 6, 2, false);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.IssueMove(id, 14, 2, true);
+        Expect(failures,
+            sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[0]) == OrderSystem.TypeMove,
+            "queued move stored in queue slot");
+        bool sawIntermediate = false;
+        for (int tick = 0; tick < 400; tick++)
+        {
+            sim.SimulateTick();
+            sawIntermediate |= CellX(sim, id) == 6 && CellY(sim, id) == 2;
+        }
+        Expect(failures, sawIntermediate, "queued move reaches the first leg before the second");
+        Expect(failures, CellX(sim, id) == 14 && CellY(sim, id) == 2,
+            "queued move ends at the second leg");
+    }
+
+    private static void CheckMoveOverride(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(30, 30), 314);
+        long id = sim.SpawnUnit(2, 2, 0, 100, 0, 0.0, 0.0, 0.2);
+        sim.IssueMove(id, 14, 2, false);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.IssueMove(id, 2, 12, false);
+        for (int tick = 0; tick < 400; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures, CellX(sim, id) == 2 && CellY(sim, id) == 12,
+            "non-queued move overrides the previous destination");
+        Expect(failures,
+            sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueCount) == 0,
+            "non-queued move clears the pending queue");
+    }
+
+    private static void CheckMoveQueueDeterminism(List<string> failures)
+    {
+        Expect(failures, MoveQueueChecksum() == MoveQueueChecksum(), "move queue scenario deterministic");
+        Expect(failures, MoveQueueChecksum() != 0, "move queue scenario checksum populated");
+    }
+
+    private static long MoveQueueChecksum()
+    {
+        var sim = new GameSim(new NavGrid(30, 30), 315);
+        long id = sim.SpawnUnit(2, 2, 0, 100, 0, 0.0, 0.0, 0.2);
+        sim.IssueMove(id, 6, 2, false);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.IssueMove(id, 14, 2, true);
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static void CheckTargetDeath(List<string> failures)
