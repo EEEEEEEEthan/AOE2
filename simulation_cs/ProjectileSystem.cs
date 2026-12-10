@@ -363,18 +363,10 @@ public static class ProjectileSystem
     /// <summary>目标占地是否覆盖穿透格线上的任意一格。</summary>
     private static bool 占地覆盖格线(SimWorld world, in ProjectileLayout l, long target, HashSet<long> cells)
     {
-        int originX = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
-        int originY = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
-        int width = 1;
-        int height = 1;
-        if (l.占地.组件.Has(target))
+        占地矩形 矩形 = 占地几何.矩形(l.位置, l.占地, target);
+        for (int y = 矩形.原点Y; y <= 矩形.末Y; y++)
         {
-            width = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintWidth));
-            height = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintHeight));
-        }
-        for (int y = originY; y < originY + height; y++)
-        {
-            for (int x = originX; x < originX + width; x++)
+            for (int x = 矩形.原点X; x <= 矩形.末X; x++)
             {
                 if (cells.Contains(格键(x, y)))
                 {
@@ -412,18 +404,8 @@ public static class ProjectileSystem
     /// <summary>落点格到目标 footprint 边缘的切比雪夫距离；落在占地内为 0。</summary>
     private static long FootprintCellDistance(SimWorld world, in ProjectileLayout l, long target, int impactX, int impactY)
     {
-        int originX = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.X));
-        int originY = (int)Fixed.ToInt(l.位置.组件.Get(target, l.位置.Y));
-        int width = 1;
-        int height = 1;
-        if (l.占地.组件.Has(target))
-        {
-            width = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintWidth));
-            height = Math.Max(1, (int)l.占地.组件.Get(target, l.占地.FootprintHeight));
-        }
-        int deltaX = Math.Max(0, Math.Max(originX - impactX, impactX - (originX + width - 1)));
-        int deltaY = Math.Max(0, Math.Max(originY - impactY, impactY - (originY + height - 1)));
-        return Math.Max(deltaX, deltaY);
+        占地矩形 矩形 = 占地几何.矩形(l.位置, l.占地, target);
+        return 占地几何.边缘距离(矩形, impactX, impactY);
     }
 
     private static long ResolveDamage(
@@ -431,32 +413,9 @@ public static class ProjectileSystem
         long victim,
         long rawDamage,
         long attackClass,
-        long unitType)
-    {
-        long armor;
-        long targetArmorClass;
-        if (l.建筑.组件.Has(victim))
-        {
-            // 建筑统一从建筑物表取护甲，与近战 CombatSystem 同一入口，消除原先写死 0。
-            long buildingType = l.建筑.组件.Get(victim, l.建筑.BuildingType);
-            armor = BuildingTypes.Armor(buildingType, attackClass);
-            targetArmorClass = UnitArmorClass.Building;
-        }
-        else
-        {
-            ColumnSlot column = attackClass switch
-            {
-                UnitAttackClass.Pierce => l.战斗.ArmorPierce,
-                UnitAttackClass.Siege => l.战斗.ArmorSiege,
-                _ => l.战斗.ArmorMelee,
-            };
-            armor = l.战斗.组件.Get(victim, column);
-            targetArmorClass = l.战斗.组件.Get(victim, l.战斗.ArmorClass);
-        }
-        long damage = Math.Max(rawDamage - armor, 1);
-        damage += UnitDefs.BonusDamage(unitType, targetArmorClass);
-        return Math.Max(damage, 1);
-    }
+        long unitType) =>
+        // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
+        伤害结算.基础伤害(l.战斗, l.建筑, victim, attackClass, rawDamage, unitType);
 
     private static long SplashRadius(SimWorld world, in ProjectileLayout l, long attacker)
     {
