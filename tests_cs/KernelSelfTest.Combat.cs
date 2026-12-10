@@ -253,6 +253,61 @@ public static partial class KernelSelfTest
             "melee attacks a building from its footprint edge, not its center");
     }
 
+    private static void CheckBuildingArmor(List<string> failures)
+    {
+        long meleeArmor = BuildingTypes.Armor(BuildingTypes.TownCenter, UnitAttackClass.Melee);
+        long pierceArmor = BuildingTypes.Armor(BuildingTypes.TownCenter, UnitAttackClass.Pierce);
+        long siegeArmor = BuildingTypes.Armor(BuildingTypes.TownCenter, UnitAttackClass.Siege);
+        Expect(failures, meleeArmor > 0 && pierceArmor > 0,
+            "town center exposes configured melee/pierce armor");
+
+        // 近战：剑士基础攻击先扣建筑近战护甲，不能被建筑吃满额。
+        var melee = new GameSim(new NavGrid(16, 16), 730);
+        long swordsman = melee.SpawnUnit(5, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long meleeHall = melee.SpawnBuilding(6, 5, 1, 1000);
+        melee.World.SetValue(meleeHall, SimComponents.Building, SimComponents.BuildingType, BuildingTypes.TownCenter);
+        long meleeBase = melee.World.GetValue(swordsman, SimComponents.Combat, SimComponents.Damage);
+        melee.IssueAttack(swordsman, meleeHall);
+        melee.SimulateTick();
+        long meleeDamage = 1000 - Hp(melee, meleeHall);
+        Expect(failures, meleeDamage == System.Math.Max(meleeBase - meleeArmor, 1),
+            "melee attack subtracts building melee armor before bonus");
+
+        // 攻城：冲车基础攻击扣攻城护甲后叠加对建筑的高额附加，拆建远快于剑士。
+        var siege = new GameSim(new NavGrid(16, 16), 731);
+        long ram = siege.SpawnUnit(5, 5, 0, UnitDefs.BatteringRam, CombatStance.NoAttack);
+        long siegeHall = siege.SpawnBuilding(6, 5, 1, 2000);
+        siege.World.SetValue(siegeHall, SimComponents.Building, SimComponents.BuildingType, BuildingTypes.TownCenter);
+        long siegeBase = siege.World.GetValue(ram, SimComponents.Combat, SimComponents.Damage);
+        siege.IssueAttack(ram, siegeHall);
+        siege.SimulateTick();
+        long siegeDamage = 2000 - Hp(siege, siegeHall);
+        Expect(failures, siegeDamage == System.Math.Max(siegeBase - siegeArmor, 1) + 90,
+            "siege bonus stacks on building siege armor on the melee path");
+        Expect(failures, siegeDamage > meleeDamage,
+            "siege unit out-damages normal infantry against a building");
+
+        // 远程：弓兵同样先扣建筑远程护甲，两处伤害路径口径一致。
+        long unarmored = 1000 - HpAfterArcher(BuildingTypes.None);
+        long armored = 1000 - HpAfterArcher(BuildingTypes.TownCenter);
+        Expect(failures, armored >= 1 && armored < unarmored,
+            $"projectiles subtract building pierce armor (armored={armored}, bare={unarmored})");
+    }
+
+    private static long HpAfterArcher(long buildingType)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 732);
+        long archer = sim.SpawnUnit(2, 5, 0, UnitDefs.Archer, CombatStance.NoAttack);
+        long hall = sim.SpawnBuilding(6, 5, 1, 1000);
+        sim.World.SetValue(hall, SimComponents.Building, SimComponents.BuildingType, buildingType);
+        sim.IssueAttack(archer, hall);
+        for (int tick = 0; tick < 8; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.GetValue(hall, SimComponents.Health, SimComponents.Hp);
+    }
+
     private static void CheckSiegeSplash(List<string> failures)
     {
         var splash = new GameSim(new NavGrid(24, 24), 420);

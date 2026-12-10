@@ -437,7 +437,9 @@ public static class ProjectileSystem
         long targetArmorClass;
         if (l.建筑.组件.Has(victim))
         {
-            armor = 0;
+            // 建筑统一从建筑物表取护甲，与近战 CombatSystem 同一入口，消除原先写死 0。
+            long buildingType = l.建筑.组件.Get(victim, l.建筑.BuildingType);
+            armor = BuildingTypes.Armor(buildingType, attackClass);
             targetArmorClass = UnitArmorClass.Building;
         }
         else

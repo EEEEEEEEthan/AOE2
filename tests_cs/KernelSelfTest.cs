@@ -33,6 +33,7 @@ public static partial class KernelSelfTest
         CheckUnitTypes(failures);
         CheckSnapshotCombatStats(failures);
         CheckSiege(failures);
+        CheckBuildingArmor(failures);
         CheckSiegeSplash(failures);
         CheckTrebuchet(failures);
         CheckOccupancy(failures);

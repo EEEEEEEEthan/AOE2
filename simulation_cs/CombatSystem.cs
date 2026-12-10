@@ -819,6 +819,12 @@ public static class CombatSystem
 
     private static long ArmorValue(in CombatLayout layout, long target, long attackClass)
     {
+        // 建筑没有 Combat 组件（或挂载后护甲列为 0），统一从建筑物表取护甲。
+        if (layout.建筑.组件.Has(target))
+        {
+            long type = layout.建筑.组件.Get(target, layout.建筑.BuildingType);
+            return BuildingTypes.Armor(type, attackClass);
+        }
         ColumnSlot column = attackClass switch
         {
             UnitAttackClass.Pierce => layout.战斗.ArmorPierce,

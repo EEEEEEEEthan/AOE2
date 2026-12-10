@@ -94,6 +94,10 @@ public static class BuildingTypes
             {
                 throw new InvalidOperationException($"建筑 {条目.编号} 造价为负");
             }
+            if (条目.近战护甲 < 0 || 条目.远程护甲 < 0 || 条目.攻城护甲 < 0)
+            {
+                throw new InvalidOperationException($"建筑 {条目.编号} 护甲为负");
+            }
             if (条目.时代 < 0 || 条目.时代 > TechCatalog.MaxAge || 条目.名称.Length == 0)
             {
                 throw new InvalidOperationException($"建筑 {条目.编号} 的时代或名称不合法");
@@ -188,6 +192,18 @@ public static class BuildingTypes
     public static long AttackDamage(long type) => 查询(type)?.攻击力 ?? 0;
 
     public static long AttackCooldown(long type) => 查询(type)?.攻击冷却 ?? 0;
+
+    /// <summary>
+    /// 建筑护甲：按攻击类型取对应列。建筑没有 Combat 组件，统一从建筑物表读取；
+    /// 近战 <see cref="CombatSystem"/> 与远程 <see cref="ProjectileSystem"/> 共用此入口，
+    /// 避免两处各自对建筑判零。
+    /// </summary>
+    public static long Armor(long type, long attackClass) => attackClass switch
+    {
+        UnitAttackClass.Pierce => 查询(type)?.远程护甲 ?? 0,
+        UnitAttackClass.Siege => 查询(type)?.攻城护甲 ?? 0,
+        _ => 查询(type)?.近战护甲 ?? 0,
+    };
 
     /// <summary>塔等级上限：0 箭塔 → 1 警戒塔 → 2 大型箭塔 → 3 要塞。</summary>
     public const long TowerLevelMax = 3;

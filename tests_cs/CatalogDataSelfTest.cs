@@ -14,7 +14,7 @@ namespace AoeSim.SelfTests;
 public static class CatalogDataSelfTest
 {
     /// <summary>整表校验和快照；数据表任何值变化都必须在此显式更新。</summary>
-    private const long 期望校验和 = 1600436945863679875;
+    private const long 期望校验和 = 1569598924915217411;
 
     public static List<string> Run()
     {
@@ -63,6 +63,9 @@ public static class CatalogDataSelfTest
             哈希 = 混合(哈希, BuildingTypes.AttackRange(编号));
             哈希 = 混合(哈希, BuildingTypes.AttackDamage(编号));
             哈希 = 混合(哈希, BuildingTypes.AttackCooldown(编号));
+            哈希 = 混合(哈希, BuildingTypes.Armor(编号, UnitAttackClass.Melee));
+            哈希 = 混合(哈希, BuildingTypes.Armor(编号, UnitAttackClass.Pierce));
+            哈希 = 混合(哈希, BuildingTypes.Armor(编号, UnitAttackClass.Siege));
             哈希 = 混合(哈希, BuildingTypes.DisplayName(编号));
         }
 
