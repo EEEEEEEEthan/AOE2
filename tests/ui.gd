@@ -298,8 +298,9 @@ func _hud_player_list_shows_all_players() -> void:
 	check_true("军事" in 文本 and "科技" in 文本, "玩家列表显示军事与科技分")
 	check_true("时代" in 文本 and "存活" in 文本, "玩家列表显示时代与存活状态")
 	check_true("文明" in 文本, "玩家列表显示文明列")
+	check_true("延迟" in 文本, "玩家列表显示延迟列")
 	var 玩家列表: Array = bridge.PlayerStates()
-	var 列数 := 11
+	var 列数 := 12
 	check_eq(单元格列表.size(), 玩家列表.size() * 列数 + 列数, "表头与每个玩家各占一行单元格")
 	var 排序后: Array = hud._排序后的玩家列表()
 	check_eq(排序后.size(), 玩家列表.size(), "玩家列表覆盖全部玩家")

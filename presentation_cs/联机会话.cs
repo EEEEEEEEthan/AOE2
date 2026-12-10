@@ -27,6 +27,11 @@ internal sealed class 联机会话
     public Godot.Collections.Array<Godot.Collections.Dictionary> 排空地图信号() =>
         _联机对局?.DrainMapSignals() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
 
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 玩家延迟() =>
+        _联机对局?.逐座位延迟() ?? new Godot.Collections.Array<Godot.Collections.Dictionary>();
+
+    public long 我的延迟毫秒 => _联机对局?.我的延迟毫秒 ?? -1;
+
     public void 启动专用服务器(int port)
     {
         AoeSim.GameSim sim = AoeSim.DemoScenario.Build();

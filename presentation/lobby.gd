@@ -41,6 +41,7 @@ var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
 var _slot_kinds: Dictionary = {}
 var _slot_difficulties: Dictionary = {}
+var _槽位延迟标签: Dictionary = {}
 var _密码对话框: ConfirmationDialog
 var _密码输入框: LineEdit
 var _待加入地址 := ""
@@ -270,6 +271,7 @@ func _process(_delta: float) -> void:
 	if int(room.get("version", -1)) != _room_version:
 		_room_version = int(room.get("version", -1))
 		_refresh_room(room)
+	_刷新延迟标签()
 	var error: String = str(room.get("error", ""))
 	if not error.is_empty():
 		_set_status("")
@@ -337,6 +339,7 @@ func _refresh_room(room: Dictionary) -> void:
 		_slot_difficulties[int(slot["seat"])] = int(slot.get("difficulty", 2))
 	_refresh_host_settings(room)
 	var locked_teams := int(room.get("lock_teams", 0)) != 0
+	_槽位延迟标签.clear()
 	for child in %SlotsList.get_children():
 		child.queue_free()
 	var all_ready := true
@@ -451,6 +454,11 @@ func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -
 		row.add_child(swatch)
 		state.text = tr("已准备") if bool(slot["ready"]) else (tr("未准备") if occupied else tr("空位"))
 		row.add_child(state)
+		if occupied:
+			var 延迟标签 := Label.new()
+			延迟标签.custom_minimum_size = Vector2(90, 0)
+			row.add_child(延迟标签)
+			_槽位延迟标签[seat_id] = 延迟标签
 
 	var kind_option := OptionButton.new()
 	kind_option.custom_minimum_size = Vector2(90, 0)
@@ -488,6 +496,32 @@ func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -
 	tag_label.text = " ".join(tags)
 	row.add_child(tag_label)
 	return row
+
+
+## 每帧按服务器广播的延迟快照刷新槽位 ping 文本；房间未重建时也会更新。
+func _刷新延迟标签() -> void:
+	if _槽位延迟标签.is_empty():
+		return
+	var 延迟表 := {}
+	for 项: Dictionary in _network.逐座位延迟():
+		延迟表[int(项["seat"])] = 项
+	var 我的座位 := int(_network.MySeat)
+	for 座位: int in _槽位延迟标签:
+		var 标签: Label = _槽位延迟标签[座位]
+		标签.text = _延迟文本(延迟表.get(座位), 座位, 我的座位)
+
+
+func _延迟文本(项: Variant, 座位: int, 我的座位: int) -> String:
+	if 项 == null:
+		return tr("连接中")
+	if not bool(项["online"]):
+		return tr("掉线")
+	var 往返 := int(项["rtt_ms"])
+	if 往返 < 0:
+		return tr("连接中")
+	if 座位 == 我的座位:
+		return tr("本地 %d ms") % 往返
+	return "%d ms" % 往返
 
 
 func _update_own_controls(slots: Array, my_seat: int) -> void:
