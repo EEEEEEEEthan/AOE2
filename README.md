@@ -193,11 +193,12 @@ dotnet build AOE2Framework.sln                                # 编译含 Godot 
 
 ## 持续集成
 
-`.github/workflows/ci.yml` 把上面三档测试接入 GitHub Actions：
+`.github/workflows/ci.yml` 把上面三档测试接入 GitHub Actions，并拆成两个并行 job，墙钟取较慢的一路：
 
-- **PR / 推送 main**：`dotnet build AOE2Framework.sln` 一次编完内核、自测与表现层（内核自测用 `--no-build` 复用产物），再跑 `python .engine_test.py --ci`（b 档），任一步失败即红。建议在仓库分支保护里把该工作流设为 PR 必需检查。
+- **静态检查 job**：`dotnet build AOE2Framework.sln` 一次编完内核、自测与表现层（内核自测用 `--no-build` 复用产物），再 `dotnet format --verify-no-changes` 校验格式基线。不碰显示环境，因此不装 apt 依赖。
+- **引擎测试 job**：跑 `python .engine_test.py --ci`（b 档），编译由脚本内部的 `--build-solutions` 完成，不再重复 `dotnet build`。PR / 推送 main 触发，任一步失败即红；建议在仓库分支保护里把该工作流设为 PR 必需检查。
 - **定时任务**：每天 18:00 UTC 跑一次 `python .engine_test.py --full`（c 档全量）。
-- **运行环境**：Ubuntu runner + Xvfb + Mesa lavapipe 软件 Vulkan，无需显卡；引擎版本从 `[engine_host]` 读取，不写死在工作流里。镜像自带的 Xvfb/Mesa 与字库、音频运行库经检测齐全时跳过 apt，只有确实缺失才 `apt-get update` 安装，避开该步骤最坏可达数分钟的耗时。
+- **运行环境**：Ubuntu runner + Xvfb + Mesa lavapipe 软件 Vulkan，无需显卡；引擎版本从 `[engine_host]` 读取，不写死在工作流里。镜像自带的 Xvfb 与运行库经检测齐全时跳过 apt，只有确实缺失才 `apt-get update` 安装；不再安装 `fonts-noto-cjk`（61MB，约占两分钟），因为测试只校验文本属性与主题色、不比较字形像素。
 - **缓存**：`~/godots` 引擎、`~/.nuget/packages`、`.godot/imported` 导入产物，缓存键绑定引擎版本，冷启动后不再重复下载与导入。
 - 工作流带 `concurrency` 串行约束，避免冷缓存时两路 b 档同时写同一份 `.godot`。
 
