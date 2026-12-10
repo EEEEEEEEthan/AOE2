@@ -385,7 +385,7 @@ internal static class GameQueries
     /// target 为护甲类编号（<see cref="AoeSim.UnitArmorClass"/>），bonus 为附加伤害，
     /// 供选择面板与悬停提示展示「对骑兵 +N」这类克制信息。
     /// </summary>
-    public static Godot.Collections.Array<Godot.Collections.Dictionary> UnitBonusDamages(long unitType)
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> 单位克制附加伤害(long unitType)
     {
         var entries = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (unitType < 0)

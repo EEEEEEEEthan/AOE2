@@ -12,7 +12,7 @@ const TREBUCHET_STATE_UNPACKED := 2
 const TREBUCHET_STATE_PACKING := 3
 const STANCE_NAMES := ["进攻", "防御", "坚守", "不还击"]
 ## 护甲类名称下标与内核 UnitArmorClass 常量一一对应：步兵/弓兵/骑兵/建筑/船/骑射手。
-const ARMOR_CLASS_NAMES := ["步兵", "弓兵", "骑兵", "建筑", "船", "骑射手"]
+const 护甲类名称 := ["步兵", "弓兵", "骑兵", "建筑", "船", "骑射手"]
 
 var _hud
 var _selection_icons_signature = ""
@@ -198,7 +198,7 @@ func _克制加成文本(entry: Dictionary) -> PackedStringArray:
 	var unit_type := int(entry.get("unit_type", -1))
 	if _hud._bridge == null or unit_type < 0:
 		return lines
-	for 加成: Dictionary in _hud._bridge.UnitBonusDamages(unit_type):
+	for 加成: Dictionary in _hud._bridge.单位克制附加伤害(unit_type):
 		var target := int(加成.get("target", -1))
 		var bonus := int(加成.get("bonus", 0))
 		if bonus <= 0:
@@ -208,8 +208,8 @@ func _克制加成文本(entry: Dictionary) -> PackedStringArray:
 
 
 func _护甲类名(护甲类: int) -> String:
-	if 护甲类 >= 0 and 护甲类 < ARMOR_CLASS_NAMES.size():
-		return tr(ARMOR_CLASS_NAMES[护甲类])
+	if 护甲类 >= 0 and 护甲类 < 护甲类名称.size():
+		return tr(护甲类名称[护甲类])
 	return tr("未知")
 
 

@@ -151,8 +151,8 @@ public partial class GameBridge
     public string TowerName(long towerLevel) => AoeSim.BuildingTypes.TowerDisplayName(towerLevel);
 
     /// <summary>单位对各护甲类的非零克制附加伤害，供选择面板与悬停提示按「对 X +N」展示。</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> UnitBonusDamages(long unitType) =>
-        GameQueries.UnitBonusDamages(unitType);
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 单位克制附加伤害(long unitType) =>
+        GameQueries.单位克制附加伤害(unitType);
 
     public int BuildingWidth(long buildingType) => AoeSim.BuildingTypes.SizeWidth(buildingType);
 
