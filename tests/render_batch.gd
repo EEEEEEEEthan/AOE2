@@ -243,7 +243,7 @@ func _units_interpolate_between_snapshots() -> void:
 		world.queue_free()
 		return
 	var id := int(unit["id"])
-	bridge.MoveUnits(PackedInt64Array([id]), int(unit["x"]) + 6, int(unit["y"]))
+	bridge.移动单位(PackedInt64Array([id]), int(unit["x"]) + 6, int(unit["y"]))
 	bridge.FastForward(30)
 	world.refresh(bridge)
 	var positions: Dictionary = world.get("_render_positions")

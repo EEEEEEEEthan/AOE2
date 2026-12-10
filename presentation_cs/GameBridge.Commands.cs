@@ -29,21 +29,21 @@ public partial class GameBridge
         _session.Submit(frame);
     }
 
-    public void MoveUnits(long[] ids, long cellX, long cellY) =>
-        SubmitCommands(指令工厂.Move(MyTeam, ids, cellX, cellY));
+    public void 移动单位(long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
+        SubmitCommands(指令工厂.移动(MyTeam, 编号列表, 格X, 格Y, 排队));
 
     /// <summary>编队移动：只下发一个锚点格与阵型编号，槽位由模拟层展开，整队共享锚点流场。</summary>
     public void FormationMoveUnits(long[] ids, long formation, long cellX, long cellY) =>
         SubmitCommands(指令工厂.FormationMove(MyTeam, ids, cellX, cellY, formation));
 
-    public void AttackUnits(long[] ids, long target) =>
-        SubmitCommands(指令工厂.Attack(MyTeam, ids, target));
+    public void 攻击单位(long[] 编号列表, long 目标, bool 排队 = false) =>
+        SubmitCommands(指令工厂.攻击(MyTeam, 编号列表, 目标, 排队));
 
     public void AttackGroundUnits(long[] ids, long cellX, long cellY) =>
         SubmitCommands(指令工厂.AttackGround(MyTeam, ids, cellX, cellY));
 
-    public void GatherUnits(long[] ids, long node) =>
-        SubmitCommands(指令工厂.Gather(MyTeam, ids, node));
+    public void 采集单位(long[] 编号列表, long 资源, bool 排队 = false) =>
+        SubmitCommands(指令工厂.采集(MyTeam, 编号列表, 资源, 排队));
 
     /// <summary>村民驱赶动物：羊鹿被赶向目的地并自动采集，野猪被激怒后追击并被引向城镇中心。</summary>
     public void DriveUnits(long[] ids, long animal, long cellX, long cellY) =>
@@ -71,20 +71,21 @@ public partial class GameBridge
     public void SetStance(long[] ids, long stance) =>
         SubmitCommands(指令工厂.SetStance(MyTeam, ids, stance));
 
-    public void AttackMoveUnits(long[] ids, long cellX, long cellY) =>
-        SubmitCommands(指令工厂.AttackMove(MyTeam, ids, cellX, cellY));
+    public void 攻击移动单位(long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
+        SubmitCommands(指令工厂.攻击移动(MyTeam, 编号列表, 格X, 格Y, 排队));
 
-    public void PatrolUnits(long[] ids, long firstX, long firstY, long secondX, long secondY) =>
-        SubmitCommands(指令工厂.Patrol(MyTeam, ids, firstX, firstY, secondX, secondY));
+    public void 巡逻单位(
+        long[] 编号列表, long 首格X, long 首格Y, long 次格X, long 次格Y, bool 排队 = false) =>
+        SubmitCommands(指令工厂.巡逻(MyTeam, 编号列表, 首格X, 首格Y, 次格X, 次格Y, 排队));
 
-    public void GuardUnits(long[] ids, long target) =>
-        SubmitCommands(指令工厂.Guard(MyTeam, ids, target));
+    public void 守卫单位(long[] 编号列表, long 目标, bool 排队 = false) =>
+        SubmitCommands(指令工厂.守卫(MyTeam, 编号列表, 目标, 排队));
 
-    public void RepairUnits(long[] ids, long building) =>
-        SubmitCommands(指令工厂.Repair(MyTeam, ids, building));
+    public void 修理单位(long[] 编号列表, long 建筑, bool 排队 = false) =>
+        SubmitCommands(指令工厂.修理(MyTeam, 编号列表, 建筑, 排队));
 
-    public void ConstructUnits(long[] ids, long foundation) =>
-        SubmitCommands(指令工厂.Construct(MyTeam, ids, foundation));
+    public void 建造单位(long[] 编号列表, long 地基, bool 排队 = false) =>
+        SubmitCommands(指令工厂.建造(MyTeam, 编号列表, 地基, 排队));
 
     /// <summary>设置己方城门状态：0 关 / 1 开 / 2 锁；每条城门一条指令，归属与合法性由模拟层校验。</summary>
     public void SetGateState(long[] ids, long state) =>
