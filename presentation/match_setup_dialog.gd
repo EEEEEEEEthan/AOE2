@@ -42,6 +42,7 @@ var _starting_resources: OptionButton
 var _starting_age: OptionButton
 var _visibility: OptionButton
 var _population_cap: OptionButton
+var _游戏速度: OptionButton
 var _civ_rows: VBoxContainer
 
 
@@ -138,6 +139,8 @@ func _build_ui() -> void:
 	_visibility.select(maxi(MatchSetup.显示地图下标(int(MatchSetup.config.get("visibility", MatchSetup.VISIBILITY_NORMAL))), 0))
 	_population_cap = _option_row(content, "人口上限", "PopulationCapRow", "PopulationCapOption", MatchSetup.人口上限档位)
 	_population_cap.select(_matching_index(MatchSetup.人口上限档位, int(MatchSetup.config.get("population_cap", MatchSetup.默认人口上限))))
+	_游戏速度 = _option_row(content, "游戏速度", "游戏速度行", "游戏速度选项", SettingsStore.GAME_SPEED_LABELS)
+	_游戏速度.select(MatchSetup.游戏速度下标())
 
 	var count_row := HBoxContainer.new()
 	count_row.name = "PlayerCountRow"
@@ -328,6 +331,7 @@ func _on_confirm_pressed() -> void:
 	MatchSetup.config["starting_age"] = MatchSetup.STARTING_AGES[_starting_age.selected]
 	MatchSetup.config["visibility"] = MatchSetup.VISIBILITIES[_visibility.selected]
 	MatchSetup.config["population_cap"] = MatchSetup.人口上限档位[_population_cap.selected]
+	MatchSetup.config["game_speed"] = _游戏速度.selected
 	MatchSetup.config["game_mode"] = MatchSetup.GAME_MODES[_game_mode.selected]
 	if String(MatchSetup.config.get("map_path", "")).is_empty():
 		MatchSetup.config["map_type"] = MAP_TYPES[_map_type.selected]

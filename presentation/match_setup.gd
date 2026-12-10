@@ -77,6 +77,7 @@ var config: Dictionary = {
 	"visibility": VISIBILITY_NORMAL,
 	"population_cap": 默认人口上限,
 	"game_mode": GAME_MODE_STANDARD,
+	"game_speed": 1,
 }
 var _standard_victory_rules := -1
 
@@ -88,6 +89,7 @@ var _pending_save_path := ""
 
 func _ready() -> void:
 	config["ai_difficulty"] = _settings_difficulty()
+	config["game_speed"] = _默认游戏速度下标()
 
 
 func reset_config() -> void:
@@ -114,6 +116,7 @@ func reset_config() -> void:
 		"visibility": VISIBILITY_NORMAL,
 		"population_cap": 默认人口上限,
 		"game_mode": GAME_MODE_STANDARD,
+		"game_speed": _默认游戏速度下标(),
 	}
 
 
@@ -263,6 +266,19 @@ func _settings_difficulty() -> int:
 	if store == null:
 		return 2
 	return clampi(int(store.value("game", "difficulty")), 0, SettingsStore.DIFFICULTY_LABELS.size() - 1)
+
+
+## 新对局默认游戏速度取自选项里的“默认游戏速度”档位下标；Settings 缺失时回退 1×。
+func _默认游戏速度下标() -> int:
+	var store := get_node_or_null("/root/Settings") as SettingsStore
+	if store == null:
+		return 1
+	return clampi(int(store.value("game", "game_speed")), 0, SettingsStore.GAME_SPEED_LABELS.size() - 1)
+
+
+## 本局游戏速度档位下标，优先读对局配置，缺失或越界时回退全局默认。
+func 游戏速度下标() -> int:
+	return clampi(int(config.get("game_speed", _默认游戏速度下标())), 0, SettingsStore.GAME_SPEED_LABELS.size() - 1)
 
 
 func has_prepared() -> bool:

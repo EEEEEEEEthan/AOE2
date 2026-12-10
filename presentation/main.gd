@@ -54,6 +54,8 @@ func _ready() -> void:
 ## 主菜单「读取存档」：桥接恢复对局后直接进入，不推进模拟。
 func _load_pending_save() -> void:
 	var path := MatchSetup.take_pending_save()
+	# 读档不经过对局设置对话框，速度回退到选项里的全局默认，保持既有行为。
+	MatchSetup.config["game_speed"] = MatchSetup.游戏速度下标()
 	if bridge.LoadMatch(path):
 		# 存档若已是结束局，原局早该记过一次，读档不再重复累加。
 		_profile_recorded = bridge.MatchEnded()
@@ -134,15 +136,12 @@ func _apply_player_profiles() -> void:
 			PlayerColors.设置名称(team, player_name)
 
 
-## 本地对局采用选项里的“默认游戏速度”；联机对局速度由房主决定并落在权威服务器，
-## 客户端不再套用本地 time_scale，避免与服务端推进叠加成双倍速。
+## 本地对局采用本局设置里的「游戏速度」，缺失时回退选项里的“默认游戏速度”；
+## 联机对局速度由房主决定并落在权威服务器，客户端不再套用本地 time_scale，避免与服务端推进叠加成双倍速。
 func _apply_default_speed() -> void:
 	if bridge.IsMultiplayer:
 		return
-	var store := get_node_or_null("/root/Settings") as SettingsStore
-	if store == null:
-		return
-	(get_node("Hud") as GameHud).apply_default_speed(int(store.value("game", "game_speed")))
+	(get_node("Hud") as GameHud).apply_default_speed(MatchSetup.游戏速度下标())
 
 
 func _exit_tree() -> void:
@@ -515,6 +514,7 @@ func _store_restart_config() -> void:
 		"visibility": int(restart.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
 		"population_cap": int(restart.get("population_cap", MatchSetup.默认人口上限)),
 		"game_mode": int(restart.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
+		"game_speed": MatchSetup.游戏速度下标(),
 	}
 
 
