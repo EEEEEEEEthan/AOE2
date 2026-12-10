@@ -41,11 +41,11 @@ var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
 var _slot_kinds: Dictionary = {}
 var _slot_difficulties: Dictionary = {}
-var _password_dialog: ConfirmationDialog
-var _password_edit: LineEdit
-var _pending_join_address := ""
-var _pending_join_port := 0
-var _password_prompting := false
+var _密码对话框: ConfirmationDialog
+var _密码输入框: LineEdit
+var _待加入地址 := ""
+var _待加入端口 := 0
+var _正在提示密码 := false
 
 
 func _ready() -> void:
@@ -63,22 +63,22 @@ func _ready() -> void:
 	_bind_option_items(%ColorOption, 颜色名称)
 	_civ_names = _load_civ_names()
 	_build_host_settings()
-	_build_password_dialog()
+	_构建密码对话框()
 	_set_status(tr("输入名称后创建房间，或填写房主地址加入。"))
 	%NameEdit.text = tr("玩家")
 
 
 ## 加入加密房间时弹出的密码输入框；确认后用新密码重试连接。
-func _build_password_dialog() -> void:
-	_password_dialog = ConfirmationDialog.new()
-	_password_dialog.dialog_hide_on_ok = true
-	_password_edit = LineEdit.new()
-	_password_edit.secret = true
-	_password_edit.custom_minimum_size = Vector2(240, 0)
-	_password_edit.placeholder_text = tr("房间密码")
-	_password_dialog.add_child(_password_edit)
-	_password_dialog.confirmed.connect(_on_password_confirmed)
-	add_child(_password_dialog)
+func _构建密码对话框() -> void:
+	_密码对话框 = ConfirmationDialog.new()
+	_密码对话框.dialog_hide_on_ok = true
+	_密码输入框 = LineEdit.new()
+	_密码输入框.secret = true
+	_密码输入框.custom_minimum_size = Vector2(240, 0)
+	_密码输入框.placeholder_text = tr("房间密码")
+	_密码对话框.add_child(_密码输入框)
+	_密码对话框.confirmed.connect(_确认密码)
+	add_child(_密码对话框)
 
 
 ## 把场景内静态控件绑定到翻译键，语言变化时由 Settings 统一刷新。
@@ -89,7 +89,7 @@ func _localize_static_ui() -> void:
 		"Margin/Content/ConnectionRow/NameCaption": "名称",
 		"Margin/Content/ConnectionRow/AddressCaption": "地址",
 		"Margin/Content/ConnectionRow/PortCaption": "端口",
-		"Margin/Content/ConnectionRow/PasswordCaption": "密码",
+		"Margin/Content/ConnectionRow/密码标签": "密码",
 		"Margin/Content/ActionRow/HostButton": "创建房间",
 		"Margin/Content/ActionRow/JoinButton": "加入房间",
 		"Margin/Content/ActionRow/BackButton": "返回主菜单",
@@ -274,26 +274,26 @@ func _process(_delta: float) -> void:
 	if not error.is_empty():
 		_set_status("")
 		_show_room_error(error)
-		if not _network.IsHost and not _password_prompting and error.contains("密码"):
-			_show_password_dialog()
+		if not _network.IsHost and not _正在提示密码 and error.contains("密码"):
+			_弹出密码对话框()
 	if bool(room.get("started", false)) and _network.MatchStarted:
 		_enter_match()
 
 
 ## 服务端拒绝「需要密码/密码错误」时弹出输入框，用户填对后自动重试加入。
-func _show_password_dialog() -> void:
-	_password_prompting = true
-	_password_edit.text = %PasswordEdit.text.strip_edges()
-	_password_dialog.popup_centered()
-	_password_edit.grab_focus()
+func _弹出密码对话框() -> void:
+	_正在提示密码 = true
+	_密码输入框.text = %房间密码输入.text.strip_edges()
+	_密码对话框.popup_centered()
+	_密码输入框.grab_focus()
 
 
-func _on_password_confirmed() -> void:
-	_password_prompting = false
-	%PasswordEdit.text = _password_edit.text.strip_edges()
-	if _pending_join_address.is_empty():
+func _确认密码() -> void:
+	_正在提示密码 = false
+	%房间密码输入.text = _密码输入框.text.strip_edges()
+	if _待加入地址.is_empty():
 		return
-	if _network.JoinRoom(_pending_join_address, _pending_join_port, _player_name(), %PasswordEdit.text.strip_edges()):
+	if _network.JoinRoom(_待加入地址, _待加入端口, _player_name(), %房间密码输入.text.strip_edges()):
 		_show_room()
 	else:
 		_show_room_error(tr("连接失败：%s") % _network.LastError)
@@ -341,7 +341,7 @@ func _refresh_room(room: Dictionary) -> void:
 		child.queue_free()
 	var all_ready := true
 	for slot: Dictionary in slots:
-		%SlotsList.add_child(_slot_row(slot, slots.size(), locked_teams))
+		%SlotsList.add_child(_生成槽位行(slot, slots.size(), locked_teams))
 		if int(slot.get("kind", SEAT_OPEN)) == SEAT_OPEN \
 				and bool(slot.get("occupied", false)) \
 				and int(slot["seat"]) != host_seat and not bool(slot["ready"]):
@@ -399,7 +399,7 @@ func _refresh_host_settings(room: Dictionary) -> void:
 		check.disabled = not host
 
 
-func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxContainer:
+func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxContainer:
 	var seat_id := int(slot["seat"])
 	var kind := int(slot.get("kind", SEAT_OPEN))
 	var occupied := bool(slot.get("occupied", false))
@@ -473,11 +473,11 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		row.add_child(difficulty_option)
 
 	if is_host and occupied and not bool(slot["mine"]):
-		var kick_button := Button.new()
-		kick_button.text = tr("踢出")
-		kick_button.custom_minimum_size = Vector2(70, 0)
-		kick_button.pressed.connect(_on_slot_kick.bind(seat_id))
-		row.add_child(kick_button)
+		var 踢出按钮 := Button.new()
+		踢出按钮.text = tr("踢出")
+		踢出按钮.custom_minimum_size = Vector2(70, 0)
+		踢出按钮.pressed.connect(_踢出座位.bind(seat_id))
+		row.add_child(踢出按钮)
 
 	var tags: PackedStringArray = []
 	if bool(slot["host"]):
@@ -505,19 +505,19 @@ func _show_room() -> void:
 	%JoinButton.disabled = true
 
 
-func _on_host_pressed() -> void:
-	if _network.HostRoom(int(%PortSpin.value), _player_name(), %PasswordEdit.text.strip_edges()):
+func _创建房间() -> void:
+	if _network.HostRoom(int(%PortSpin.value), _player_name(), %房间密码输入.text.strip_edges()):
 		_set_status(tr("房间已创建，等待其他玩家加入。"))
 		_show_room()
 	else:
 		_show_room_error(tr("无法创建房间：%s") % _network.LastError)
 
 
-func _on_join_pressed() -> void:
-	_pending_join_address = %AddressEdit.text.strip_edges()
-	_pending_join_port = int(%PortSpin.value)
-	_password_prompting = false
-	if _network.JoinRoom(_pending_join_address, _pending_join_port, _player_name(), %PasswordEdit.text.strip_edges()):
+func _加入房间() -> void:
+	_待加入地址 = %AddressEdit.text.strip_edges()
+	_待加入端口 = int(%PortSpin.value)
+	_正在提示密码 = false
+	if _network.JoinRoom(_待加入地址, _待加入端口, _player_name(), %房间密码输入.text.strip_edges()):
 		_set_status(tr("连接成功，等待房主开始。"))
 		_show_room()
 	else:
@@ -548,8 +548,8 @@ func _on_slot_difficulty_selected(index: int, seat: int) -> void:
 	_network.SetSeatType(seat, SEAT_COMPUTER, index)
 
 
-func _on_slot_kick(seat: int) -> void:
-	_network.KickSeat(seat)
+func _踢出座位(seat: int) -> void:
+	_network.踢出座位(seat)
 
 
 ## 选中模式时把预设套到资源/时代/胜利条件控件，再随其他设置一起推给服务器；之后仍可逐项微调。

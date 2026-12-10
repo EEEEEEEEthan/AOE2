@@ -57,13 +57,13 @@ public partial class MultiplayerSession : Node
         }
     }
 
-    public bool HostRoom(int port, string playerName, string password = "")
+    public bool HostRoom(int port, string playerName, string 房间密码 = "")
     {
         Teardown();
         try
         {
-            var rules = new AoeSim.LobbyRules { 房间密码 = password ?? "" };
-            _hostServer = new 专用服务器(port, rules);
+            var 房间规则 = new AoeSim.LobbyRules { 房间密码 = 房间密码 ?? "" };
+            _hostServer = new 专用服务器(port, 房间规则);
             _hostServer.Start();
             _client = new 远程客户端();
             _client.ConnectLobby("127.0.0.1", _hostServer.Port);
@@ -71,7 +71,7 @@ public partial class MultiplayerSession : Node
             {
                 Kind = AoeSim.LobbyMessage.KindJoin,
                 Name = playerName,
-                密码 = password ?? "",
+                密码 = 房间密码 ?? "",
             });
             LastError = "";
             return true;
@@ -84,7 +84,7 @@ public partial class MultiplayerSession : Node
         }
     }
 
-    public bool JoinRoom(string address, int port, string playerName, string password = "")
+    public bool JoinRoom(string address, int port, string playerName, string 房间密码 = "")
     {
         Teardown();
         try
@@ -95,7 +95,7 @@ public partial class MultiplayerSession : Node
             {
                 Kind = AoeSim.LobbyMessage.KindJoin,
                 Name = playerName,
-                密码 = password ?? "",
+                密码 = 房间密码 ?? "",
             });
             LastError = "";
             return true;
@@ -147,7 +147,7 @@ public partial class MultiplayerSession : Node
         });
 
     /// <summary>房主踢出目标座位上的玩家；非房主由服务器拒绝。</summary>
-    public void KickSeat(long seat) =>
+    public void 踢出座位(long seat) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindKick,

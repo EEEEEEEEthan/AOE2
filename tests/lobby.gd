@@ -12,7 +12,7 @@ func run() -> void:
 	check(lobby.get_node("%JoinButton") is Button, "lobby offers joining")
 	check(lobby.get_node("%AddressEdit") is LineEdit, "lobby takes a host address")
 	check(lobby.get_node("%PortSpin") is SpinBox, "lobby takes a port")
-	check(lobby.get_node("%PasswordEdit") is LineEdit, "lobby takes an optional room password")
+	check(lobby.get_node("%房间密码输入") is LineEdit, "lobby takes an optional room password")
 	check(lobby.get_node("%SlotsList") != null, "lobby shows player slots")
 	check(lobby.get_node("%ReadyCheck") is CheckButton, "lobby has a ready toggle")
 	check(lobby.get_node("%StartButton") is Button, "lobby has a host start button")

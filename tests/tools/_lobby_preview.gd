@@ -19,7 +19,7 @@ func _capture() -> void:
 		await get_tree().process_frame
 	var lobby := get_tree().current_scene
 	get_window().size = Vector2i(1440, 900)
-	lobby.get_node("%PasswordEdit").text = "roompass"
+	lobby.get_node("%房间密码输入").text = "roompass"
 	await _save("multiplayer_lobby_password.png")
 	lobby.get_node("%HostButton").pressed.emit()
 	for frame in 40:

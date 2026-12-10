@@ -79,11 +79,11 @@ min_value = 1.0
 max_value = 65535.0
 value = 27015.0
 
-[node name="PasswordCaption" type="Label" parent="Margin/Content/ConnectionRow"]
+[node name="密码标签" type="Label" parent="Margin/Content/ConnectionRow"]
 layout_mode = 2
 text = "密码"
 
-[node name="PasswordEdit" type="LineEdit" parent="Margin/Content/ConnectionRow"]
+[node name="房间密码输入" type="LineEdit" parent="Margin/Content/ConnectionRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
@@ -224,8 +224,8 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "发送"
 
-[connection signal="pressed" from="Margin/Content/ActionRow/HostButton" to="." method="_on_host_pressed"]
-[connection signal="pressed" from="Margin/Content/ActionRow/JoinButton" to="." method="_on_join_pressed"]
+[connection signal="pressed" from="Margin/Content/ActionRow/HostButton" to="." method="_创建房间"]
+[connection signal="pressed" from="Margin/Content/ActionRow/JoinButton" to="." method="_加入房间"]
 [connection signal="pressed" from="Margin/Content/ActionRow/BackButton" to="." method="_on_back_pressed"]
 [connection signal="item_selected" from="Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ColorOption" to="." method="_on_color_selected"]
 [connection signal="toggled" from="Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ReadyCheck" to="." method="_on_ready_toggled"]

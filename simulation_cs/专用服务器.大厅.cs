@@ -150,8 +150,8 @@ public sealed partial class 专用服务器
             }
             if (message.Kind == LobbyMessage.KindJoin && !channel.已入场)
             {
-                string required = _lobbyRules?.房间密码 ?? "";
-                if (!string.Equals(message.密码 ?? "", required, System.StringComparison.Ordinal))
+                string 房间密码要求 = _lobbyRules?.房间密码 ?? "";
+                if (!string.Equals(message.密码 ?? "", 房间密码要求, System.StringComparison.Ordinal))
                 {
                     // 密码不符：直接写一帧错误再断开，客户端能读到明确提示而不是无声掉线。
                     直接发送大厅错误并断开(
@@ -201,23 +201,23 @@ public sealed partial class 专用服务器
                     发送大厅错误(channel, "只有房主可以踢出玩家");
                     return;
                 }
-                客户端通道? target = null;
-                foreach (客户端通道 other in _clients)
+                客户端通道? 目标连接 = null;
+                foreach (客户端通道 其他连接 in _clients)
                 {
-                    if (other != channel && other.已入场 && other.Team == message.Seat)
+                    if (其他连接 != channel && 其他连接.已入场 && 其他连接.Team == message.Seat)
                     {
-                        target = other;
+                        目标连接 = 其他连接;
                         break;
                     }
                 }
-                if (target == null)
+                if (目标连接 == null)
                 {
                     发送大厅错误(channel, "目标座位没有玩家");
                     return;
                 }
-                直接发送大厅错误并断开(target, "你已被房主移出房间");
-                _clients.Remove(target);
-                _assignedTeams.Remove(target.Team);
+                直接发送大厅错误并断开(目标连接, "你已被房主移出房间");
+                _clients.Remove(目标连接);
+                _assignedTeams.Remove(目标连接.Team);
                 座位需要压实 = true;
             }
             else if (message.Kind == LobbyMessage.KindSeat)
@@ -428,7 +428,7 @@ public sealed partial class 专用服务器
     private bool 尝试开始对局(out string error)
     {
         List<客户端通道> clients = new(_clients);
-        clients.RemoveAll(channel => !channel.已入场 || !channel.Alive);
+        clients.RemoveAll(连接 => !连接.已入场 || !连接.Alive);
         if (clients.Count == 0)
         {
             error = "房间里还没有玩家";
