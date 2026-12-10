@@ -639,6 +639,24 @@ public static partial class KernelSelfTest
 
         Expect(failures, 弩炮穿透校验和() == 弩炮穿透校验和(), "scorpion pierce deterministic");
         Expect(failures, 弩炮穿透校验和() != 0, "scorpion pierce checksum populated");
+
+        // 大量远处无关实体时，穿透只查穿透格线包围盒附近的哈希候选，不再全量扫描。
+        var sparse = new GameSim(new NavGrid(64, 64), 904);
+        long farScorpion = sparse.SpawnUnit(20, 20, 0, UnitDefs.Scorpion, CombatStance.NoAttack);
+        long nearTarget = 强化单位(sparse, sparse.SpawnUnit(24, 20, 1, UnitDefs.Swordsman, CombatStance.NoAttack));
+        for (int index = 0; index < 400; index++)
+        {
+            sparse.SpawnUnit(36 + index % 24, 36 + index / 24, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        }
+        sparse.IssueAttack(farScorpion, nearTarget);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sparse.SimulateTick();
+        }
+        Expect(failures, Hp(sparse, nearTarget) < 1000, "pierce still damages its target with many far entities");
+        Expect(failures,
+            ProjectileSystem.LastPierceCandidates < sparse.World.Entities().Length / 4,
+            "pierce query only scans the spatial-hash neighbourhood");
     }
 
     /// <summary>把单位血量抬高到 1000，保证多次射击后仍存活，便于断言受伤而非死亡。</summary>
