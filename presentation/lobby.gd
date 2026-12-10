@@ -41,6 +41,11 @@ var _slot_teams: Dictionary = {}
 var _slot_civs: Dictionary = {}
 var _slot_kinds: Dictionary = {}
 var _slot_difficulties: Dictionary = {}
+var _password_dialog: ConfirmationDialog
+var _password_edit: LineEdit
+var _pending_join_address := ""
+var _pending_join_port := 0
+var _password_prompting := false
 
 
 func _ready() -> void:
@@ -58,8 +63,22 @@ func _ready() -> void:
 	_bind_option_items(%ColorOption, 颜色名称)
 	_civ_names = _load_civ_names()
 	_build_host_settings()
+	_build_password_dialog()
 	_set_status(tr("输入名称后创建房间，或填写房主地址加入。"))
 	%NameEdit.text = tr("玩家")
+
+
+## 加入加密房间时弹出的密码输入框；确认后用新密码重试连接。
+func _build_password_dialog() -> void:
+	_password_dialog = ConfirmationDialog.new()
+	_password_dialog.dialog_hide_on_ok = true
+	_password_edit = LineEdit.new()
+	_password_edit.secret = true
+	_password_edit.custom_minimum_size = Vector2(240, 0)
+	_password_edit.placeholder_text = tr("房间密码")
+	_password_dialog.add_child(_password_edit)
+	_password_dialog.confirmed.connect(_on_password_confirmed)
+	add_child(_password_dialog)
 
 
 ## 把场景内静态控件绑定到翻译键，语言变化时由 Settings 统一刷新。
@@ -70,6 +89,7 @@ func _localize_static_ui() -> void:
 		"Margin/Content/ConnectionRow/NameCaption": "名称",
 		"Margin/Content/ConnectionRow/AddressCaption": "地址",
 		"Margin/Content/ConnectionRow/PortCaption": "端口",
+		"Margin/Content/ConnectionRow/PasswordCaption": "密码",
 		"Margin/Content/ActionRow/HostButton": "创建房间",
 		"Margin/Content/ActionRow/JoinButton": "加入房间",
 		"Margin/Content/ActionRow/BackButton": "返回主菜单",
@@ -254,8 +274,29 @@ func _process(_delta: float) -> void:
 	if not error.is_empty():
 		_set_status("")
 		_show_room_error(error)
+		if not _network.IsHost and not _password_prompting and error.contains("密码"):
+			_show_password_dialog()
 	if bool(room.get("started", false)) and _network.MatchStarted:
 		_enter_match()
+
+
+## 服务端拒绝「需要密码/密码错误」时弹出输入框，用户填对后自动重试加入。
+func _show_password_dialog() -> void:
+	_password_prompting = true
+	_password_edit.text = %PasswordEdit.text.strip_edges()
+	_password_dialog.popup_centered()
+	_password_edit.grab_focus()
+
+
+func _on_password_confirmed() -> void:
+	_password_prompting = false
+	%PasswordEdit.text = _password_edit.text.strip_edges()
+	if _pending_join_address.is_empty():
+		return
+	if _network.JoinRoom(_pending_join_address, _pending_join_port, _player_name(), %PasswordEdit.text.strip_edges()):
+		_show_room()
+	else:
+		_show_room_error(tr("连接失败：%s") % _network.LastError)
 
 
 func _enter_match() -> void:
@@ -431,6 +472,13 @@ func _slot_row(slot: Dictionary, player_count: int, locked_teams: bool) -> HBoxC
 		difficulty_option.item_selected.connect(_on_slot_difficulty_selected.bind(seat_id))
 		row.add_child(difficulty_option)
 
+	if is_host and occupied and not bool(slot["mine"]):
+		var kick_button := Button.new()
+		kick_button.text = tr("踢出")
+		kick_button.custom_minimum_size = Vector2(70, 0)
+		kick_button.pressed.connect(_on_slot_kick.bind(seat_id))
+		row.add_child(kick_button)
+
 	var tags: PackedStringArray = []
 	if bool(slot["host"]):
 		tags.append(tr("房主"))
@@ -458,7 +506,7 @@ func _show_room() -> void:
 
 
 func _on_host_pressed() -> void:
-	if _network.HostRoom(int(%PortSpin.value), _player_name()):
+	if _network.HostRoom(int(%PortSpin.value), _player_name(), %PasswordEdit.text.strip_edges()):
 		_set_status(tr("房间已创建，等待其他玩家加入。"))
 		_show_room()
 	else:
@@ -466,7 +514,10 @@ func _on_host_pressed() -> void:
 
 
 func _on_join_pressed() -> void:
-	if _network.JoinRoom(%AddressEdit.text.strip_edges(), int(%PortSpin.value), _player_name()):
+	_pending_join_address = %AddressEdit.text.strip_edges()
+	_pending_join_port = int(%PortSpin.value)
+	_password_prompting = false
+	if _network.JoinRoom(_pending_join_address, _pending_join_port, _player_name(), %PasswordEdit.text.strip_edges()):
 		_set_status(tr("连接成功，等待房主开始。"))
 		_show_room()
 	else:
@@ -495,6 +546,10 @@ func _on_slot_kind_selected(index: int, seat: int) -> void:
 func _on_slot_difficulty_selected(index: int, seat: int) -> void:
 	_slot_difficulties[seat] = index
 	_network.SetSeatType(seat, SEAT_COMPUTER, index)
+
+
+func _on_slot_kick(seat: int) -> void:
+	_network.KickSeat(seat)
 
 
 ## 选中模式时把预设套到资源/时代/胜利条件控件，再随其他设置一起推给服务器；之后仍可逐项微调。

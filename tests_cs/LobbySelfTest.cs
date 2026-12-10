@@ -200,6 +200,86 @@ public static class LobbySelfTest
             server.Stop();
         }
         failures.AddRange(RunComputerSeatFlows());
+        failures.AddRange(RunPasswordAndKickFlows());
+        return failures;
+    }
+
+    /// <summary>
+    /// 密码与踢人闭环：错误密码被拒、缺密码提示、正确密码入场、房主踢出后座位释放。
+    /// </summary>
+    private static List<string> RunPasswordAndKickFlows()
+    {
+        var failures = new List<string>();
+        var rules = new LobbyRules { MaxPlayers = 2, MapName = "阿拉伯", 房间密码 = "open-sesame" };
+        var server = new 专用服务器(0, rules, 60);
+        var host = new 远程客户端();
+        server.Start();
+        try
+        {
+            host.ConnectLobby("127.0.0.1", server.Port);
+            host.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "主机",
+                密码 = "open-sesame",
+            });
+            Expect(failures, WaitUntil(
+                new[] { host },
+                () => SlotName(host.Room, 0) == "主机" && host.Room?.有密码 == true,
+                3000), "host with the right password enters a protected room");
+            Expect(failures, SlotName(host.Room, 1) == "",
+                "pending connections do not occupy a visible room seat");
+
+            var wrong = new 远程客户端();
+            wrong.ConnectLobby("127.0.0.1", server.Port);
+            wrong.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "错误密码",
+                密码 = "wrong",
+            });
+            Expect(failures, WaitUntil(new[] { wrong }, () => RoomError(wrong.Room) == "密码错误", 3000),
+                "wrong password is rejected with an explicit error");
+            Expect(failures, WaitUntil(new[] { host }, () => SlotName(host.Room, 1) == "", 2000),
+                "rejected password does not leave a stale seat behind");
+
+            var missing = new 远程客户端();
+            missing.ConnectLobby("127.0.0.1", server.Port);
+            missing.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "无密码" });
+            Expect(failures, WaitUntil(new[] { missing }, () => RoomError(missing.Room) == "需要密码", 3000),
+                "missing password reports that a password is required");
+
+            var guest = new 远程客户端();
+            guest.ConnectLobby("127.0.0.1", server.Port);
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "客人",
+                密码 = "open-sesame",
+            });
+            Expect(failures, WaitUntil(
+                new[] { guest, host }, () => SlotName(host.Room, 1) == "客人", 3000),
+                "correct password admits the guest into the room");
+
+            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindKick, Seat = 1 });
+            Expect(failures, WaitUntil(new[] { guest }, () => RoomError(guest.Room) == "你已被房主移出房间", 3000),
+                "kicked guest receives an explicit removal notice");
+            Expect(failures, WaitUntil(new[] { host }, () => SlotName(host.Room, 1) == "", 2000),
+                "host sees the kicked seat freed");
+
+            wrong.Disconnect();
+            missing.Disconnect();
+            guest.Disconnect();
+        }
+        catch (System.Exception error)
+        {
+            failures.Add($"password/kick flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            host.Disconnect();
+            server.Stop();
+        }
         return failures;
     }
 
