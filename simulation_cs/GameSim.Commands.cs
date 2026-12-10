@@ -187,7 +187,7 @@ public sealed partial class GameSim
 
     public void IssueHold(long id) => OrderSystem.IssueHold(World, id, false);
 
-    /// <summary>把己方单位收入可驻军建筑或己方冲车：建筑按人数加攻击，冲车按人数提速。</summary>
+    /// <summary>把己方单位收入可驻军建筑或己方冲车：建筑每多驻一人就多射一支箭，冲车按人数提速。</summary>
     public bool IssueGarrison(long unit, long carrier) =>
         RamGarrisonSystem.IsRamCarrier(World, carrier)
             ? RamGarrisonSystem.TryGarrison(World, unit, carrier)
