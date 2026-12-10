@@ -18,6 +18,7 @@ func run() -> void:
 	_快照只转换变化列()
 	_world_batches_units_and_caches_fog()
 	_units_interpolate_between_snapshots()
+	_static_units_skip_transform_upload()
 	_interpolation_scales_to_many_units()
 	_minimap_terrain_and_fog()
 	_minimap_damage_raises_alerts()
@@ -243,7 +244,7 @@ func _units_interpolate_between_snapshots() -> void:
 		world.queue_free()
 		return
 	var id := int(unit["id"])
-	bridge.移动单位(PackedInt64Array([id]), int(unit["x"]) + 6, int(unit["y"]))
+	bridge.移动单位(PackedInt64Array([id]), int(unit["x"]) + 6, int(unit["y"]), false)
 	bridge.FastForward(30)
 	world.refresh(bridge)
 	var positions: Dictionary = world.get("_render_positions")
@@ -264,6 +265,87 @@ func _units_interpolate_between_snapshots() -> void:
 	check_true(settled.is_equal_approx(target), "interpolation converges to the authoritative position")
 	bridge.queue_free()
 	world.queue_free()
+
+
+## 静止单位不随快照重传：连续两次相同快照，第二次不再写任何初始变换；
+## 数量变化时该批次才全量初始化，移动单位交给推进插值维护，二者都不退化成每帧全量重写。
+func _static_units_skip_transform_upload() -> void:
+	var bridge := GameBridge.new()
+	add_child(bridge)
+	bridge.StartLocalDemo()
+	var world := WORLD_VIEW.new()
+	add_child(world)
+	world.build_terrain(bridge)
+	world.refresh(bridge)
+	var 首帧写入 := int(world.get("_初始变换写入次数"))
+	check_true(首帧写入 > 0, "首帧为每个实例写初始变换")
+	world.refresh(bridge)
+	check_eq(int(world.get("_初始变换写入次数")), 首帧写入, "相同快照不再重写静止单位")
+
+	var 单位 := _first_villager(bridge)
+	if not 单位.is_empty():
+		bridge.移动单位(PackedInt64Array([int(单位["id"])]), int(单位["x"]) + 6, int(单位["y"]), false)
+		bridge.FastForward(30)
+		world.refresh(bridge)
+		var 移动后写入 := int(world.get("_初始变换写入次数"))
+		world.refresh(bridge)
+		check_eq(int(world.get("_初始变换写入次数")), 移动后写入, "移动单位不触发全量重写")
+	world.queue_free()
+	bridge.queue_free()
+
+	# 数量变化：新增一个单位时必须全量初始化该批次，数量稳定后恢复零重写。
+	var 合成 := WORLD_VIEW.new()
+	add_child(合成)
+	var 空桥 := GameBridge.new()
+	合成.set("_bridge", 空桥)
+	合成._refresh_entities(_构造单位批次(PackedFloat32Array([1.0, 2.0]), PackedFloat32Array([1.0, 1.0])))
+	var 两单位写入 := int(合成.get("_初始变换写入次数"))
+	check_eq(两单位写入, 2, "两个单位各写一次初始变换")
+	合成._refresh_entities(_构造单位批次(
+		PackedFloat32Array([1.0, 2.0, 3.0]), PackedFloat32Array([1.0, 1.0, 1.0])))
+	check_eq(int(合成.get("_初始变换写入次数")), 两单位写入 + 3, "数量变化时全量重写该批次")
+	合成._refresh_entities(_构造单位批次(
+		PackedFloat32Array([1.0, 2.0, 3.0]), PackedFloat32Array([1.0, 1.0, 1.0])))
+	check_eq(int(合成.get("_初始变换写入次数")), 两单位写入 + 3, "数量稳定后恢复零重写")
+	合成.queue_free()
+	空桥.free()
+
+
+func _构造单位批次(xs: PackedFloat32Array, ys: PackedFloat32Array) -> Dictionary:
+	var 数量 := xs.size()
+	var ids := PackedInt64Array()
+	for index in 数量:
+		ids.append(index + 1)
+	var 零整数 := PackedInt32Array()
+	var 零浮点 := PackedFloat32Array()
+	var 零长整 := PackedInt64Array()
+	零整数.resize(数量)
+	零浮点.resize(数量)
+	零长整.resize(数量)
+	return {
+		"count": 数量,
+		"ids": ids,
+		"x": xs,
+		"y": ys,
+		"team": 零整数,
+		"kind": 零整数,
+		"unit_type": 零整数,
+		"node_type": 零整数,
+		"node_subtype": 零整数,
+		"node_remaining": 零整数,
+		"building_type": 零整数,
+		"width": 零整数,
+		"height": 零整数,
+		"building_state": 零整数,
+		"building_progress": 零浮点,
+		"building_max_progress": 零浮点,
+		"gate_state": 零整数,
+		"prod_unit": 零长整,
+		"prod_ticks_left": 零长整,
+		"prod_ticks_total": 零长整,
+		"prod_queue": 零长整,
+		"prod_repeat": 零长整,
+	}
 
 
 ## 多单位基准：2000 个移动单位逐帧插值的耗时；上限只当灾难性退化的警报。
