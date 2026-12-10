@@ -427,6 +427,7 @@ text = "下一事件"
 
 [node name="SelectionPanel" type="PanelContainer" parent="Hud"]
 unique_name_in_owner = true
+grow_vertical = 0
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 264.0
