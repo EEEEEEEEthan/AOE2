@@ -62,12 +62,9 @@ public static class MonkSystem
     private static void StepMonk(GameSim sim, SimWorld world, in MonkLayout l, long id)
     {
         long hp = l.生命.组件.Get(id, l.生命.Hp);
-        long lastHp = l.僧侣.组件.Get(id, l.僧侣.LastHp);
         long state = l.僧侣.组件.Get(id, l.僧侣.State);
-        if (hp < lastHp && state == StateConverting)
-        {
-            l.僧侣.组件.Set(id, l.僧侣.ConvertProgress, 0);
-        }
+        // 受伤不再中断招降：原作仅移动、目标离开范围/死亡才中断。LastHp 列在此照常
+        // 跟随血量写入，保持既有组件布局与快照/校验和口径不变。
         l.僧侣.组件.Set(id, l.僧侣.LastHp, hp);
 
         switch (state)
