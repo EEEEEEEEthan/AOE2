@@ -23,10 +23,47 @@ env:
   LIBGL_ALWAYS_SOFTWARE: "1"
 
 jobs:
-  build-and-test:
-    name: 构建与测试
+  # 静态检查不碰显示环境：单独一个 runner，与引擎测试并行跑，把编译 / 格式 / 内核自测
+  # 从引擎测试的关键路径上摘走，整体墙钟只取决于两者中较慢的一路。
+  static-checks:
+    name: 静态检查
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 缓存 NuGet 包
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/global.json') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      # 一次 dotnet build 编完内核、自测与 Godot 表现层；内核自测直接复用产物。
+      - name: 编译完整解决方案
+        run: dotnet build AOE2Framework.sln -c Debug
+
+      # 分析器与代码风格门禁：Directory.Build.props 已开启 EnableNETAnalyzers 与
+      # TreatWarningsAsErrors，编译阶段阻断告警；这里再校验格式基线，告别“随便提交”。
+      - name: 校验代码格式与分析器
+        run: dotnet format AOE2Framework.sln --verify-no-changes --no-restore
+
+      - name: 运行内核自测（无 Godot）
+        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug --no-build
+
+  # 引擎测试需要 Xvfb + 软件 Vulkan；编译由 .engine_test.py 内部的 --build-solutions 完成，
+  # 不再在上面重复一次 dotnet build。
+  engine-tests:
+    name: 引擎测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -84,11 +121,13 @@ jobs:
           ldconfig -p | grep -q libasound || need_apt=1
           if [ "$need_apt" = 1 ]; then
             echo "运行依赖有缺失，走 apt 安装。" >> "$GITHUB_STEP_SUMMARY"
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends \
-              xvfb mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
+            # 不再安装 fonts-noto-cjk（单个 61MB，约占两分钟）：b/c 档只校验文本属性、
+            # 主题色与逻辑，不比较字形像素，缺中文字体只会显示方块，不影响判红。
+            packages="mesa-vulkan-drivers vulkan-tools libgl1 libglu1-mesa libegl1 libgles2 \
               libxi6 libxcursor1 libxrandr2 libxinerama1 libxkbcommon0 \
-              libasound2t64 libpulse0 libfontconfig1 fonts-noto-cjk
+              libasound2t64 libpulse0 libfontconfig1"
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends $packages
           else
             echo "运行依赖已由镜像提供，跳过 apt（省去最慢的 apt-get update）。" >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -100,19 +139,6 @@ jobs:
           if [ -n "$icd" ]; then
             echo "VK_ICD_FILENAMES=${icd}" >> "$GITHUB_ENV"
           fi
-
-      # 一次 dotnet build 编完内核、自测与 Godot 表现层；内核自测直接复用产物，
-      # 不再单独编纯内核，省掉重复的 restore 与编译。
-      - name: 编译完整解决方案
-        run: dotnet build AOE2Framework.sln -c Debug
-
-      # 分析器与代码风格门禁：Directory.Build.props 已开启 EnableNETAnalyzers 与
-      # TreatWarningsAsErrors，编译阶段阻断告警；这里再校验格式基线，告别“随便提交”。
-      - name: 校验代码格式与分析器
-        run: dotnet format AOE2Framework.sln --verify-no-changes --no-restore
-
-      - name: 运行内核自测（无 Godot）
-        run: dotnet run --project kernel_tests/AoeSim.KernelTests.csproj -c Debug --no-build
 
       - name: 运行测试
         run: |
