@@ -21,6 +21,12 @@ public static class CombatSystem
     [ThreadStatic]
     private static List<long>? _candidates;
 
+    [ThreadStatic]
+    private static List<long>? _chosenTargets;
+
+    [ThreadStatic]
+    private static HashSet<long>? _chosenTargetLookup;
+
     /// <summary>最近一次爆破船自爆经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
     public static int LastDetonationCandidates { get; private set; }
 
@@ -613,7 +619,10 @@ public static class CombatSystem
         spatial.QueryRadius(x, y, queryRadius, candidates);
         // QueryRadius 返回桶内插入序，先按 id 升序保证跨端确定性，再按距离挑选。
         candidates.Sort();
-        var chosen = new List<long>();
+        List<long> chosen = _chosenTargets ??= new List<long>();
+        chosen.Clear();
+        HashSet<long> chosenLookup = _chosenTargetLookup ??= new HashSet<long>();
+        chosenLookup.Clear();
         for (long arrow = 0; arrow < extraArrows; arrow++)
         {
             long best = -1;
@@ -621,7 +630,7 @@ public static class CombatSystem
             long bestDistanceSq = 0;
             foreach (long candidate in candidates)
             {
-                if (candidate == attacker || candidate == primaryTarget || chosen.Contains(candidate))
+                if (candidate == attacker || candidate == primaryTarget || chosenLookup.Contains(candidate))
                 {
                     continue;
                 }
@@ -660,6 +669,7 @@ public static class CombatSystem
                 break;
             }
             chosen.Add(best);
+            chosenLookup.Add(best);
         }
         foreach (long target in chosen)
         {
