@@ -9,7 +9,7 @@ const OPTIONS_SCENE := "res://presentation/options.tscn"
 const 读取存档场景 := "res://presentation/load_game.tscn"
 
 var _bridge = null
-var _读取存档浮层: LoadGame = null
+var _读取存档浮层: 读取存档界面 = null
 
 
 func _ready() -> void:
@@ -101,11 +101,11 @@ func _打开读取存档() -> void:
 		return
 	if _读取存档浮层 != null:
 		return
-	var 浮层: LoadGame = load(读取存档场景).instantiate() as LoadGame
-	浮层.configure_embedded()
-	浮层.close_requested.connect(_关闭读取存档)
+	var 浮层: 读取存档界面 = load(读取存档场景).instantiate() as 读取存档界面
+	浮层.配置为内嵌模式()
+	浮层.请求关闭.connect(_关闭读取存档)
 	_读取存档浮层 = 浮层
-	add_child(浮层)
+	%读取存档层.add_child(浮层)
 
 
 func _关闭读取存档() -> void:

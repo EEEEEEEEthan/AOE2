@@ -1,25 +1,25 @@
-class_name LoadGame
+class_name 读取存档界面
 extends Control
 
-signal close_requested
+signal 请求关闭
 
 const MENU_SCENE := "res://presentation/main_menu.tscn"
 const MATCH_SCENE := "res://presentation/main.tscn"
 
 var bridge: GameBridge
 var _saves: Array = []
-var _embedded_in_match := false
+var _内嵌于对局 := false
 
 
 ## 由对局暂停菜单调用：作为浮层内嵌时，「返回」只关闭自己而不是退回主菜单。
-func configure_embedded() -> void:
-	_embedded_in_match = true
+func 配置为内嵌模式() -> void:
+	_内嵌于对局 = true
 
 
 func _ready() -> void:
 	bridge = GameBridge.new()
 	add_child(bridge)
-	if _embedded_in_match:
+	if _内嵌于对局:
 		%BackButton.text = tr("返回游戏")
 	%LoadButton.pressed.connect(_on_load_pressed)
 	%RefreshButton.pressed.connect(_refresh_list)
@@ -97,8 +97,8 @@ func _on_delete_pressed() -> void:
 
 
 func _on_back_pressed() -> void:
-	if _embedded_in_match:
-		close_requested.emit()
+	if _内嵌于对局:
+		请求关闭.emit()
 		return
 	get_tree().change_scene_to_file(MENU_SCENE)
 

@@ -1543,6 +1543,11 @@ dialog_text = "达成成就"
 [node name="科技树" parent="." instance=ExtResource("4_tech")]
 unique_name_in_owner = true
 
+[node name="读取存档层" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+process_mode = 3
+layer = 10
+
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/MenuButton" to="Hud" method="_on_menu_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/DiplomacyButton" to="Hud" method="_on_diplomacy_pressed"]
 [connection signal="pressed" from="Hud/MenuBar/Margin/Row/ChatButton" to="Hud" method="_on_chat_button_pressed"]
