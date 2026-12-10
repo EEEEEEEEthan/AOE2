@@ -80,7 +80,7 @@ public static partial class KernelSelfTest
         interrupt.SimulateTick();
         long progressAfterHit = interrupt.World.GetValue(damaged, SimComponents.Monk, SimComponents.ConvertProgress);
         Expect(failures, progressBefore == 10, "convert progress accumulates");
-        Expect(failures, progressAfterHit == 10, "monk damage resets convert progress");
+        Expect(failures, progressAfterHit == 20, "monk damage does not reset convert progress");
 
         interrupt.World.SetValue(
             prey,
@@ -91,6 +91,24 @@ public static partial class KernelSelfTest
         Expect(failures,
             interrupt.World.GetValue(damaged, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
             "target leaving range resets convert progress");
+
+        var mover = new GameSim(new NavGrid(16, 16), 105);
+        long moving = mover.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long mark = mover.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        mover.IssueConvert(moving, mark);
+        mover.SimulateTick();
+        Expect(failures,
+            mover.World.GetValue(moving, SimComponents.Monk, SimComponents.ConvertProgress) == 10,
+            "convert progress before move");
+        mover.IssueMove(moving, 12, 12);
+        Expect(failures,
+            mover.World.GetValue(moving, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle
+                && mover.World.GetValue(moving, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
+            "moving interrupts convert progress");
+        mover.SimulateTick();
+        Expect(failures,
+            mover.World.GetValue(moving, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
+            "interrupted monk stays idle");
 
         Expect(failures, MonkDeterminismChecksum() == MonkDeterminismChecksum(), "monk behavior deterministic");
     }
