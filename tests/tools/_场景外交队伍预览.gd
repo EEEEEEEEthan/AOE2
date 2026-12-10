@@ -1,4 +1,4 @@
-﻿extends Node
+extends Node
 
 const WARMUP_FRAMES := 20
 
