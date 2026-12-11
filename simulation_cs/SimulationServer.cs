@@ -303,7 +303,7 @@ public sealed class SimulationServer
     {
         lock (_gate)
         {
-            return BuildSnapshot(ViewTeam);
+            return BuildSnapshotReused(ViewTeam);
         }
     }
 
@@ -315,6 +315,10 @@ public sealed class SimulationServer
             return BuildSnapshot(viewerTeam);
         }
     }
+
+    /// <summary>本地/回放热路径：同一时刻只持有一份快照，构建时复用单观察者实体缓冲，不再每帧新建全量数组。</summary>
+    private SnapshotFrame BuildSnapshotReused(long viewerTeam) =>
+        SnapshotFrame.BuildReused(Sim.World, Sim.Lockstep.Turn, Sim.Match, Sim.VisionFor(viewerTeam), viewerTeam);
 
     private SnapshotFrame BuildSnapshot(long viewerTeam) =>
         SnapshotFrame.Build(Sim.World, Sim.Lockstep.Turn, Sim.Match, Sim.VisionFor(viewerTeam), viewerTeam);

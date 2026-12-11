@@ -74,6 +74,7 @@ public sealed partial class SnapshotFrame
     [System.ThreadStatic] private static EntitySnapshot[]? _基座实体数组;
     [System.ThreadStatic] private static EntityVisibility[]? _基座可见性数组;
     [System.ThreadStatic] private static Dictionary<long, EntitySnapshot[]>? _队伍实体数组缓冲;
+    [System.ThreadStatic] private static EntitySnapshot[]? _单观察者实体数组;
 
     /// <summary>
     /// 单次 tick 内与观察者无关部分的共享基座：全量实体投影、物品栏映射、玩家/队伍/关系、
@@ -195,7 +196,29 @@ public sealed partial class SnapshotFrame
         long turn,
         MatchState? match = null,
         VisionGrid? vision = null,
-        long viewerTeam = -1)
+        long viewerTeam = -1) =>
+        构建快照(world, turn, match, vision, viewerTeam, 复用实体缓冲: false);
+
+    /// <summary>
+    /// 单机/本地热路径：投影逻辑与 <see cref="Build"/> 完全一致，但把结果复制进本线程专用的
+    /// 单观察者实体数组，稳态下不再每帧新建全量实体数组。仅适用于同一时刻只持有一份快照的
+    /// 本地对局与回放；同一线程不得同时持有两份返回值（下一帧会原地覆盖数组）。
+    /// </summary>
+    internal static SnapshotFrame BuildReused(
+        SimWorld world,
+        long turn,
+        MatchState? match = null,
+        VisionGrid? vision = null,
+        long viewerTeam = -1) =>
+        构建快照(world, turn, match, vision, viewerTeam, 复用实体缓冲: true);
+
+    private static SnapshotFrame 构建快照(
+        SimWorld world,
+        long turn,
+        MatchState? match,
+        VisionGrid? vision,
+        long viewerTeam,
+        bool 复用实体缓冲)
     {
         var layout = new SnapshotLayout(world);
         List<EntitySnapshot> entities = _实体缓冲 ??= new List<EntitySnapshot>();
@@ -220,7 +243,12 @@ public sealed partial class SnapshotFrame
             }
             entities.Add(ProjectEntity(id, world, layout));
         }
-        var frame = new SnapshotFrame { Tick = world.Tick, Turn = turn, Entities = entities.ToArray() };
+        var frame = new SnapshotFrame
+        {
+            Tick = world.Tick,
+            Turn = turn,
+            Entities = 复用实体缓冲 ? 复制到单观察者实体数组(entities) : entities.ToArray(),
+        };
         frame.PlayerTeams = world.Teams.Snapshot();
         frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
@@ -374,6 +402,17 @@ public sealed partial class SnapshotFrame
         }
         来源.CopyTo(缓存);
         return 缓存;
+    }
+
+    /// <summary>单观察者/单机热路径专用的实体数组缓冲：稳态长度不变时直接原地覆盖，不再新建全量数组。</summary>
+    private static EntitySnapshot[] 复制到单观察者实体数组(List<EntitySnapshot> 来源)
+    {
+        if (_单观察者实体数组 == null || _单观察者实体数组.Length != 来源.Count)
+        {
+            _单观察者实体数组 = new EntitySnapshot[来源.Count];
+        }
+        来源.CopyTo(_单观察者实体数组);
+        return _单观察者实体数组;
     }
 
     /// <summary>每个观察者保留一份实体数组缓冲：同一连接下一帧直接覆盖，避免逐帧新建全量数组。</summary>
@@ -645,48 +684,127 @@ public sealed partial class SnapshotFrame
         Dictionary<long, long> inventories,
         bool[] kingsAlive)
     {
-        frame.Phase = match.Phase;
-        frame.WinnerTeam = match.WinnerTeam;
-        frame.Reason = match.Reason;
-        frame.EndTick = match.EndTick;
-        frame.RuleMask = (long)match.Config.Rules;
-        frame.WonderHoldTicks = match.Config.WonderHoldTicks;
-        frame.RelicHoldTicks = match.Config.RelicHoldTicks;
-        frame.ScoreTickLimit = match.Config.ScoreTickLimit;
-        frame.Players = BuildPlayers(world, match, layout, inventories, kingsAlive);
-        frame.HasHistory = match.HistoryTicks.Count > 0;
-        frame.HistoryTicks = match.HistoryTicks.ToArray();
-        frame.HistoryScores = match.HistoryScores.ToArray();
-        frame.军事分数历史 = match.军事分数历史.ToArray();
-        frame.经济分数历史 = match.经济分数历史.ToArray();
-        frame.科技分数历史 = match.科技分数历史.ToArray();
+        比赛快照字段 数据 = 构建比赛字段(world, match, layout, inventories, kingsAlive);
+        frame.Phase = 数据.Phase;
+        frame.WinnerTeam = 数据.WinnerTeam;
+        frame.Reason = 数据.Reason;
+        frame.EndTick = 数据.EndTick;
+        frame.RuleMask = 数据.RuleMask;
+        frame.WonderHoldTicks = 数据.WonderHoldTicks;
+        frame.RelicHoldTicks = 数据.RelicHoldTicks;
+        frame.ScoreTickLimit = 数据.ScoreTickLimit;
+        frame.Players = 数据.Players;
+        frame.HasHistory = 数据.HasHistory;
+        frame.HistoryTicks = 数据.HistoryTicks;
+        frame.HistoryScores = 数据.HistoryScores;
+        frame.军事分数历史 = 数据.军事分数历史;
+        frame.经济分数历史 = 数据.经济分数历史;
+        frame.科技分数历史 = 数据.科技分数历史;
     }
 
     private static void FillMatch(
         SnapshotBase shared,
         SimWorld world,
         MatchState match,
-        SnapshotLayout layout,
+        in SnapshotLayout layout,
         Dictionary<long, long> inventories,
         bool[] kingsAlive)
     {
+        比赛快照字段 数据 = 构建比赛字段(world, match, layout, inventories, kingsAlive);
         shared.HasMatch = true;
-        shared.Phase = match.Phase;
-        shared.WinnerTeam = match.WinnerTeam;
-        shared.Reason = match.Reason;
-        shared.EndTick = match.EndTick;
-        shared.RuleMask = (long)match.Config.Rules;
-        shared.WonderHoldTicks = match.Config.WonderHoldTicks;
-        shared.RelicHoldTicks = match.Config.RelicHoldTicks;
-        shared.ScoreTickLimit = match.Config.ScoreTickLimit;
-        shared.Players = BuildPlayers(world, match, layout, inventories, kingsAlive);
-        shared.HasHistory = match.HistoryTicks.Count > 0;
-        shared.HistoryTicks = match.HistoryTicks.ToArray();
-        shared.HistoryScores = match.HistoryScores.ToArray();
-        shared.军事分数历史 = match.军事分数历史.ToArray();
-        shared.经济分数历史 = match.经济分数历史.ToArray();
-        shared.科技分数历史 = match.科技分数历史.ToArray();
+        shared.Phase = 数据.Phase;
+        shared.WinnerTeam = 数据.WinnerTeam;
+        shared.Reason = 数据.Reason;
+        shared.EndTick = 数据.EndTick;
+        shared.RuleMask = 数据.RuleMask;
+        shared.WonderHoldTicks = 数据.WonderHoldTicks;
+        shared.RelicHoldTicks = 数据.RelicHoldTicks;
+        shared.ScoreTickLimit = 数据.ScoreTickLimit;
+        shared.Players = 数据.Players;
+        shared.HasHistory = 数据.HasHistory;
+        shared.HistoryTicks = 数据.HistoryTicks;
+        shared.HistoryScores = 数据.HistoryScores;
+        shared.军事分数历史 = 数据.军事分数历史;
+        shared.经济分数历史 = 数据.经济分数历史;
+        shared.科技分数历史 = 数据.科技分数历史;
     }
+
+    /// <summary>比赛元信息与历史曲线的计算产物，供 SnapshotFrame / SnapshotBase 两条填充路径共用，避免重复实现。</summary>
+    private readonly struct 比赛快照字段
+    {
+        public readonly long Phase;
+        public readonly long WinnerTeam;
+        public readonly long Reason;
+        public readonly long EndTick;
+        public readonly long RuleMask;
+        public readonly long WonderHoldTicks;
+        public readonly long RelicHoldTicks;
+        public readonly long ScoreTickLimit;
+        public readonly PlayerSnapshot[] Players;
+        public readonly bool HasHistory;
+        public readonly long[] HistoryTicks;
+        public readonly long[][] HistoryScores;
+        public readonly long[][] 军事分数历史;
+        public readonly long[][] 经济分数历史;
+        public readonly long[][] 科技分数历史;
+
+        public 比赛快照字段(
+            long phase,
+            long winnerTeam,
+            long reason,
+            long endTick,
+            long ruleMask,
+            long wonderHoldTicks,
+            long relicHoldTicks,
+            long scoreTickLimit,
+            PlayerSnapshot[] players,
+            bool hasHistory,
+            long[] historyTicks,
+            long[][] historyScores,
+            long[][] 军事历史,
+            long[][] 经济历史,
+            long[][] 科技历史)
+        {
+            Phase = phase;
+            WinnerTeam = winnerTeam;
+            Reason = reason;
+            EndTick = endTick;
+            RuleMask = ruleMask;
+            WonderHoldTicks = wonderHoldTicks;
+            RelicHoldTicks = relicHoldTicks;
+            ScoreTickLimit = scoreTickLimit;
+            Players = players;
+            HasHistory = hasHistory;
+            HistoryTicks = historyTicks;
+            HistoryScores = historyScores;
+            军事分数历史 = 军事历史;
+            经济分数历史 = 经济历史;
+            科技分数历史 = 科技历史;
+        }
+    }
+
+    private static 比赛快照字段 构建比赛字段(
+        SimWorld world,
+        MatchState match,
+        in SnapshotLayout layout,
+        Dictionary<long, long> inventories,
+        bool[] kingsAlive) =>
+        new(
+            phase: match.Phase,
+            winnerTeam: match.WinnerTeam,
+            reason: match.Reason,
+            endTick: match.EndTick,
+            ruleMask: (long)match.Config.Rules,
+            wonderHoldTicks: match.Config.WonderHoldTicks,
+            relicHoldTicks: match.Config.RelicHoldTicks,
+            scoreTickLimit: match.Config.ScoreTickLimit,
+            players: BuildPlayers(world, match, layout, inventories, kingsAlive),
+            hasHistory: match.HistoryTicks.Count > 0,
+            historyTicks: match.HistoryTicks.ToArray(),
+            historyScores: match.HistoryScores.ToArray(),
+            军事历史: match.军事分数历史.ToArray(),
+            经济历史: match.经济分数历史.ToArray(),
+            科技历史: match.科技分数历史.ToArray());
 
     private static PlayerSnapshot[] BuildPlayers(
         SimWorld world,
