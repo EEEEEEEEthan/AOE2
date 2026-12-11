@@ -127,6 +127,8 @@ public static class DeterminismScenarios
         sim.AddResource(0, GameSim.ResourceWood, 5000);
         sim.SpawnUnit(2, 2, 0, 50, 5, 1.0, 1.0, 0.2);
         sim.SpawnUnit(2, 5, 1, 50, 5, 1.0, 1.0, 0.2);
+        CompleteBuilding(sim, 0, BuildingTypes.Barracks, 14, 14);
+        CompleteBuilding(sim, 0, BuildingTypes.Mill, 2, 14);
         sim.AgeUp(0, TechCatalog.AgeFeudal);
         Run(sim, 200);
         CompleteBuilding(sim, 0, BuildingTypes.Blacksmith, 6, 6);

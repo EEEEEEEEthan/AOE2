@@ -88,9 +88,9 @@ public static class ResearchSystem
         {
             return false;
         }
-        long requiredBuildings = TechCatalog.RequiredBuildings(targetAge);
-        if (requiredBuildings > 0
-            && CompletedBuildingsOfAge(sim, team, targetAge - 1) < requiredBuildings)
+        long 所需建筑数 = TechCatalog.升时代所需建筑数(targetAge);
+        if (所需建筑数 > 0
+            && 已完工上一时代建筑数(sim, team, targetAge - 1) < 所需建筑数)
         {
             return false;
         }
@@ -359,7 +359,7 @@ public static class ResearchSystem
         return false;
     }
 
-    private static long CompletedBuildingsOfAge(GameSim sim, long team, long age)
+    private static long 已完工上一时代建筑数(GameSim sim, long team, long age)
     {
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
@@ -372,7 +372,8 @@ public static class ResearchSystem
             {
                 continue;
             }
-            if (BuildingTypes.AgeOf(l.建筑.组件.Get(id, l.建筑.BuildingType)) == age)
+            long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+            if (BuildingTypes.AgeOf(type) == age && BuildingTypes.是否计入升时代建筑(type))
             {
                 count += 1;
             }
