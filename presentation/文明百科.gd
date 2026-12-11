@@ -9,6 +9,23 @@ var _当前文明 := 0
 
 func _ready() -> void:
 	hide()
+	_绑定静态文案()
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.locale_changed.connect(_on_locale_changed)
+
+
+func _设置存储() -> SettingsStore:
+	return get_node_or_null("/root/Settings") as SettingsStore
+
+
+func _绑定静态文案() -> void:
+	var 设置 := _设置存储()
+	if 设置 == null:
+		return
+	设置.bind_text(get_node("Frame/Margin/Content/TopBar/Title") as Control, "历史 / 文明百科")
+	设置.bind_text(get_node("Frame/Margin/Content/TopBar/CivLabel") as Control, "文明：")
+	设置.bind_text(%CloseButton, "关闭按钮")
 
 
 func 打开(桥接: GameBridge) -> void:
@@ -37,6 +54,10 @@ func _关闭() -> void:
 	已关闭.emit()
 
 
+func _on_locale_changed(_locale_code: String) -> void:
+	_重建()
+
+
 func _重建() -> void:
 	for 子节点 in %Body.get_children():
 		%Body.remove_child(子节点)
@@ -48,7 +69,7 @@ func _重建() -> void:
 		return
 	var 文明: Dictionary = 条目表[_当前文明]
 	_加标题(str(文明["name"]))
-	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else "无")
+	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else tr("无"))
 	_加小节("文明加成", _加成文本(文明["bonuses"]))
 	_加小节("队伍加成", _队伍加成文本(文明["team_bonus"], bool(文明.get("team_bonus_implemented", false))))
 	_加小节("独特科技", _列表文本(文明["unique_techs"]))
@@ -63,9 +84,9 @@ func _加标题(文本: String) -> void:
 	%Body.add_child(标签)
 
 
-func _加小节(标题: String, 内容: String) -> void:
+func _加小节(标题键: String, 内容: String) -> void:
 	var 标签 := Label.new()
-	标签.text = "【%s】%s" % [标题, 内容]
+	标签.text = tr("【%s】%s") % [tr(标题键), 内容]
 	标签.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	标签.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	%Body.add_child(标签)
@@ -74,7 +95,7 @@ func _加小节(标题: String, 内容: String) -> void:
 
 func _加成文本(加成表: Array) -> String:
 	if 加成表.is_empty():
-		return "无"
+		return tr("无")
 	var 片段: Array[String] = []
 	for 加成: Dictionary in 加成表:
 		var 名称 := str(加成["name"])
@@ -86,27 +107,27 @@ func _加成文本(加成表: Array) -> String:
 		if 目标.is_empty() or 目标 == "全体":
 			片段.append("%s%s" % [名称, 数值])
 		else:
-			片段.append("%s（%s）%s" % [名称, 目标, 数值])
-	return "，".join(片段)
+			片段.append(tr("%s（%s）%s") % [名称, 目标, 数值])
+	return tr("百科列表分隔符").join(片段)
 
 
 func _列表文本(列表: Array) -> String:
 	if 列表.is_empty():
-		return "无"
+		return tr("无")
 	var 片段: Array[String] = []
 	for 名称 in 列表:
 		片段.append(str(名称))
-	return "，".join(片段)
+	return tr("百科列表分隔符").join(片段)
 
 
 func _历史文本(文明: Dictionary) -> String:
 	if 文明["has_history"]:
 		return str(文明["history"])
-	return "暂无历史资料"
+	return tr("暂无历史资料")
 
 func _队伍加成文本(队伍加成: String, 已实现: bool) -> String:
 	if 队伍加成.is_empty():
-		return "无"
+		return tr("无")
 	if 已实现:
 		return 队伍加成
-	return "%s（暂未实现）" % 队伍加成
+	return tr("%s（暂未实现）") % 队伍加成

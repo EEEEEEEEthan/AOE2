@@ -17,6 +17,19 @@ var _最近列表: VBoxContainer
 func _ready() -> void:
 	hide()
 	构建()
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.locale_changed.connect(_on_locale_changed)
+
+
+func _设置存储() -> SettingsStore:
+	return get_node_or_null("/root/Settings") as SettingsStore
+
+
+func _绑定文本(控件: Control, 键: String) -> void:
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.bind_text(控件, 键)
 
 
 func 打开() -> void:
@@ -62,37 +75,43 @@ func 构建() -> void:
 	var 顶栏 := HBoxContainer.new()
 	内容.add_child(顶栏)
 	var 标题 := Label.new()
-	标题.text = "个人资料"
+	标题.name = "标题"
 	标题.add_theme_font_size_override("font_size", 26)
 	标题.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	顶栏.add_child(标题)
+	_绑定文本(标题, "个人资料")
 	var 关闭按钮 := Button.new()
-	关闭按钮.text = "返回主菜单"
+	关闭按钮.name = "关闭按钮"
 	关闭按钮.custom_minimum_size = Vector2(120, 36)
 	关闭按钮.pressed.connect(_关闭)
 	顶栏.add_child(关闭按钮)
+	_绑定文本(关闭按钮, "返回主菜单")
 
 	var 名称行 := HBoxContainer.new()
 	名称行.add_theme_constant_override("separation", 10)
 	内容.add_child(名称行)
 	var 名称标签 := Label.new()
-	名称标签.text = "玩家名"
+	名称标签.name = "玩家名标签"
 	名称标签.custom_minimum_size = Vector2(70, 0)
 	名称行.add_child(名称标签)
+	_绑定文本(名称标签, "玩家名")
 	_名称输入 = LineEdit.new()
 	_名称输入.custom_minimum_size = Vector2(240, 34)
 	名称行.add_child(_名称输入)
 	var 保存按钮 := Button.new()
-	保存按钮.text = "保存名称"
+	保存按钮.name = "保存名称按钮"
 	保存按钮.custom_minimum_size = Vector2(110, 34)
 	保存按钮.pressed.connect(_on_保存名称)
 	名称行.add_child(保存按钮)
+	_绑定文本(保存按钮, "保存名称")
 	_状态 = Label.new()
+	_状态.name = "状态标签"
 	_状态.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_状态.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	名称行.add_child(_状态)
 
 	_总览 = Label.new()
+	_总览.name = "总览标签"
 	_总览.add_theme_font_size_override("font_size", 18)
 	内容.add_child(_总览)
 
@@ -106,22 +125,23 @@ func 构建() -> void:
 	滚动列.add_theme_constant_override("separation", 10)
 	滚动.add_child(滚动列)
 
-	滚动列.add_child(_小节标题("分文明统计"))
+	滚动列.add_child(_小节标题("分文明统计", "文明统计标题"))
 	_文明列表 = VBoxContainer.new()
 	_文明列表.add_theme_constant_override("separation", 4)
 	滚动列.add_child(_文明列表)
 
-	滚动列.add_child(_小节标题("最近对局"))
+	滚动列.add_child(_小节标题("最近对局", "最近对局标题"))
 	_最近列表 = VBoxContainer.new()
 	_最近列表.add_theme_constant_override("separation", 4)
 	滚动列.add_child(_最近列表)
 
 
-func _小节标题(文字: String) -> Label:
+func _小节标题(键: String, 节点名: String) -> Label:
 	var 标签 := Label.new()
-	标签.text = 文字
+	标签.name = 节点名
 	标签.add_theme_font_size_override("font_size", 16)
 	标签.add_theme_color_override("font_color", Color(0.85, 0.75, 0.45))
+	_绑定文本(标签, 键)
 	return 标签
 
 
@@ -130,7 +150,7 @@ func 刷新() -> void:
 		return
 	_名称输入.text = _档案.玩家名()
 	_状态.text = ""
-	_总览.text = "总场次 %d　胜场 %d　负场 %d　胜率 %d%%" % [
+	_总览.text = tr("总场次 %d　胜场 %d　负场 %d　胜率 %d%%") % [
 		_档案.总场次(), _档案.总胜场(), _档案.总场次() - _档案.总胜场(),
 		roundi(_档案.胜率() * 100.0),
 	]
@@ -144,10 +164,10 @@ func 填充文明统计() -> void:
 		子节点.queue_free()
 	var 统计 := _档案.文明统计()
 	if 统计.is_empty():
-		_文明列表.add_child(_行文本("还没有对局记录，先打一局吧。", true))
+		_文明列表.add_child(_行文本(tr("还没有对局记录，先打一局吧。"), true))
 		return
 	for 条目: Dictionary in 统计:
-		_文明列表.add_child(_行文本("%s　场次 %d　胜场 %d　胜率 %d%%" % [
+		_文明列表.add_child(_行文本(tr("%s　场次 %d　胜场 %d　胜率 %d%%") % [
 			str(条目["文明"]), int(条目["场次"]), int(条目["胜场"]),
 			roundi(float(条目["胜率"]) * 100.0),
 		], false))
@@ -159,13 +179,13 @@ func 填充最近对局() -> void:
 		子节点.queue_free()
 	var 记录 := _档案.最近对局()
 	if 记录.is_empty():
-		_最近列表.add_child(_行文本("暂无最近对局。", true))
+		_最近列表.add_child(_行文本(tr("暂无最近对局。"), true))
 		return
 	for 下标 in range(记录.size() - 1, -1, -1):
 		var 条目: Dictionary = 记录[下标]
-		var 结果 := "胜利" if bool(条目.get("胜利", false)) else "失败"
+		var 结果 := tr("胜利") if bool(条目.get("胜利", false)) else tr("失败")
 		var 难度 := str(条目.get("难度", "无"))
-		_最近列表.add_child(_行文本("%s　%s　时长 %s　对手难度 %s" % [
+		_最近列表.add_child(_行文本(tr("%s　%s　时长 %s　对手难度 %s") % [
 			str(条目.get("文明", "通用")), 结果,
 			_时长文本(int(条目.get("时长秒", 0))), 难度,
 		], false))
@@ -188,9 +208,15 @@ func _on_保存名称() -> void:
 	if _档案 == null:
 		return
 	_档案.设置玩家名(_名称输入.text)
-	_状态.text = "名称已保存"
 	刷新()
-	_状态.text = "名称已保存"
+	_状态.text = tr("名称已保存")
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	var 显示保存状态 := not _状态.text.is_empty()
+	刷新()
+	if 显示保存状态:
+		_状态.text = tr("名称已保存")
 
 
 func _关闭() -> void:

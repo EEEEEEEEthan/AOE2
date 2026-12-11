@@ -7,15 +7,29 @@ signal closed
 
 var _完成度标签: Label
 var _页签: TabContainer
+var _卡片名称列表: Array = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.locale_changed.connect(_on_locale_changed)
 
 
 func _store() -> 成就存储:
 	return get_node_or_null("/root/Achievements") as 成就存储
+
+
+func _设置存储() -> SettingsStore:
+	return get_node_or_null("/root/Settings") as SettingsStore
+
+
+func _绑定文本(控件: Control, 键: String) -> void:
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.bind_text(控件, 键)
 
 
 func _build_ui() -> void:
@@ -52,10 +66,10 @@ func _build_ui() -> void:
 
 	var title := Label.new()
 	title.name = "Title"
-	title.text = "成就"
 	title.add_theme_font_size_override("font_size", 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(title)
+	_绑定文本(title, "成就")
 
 	_完成度标签 = Label.new()
 	_完成度标签.name = "SummaryLabel"
@@ -71,6 +85,9 @@ func _build_ui() -> void:
 	for 分类: String in 成就存储.分类顺序:
 		_页签.add_child(_build_category_tab(分类))
 		_页签.set_tab_title(_页签.get_tab_count() - 1, 分类)
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.bind_tab_titles(_页签, 成就存储.分类顺序)
 
 	var button_row := HBoxContainer.new()
 	button_row.name = "ButtonRow"
@@ -78,10 +95,10 @@ func _build_ui() -> void:
 	content.add_child(button_row)
 	var back := Button.new()
 	back.name = "BackButton"
-	back.text = "返回"
 	back.custom_minimum_size = Vector2(120, 36)
 	back.pressed.connect(_关闭)
 	button_row.add_child(back)
+	_绑定文本(back, "返回")
 
 	_刷新()
 
@@ -139,10 +156,11 @@ func _build_card(成就: Dictionary) -> Control:
 
 	var 名称 := Label.new()
 	名称.name = "NameLabel"
-	名称.text = "%s%s" % [str(成就["名称"]), "（已完成）" if 已完成 else ""]
+	名称.text = _卡片名称文本(str(成就["名称"]), 已完成)
 	名称.add_theme_font_size_override("font_size", 18)
 	名称.add_theme_color_override("font_color", Color(0.6, 0.95, 0.65) if 已完成 else Color(0.9, 0.9, 0.92))
 	info.add_child(名称)
+	_卡片名称列表.append({"标签": 名称, "名称": str(成就["名称"]), "已完成": 已完成})
 
 	var 描述 := Label.new()
 	描述.name = "DescriptionLabel"
@@ -169,14 +187,24 @@ func _build_card(成就: Dictionary) -> Control:
 	return card
 
 
+func _卡片名称文本(名称: String, 已完成: bool) -> String:
+	return 名称 + (tr("成就已完成后缀") if 已完成 else "")
+
+
 func _刷新() -> void:
 	var store := _store()
 	if store == null:
-		_完成度标签.text = "成就数据不可用"
+		_完成度标签.text = tr("成就数据不可用")
 		return
-	_完成度标签.text = "总完成度：%d%%（%d / %d）" % [
+	_完成度标签.text = tr("总完成度：%d%%（%d / %d）") % [
 		store.完成度百分比(), store.已完成数量(), store.总数量(),
 	]
+
+
+func _on_locale_changed(_locale_code: String) -> void:
+	for 条目: Dictionary in _卡片名称列表:
+		(条目["标签"] as Label).text = _卡片名称文本(str(条目["名称"]), bool(条目["已完成"]))
+	_刷新()
 
 
 func _关闭() -> void:
