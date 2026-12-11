@@ -61,9 +61,9 @@ public static partial class KernelSelfTest
         检查视野脏集完整性(failures);
         CheckSnapshotSight(failures);
         CheckTeams(failures);
-        CheckTech(failures);
-        CheckParallelResearch(failures);
-        CheckTechEffects(failures);
+        检查升时代与科技研究(failures);
+        检查多建筑并行研究(failures);
+        检查科技效果(failures);
         CheckTechBonus索引对拍(failures);
         CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
