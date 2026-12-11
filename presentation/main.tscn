@@ -982,6 +982,12 @@ toggle_mode = true
 layout_mode = 2
 text = "上锁"
 
+[node name="ReseedFarmButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "重播"
+
 [node name="CancelPlacementButton" type="Button" parent="Hud/CommandPanel/Margin/Scroll/Content/ActionRow"]
 unique_name_in_owner = true
 visible = false
@@ -1601,6 +1607,7 @@ layer = 10
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateOpenButton" to="Hud" method="_on_gate_open_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateCloseButton" to="Hud" method="_on_gate_close_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/GateLockButton" to="Hud" method="_on_gate_lock_pressed"]
+[connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/ReseedFarmButton" to="Hud" method="_on_reseed_farm_pressed"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/ActionRow/CancelPlacementButton" to="Hud" method="_on_cancel_placement_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/ContinueButton" to="." method="_on_continue_spectating_pressed"]
 [connection signal="pressed" from="Hud/ResultPanel/Margin/Content/ButtonRow/MapButton" to="." method="_on_view_map_pressed"]

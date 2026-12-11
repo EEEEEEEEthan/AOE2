@@ -571,6 +571,21 @@ public static class BuildingSelfTest
             sim.Resource(0, GameSim.ResourceWood) == before - BuildingTypes.FarmReseedCost,
             "reseed deducts wood");
         sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, 0);
+        long woodBeforeCommand = sim.Resource(0, GameSim.ResourceWood);
+        var reseedCommand = new LockstepCommand(0, LockstepCommand.KindReseedFarm, farm);
+        Expect(failures, sim.ApplyCommand(reseedCommand), "reseed farm command reaches simulation");
+        Expect(failures,
+            sim.World.GetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining)
+                == BuildingTypes.FarmFoodAmount,
+            "reseed farm command refills the food node");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBeforeCommand - BuildingTypes.FarmReseedCost,
+            "reseed farm command deducts wood");
+        SnapshotFrame reseedFrame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+        Expect(failures,
+            FindEntity(reseedFrame, farm).NodeRemaining == BuildingTypes.FarmFoodAmount,
+            "reseed farm command enters the snapshot");
+        sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, 0);
         sim.AddResource(0, GameSim.ResourceWood, -sim.Resource(0, GameSim.ResourceWood));
         Expect(failures, !sim.IssueReseedFarm(farm, 0), "reseed without wood is rejected");
         long foodBefore = sim.Resource(0, GameSim.ResourceFood);

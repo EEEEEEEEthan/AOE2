@@ -73,3 +73,10 @@ func 设置外交关系(target: int, relation: int) -> void:
 func 设置自动补种(enabled: bool) -> void:
 	控制器.bridge.SetAutoReseed(enabled)
 	控制器.hud.set_notice("自动重播：%s" % ("已开启，空田将自动续种" if enabled else "已关闭，恢复手动重播"))
+
+
+## 手动重播单个已耗尽的农田：扣木材并重置食物节点，归属与资源由模拟层校验。
+func 手动重播(building_id: int) -> void:
+	控制器.bridge.ReseedFarm(building_id)
+	控制器.hud.set_notice("已下达重播农田指令")
+	控制器.刷新界面()

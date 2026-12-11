@@ -30,6 +30,7 @@ signal diplomacy_relation_requested(target: int, relation: int)
 signal transport_unload_requested(ship_id: int)
 signal garrison_release_requested(building_id: int)
 signal gate_state_requested(gate_id: int, state: int)
+signal reseed_farm_requested(building_id: int)
 signal chat_submitted(channel: int, text: String)
 signal map_signal_requested
 signal notice_jump_requested(world_position: Vector2)
@@ -58,6 +59,8 @@ var _building_market := 0
 var _building_town_center := 0
 var _building_monastery := 0
 var _building_fish_trap := 0
+var _building_farm := 0
+var _farm_reseed_cost := 0
 var _unit_mangonel := 0
 var _unit_trebuchet := 0
 var _unit_fishing_ship := 0
@@ -163,6 +166,8 @@ func setup(bridge: GameBridge) -> void:
 	_building_town_center = bridge.BuildingTypeTownCenter
 	_building_monastery = bridge.BuildingTypeMonastery
 	_building_fish_trap = bridge.BuildingTypeFishTrap
+	_building_farm = bridge.BuildingTypeFarm
+	_farm_reseed_cost = int(bridge.FarmReseedCost)
 	_unit_mangonel = bridge.UnitTypeMangonel
 	_unit_trebuchet = bridge.UnitTypeTrebuchet
 	_unit_fishing_ship = bridge.UnitTypeFishingShip
@@ -195,6 +200,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_命令卡.更新运输卸载(selection, my_team)
 	_命令卡.更新驻军放出(selection, my_team)
 	_命令卡.更新城门按钮(selection, my_team)
+	_命令卡.更新农田按钮(player, selection, my_team)
 	_命令卡.更新行动按钮(selection, my_team)
 	_生产队列.更新(selection, my_team)
 	_选择面板.显示选择(selection)
@@ -502,6 +508,10 @@ func _on_gate_close_pressed() -> void:
 
 func _on_gate_lock_pressed() -> void:
 	_命令卡.请求城门(_gate_state_locked)
+
+
+func _on_reseed_farm_pressed() -> void:
+	_命令卡.请求重播()
 
 
 func _on_cancel_placement_pressed() -> void:
