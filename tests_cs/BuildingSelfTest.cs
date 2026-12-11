@@ -41,10 +41,12 @@ public static class BuildingSelfTest
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
         CheckOutpostAndPetard(failures);
+        检查建筑视野(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
+        检查城门阵营通行(failures);
         CheckPalisadeGate(failures);
         CheckDeterminism(failures);
         CheckCommandRoundtrip(failures);
@@ -1087,6 +1089,41 @@ public static class BuildingSelfTest
             "archery range can be built by a villager");
     }
 
+    /// <summary>
+    /// 建筑视野按类型区分且防御建筑视野覆盖射程：城镇中心/箭塔/城堡不再统一为 4 格，
+    /// 迷雾下能看到射程内的敌方目标，射程外仍不可见。
+    /// </summary>
+    private static void 检查建筑视野(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.TownCenter) == 8,
+            "town center sight is eight tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Tower) == 8,
+            "tower sight is eight tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Castle) == 11,
+            "castle sight is eleven tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Market) == 6,
+            "market sight is six tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.House) == 4,
+            "house sight stays four tiles");
+
+        for (long 类型 = BuildingTypes.TownCenter; 类型 <= BuildingTypes.MaxKnown; 类型++)
+        {
+            Expect(failures,
+                BuildingTypes.SightTiles(类型) >= BuildingTypes.AttackRange(类型),
+                $"{BuildingTypes.DisplayName(类型)} 视野覆盖攻击射程");
+        }
+
+        var 模拟 = new GameSim(new NavGrid(32, 32), 3801);
+        模拟.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Tower);
+        模拟.SpawnUnit(18, 10, 1, UnitDefs.Scout);
+        模拟.SimulateTick();
+        VisionGrid 塔视野 = 模拟.VisionFor(0)!;
+        Expect(failures, 塔视野.VisibleAt(18, 10),
+            "tower reveals an enemy at the edge of its range");
+        Expect(failures, !塔视野.VisibleAt(10, 19),
+            "tower sight still has a finite radius beyond its range");
+    }
+
     private static void CheckOutpostAndPetard(List<string> failures)
     {
         Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Outpost), "outpost is a known building");
@@ -1289,6 +1326,63 @@ public static class BuildingSelfTest
         SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
         EntitySnapshot restored = FindEntity(decoded, gate);
         Expect(failures, restored.GateState == 建筑系统.GateOpen, "gate state survives snapshot roundtrip");
+    }
+
+    private static bool 城门格可通行(GameSim sim, int x, int y, long 观察者) =>
+        Traversal.CellPassable(sim.Grid, sim.Terrain, x, y, MovementDomain.Land, 观察者, sim.Teams);
+
+    private static void 检查城门阵营通行(List<string> failures)
+    {
+        var grid = new NavGrid(16, 16);
+        var sim = new GameSim(grid, 547);
+        sim.AddResource(0, GameSim.ResourceStone, 200);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
+        建筑系统.Complete(sim.World, gate);
+
+        Expect(failures,
+            !城门格可通行(sim, 5, 5, 0) && !城门格可通行(sim, 5, 5, 1),
+            "closed gate blocks owner and enemy");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen), "owner opens gate");
+        Expect(failures, 城门格可通行(sim, 5, 5, 0), "open gate lets owner through");
+        Expect(failures, !城门格可通行(sim, 5, 5, 1), "enemy never passes an open gate");
+        Expect(failures, !城门格可通行(sim, 5, 5, 2), "third player never passes an open gate");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked), "owner locks gate");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "locked gate blocks owner");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateClosed), "gate back to closed");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "closed gate blocks before approach");
+        long ally = sim.SpawnUnit(4, 5, 0, 100, 0, 0.0, 1.0, 0.0);
+        Expect(failures, ally >= 0, "friendly unit spawned beside gate");
+        sim.SimulateTick();
+        Expect(failures, grid.城门是否开启(5, 5), "friendly proximity auto-opens the gate");
+        Expect(failures, 城门格可通行(sim, 5, 5, 0), "auto-opened gate lets friend through");
+        Expect(failures, !城门格可通行(sim, 5, 5, 1), "auto-opened gate still blocks enemy");
+
+        sim.World.SetValue(ally, SimComponents.Position, SimComponents.X, Fixed.FromInt(12) + Fixed.Half);
+        sim.World.SetValue(ally, SimComponents.Position, SimComponents.Y, Fixed.FromInt(5) + Fixed.Half);
+        sim.SimulateTick();
+        sim.SimulateTick();
+        Expect(failures, !grid.城门是否开启(5, 5), "gate auto-closes after friend leaves");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "closed gate blocks friend again");
+
+        Expect(failures, 运行城门自动开合周期() == 运行城门自动开合周期(),
+            "identical auto-open gate cycles share checksum");
+    }
+
+    private static long 运行城门自动开合周期()
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 548);
+        sim.AddResource(0, GameSim.ResourceStone, 200);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
+        建筑系统.Complete(sim.World, gate);
+        sim.SpawnUnit(4, 5, 0, 100, 0, 0.0, 1.0, 0.0);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckPalisadeGate(List<string> failures)

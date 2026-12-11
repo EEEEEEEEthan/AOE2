@@ -155,6 +155,7 @@ public sealed partial class GameSim
                 World.RegisterPlayerEntity(SimComponents.Population, team, id);
             }
         }
+        建筑系统.重建城门层(World, Grid);
     }
 
     /// <summary>某玩家本局所选文明，以进度实体为唯一来源；越界或未初始化返回通用文明。</summary>

@@ -545,6 +545,10 @@ internal readonly struct 野兽列
     public readonly ColumnSlot BeastLure;
     public readonly ColumnSlot BeastRoused;
     public readonly ColumnSlot HerdOwner;
+    public readonly ColumnSlot BeastFleeTicks;
+    public readonly ColumnSlot BeastLastHp;
+    public readonly ColumnSlot BeastThreatX;
+    public readonly ColumnSlot BeastThreatY;
 
     public 野兽列(SimWorld world)
     {
@@ -554,6 +558,10 @@ internal readonly struct 野兽列
         BeastLure = 组件.Slot(SimComponents.BeastLure);
         BeastRoused = 组件.Slot(SimComponents.BeastRoused);
         HerdOwner = 组件.Slot(SimComponents.HerdOwner);
+        BeastFleeTicks = 组件.Slot(SimComponents.BeastFleeTicks);
+        BeastLastHp = 组件.Slot(SimComponents.BeastLastHp);
+        BeastThreatX = 组件.Slot(SimComponents.BeastThreatX);
+        BeastThreatY = 组件.Slot(SimComponents.BeastThreatY);
     }
 }
 

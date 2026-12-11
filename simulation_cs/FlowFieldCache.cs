@@ -209,12 +209,16 @@ internal sealed class FlowFieldCache
     }
 
     /// <summary>
-    /// 按目标格共享有界 LRU 流场：编队或大规模移动必须让单位共享同一目标格的流场，
+    /// 按目标格、通行域与观察玩家分组的有界 LRU 流场：编队或大规模移动必须让单位共享同一目标格的流场，
     /// 单位各自按所在格取方向，不能为分摊落点生成多张流场，否则一次移动会触发多张全图 BFS。
+    /// 城门对友军与敌军通行性不同，故同一目标格需按观察玩家区分，否则敌方会误用友军可穿门的流场。
     /// </summary>
-    public FlowField Get(int targetX, int targetY, long domain)
+    public FlowField Get(int targetX, int targetY, long domain, long 观察者, TeamAlliance? 外交)
     {
-        long key = ((long)targetX << 40) ^ ((long)targetY << 16) ^ (domain & 0xFFFFL);
+        // 键位分配：目标X/Y 各占 8 位（地图上限 256 格，恰为 0..255），通行域 8 位，观察者 20 位。
+        // 若后续放宽地图尺寸到 256 以上，需同步扩位或改用元组键，否则会串键。
+        long key = ((long)targetX << 36) ^ ((long)targetY << 28)
+            ^ ((domain & 0xFFL) << 20) ^ (观察者 & 0xFFFFFL);
         LookupsTotal += 1;
         if (_fields.TryGetValue(key, out FlowField? field))
         {
@@ -229,7 +233,7 @@ internal sealed class FlowFieldCache
             RemoveField(_fieldRecency.First!.Value);
         }
         field = _fieldPool.Count > 0 ? _fieldPool.Pop() : new FlowField(_grid, _terrain, domain);
-        field.Reconfigure(_terrain, domain);
+        field.Reconfigure(_terrain, domain, 观察者, 外交);
         field.Compute(_grid, targetX, targetY);
         _fields[key] = field;
         _fieldNodes[key] = _fieldRecency.AddLast(key);
