@@ -506,6 +506,10 @@ public partial class GameBridge
     public void SetAutoReseed(bool enabled) =>
         SubmitCommands(指令工厂.SetAutoReseed(MyTeam, enabled));
 
+    /// <summary>手动重播单个已完工且耗尽的己方农田：扣木材并重置食物节点，由模拟层校验。</summary>
+    public void ReseedFarm(long building) =>
+        SubmitCommands(指令工厂.ReseedFarm(MyTeam, building));
+
     /// <summary>修改与某玩家的外交关系：关系值取结盟/中立/敌对，由模拟层校验并生效。</summary>
     public void SetDiplomacyRelation(long target, long relation) =>
         SubmitCommands(指令工厂.SetDiplomacy(MyTeam, target, relation));

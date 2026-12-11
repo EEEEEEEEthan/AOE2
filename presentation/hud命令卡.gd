@@ -107,6 +107,10 @@ func 更新城门按钮(selection: Array, my_team: int) -> void:
 	_行动页.更新城门按钮(selection, my_team)
 
 
+func 更新农田按钮(player: Dictionary, selection: Array, my_team: int) -> void:
+	_行动页.更新农田按钮(player, selection, my_team)
+
+
 func 更新行动按钮(selection: Array, my_team: int) -> void:
 	_行动页.更新行动(selection, my_team)
 
@@ -149,3 +153,7 @@ func 请求放出驻军() -> void:
 
 func 请求城门(state: int) -> void:
 	_行动页.请求城门(state)
+
+
+func 请求重播() -> void:
+	_行动页.请求重播()

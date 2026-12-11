@@ -196,6 +196,10 @@ public partial class GameBridge
     public long BuildingTypeFishTrap => AoeSim.BuildingTypes.FishTrap;
     public long BuildingTypeOutpost => AoeSim.BuildingTypes.Outpost;
     public long BuildingTypeCastle => AoeSim.BuildingTypes.Castle;
+    public long BuildingTypeFarm => AoeSim.BuildingTypes.Farm;
+
+    /// <summary>空田重播的木材花费，与模拟层同源，供命令卡显示消耗与置灰判断。</summary>
+    public long FarmReseedCost => AoeSim.BuildingTypes.FarmReseedCost;
 
     public long UnitTypeMangonel => AoeSim.UnitDefs.Mangonel;
     public long UnitTypeTrebuchet => AoeSim.UnitDefs.Trebuchet;
