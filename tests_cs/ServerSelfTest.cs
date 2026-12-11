@@ -29,6 +29,7 @@ public static class ServerSelfTest
         CheckSnapshotDownrate(failures);
         CheckObserverSnapshotBuild(failures);
         CheckSharedSnapshotBase(failures);
+        CheckLocalSnapshotBufferReuse(failures);
         CheckSocialRelay(failures);
         CheckTickPacerCatchUp(failures);
         return failures;
@@ -416,6 +417,35 @@ public static class ServerSelfTest
             Expect(failures, vision == null || SameBytes(frames[team].VisionStates, vision.States()),
                 $"shared base keeps team {team} vision bitmap");
         }
+    }
+
+    /// <summary>
+    /// 单机/本地热路径：参数化 Snapshot() 复用单观察者实体缓冲，稳态下两次构建返回同一数组，
+    /// 且内容与独立全量构建逐实体一致；多观察者快照仍各自持有独立实体数组。
+    /// </summary>
+    private static void CheckLocalSnapshotBufferReuse(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 778, 2, 2);
+        for (int index = 0; index < 400; index++)
+        {
+            sim.SpawnUnit(2 + index % 28, 2 + index / 28 % 28, index % 2, 50, 0, 0.0, 0.0, 0.0);
+        }
+        var server = new SimulationServer(sim) { ViewTeam = -1 };
+        server.Step();
+
+        SnapshotFrame first = server.Snapshot();
+        SnapshotFrame second = server.Snapshot();
+        Expect(failures, ReferenceEquals(first.Entities, second.Entities),
+            "local snapshot reuses the single-observer entity buffer between frames");
+
+        SnapshotFrame fresh = SnapshotFrame.Build(
+            sim.World, sim.Lockstep.Turn, sim.Match, sim.VisionFor(server.ViewTeam), server.ViewTeam);
+        Expect(failures, SameEntities(first, fresh),
+            "reused local snapshot matches an independent full build");
+
+        SnapshotFrame[] byTeam = server.SnapshotForTeams(new long[] { 0, 1 });
+        Expect(failures, !ReferenceEquals(byTeam[0].Entities, server.Snapshot().Entities),
+            "multi-observer frames keep their own entity arrays apart from the local buffer");
     }
 
     private static void CheckCommandAuthority(List<string> failures)
