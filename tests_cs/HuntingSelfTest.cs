@@ -29,6 +29,8 @@ public static class HuntingSelfTest
         CheckWolfIgnoresBuildings(failures);
         CheckWolfKillBecomesCorpse(failures);
         CheckWolfMapSymmetry(failures);
+        检查鹿受击逃跑(failures);
+        检查鹿冷静后可驱赶(failures);
         CheckCorpseStopsMoving(failures);
         CheckDriveDeterminism(failures);
         CheckDeterminism(failures);
@@ -270,6 +272,57 @@ public static class HuntingSelfTest
         MapData first = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
         MapData second = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
         Expect(failures, first.Checksum() == second.Checksum(), "wolf map is deterministic");
+    }
+
+    private static void 检查鹿受击逃跑(List<string> failures)
+    {
+        long 第一次校验和 = 运行鹿逃跑场景();
+        long 第二次校验和 = 运行鹿逃跑场景();
+        Expect(failures, 第一次校验和 == 第二次校验和, "deer flee scenario is deterministic");
+
+        var 模拟 = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long 鹿 = 模拟.SpawnHuntingAnimal(10, 12, AnimalSpecies.Deer);
+        long 猎人 = 模拟.SpawnUnit(9, 12, 0, 50, 1, 1.0, 1.0, 0.2);
+        long 起始X = WorldX(模拟, 鹿);
+        模拟.IssueAttack(猎人, 鹿);
+        Run(模拟, 10);
+        Expect(
+            failures,
+            模拟.World.GetValue(鹿, SimComponents.Beast, SimComponents.BeastFleeTicks) > 0,
+            "deer keeps fleeing after being hit");
+        Expect(failures, WorldX(模拟, 鹿) > 起始X, "hit deer runs away from the attacker");
+    }
+
+    private static long 运行鹿逃跑场景()
+    {
+        var 模拟 = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long 鹿 = 模拟.SpawnHuntingAnimal(16, 12, AnimalSpecies.Deer);
+        long 猎人 = 模拟.SpawnUnit(15, 12, 0, 200, 1, 1.0, 1.0, 0.2);
+        模拟.IssueAttack(猎人, 鹿);
+        Run(模拟, 40);
+        return 模拟.World.Checksum();
+    }
+
+    private static void 检查鹿冷静后可驱赶(List<string> failures)
+    {
+        var 模拟 = new GameSim(new NavGrid(40, 24), Seed, 2);
+        模拟.SpawnCompletedBuilding(2, 10, 0, BuildingTypes.TownCenter);
+        long 村民 = 模拟.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long 鹿 = 模拟.SpawnHuntingAnimal(20, 12, AnimalSpecies.Deer);
+        long 猎人 = 模拟.SpawnUnit(19, 12, 0, 50, 1, 1.0, 1.0, 0.2);
+        模拟.IssueAttack(猎人, 鹿);
+        Run(模拟, 3);
+        模拟.World.Despawn(猎人);
+        Run(模拟, 40);
+        long 逃跑剩余 = 模拟.World.GetValue(鹿, SimComponents.Beast, SimComponents.BeastFleeTicks);
+        Expect(failures, 逃跑剩余 == 0, "deer calms down after fleeing runs out");
+        long 驱赶前X = WorldX(模拟, 鹿);
+        模拟.IssueDrive(村民, 鹿, -1, -1);
+        Run(模拟, 60);
+        Expect(
+            failures,
+            WorldX(模拟, 鹿) < 驱赶前X,
+            "villager can still drive the deer back after it calms down");
     }
 
     private static void CheckCorpseStopsMoving(List<string> failures)

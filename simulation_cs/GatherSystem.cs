@@ -352,8 +352,8 @@ public static class GatherSystem
     }
 
     /// <summary>
-    /// 陆地静态资源采空后解除其格子阻挡：只处理独立资源点，农田等依托建筑的节点本就由建筑占地阻挡，
-    /// 不重复解除；解除后通知调用方作废流场，让新通道立即生效。
+    /// 陆地静态资源采空后解除其格子阻挡：只处理独立资源点，农田等依托建筑的节点不使用资源阻挡层
+    /// （其占地由建筑层记录且本身可通行），不重复解除；解除后通知调用方作废流场，让新通道立即生效。
     /// </summary>
     private static void ReleaseResourceBlockWhenEmpty(
         in GatherLayout l, NavGrid grid, long node, long remaining, Action? onPassabilityChanged)

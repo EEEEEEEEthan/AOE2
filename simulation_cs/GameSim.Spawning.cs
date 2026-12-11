@@ -472,6 +472,10 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Beast, SimComponents.BeastLure, -1);
         World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeX, cellX);
         World.SetValue(id, SimComponents.Beast, SimComponents.BeastHomeY, cellY);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastFleeTicks, 0);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastLastHp, hp);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastThreatX, cellX);
+        World.SetValue(id, SimComponents.Beast, SimComponents.BeastThreatY, cellY);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);
         if (AnimalSpecies.IsAggressive(species))

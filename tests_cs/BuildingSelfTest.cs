@@ -41,7 +41,7 @@ public static class BuildingSelfTest
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
         CheckOutpostAndPetard(failures);
-        CheckBuildingSight(failures);
+        检查建筑视野(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -515,6 +515,14 @@ public static class BuildingSelfTest
         Expect(failures, farm >= 0, "farm placed on open ground");
         Expect(failures, grid.IsBuildingBlocked(4, 4) && grid.IsBuildingBlocked(6, 6), "farm occupies its 3x3 footprint");
         Expect(failures, grid.IsBuildingBlocked(4, 4) && !grid.IsBuildingBlocked(7, 4), "farm does not exceed its footprint");
+        Expect(failures, !grid.IsBlocked(5, 5), "farm footprint stays walkable");
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "walkable farm still reserves its footprint for placement");
+        Expect(failures,
+            sim.FieldFor(10, 5).CostAt(2, 5) == 8000,
+            "pathing crosses the farm instead of detouring around it");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0) == -1,
+            "another building cannot overlap the farm");
         Expect(failures,
             !sim.World.HasComponent(farm, SimComponents.ResourceNode),
             "farm carries no food node before completion");
@@ -686,6 +694,7 @@ public static class BuildingSelfTest
                 == 建筑系统.StateRuins,
             "destroyed farm turns into ruins");
         Expect(failures, !sim.World.HasComponent(farm, SimComponents.ResourceNode), "ruined farm loses its food node");
+        Expect(failures, !sim.Grid.IsBuildingBlocked(4, 4), "ruined farm releases its footprint");
     }
 
     private static void CheckDropBuildings(List<string> failures)
@@ -990,6 +999,11 @@ public static class BuildingSelfTest
             BuildingTypes.MaxHp(BuildingTypes.PalisadeWall) < BuildingTypes.MaxHp(BuildingTypes.Wall)
                 && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) > BuildingTypes.MaxHp(BuildingTypes.Wall),
             "wall hp ladder: palisade < stone < fortified");
+        Expect(failures,
+            BuildingTypes.MaxHp(BuildingTypes.Wall) == 1800
+                && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) == 3000
+                && BuildingTypes.MaxHp(BuildingTypes.Gate) == 2670,
+            "wall hp tiers match the original: stone 1800, fortified 3000, gate 2670");
 
         var sim = new GameSim(new NavGrid(16, 16), 540);
         sim.AddResource(0, GameSim.ResourceWood, 100);
@@ -1078,7 +1092,7 @@ public static class BuildingSelfTest
     /// 建筑视野按类型区分且防御建筑视野覆盖射程：城镇中心/箭塔/城堡不再统一为 4 格，
     /// 迷雾下能看到射程内的敌方目标，射程外仍不可见。
     /// </summary>
-    private static void CheckBuildingSight(List<string> failures)
+    private static void 检查建筑视野(List<string> failures)
     {
         Expect(failures, BuildingTypes.SightTiles(BuildingTypes.TownCenter) == 8,
             "town center sight is eight tiles");
