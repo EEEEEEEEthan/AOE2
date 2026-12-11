@@ -102,6 +102,10 @@ public static class BuildingTypes
             {
                 throw new InvalidOperationException($"建筑 {条目.编号} 的时代或名称不合法");
             }
+            if (条目.攻击射程 > 0 && 条目.视野 < 条目.攻击射程)
+            {
+                throw new InvalidOperationException($"建筑 {条目.编号} 的视野小于攻击射程");
+            }
             表[条目.编号] = 条目;
         }
         for (long 编号 = TownCenter; 编号 <= MaxKnown; 编号++)
@@ -166,8 +170,8 @@ public static class BuildingTypes
     }
 
     /// <summary>
-    /// 建筑自身的基础视野半径（格）：哨站作为早期预警建筑显著高于普通建筑，
-    /// 其余建筑沿用 <see cref="GameSim.DefaultSightTiles"/>，科技加成在其上叠加。
+    /// 建筑自身的基础视野半径（格）：防御建筑覆盖其射程，经济与军事建筑按类型区分，
+    /// 哨站作为早期预警建筑最高；未知类型沿用 <see cref="GameSim.DefaultSightTiles"/>，科技加成在其上叠加。
     /// </summary>
     public static double SightTiles(long type) => 查询(type)?.视野 ?? GameSim.DefaultSightTiles;
 
