@@ -90,21 +90,21 @@ func _check_scene(store: 成就存储) -> void:
 	var ui := scene.instantiate() as 成就界面
 	check_true(ui != null, "achievement scene root uses the 成就界面 script")
 	add_child(ui)
-	var tabs := ui.get_node_or_null("Center/Panel/Margin/Content/TabContainer") as TabContainer
+	var tabs := ui.get_node_or_null("居中/面板/边距/内容/页签") as TabContainer
 	check_true(tabs != null, "achievement scene exposes category tabs")
 	if tabs != null:
 		check_eq(tabs.get_tab_count(), 成就存储.分类顺序.size(), "one tab per category")
 		for index in tabs.get_tab_count():
 			check(tabs.get_tab_title(index) == 成就存储.分类顺序[index],
 					"tab %d is titled %s" % [index, 成就存储.分类顺序[index]])
-		var 通用列 := tabs.get_child(0).get_node_or_null("Scroll/Column")
+		var 通用列 := tabs.get_child(0).get_node_or_null("滚动/列")
 		check_true(通用列 != null, "category tab lists achievement cards")
 		if 通用列 != null:
 			check_eq(通用列.get_child_count(), store.分类成就("通用").size(),
 					"general tab shows every general achievement")
-	var summary := ui.get_node_or_null("Center/Panel/Margin/Content/SummaryLabel") as Label
+	var summary := ui.get_node_or_null("居中/面板/边距/内容/完成度标签") as Label
 	check_true(summary != null and "总完成度" in summary.text, "scene shows overall completion")
-	ui.get_node("Center/Panel/Margin/Content/ButtonRow/BackButton").pressed.emit()
+	ui.get_node("居中/面板/边距/内容/按钮行/返回按钮").pressed.emit()
 	check_true(ui.is_queued_for_deletion(), "back button closes the achievement panel")
 
 

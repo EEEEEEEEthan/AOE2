@@ -17,6 +17,31 @@ var _缩放 := 1.0
 
 func _ready() -> void:
 	hide()
+	_绑定静态文案()
+	var 设置 := _设置存储()
+	if 设置 != null:
+		设置.locale_changed.connect(_当语言变更)
+
+
+func _设置存储() -> SettingsStore:
+	return get_node_or_null("/root/Settings") as SettingsStore
+
+
+func _绑定静态文案() -> void:
+	var 设置 := _设置存储()
+	if 设置 == null:
+		return
+	var 顶栏 := "外框/边距/内容/顶栏/"
+	设置.bind_text(get_node(顶栏 + "标题") as Control, "文明科技树")
+	设置.bind_text(get_node(顶栏 + "缩小按钮") as Control, "缩小")
+	设置.bind_text(get_node(顶栏 + "复位按钮") as Control, "复位")
+	设置.bind_text(get_node(顶栏 + "放大按钮") as Control, "放大")
+	设置.bind_text(get_node(顶栏 + "文明标签") as Control, "文明：")
+	设置.bind_text(%关闭按钮, "关闭按钮")
+
+
+func _当语言变更(_语言代码: String) -> void:
+	_重建()
 
 
 func open(bridge: GameBridge) -> void:

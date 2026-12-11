@@ -32,12 +32,12 @@ layout_mode = 2
 [node name="TopBar" type="HBoxContainer" parent="Frame/Margin/Content"]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="Frame/Margin/Content/TopBar"]
+[node name="标题" type="Label" parent="Frame/Margin/Content/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
 text = "历史 / 文明百科"
 
-[node name="CivLabel" type="Label" parent="Frame/Margin/Content/TopBar"]
+[node name="文明标签" type="Label" parent="Frame/Margin/Content/TopBar"]
 layout_mode = 2
 text = "文明："
 
@@ -48,7 +48,7 @@ item_count = 1
 popup/item_0/text = "通用"
 popup/item_0/id = 0
 
-[node name="CloseButton" type="Button" parent="Frame/Margin/Content/TopBar"]
+[node name="关闭按钮" type="Button" parent="Frame/Margin/Content/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "关闭"
@@ -63,5 +63,5 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[connection signal="pressed" from="Frame/Margin/Content/TopBar/CloseButton" to="." method="_关闭"]
+[connection signal="pressed" from="Frame/Margin/Content/TopBar/关闭按钮" to="." method="_关闭"]
 [connection signal="item_selected" from="Frame/Margin/Content/TopBar/CivSelect" to="." method="_选择文明"]
