@@ -292,15 +292,15 @@ func _combat_commands_reach_simulation() -> void:
 	var cell_x := int(attacker["x"])
 	var cell_y := int(attacker["y"])
 	var before: int = bridge.AcceptedCommands
-	bridge.攻击移动单位(PackedInt64Array([attacker_id]), cell_x + 1, cell_y)
+	bridge.攻击移动单位(PackedInt64Array([attacker_id]), cell_x + 1, cell_y, false)
 	bridge.FastForward(3)
 	check_true(bridge.AcceptedCommands > before, "attack move reaches the simulation")
 	before = bridge.AcceptedCommands
-	bridge.巡逻单位(PackedInt64Array([attacker_id]), cell_x, cell_y, cell_x + 2, cell_y)
+	bridge.巡逻单位(PackedInt64Array([attacker_id]), cell_x, cell_y, cell_x + 2, cell_y, false)
 	bridge.FastForward(3)
 	check_true(bridge.AcceptedCommands > before, "patrol reaches the simulation")
 	before = bridge.AcceptedCommands
-	bridge.守卫单位(PackedInt64Array([attacker_id]), attacker_id)
+	bridge.守卫单位(PackedInt64Array([attacker_id]), attacker_id, false)
 	bridge.FastForward(3)
 	check_true(bridge.AcceptedCommands > before, "guard reaches the simulation")
 	bridge.queue_free()

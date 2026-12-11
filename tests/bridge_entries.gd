@@ -49,7 +49,7 @@ func _move_command_is_accepted() -> void:
 		bridge.queue_free()
 		return
 	var before: int = bridge.AcceptedCommands
-	bridge.移动单位(PackedInt64Array([int(villager["id"])]), int(villager["x"]) + 2, int(villager["y"]))
+	bridge.移动单位(PackedInt64Array([int(villager["id"])]), int(villager["x"]) + 2, int(villager["y"]), false)
 	bridge.FastForward(6)
 	check_true(bridge.AcceptedCommands > before, "move command reaches the lockstep queue")
 	bridge.queue_free()
@@ -68,7 +68,7 @@ func _idle_villager_tracks_snapshot_busy_flags() -> void:
 	check_true(int(villager.get("moving", -1)) == 0, "idle villager reports not moving in snapshot")
 	check_true(int(villager.get("constructing", -1)) == 0, "idle villager reports not constructing in snapshot")
 	check_true(bridge.IdleVillagerIds().has(id), "idle villager is listed before any order")
-	bridge.移动单位(PackedInt64Array([id]), int(villager["x"]) + 4, int(villager["y"]))
+	bridge.移动单位(PackedInt64Array([id]), int(villager["x"]) + 4, int(villager["y"]), false)
 	bridge.FastForward(8)
 	var moving := _entity_by_id(bridge, id)
 	check_true(int(moving["moving"]) == 1, "moving villager is flagged in snapshot")
@@ -146,7 +146,7 @@ func _place_and_construct_via_bridge() -> void:
 	if foundation.is_empty() or builder < 0:
 		bridge.queue_free()
 		return
-	bridge.建造单位(PackedInt64Array([builder]), int(foundation["id"]))
+	bridge.建造单位(PackedInt64Array([builder]), int(foundation["id"]), false)
 	bridge.FastForward(8)
 	var busy_builder := _entity_by_id(bridge, builder)
 	check_true(
