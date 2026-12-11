@@ -336,14 +336,14 @@ public static class CivilizationSelfTest
             }
 
             GameSim own = Build(618, new[] { civ, civ });
-            own.Progress(0).Age = TechCatalog.AgeCastle;
+            own.Progress(0).Age = TechCatalog.AgeImperial;
             own.AddResource(0, GameSim.ResourceFood, 5000);
             own.AddResource(0, GameSim.ResourceGold, 5000);
             SpawnCompleteBuilding(own, BuildingTypes.Castle, 8, 8, 0);
             Expect(failures, own.Research(0, tech), $"{name} starts its unique tech in-game");
 
             GameSim generic = Build(618, GenericCivs);
-            generic.Progress(0).Age = TechCatalog.AgeCastle;
+            generic.Progress(0).Age = TechCatalog.AgeImperial;
             generic.AddResource(0, GameSim.ResourceFood, 5000);
             generic.AddResource(0, GameSim.ResourceGold, 5000);
             SpawnCompleteBuilding(generic, BuildingTypes.Castle, 8, 8, 0);

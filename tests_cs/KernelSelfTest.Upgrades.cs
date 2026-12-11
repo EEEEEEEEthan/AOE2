@@ -49,8 +49,8 @@ public static partial class KernelSelfTest
                 $"{name} elite unique tech belongs to its civ");
             Expect(failures, TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle,
                 $"{name} elite unique tech is researched at the castle");
-            Expect(failures, TechCatalog.RequiredAge(tech) == TechCatalog.AgeCastle,
-                $"{name} elite unique tech is a castle age tech");
+            Expect(failures, TechCatalog.RequiredAge(tech) == TechCatalog.AgeImperial,
+                $"{name} elite unique tech is an imperial age tech");
             Expect(failures, TechCatalog.IsAvailable(civ, tech),
                 $"{name} can research its elite unique tech");
             Expect(failures, !TechCatalog.IsAvailable(CivilizationCatalog.Generic, tech),
@@ -113,7 +113,7 @@ public static partial class KernelSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 5000);
         sim.AddResource(0, GameSim.ResourceStone, 5000);
         sim.AddPopulationCap(0, 50);
-        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
         return sim;
     }
 
@@ -298,7 +298,7 @@ public static partial class KernelSelfTest
 
     private static void CheckCavalryArcherLine(List<string> failures)
     {
-        var sim = NewUpgradeSim(711, TechCatalog.AgeCastle);
+        var sim = NewUpgradeSim(711, TechCatalog.AgeImperial);
         long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
 
         Expect(failures,
@@ -369,7 +369,7 @@ public static partial class KernelSelfTest
 
     private static long CavalryArcherChecksum(bool upgrade)
     {
-        var sim = NewUpgradeSim(712, TechCatalog.AgeCastle);
+        var sim = NewUpgradeSim(712, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.CavalryArcher);
         if (upgrade)

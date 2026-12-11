@@ -117,8 +117,9 @@ public static class TechCatalog
     public const long TechMurderHoles = 69;
     public const long TechTreadmillCrane = 70;
 
-    // 五文明城堡独特科技（AOE-220）：法兰克/哥特/蒙古/条顿/拜占庭各一门，
-    // 承载建筑为城堡，RequiredCiv 指向所属文明。追加在末尾，不改旧 id。
+    // 五文明独特科技（AOE-220）：法兰克/哥特/蒙古/条顿/拜占庭各一门，
+    // 承载建筑为城堡，RequiredCiv 指向所属文明。法兰克/哥特为城堡时代，蒙古/条顿/拜占庭为帝王时代。
+    // 追加在末尾，不改旧 id。
     public const long TechCivFranksBeardedAxe = 71;
     public const long TechCivGothsAnarchy = 72;
     public const long TechCivMongolsDrill = 73;
@@ -154,7 +155,8 @@ public static class TechCatalog
     public const long TechRingArcherArmor = 90;
     public const long TechChainBardingArmor = 91;
 
-    // 精锐独特单位（AOE-252）：各文明在城堡把基础独特单位升为精锐形态，仅所属文明可研究。追加在末尾、不改旧 id。
+    // 精锐独特单位（AOE-252）：各文明在城堡把基础独特单位升为精锐形态，仅所属文明可研究。
+    // 帝王时代方可研究（与原作一致）。追加在末尾、不改旧 id。
     public const long TechEliteLongbowman = 92;
     public const long TechEliteThrowingAxeman = 93;
     public const long TechEliteHuskarl = 94;
