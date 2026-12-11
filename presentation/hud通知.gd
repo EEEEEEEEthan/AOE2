@@ -36,6 +36,8 @@ func 初始化() -> void:
 
 func 本地化改变(_locale_code: String) -> void:
 	(_hud.get_node("%ChatInput") as LineEdit).placeholder_text = tr("输入消息…")
+	for 条目 in _筛选按钮:
+		条目["button"].text = tr(str(条目["键"]))
 
 
 func 设置通知(text: String) -> void:
@@ -124,14 +126,14 @@ func _创建筛选栏() -> void:
 
 func _添加筛选按钮(栏: HBoxContainer, 文本: String, 分类编号: int) -> void:
 	var 按钮 := Button.new()
-	按钮.text = 文本
+	按钮.text = tr(文本)
 	按钮.toggle_mode = true
 	按钮.button_pressed = 分类编号 == _筛选分类
 	按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	按钮.add_theme_font_size_override("font_size", 11)
 	按钮.pressed.connect(_切换筛选.bind(分类编号))
 	栏.add_child(按钮)
-	_筛选按钮.append({"button": 按钮, "分类": 分类编号})
+	_筛选按钮.append({"button": 按钮, "分类": 分类编号, "键": 文本})
 
 
 func _切换筛选(分类编号: int) -> void:
@@ -152,7 +154,7 @@ func _重绘通知流() -> void:
 		_添加条目(feed, 列表[序号])
 	if feed.get_child_count() == 0:
 		var 空 := Label.new()
-		空.text = "暂无通知"
+		空.text = tr("暂无通知")
 		空.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		feed.add_child(空)
 
@@ -175,7 +177,7 @@ func _添加条目(feed: Control, 事件: Dictionary) -> void:
 	if bool(事件["有位置"]):
 		var 位置 := Vector2(float(事件["x"]), float(事件["y"]))
 		按钮.set_meta("位置", 位置)
-		按钮.tooltip_text = "点击定位到事件地点"
+		按钮.tooltip_text = tr("点击定位到事件地点")
 		按钮.pressed.connect(func() -> void: _hud.notice_jump_requested.emit(位置))
 	feed.add_child(按钮)
 

@@ -125,6 +125,25 @@ func _ready() -> void:
 	_命令卡.初始化()
 	_市场外交.初始化()
 	_通知.初始化()
+	if _settings != null:
+		_绑定小地图静态按钮()
+
+
+## 小地图视图与定位按钮的静态文字：绑定翻译键，语言切换时由 SettingsStore 统一刷新。
+func _绑定小地图静态按钮() -> void:
+	var 键表 := {
+		"MapModeTerrainButton": "地形",
+		"MapModeMilitaryButton": "军事",
+		"MapModeEconomyButton": "经济",
+		"LocateTownCenterButton": "城镇中心",
+		"LocateMilitaryButton": "军事建筑",
+		"LocatePrevEventButton": "上一事件",
+		"LocateNextEventButton": "下一事件",
+	}
+	for 节点名 in 键表:
+		var 按钮 := get_node_or_null("%" + 节点名) as Control
+		if 按钮 != null:
+			_settings.bind_text(按钮, 键表[节点名])
 
 
 func _on_locale_changed(locale_code: String) -> void:
