@@ -45,7 +45,7 @@ public static class BuildingSelfTest
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
-        CheckGateTeamPassability(failures);
+        检查城门阵营通行(failures);
         CheckPalisadeGate(failures);
         CheckDeterminism(failures);
         CheckCommandRoundtrip(failures);
@@ -515,6 +515,14 @@ public static class BuildingSelfTest
         Expect(failures, farm >= 0, "farm placed on open ground");
         Expect(failures, grid.IsBuildingBlocked(4, 4) && grid.IsBuildingBlocked(6, 6), "farm occupies its 3x3 footprint");
         Expect(failures, grid.IsBuildingBlocked(4, 4) && !grid.IsBuildingBlocked(7, 4), "farm does not exceed its footprint");
+        Expect(failures, !grid.IsBlocked(5, 5), "farm footprint stays walkable");
+        Expect(failures, grid.IsBuildingBlocked(5, 5), "walkable farm still reserves its footprint for placement");
+        Expect(failures,
+            sim.FieldFor(10, 5).CostAt(2, 5) == 8000,
+            "pathing crosses the farm instead of detouring around it");
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0) == -1,
+            "another building cannot overlap the farm");
         Expect(failures,
             !sim.World.HasComponent(farm, SimComponents.ResourceNode),
             "farm carries no food node before completion");
@@ -686,6 +694,7 @@ public static class BuildingSelfTest
                 == 建筑系统.StateRuins,
             "destroyed farm turns into ruins");
         Expect(failures, !sim.World.HasComponent(farm, SimComponents.ResourceNode), "ruined farm loses its food node");
+        Expect(failures, !sim.Grid.IsBuildingBlocked(4, 4), "ruined farm releases its footprint");
     }
 
     private static void CheckDropBuildings(List<string> failures)
@@ -990,6 +999,11 @@ public static class BuildingSelfTest
             BuildingTypes.MaxHp(BuildingTypes.PalisadeWall) < BuildingTypes.MaxHp(BuildingTypes.Wall)
                 && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) > BuildingTypes.MaxHp(BuildingTypes.Wall),
             "wall hp ladder: palisade < stone < fortified");
+        Expect(failures,
+            BuildingTypes.MaxHp(BuildingTypes.Wall) == 1800
+                && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) == 3000
+                && BuildingTypes.MaxHp(BuildingTypes.Gate) == 2670,
+            "wall hp tiers match the original: stone 1800, fortified 3000, gate 2670");
 
         var sim = new GameSim(new NavGrid(16, 16), 540);
         sim.AddResource(0, GameSim.ResourceWood, 100);
@@ -1278,10 +1292,10 @@ public static class BuildingSelfTest
         Expect(failures, restored.GateState == 建筑系统.GateOpen, "gate state survives snapshot roundtrip");
     }
 
-    private static bool 城门格可通行(GameSim sim, int x, int y, long viewer) =>
-        Traversal.CellPassable(sim.Grid, sim.Terrain, x, y, MovementDomain.Land, viewer, sim.Teams);
+    private static bool 城门格可通行(GameSim sim, int x, int y, long 观察者) =>
+        Traversal.CellPassable(sim.Grid, sim.Terrain, x, y, MovementDomain.Land, 观察者, sim.Teams);
 
-    private static void CheckGateTeamPassability(List<string> failures)
+    private static void 检查城门阵营通行(List<string> failures)
     {
         var grid = new NavGrid(16, 16);
         var sim = new GameSim(grid, 547);
@@ -1306,7 +1320,7 @@ public static class BuildingSelfTest
         long ally = sim.SpawnUnit(4, 5, 0, 100, 0, 0.0, 1.0, 0.0);
         Expect(failures, ally >= 0, "friendly unit spawned beside gate");
         sim.SimulateTick();
-        Expect(failures, grid.IsGateOpenAt(5, 5), "friendly proximity auto-opens the gate");
+        Expect(failures, grid.城门是否开启(5, 5), "friendly proximity auto-opens the gate");
         Expect(failures, 城门格可通行(sim, 5, 5, 0), "auto-opened gate lets friend through");
         Expect(failures, !城门格可通行(sim, 5, 5, 1), "auto-opened gate still blocks enemy");
 
@@ -1314,14 +1328,14 @@ public static class BuildingSelfTest
         sim.World.SetValue(ally, SimComponents.Position, SimComponents.Y, Fixed.FromInt(5) + Fixed.Half);
         sim.SimulateTick();
         sim.SimulateTick();
-        Expect(failures, !grid.IsGateOpenAt(5, 5), "gate auto-closes after friend leaves");
+        Expect(failures, !grid.城门是否开启(5, 5), "gate auto-closes after friend leaves");
         Expect(failures, !城门格可通行(sim, 5, 5, 0), "closed gate blocks friend again");
 
-        Expect(failures, RunGateAutoCycle() == RunGateAutoCycle(),
+        Expect(failures, 运行城门自动开合周期() == 运行城门自动开合周期(),
             "identical auto-open gate cycles share checksum");
     }
 
-    private static long RunGateAutoCycle()
+    private static long 运行城门自动开合周期()
     {
         var sim = new GameSim(new NavGrid(16, 16), 548);
         sim.AddResource(0, GameSim.ResourceStone, 200);

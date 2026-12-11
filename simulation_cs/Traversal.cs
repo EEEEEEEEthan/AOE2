@@ -15,10 +15,12 @@ public static class Traversal
     /// 按观察玩家（队伍）视角判定通行：城门仅对友军/同盟开启放行，敌方与中立始终不可过。
     /// </summary>
     public static bool CellPassable(
-        NavGrid grid, TerrainGrid? terrain, int x, int y, long domain, long viewer, TeamAlliance? teams)
+        NavGrid grid, TerrainGrid? terrain, int x, int y, long domain, long 观察者, TeamAlliance? 外交)
     {
         if (!grid.InBounds(x, y)
-            || (teams == null ? grid.IsStructureBlocked(x, y) : grid.IsStructureBlockedFor(x, y, viewer, teams)))
+            || (外交 == null
+                ? grid.IsStructureBlocked(x, y)
+                : grid.结构是否阻挡队伍(x, y, 观察者, 外交)))
         {
             return false;
         }

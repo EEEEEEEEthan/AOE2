@@ -13,13 +13,13 @@ public sealed class NavGrid
     public byte[] StructurePassable { get; private set; }
 
     /// <summary>无城门归属格的哨兵值；玩家 id 均 &gt;= 0，故用负值区分普通建筑与城门。</summary>
-    public const long NoGateOwner = -2;
+    public const long 无城门归属 = -2;
 
     /// <summary>
-    /// 城门归属层：城门占格记录其归属玩家 id，普通建筑与空地记为 <see cref="NoGateOwner"/>。
+    /// 城门归属层：城门占格记录其归属玩家 id，普通建筑与空地记为 <see cref="无城门归属"/>。
     /// 通行判定据此区分「敌方永不可过的城门」与「对所有队伍都阻挡的普通建筑」。
     /// </summary>
-    public long[] GateOwner { get; private set; }
+    public long[] 城门归属 { get; private set; }
 
     /// <summary>
     /// 资源占格层：树木/金矿/石矿/浆果等仍有存量的陆地资源格写入此层，阻挡通行与建造；
@@ -34,8 +34,8 @@ public sealed class NavGrid
         Blocked = new byte[Width * Height];
         BuildingBlocked = new byte[Width * Height];
         StructurePassable = new byte[Width * Height];
-        GateOwner = new long[Width * Height];
-        System.Array.Fill(GateOwner, NoGateOwner);
+        城门归属 = new long[Width * Height];
+        System.Array.Fill(城门归属, 无城门归属);
         ResourceBlocked = new byte[Width * Height];
     }
 
@@ -64,18 +64,19 @@ public sealed class NavGrid
         InBounds(x, y) && BuildingBlocked[Index(x, y)] == CostBlocked;
 
     /// <summary>某格当前是否处于「城门开启」状态（仅供友军通行，敌方仍被拒）。</summary>
-    public bool IsGateOpenAt(int x, int y) =>
+    public bool 城门是否开启(int x, int y) =>
         InBounds(x, y) && StructurePassable[Index(x, y)] == CostBlocked;
 
-    /// <summary>某格城门归属玩家 id；非城门格返回 <see cref="NoGateOwner"/>。</summary>
-    public long GateOwnerAt(int x, int y) =>
-        InBounds(x, y) ? GateOwner[Index(x, y)] : NoGateOwner;
+    /// <summary>某格城门归属玩家 id；非城门格返回 <see cref="无城门归属"/>。</summary>
+    public long 城门归属于(int x, int y) =>
+        InBounds(x, y) ? 城门归属[Index(x, y)] : 无城门归属;
 
     /// <summary>
     /// 从观察玩家视角判断建筑占地是否阻挡通行：普通建筑对所有队伍阻挡；
-    /// 城门仅在开启且观察者与门主同队/同盟时放行，敌方与中立始终不可通过。
+    /// 可通行建筑（如农田）对所有人放行；城门仅在开启且观察者与门主同队/同盟时放行，
+    /// 敌方与中立始终不可通过。
     /// </summary>
-    public bool IsStructureBlockedFor(int x, int y, long viewer, TeamAlliance? teams)
+    public bool 结构是否阻挡队伍(int x, int y, long 观察者, TeamAlliance? 外交)
     {
         if (!InBounds(x, y))
         {
@@ -86,22 +87,23 @@ public sealed class NavGrid
         {
             return false;
         }
-        // 城门开启（StructurePassable 置位）时对友军放行；未开启或普通建筑一律阻挡。
-        if (StructurePassable[index] != CostBlocked)
+        if (StructurePassable[index] == CostBlocked)
         {
-            return true;
+            long owner = 城门归属[index];
+            // 非城门（如农田）的结构可通行对所有人放行。
+            if (owner < 0)
+            {
+                return false;
+            }
+            if (外交 == null)
+            {
+                // 无外交上下文时退化为「开启即所有队伍可过」的历史语义。
+                return false;
+            }
+            return !(观察者 == owner || 外交.IsFriendly(观察者, owner));
         }
-        if (teams == null)
-        {
-            // 无外交上下文时退化为「开启即所有队伍可过」的历史语义。
-            return false;
-        }
-        long owner = GateOwner[index];
-        if (owner < 0)
-        {
-            return true;
-        }
-        return !(viewer == owner || teams.IsFriendly(viewer, owner));
+        // 未开启的城门与普通建筑一律阻挡。
+        return true;
     }
 
     /// <summary>建筑占地是否阻挡通行：占用且未被开启的城门标记为可通行时放行（队伍无关的旧语义）。</summary>
@@ -152,8 +154,8 @@ public sealed class NavGrid
         }
     }
 
-    /// <summary>设置城门归属矩形；传 <see cref="NoGateOwner"/> 表示清除（转为普通建筑或空地）。</summary>
-    public void SetGateOwnerRect(int x, int y, int rectWidth, int rectHeight, long owner)
+    /// <summary>设置城门归属矩形；传 <see cref="无城门归属"/> 表示清除（转为普通建筑或空地）。</summary>
+    public void 设置城门归属矩形(int x, int y, int rectWidth, int rectHeight, long owner)
     {
         for (int cellY = y; cellY < y + rectHeight; cellY++)
         {
@@ -161,7 +163,7 @@ public sealed class NavGrid
             {
                 if (InBounds(cellX, cellY))
                 {
-                    GateOwner[Index(cellX, cellY)] = owner;
+                    城门归属[Index(cellX, cellY)] = owner;
                 }
             }
         }
@@ -220,7 +222,7 @@ public sealed class NavGrid
         other.Blocked = (byte[])Blocked.Clone();
         other.BuildingBlocked = (byte[])BuildingBlocked.Clone();
         other.StructurePassable = (byte[])StructurePassable.Clone();
-        other.GateOwner = (long[])GateOwner.Clone();
+        other.城门归属 = (long[])城门归属.Clone();
         other.ResourceBlocked = (byte[])ResourceBlocked.Clone();
         return other;
     }

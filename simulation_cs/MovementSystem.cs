@@ -69,7 +69,7 @@ public static class MovementSystem
         }
 
         public bool 可通行(
-            NavGrid grid, TerrainGrid? terrain, int x, int y, long domain, long viewer, TeamAlliance? teams)
+            NavGrid grid, TerrainGrid? terrain, int x, int y, long domain, long 观察者, TeamAlliance? 外交)
         {
             if (!grid.InBounds(x, y))
             {
@@ -80,24 +80,24 @@ public static class MovementSystem
             if (domain == MovementDomain.Water)
             {
                 确保容量(格数);
-                if (_水面标记[索引] == _当前标记 && _水面视图[索引] == viewer)
+                if (_水面标记[索引] == _当前标记 && _水面视图[索引] == 观察者)
                 {
                     return _水面可通行[索引];
                 }
-                bool 值 = Traversal.CellPassable(grid, terrain, x, y, domain, viewer, teams);
+                bool 值 = Traversal.CellPassable(grid, terrain, x, y, domain, 观察者, 外交);
                 _水面标记[索引] = _当前标记;
-                _水面视图[索引] = viewer;
+                _水面视图[索引] = 观察者;
                 _水面可通行[索引] = 值;
                 return 值;
             }
             确保容量(格数);
-            if (_陆地标记[索引] == _当前标记 && _陆地视图[索引] == viewer)
+            if (_陆地标记[索引] == _当前标记 && _陆地视图[索引] == 观察者)
             {
                 return _陆地可通行[索引];
             }
-            bool 陆地值 = Traversal.CellPassable(grid, terrain, x, y, domain, viewer, teams);
+            bool 陆地值 = Traversal.CellPassable(grid, terrain, x, y, domain, 观察者, 外交);
             _陆地标记[索引] = _当前标记;
-            _陆地视图[索引] = viewer;
+            _陆地视图[索引] = 观察者;
             _陆地可通行[索引] = 陆地值;
             return 陆地值;
         }
@@ -137,15 +137,15 @@ public static class MovementSystem
 
         public FlowField? 取(
             Func<int, int, long, long, FlowField> fieldProvider,
-            int targetX, int targetY, long domain, long viewer)
+            int targetX, int targetY, long domain, long 观察者)
         {
-            if (!有效 || 目标X != targetX || 目标Y != targetY || 通行域 != domain || 视图 != viewer)
+            if (!有效 || 目标X != targetX || 目标Y != targetY || 通行域 != domain || 视图 != 观察者)
             {
-                流场 = fieldProvider(targetX, targetY, domain, viewer);
+                流场 = fieldProvider(targetX, targetY, domain, 观察者);
                 目标X = targetX;
                 目标Y = targetY;
                 通行域 = domain;
-                视图 = viewer;
+                视图 = 观察者;
                 有效 = true;
             }
             return 流场;
@@ -162,7 +162,7 @@ public static class MovementSystem
         OccupancyMap occupancy,
         Func<int, int, long, long, FlowField> fieldProvider,
         TerrainGrid? terrain = null,
-        TeamAlliance? teams = null)
+        TeamAlliance? 外交 = null)
     {
         var layout = new MovementLayout(world);
         if (layout.移动.组件.Store.Count == 0)
@@ -179,7 +179,7 @@ public static class MovementSystem
             {
                 continue;
             }
-            StepEntity(layout, id, grid, occupancy, ref 记忆, fieldProvider, terrain, teams, 缓存);
+            StepEntity(layout, id, grid, occupancy, ref 记忆, fieldProvider, terrain, 外交, 缓存);
         }
     }
 
@@ -191,7 +191,7 @@ public static class MovementSystem
         ref 流场记忆 记忆,
         Func<int, int, long, long, FlowField> fieldProvider,
         TerrainGrid? terrain,
-        TeamAlliance? teams,
+        TeamAlliance? 外交,
         通行性缓存 缓存)
     {
         // 未收起的投石机先完成收起，期间原地不动；收起完成后移动指令自然继续生效。
@@ -216,7 +216,7 @@ public static class MovementSystem
         }
         long domain = layout.领域.组件.Has(id) ? layout.领域.组件.Get(id, layout.领域.DomainId) : MovementDomain.Land;
         // 观察玩家：城门通行性对友军与敌军不同，同一目标格需按此玩家的外交视角取流场。
-        long viewer = layout.阵营.组件.Has(id) ? layout.阵营.组件.Get(id, layout.阵营.TeamId) : -1;
+        long 观察者 = layout.阵营.组件.Has(id) ? layout.阵营.组件.Get(id, layout.阵营.TeamId) : -1;
         // 共享锚点移动（编队或追击）：停靠点仍是各自的槽位/真实目标格，长距离走同一张共享锚点流场，
         // 只有在接近锚点时切到局部微调，避免每个单位或目标每次位移都新建整图流场。
         bool anchored = false;
@@ -232,7 +232,7 @@ public static class MovementSystem
             {
                 int candidateX = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorX);
                 int candidateY = (int)layout.移动.组件.Get(id, layout.移动.FormationAnchorY);
-                if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, viewer, teams))
+                if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
                 {
                     anchored = true;
                     anchorX = candidateX;
@@ -251,7 +251,7 @@ public static class MovementSystem
         {
             int candidateX = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorX);
             int candidateY = (int)layout.移动.组件.Get(id, layout.移动.ChaseAnchorY);
-            if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, viewer, teams))
+            if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
             {
                 anchored = true;
                 anchorX = candidateX;
@@ -262,13 +262,13 @@ public static class MovementSystem
         // 否则流场从占地内起算必然不可达，单位会停在建筑几格外永远打不到它。
         int goalX = anchored ? anchorX : targetX;
         int goalY = anchored ? anchorY : targetY;
-        if (!缓存.可通行(grid, terrain, goalX, goalY, domain, viewer, teams)
-            && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, viewer, teams, 缓存, out goalX, out goalY))
+        if (!缓存.可通行(grid, terrain, goalX, goalY, domain, 观察者, 外交)
+            && !TryFindApproachCell(grid, terrain, goalX, goalY, domain, 观察者, 外交, 缓存, out goalX, out goalY))
         {
             Stop(layout, id);
             return;
         }
-        FlowField? field = 记忆.取(fieldProvider, goalX, goalY, domain, viewer);
+        FlowField? field = 记忆.取(fieldProvider, goalX, goalY, domain, 观察者);
         if (field == null || !field.Reachable(cellX, cellY))
         {
             Stop(layout, id);
@@ -285,13 +285,13 @@ public static class MovementSystem
         {
             // 已接近阵型外圈，脱离共享流场，按槽位做局部让位微调。
             picked = ChooseSlotCell(
-                id, grid, occupancy, terrain, domain, viewer, teams, cellX, cellY, targetX, targetY, 缓存,
+                id, grid, occupancy, terrain, domain, 观察者, 外交, cellX, cellY, targetX, targetY, 缓存,
                 out nextX, out nextY);
         }
         else
         {
             picked = ChooseNextCell(
-                id, grid, occupancy, field, cellX, cellY, terrain, domain, viewer, teams, 缓存,
+                id, grid, occupancy, field, cellX, cellY, terrain, domain, 观察者, 外交, 缓存,
                 out nextX, out nextY);
         }
         if (!picked)
@@ -348,8 +348,8 @@ public static class MovementSystem
         OccupancyMap occupancy,
         TerrainGrid? terrain,
         long domain,
-        long viewer,
-        TeamAlliance? teams,
+        long 观察者,
+        TeamAlliance? 外交,
         int cellX,
         int cellY,
         int slotX,
@@ -369,13 +369,13 @@ public static class MovementSystem
             int offsetY = Neighbors[index, 1];
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
-            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, viewer, teams))
+            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
             {
                 continue;
             }
             if (offsetX != 0 && offsetY != 0
-                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain, viewer, teams)
-                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain, viewer, teams)))
+                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain, 观察者, 外交)
+                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain, 观察者, 外交)))
             {
                 continue;
             }
@@ -414,8 +414,8 @@ public static class MovementSystem
         int targetX,
         int targetY,
         long domain,
-        long viewer,
-        TeamAlliance? teams,
+        long 观察者,
+        TeamAlliance? 外交,
         通行性缓存 缓存,
         out int cellX,
         out int cellY)
@@ -432,7 +432,7 @@ public static class MovementSystem
                     }
                     int candidateX = targetX + offsetX;
                     int candidateY = targetY + offsetY;
-                    if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, viewer, teams))
+                    if (缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
                     {
                         cellX = candidateX;
                         cellY = candidateY;
@@ -456,8 +456,8 @@ public static class MovementSystem
         int cellY,
         TerrainGrid? terrain,
         long domain,
-        long viewer,
-        TeamAlliance? teams,
+        long 观察者,
+        TeamAlliance? 外交,
         通行性缓存 缓存,
         out int nextX,
         out int nextY)
@@ -478,13 +478,13 @@ public static class MovementSystem
             int offsetY = Neighbors[index, 1];
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
-            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, viewer, teams))
+            if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
             {
                 continue;
             }
             if (offsetX != 0 && offsetY != 0
-                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain, viewer, teams)
-                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain, viewer, teams)))
+                && (!缓存.可通行(grid, terrain, cellX + offsetX, cellY, domain, 观察者, 外交)
+                    || !缓存.可通行(grid, terrain, cellX, cellY + offsetY, domain, 观察者, 外交)))
             {
                 continue;
             }

@@ -69,8 +69,8 @@ public sealed class FlowField
 
     private TerrainGrid? _terrain;
     private long _domain;
-    private long _viewer;
-    private TeamAlliance? _teams;
+    private long _观察者;
+    private TeamAlliance? _外交;
 
     // 桶队列的暂存区按线程复用（仿真单线程、Compute 不可重入），
     // 避免每张流场再额外分配三张 W×H 数组；线程隔离保证多仿真线程互不干扰。
@@ -100,16 +100,16 @@ public sealed class FlowField
         new((编码 % 方向值数) - 1, (编码 / 方向值数) - 1);
 
     /// <summary>从对象池取出后重设通行域、观察玩家与外交关系表，复用已分配的数组。</summary>
-    internal void Reconfigure(TerrainGrid? terrain, long domain, long viewer, TeamAlliance? teams)
+    internal void Reconfigure(TerrainGrid? terrain, long domain, long 观察者, TeamAlliance? 外交)
     {
         _terrain = terrain;
         _domain = domain;
-        _viewer = viewer;
-        _teams = teams;
+        _观察者 = 观察者;
+        _外交 = 外交;
     }
 
     private bool Passable(NavGrid grid, int x, int y) =>
-        Traversal.CellPassable(grid, _terrain, x, y, _domain, _viewer, _teams);
+        Traversal.CellPassable(grid, _terrain, x, y, _domain, _观察者, _外交);
 
     public bool Compute(NavGrid grid, int targetX, int targetY)
     {

@@ -33,7 +33,7 @@ public static partial class 建筑系统
         int originY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
         int sizeWidth = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
         int sizeHeight = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
-        grid.SetGateOwnerRect(originX, originY, sizeWidth, sizeHeight, l.阵营.组件.Get(id, l.阵营.TeamId));
+        grid.设置城门归属矩形(originX, originY, sizeWidth, sizeHeight, l.阵营.组件.Get(id, l.阵营.TeamId));
         grid.SetStructurePassableRect(
             originX, originY, sizeWidth, sizeHeight, state == GateOpen);
         return true;
@@ -176,7 +176,7 @@ public static partial class 建筑系统
     /// 只改「开启」通行层（仅友军可穿），敌方始终被队伍判定拒之门外；状态变化才失效受影响流场，
     /// 保证寻路与流场按最近的通行性生效。遍历按实体 id 升序，判定确定性。
     /// </summary>
-    public static void StepAutoOpenGates(GameSim sim)
+    public static void 自动开关城门(GameSim sim)
     {
         SimWorld world = sim.World;
         var l = new 建筑列组(world);
@@ -197,6 +197,10 @@ public static partial class 建筑系统
                 continue;
             }
             long state = l.建筑.组件.Get(id, l.建筑.GateState);
+            int 起点X = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+            int 起点Y = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+            int 宽 = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
+            int 高 = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
             bool 目标开启;
             if (state == GateLocked)
             {
@@ -208,13 +212,9 @@ public static partial class 建筑系统
             }
             else
             {
-                目标开启 = 有友军靠近(sim, l, id);
+                目标开启 = 有友军靠近(sim, l, id, 起点X, 起点Y, 宽, 高);
             }
-            int 起点X = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
-            int 起点Y = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
-            int 宽 = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
-            int 高 = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
-            if (sim.Grid.IsGateOpenAt(起点X, 起点Y) == 目标开启)
+            if (sim.Grid.城门是否开启(起点X, 起点Y) == 目标开启)
             {
                 continue;
             }
@@ -230,12 +230,17 @@ public static partial class 建筑系统
         }
     }
 
-    /// <summary>城门中心判定半径内是否存在与门主同队/同盟的陆地单位（建筑本身与非战斗单位不计）。</summary>
-    private static bool 有友军靠近(GameSim sim, in 建筑列组 l, long gateId)
+    /// <summary>
+    /// 以城门占地几何中心为圆心，判断半径内是否存在与门主同队/同盟的陆地单位：
+    /// 建筑本身与水面单位（船只）不计，避免靠水城门被船只误开。
+    /// </summary>
+    private static bool 有友军靠近(
+        GameSim sim, in 建筑列组 l, long gateId, int 起点X, int 起点Y, int 宽, int 高)
     {
         long owner = l.阵营.组件.Get(gateId, l.阵营.TeamId);
-        long centerX = l.位置.组件.Get(gateId, l.位置.X);
-        long centerY = l.位置.组件.Get(gateId, l.位置.Y);
+        // 占地中心 = 起点 + 尺寸/2（尺寸单位是格，用 Half 做定点半格避免整除丢精度）。
+        long centerX = Fixed.Add(Fixed.FromInt(起点X), Fixed.MulInt(Fixed.Half, 宽));
+        long centerY = Fixed.Add(Fixed.FromInt(起点Y), Fixed.MulInt(Fixed.Half, 高));
         long radius = Fixed.FromInt(城门自动判定半径格);
         long radiusSquared = radius * radius;
         List<long> 候选 = new();
@@ -250,6 +255,13 @@ public static partial class 建筑系统
             if (!world.HasComponent(candidate, SimComponents.Team)
                 || !world.HasComponent(candidate, SimComponents.Position)
                 || world.HasComponent(candidate, SimComponents.Building))
+            {
+                continue;
+            }
+            long 域 = world.HasComponent(candidate, SimComponents.Domain)
+                ? world.GetValue(candidate, SimComponents.Domain, SimComponents.DomainId)
+                : MovementDomain.Land;
+            if (域 == MovementDomain.Water)
             {
                 continue;
             }
@@ -274,7 +286,7 @@ public static partial class 建筑系统
     /// 读档后按建筑实体重建城门归属层与开启通行层：派生层不进存档，
     /// 按 GateState 重新写入，手动开启的城门恢复到可通行状态。
     /// </summary>
-    public static void RebuildGateLayers(SimWorld world, NavGrid grid)
+    public static void 重建城门层(SimWorld world, NavGrid grid)
     {
         var l = new 建筑列组(world);
         if (l.建筑.组件.Store.Count == 0)
@@ -299,7 +311,7 @@ public static partial class 建筑系统
             long team = l.阵营.组件.Get(id, l.阵营.TeamId);
             bool 开启 = l.建筑.组件.Get(id, l.建筑.State) == StateComplete
                 && l.建筑.组件.Get(id, l.建筑.GateState) == GateOpen;
-            grid.SetGateOwnerRect(起点X, 起点Y, 宽, 高, team);
+            grid.设置城门归属矩形(起点X, 起点Y, 宽, 高, team);
             grid.SetStructurePassableRect(起点X, 起点Y, 宽, 高, 开启);
         }
     }
