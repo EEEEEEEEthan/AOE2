@@ -29,11 +29,12 @@ public sealed partial class GameSim
         BeastSystem.Step(World, Spatial, Grid, Terrain);
         TrebuchetSystem.Step(World);
         建筑系统.Step(World, Grid, Terrain);
+        建筑系统.自动开关城门(this);
         建筑系统.StepAutoReseed(this);
         GarrisonSystem.Step(World);
         RepairSystem.Step(World, Grid, Terrain, this);
         TradeSystem.Step(World, Grid, Terrain, this);
-        MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain);
+        MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain, World.Teams);
         Spatial.Sync(World);
         _killEvents.Clear();
         _deaths.Clear();
@@ -144,10 +145,13 @@ public sealed partial class GameSim
     }
 
     public FlowField FieldFor(int targetX, int targetY) =>
-        FieldProvider(targetX, targetY, MovementDomain.Land);
+        FieldProvider(targetX, targetY, MovementDomain.Land, -1);
 
     public FlowField FieldFor(int targetX, int targetY, long domain) =>
-        FieldProvider(targetX, targetY, domain);
+        FieldProvider(targetX, targetY, domain, -1);
+
+    public FlowField FieldFor(int targetX, int targetY, long domain, long 观察者) =>
+        FieldProvider(targetX, targetY, domain, 观察者);
 
     public void InvalidateFields() => _fieldCache.Invalidate();
 
@@ -157,6 +161,6 @@ public sealed partial class GameSim
     internal void 失效解除阻挡矩形(int 起点X, int 起点Y, int 宽, int 高) =>
         _fieldCache.解除阻挡矩形失效(起点X, 起点Y, 宽, 高);
 
-    private FlowField FieldProvider(int targetX, int targetY, long domain) =>
-        _fieldCache.Get(targetX, targetY, domain);
+    private FlowField FieldProvider(int targetX, int targetY, long domain, long 观察者) =>
+        _fieldCache.Get(targetX, targetY, domain, 观察者, World.Teams);
 }
