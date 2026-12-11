@@ -17,6 +17,8 @@ const TIPS := [
 
 var _bridge: GameBridge
 var _world: WorldView
+## 玩家列表里的文明标签，开局后按模拟层实际文明刷新；「随机文明」选择不再显示为随机。
+var _文明标签: Array[Label] = []
 
 
 func _ready() -> void:
@@ -47,6 +49,7 @@ func _populate_info() -> void:
 	var civ_names := _civilization_names()
 	var civ_ids: PackedInt32Array = config.get("civ_ids", PackedInt32Array())
 	var 玩家颜色: PackedInt32Array = config.get("玩家颜色", PackedInt32Array())
+	_文明标签.clear()
 	for team in int(config.get("player_count", 2)):
 		var 颜色下标 := int(玩家颜色[team]) if team < 玩家颜色.size() else team
 		颜色下标 = clampi(颜色下标, 0, PlayerColors.MAX_PLAYERS - 1)
@@ -56,12 +59,27 @@ func _populate_info() -> void:
 		swatch.color = PlayerColors.DEFAULT_TEAMS[颜色下标]["color"]
 		var label := Label.new()
 		var civ := int(civ_ids[team]) if team < civ_ids.size() else 0
-		var civ_name := civ_names[civ] if civ >= 0 and civ < civ_names.size() else tr("通用")
+		var civ_name := tr("随机")
+		if civ != MatchSetup.随机文明:
+			civ_name = civ_names[civ] if civ >= 0 and civ < civ_names.size() else tr("通用")
 		label.text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), civ_name]
 		row.add_child(swatch)
 		row.add_child(label)
 		%PlayersList.add_child(row)
+		_文明标签.append(label)
+
+
+## 开局后按模拟层已经解析好的实际文明刷新玩家列表，保证「随机文明」显示为真实分配结果。
+func _刷新文明标签() -> void:
+	var 玩家颜色: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
+	for team in _文明标签.size():
+		var 颜色下标 := int(玩家颜色[team]) if team < 玩家颜色.size() else team
+		颜色下标 = clampi(颜色下标, 0, PlayerColors.MAX_PLAYERS - 1)
+		var 文明 := int(_bridge.PlayerCivilization(team))
+		var 文明名 := _bridge.CivilizationName(文明) if 文明 >= 0 else tr("随机")
+		_文明标签[team].text = tr("%s　文明：%s") % [
+			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名]
 
 
 func _civilization_names() -> PackedStringArray:
@@ -168,6 +186,7 @@ func _run_loading() -> void:
 		_fail(tr("生成地图失败：%s") % _map_error_text())
 		return
 
+	_刷新文明标签()
 	_刷新地图缩略图()
 	_set_progress(0.45, tr("生成地形…"))
 	await get_tree().process_frame

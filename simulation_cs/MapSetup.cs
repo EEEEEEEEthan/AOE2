@@ -57,9 +57,14 @@ public static class MapSetup
         MapData map, long seed, int playerCount, int ticksPerTurn, MatchConfig config,
         long[]? civIds, long[]? playerTeams, long[]? startingResources, int startingAge)
     {
+        // 「随机文明」哨兵在此解析成具体文明：所有开局入口（单人/多人/录像重建）都会经过这里，
+        // 以对局种子驱动确定性随机，保证主机与各端、存档与回放拿到同一份文明。
+        long[]? 解析后文明 = civIds is { Length: > 0 }
+            ? CivilizationCatalog.解析随机文明(civIds, playerCount, seed)
+            : civIds;
         var sim = new GameSim(
             map.Nav, seed, playerCount, ticksPerTurn, config, map.Terrain,
-            GameSim.DefaultFieldCacheCapacity, civIds, playerTeams);
+            GameSim.DefaultFieldCacheCapacity, 解析后文明, playerTeams);
         int age = TechCatalog.IsValidAge(startingAge) ? startingAge : (int)TechCatalog.AgeDark;
         for (int team = 0; team < playerCount; team++)
         {

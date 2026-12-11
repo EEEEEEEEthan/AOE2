@@ -118,7 +118,35 @@ public static class CivilizationCatalog
         return 表;
     }
 
+    /// <summary>「随机文明」哨兵编号：仅出现在对局设置/大厅座位，开局前解析为具体文明。</summary>
+    public const long 随机文明 = -1;
+
     public static bool IsValid(long civ) => civ >= 0 && civ < Count;
+
+    /// <summary>是否为「随机文明」哨兵，区别于越界的非法编号。</summary>
+    public static bool 是否随机文明(long civ) => civ == 随机文明;
+
+    /// <summary>
+    /// 把每个玩家的文明编号解析成具体文明：随机哨兵用对局种子驱动的确定性随机挑选，
+    /// 其余合法编号原样保留、非法编号回落通用文明。种子相同则结果一致，主机与各端、录像回放可复现。
+    /// </summary>
+    public static long[] 解析随机文明(long[] 文明编号列表, int 玩家数, long 种子)
+    {
+        var 随机数 = new SimRng(种子 ^ 0x5DEECE66D);
+        var 结果 = new long[玩家数];
+        for (int 玩家 = 0; 玩家 < 玩家数; 玩家++)
+        {
+            long 文明 = 文明编号列表 != null && 玩家 < 文明编号列表.Length
+                ? 文明编号列表[玩家]
+                : Generic;
+            if (是否随机文明(文明))
+            {
+                文明 = 随机数.NextIntRange(0, Count - 1);
+            }
+            结果[玩家] = IsValid(文明) ? 文明 : Generic;
+        }
+        return 结果;
+    }
 
     public static CivilizationDef Get(long civ) => IsValid(civ) ? Table[(int)civ] : Table[Generic];
 

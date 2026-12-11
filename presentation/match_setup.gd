@@ -32,6 +32,8 @@ const STARTING_RESOURCE_PRESETS := [
 const STARTING_RESOURCE_NAMES := ["标准", "低", "高", "极多"]
 const STARTING_AGES := [0, 1, 2, 3]
 const STARTING_AGE_NAMES := ["黑暗时代", "封建时代", "城堡时代", "帝王时代"]
+## 「随机文明」哨兵编号，与后端 CivilizationCatalog.随机文明 对齐；开局前按对局种子解析。
+const 随机文明 := -1
 ## 游戏模式：选中后给起始资源、起始时代与胜利条件套用一套预设，之后仍可逐项微调。
 ## 模式身份随大厅协议、存档与录像保存，供设置界面回显；具体数值以各分项字段为准。
 const GAME_MODE_STANDARD := 0
