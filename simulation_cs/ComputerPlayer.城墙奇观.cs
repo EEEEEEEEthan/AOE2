@@ -27,9 +27,9 @@ public sealed partial class ComputerPlayer
     /// 防御城墙：在城镇中心外一圈找一条可连续落位的短线，用城墙段指令一次性铺好。
     /// 只铺一段而非围死，两端留有空隙，保证村民仍能自由进出。
     /// </summary>
-    private void 规划城墙(List<LockstepCommand> 指令, WorldScan 扫描)
+    private void 规划城墙(List<LockstepCommand> 指令, 世界扫描 扫描)
     {
-        if (扫描.TownCenter < 0 || OccupiesType(扫描, BuildingTypes.Wall) > 0)
+        if (扫描.城镇中心 < 0 || 占用类型数(扫描, BuildingTypes.Wall) > 0)
         {
             return;
         }
@@ -42,7 +42,7 @@ public sealed partial class ComputerPlayer
         {
             return;
         }
-        FlowField? 可达域 = BuildReachabilityField(扫描);
+        FlowField? 可达域 = 构建可达域(扫描);
         if (可达域 == null)
         {
             return;
@@ -57,11 +57,11 @@ public sealed partial class ComputerPlayer
     }
 
     private bool 尝试寻找城墙线(
-        WorldScan 扫描, FlowField 可达域, out int 起点X, out int 起点Y, out int 终点X, out int 终点Y)
+        世界扫描 扫描, FlowField 可达域, out int 起点X, out int 起点Y, out int 终点X, out int 终点Y)
     {
-        TryFindEnemyAnchor(扫描, out int 敌方X, out int 敌方Y);
-        int 走廊X方向 = 敌方X - 扫描.TownCenterX;
-        int 走廊Y方向 = 敌方Y - 扫描.TownCenterY;
+        尝试寻找敌方锚点(扫描, out int 敌方X, out int 敌方Y);
+        int 走廊X方向 = 敌方X - 扫描.城镇中心X;
+        int 走廊Y方向 = 敌方Y - 扫描.城镇中心Y;
         for (int 半径 = 8; 半径 <= 12; 半径++)
         {
             for (int 偏移Y = -半径; 偏移Y <= 半径; 偏移Y++)
@@ -72,8 +72,8 @@ public sealed partial class ComputerPlayer
                     {
                         continue;
                     }
-                    int 起点格X = 扫描.TownCenterX + 偏移X;
-                    int 起点格Y = 扫描.TownCenterY + 偏移Y;
+                    int 起点格X = 扫描.城镇中心X + 偏移X;
+                    int 起点格Y = 扫描.城镇中心Y + 偏移Y;
                     int 线段末X = 起点格X + 城墙段长度 - 1;
                     bool 可用 = true;
                     for (int 格X = 起点格X; 格X <= 线段末X; 格X++)
@@ -82,7 +82,7 @@ public sealed partial class ComputerPlayer
                             || !建筑系统.CanPlace(
                                 Sim.World, Sim.Grid, Sim.Terrain,
                                 BuildingTypes.Wall, 格X, 起点格Y, Team)
-                            || !FootprintHasClearance(BuildingTypes.Wall, 格X, 起点格Y)
+                            || !占地留有间隙(BuildingTypes.Wall, 格X, 起点格Y)
                             || !城墙临侧可施工(格X, 起点格Y, 可达域))
                         {
                             可用 = false;
@@ -117,7 +117,7 @@ public sealed partial class ComputerPlayer
         {
             int 探测Y = 格Y + 侧;
             if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, 格X, 探测Y, MovementDomain.Land)
-                && !InsideAnyBuildingFootprint(格X, 探测Y)
+                && !位于任一建筑占地(格X, 探测Y)
                 && 可达域.Reachable(格X, 探测Y))
             {
                 return true;
@@ -130,15 +130,15 @@ public sealed partial class ComputerPlayer
     /// 城墙不得压在城镇中心通往敌方的直线走廊上，否则会把自己出击与采集的部队堵死。
     /// 只做整型的点到线段距离判定，离线宽超过 4 格即视为不在走廊内。
     /// </summary>
-    private bool 位于出击走廊(WorldScan 扫描, int 格X, int 格Y, int 方向X, int 方向Y)
+    private bool 位于出击走廊(世界扫描 扫描, int 格X, int 格Y, int 方向X, int 方向Y)
     {
         long 长度平方 = (long)方向X * 方向X + (long)方向Y * 方向Y;
         if (长度平方 == 0)
         {
             return false;
         }
-        long 相对X = 格X - 扫描.TownCenterX;
-        long 相对Y = 格Y - 扫描.TownCenterY;
+        long 相对X = 格X - 扫描.城镇中心X;
+        long 相对Y = 格Y - 扫描.城镇中心Y;
         long 叉积 = 相对X * 方向Y - 相对Y * 方向X;
         long 点积 = 相对X * 方向X + 相对Y * 方向Y;
         const long 走廊半宽平方 = 4L * 4L;

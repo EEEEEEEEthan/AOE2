@@ -4,10 +4,10 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private bool PlanAge(List<LockstepCommand> commands, WorldScan scan)
+    private bool 规划时代(List<LockstepCommand> commands, 世界扫描 scan)
     {
         long currentAge = Sim.PlayerAge(Team);
-        if (currentAge >= _profile.TargetAge)
+        if (currentAge >= _档案.目标时代)
         {
             return false;
         }
@@ -29,20 +29,20 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private static long 已完工上一时代建筑数(WorldScan scan, long age)
+    private static long 已完工上一时代建筑数(世界扫描 scan, long age)
     {
         long count = 0;
         for (long type = BuildingTypes.TownCenter; type <= BuildingTypes.MaxKnown; type++)
         {
             if (BuildingTypes.AgeOf(type) == age && BuildingTypes.是否计入升时代建筑(type))
             {
-                count += scan.CompleteCount(type);
+                count += scan.完工数量(type);
             }
         }
         return count;
     }
 
-    private bool PlanResearch(List<LockstepCommand> commands, WorldScan scan)
+    private bool 规划研究(List<LockstepCommand> commands, 世界扫描 scan)
     {
         if (ResearchSystem.HasActiveKindFor(Sim.World, Team, ResearchSystem.KindTech))
         {
@@ -52,7 +52,7 @@ public sealed partial class ComputerPlayer
         long age = Sim.PlayerAge(Team);
         long food = Sim.Resource(Team, GameSim.ResourceFood);
         long gold = Sim.Resource(Team, GameSim.ResourceGold);
-        foreach (long techId in ResearchPlan)
+        foreach (long techId in 研究计划)
         {
             if (Sim.IsResearched(Team, techId)
                 || !TechCatalog.IsAvailable(civ, techId)
@@ -65,7 +65,7 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            if (scan.CompleteCount(TechCatalog.RequiredBuilding(techId)) == 0)
+            if (scan.完工数量(TechCatalog.RequiredBuilding(techId)) == 0)
             {
                 continue;
             }
@@ -80,17 +80,17 @@ public sealed partial class ComputerPlayer
         return false;
     }
 
-    private void PlanRally(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划集结(List<LockstepCommand> commands, 世界扫描 scan)
     {
-        if (TryFindEnemyAnchor(scan, out int anchorX, out int anchorY) == false)
+        if (尝试寻找敌方锚点(scan, out int anchorX, out int anchorY) == false)
         {
             return;
         }
-        int rallyX = scan.TownCenterX + (anchorX - scan.TownCenterX) / 4;
-        int rallyY = scan.TownCenterY + (anchorY - scan.TownCenterY) / 4;
-        foreach (long buildingType in ProductionBuildingOrder)
+        int rallyX = scan.城镇中心X + (anchorX - scan.城镇中心X) / 4;
+        int rallyY = scan.城镇中心Y + (anchorY - scan.城镇中心Y) / 4;
+        foreach (long buildingType in 生产建筑顺序)
         {
-            List<long>? buildings = scan.CompleteBuildingsOfType(buildingType);
+            List<long>? buildings = scan.完工建筑列表(buildingType);
             if (buildings == null)
             {
                 continue;

@@ -5,9 +5,9 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private void PlanEconomy(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划经济(List<LockstepCommand> commands, 世界扫描 scan)
     {
-        if (scan.TownCenter < 0)
+        if (scan.城镇中心 < 0)
         {
             return;
         }
@@ -29,56 +29,56 @@ public sealed partial class ComputerPlayer
         {
             预留人口 += 3;
         }
-        int 村民目标 = Math.Max(3, _profile.TargetVillagers - 预留人口);
-        bool 可训练村民 = scan.Villagers.Count < 村民目标
+        int 村民目标 = Math.Max(3, _档案.目标村民数 - 预留人口);
+        bool 可训练村民 = scan.村民.Count < 村民目标
             && Sim.Resource(Team, GameSim.ResourceFood)
                 >= UnitDefs.Cost(UnitDefs.Villager).AmountOf(GameSim.ResourceFood)
             && Sim.CanSpawnPopulation(Team, 1)
-            && QueuedTotal(world, scan.TownCenter) < 1;
+            && 队列总数(world, scan.城镇中心) < 1;
         if (可训练村民)
         {
-            commands.Add(TrainCommand(scan.TownCenter, UnitDefs.Villager));
+            commands.Add(训练指令(scan.城镇中心, UnitDefs.Villager));
         }
     }
 
     /// <summary>每个决策回合最多落一座地基：兵营最优先，其次补房屋，再按阶梯铺经济/军事/防御/攻城建筑。</summary>
-    private void PlanBuildings(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划建造(List<LockstepCommand> commands, 世界扫描 scan)
     {
-        if (scan.TownCenter < 0)
+        if (scan.城镇中心 < 0)
         {
             return;
         }
         FlowField? reachField = null;
         FlowField? Reach()
         {
-            reachField ??= BuildReachabilityField(scan);
+            reachField ??= 构建可达域(scan);
             return reachField;
         }
-        if (OccupiesType(scan, BuildingTypes.Barracks) == 0
-            && CanAffordBuilding(BuildingTypes.Barracks)
-            && TryPlace(commands, BuildingTypes.Barracks, scan, Reach()))
+        if (占用类型数(scan, BuildingTypes.Barracks) == 0
+            && 建筑资源足够(BuildingTypes.Barracks)
+            && 尝试放置(commands, BuildingTypes.Barracks, scan, Reach()))
         {
             return;
         }
-        bool needsHouse = scan.HouseFoundationCount == 0
-            && scan.HouseCount < MaxHouses
-            && Sim.PopulationCap(Team) - Sim.PopulationUsed(Team) <= _profile.HouseGap;
+        bool needsHouse = scan.房屋地基数 == 0
+            && scan.房屋数 < 最大房屋数
+            && Sim.PopulationCap(Team) - Sim.PopulationUsed(Team) <= _档案.房屋余量;
         if (needsHouse
-            && CanAffordBuilding(BuildingTypes.House)
-            && TryPlace(commands, BuildingTypes.House, scan, Reach()))
+            && 建筑资源足够(BuildingTypes.House)
+            && 尝试放置(commands, BuildingTypes.House, scan, Reach()))
         {
             return;
         }
         // 水图优先起码头，好尽早开渔业与渡海，避免被陆上产能和人口挤掉。
-        if (scan.水域食物节点数 > 0 && OccupiesType(scan, BuildingTypes.Dock) == 0
-            && CanAffordBuilding(BuildingTypes.Dock)
-            && TryPlace(commands, BuildingTypes.Dock, scan, Reach()))
+        if (scan.水域食物节点数 > 0 && 占用类型数(scan, BuildingTypes.Dock) == 0
+            && 建筑资源足够(BuildingTypes.Dock)
+            && 尝试放置(commands, BuildingTypes.Dock, scan, Reach()))
         {
             return;
         }
-        foreach (BuildingStep step in BuildingLadder)
+        foreach (建造阶梯项 step in 建造阶梯)
         {
-            if (OccupiesType(scan, step.Type) >= step.MaxCount)
+            if (占用类型数(scan, step.Type) >= step.MaxCount)
             {
                 continue;
             }
@@ -90,26 +90,26 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            if (!CanAffordBuilding(step.Type))
+            if (!建筑资源足够(step.Type))
             {
                 continue;
             }
-            if (TryPlace(commands, step.Type, scan, Reach()))
+            if (尝试放置(commands, step.Type, scan, Reach()))
             {
                 return;
             }
         }
     }
 
-    private void PlanConstruction(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划施工(List<LockstepCommand> commands, 世界扫描 scan)
     {
-        if (scan.Foundations.Count == 0)
+        if (scan.地基列表.Count == 0)
         {
             return;
         }
         SimWorld world = Sim.World;
         var busyBuilders = new HashSet<long>();
-        foreach (long villager in scan.Villagers)
+        foreach (long villager in scan.村民)
         {
             if (!world.HasComponent(villager, SimComponents.Construct))
             {
@@ -119,7 +119,7 @@ public sealed partial class ComputerPlayer
                 villager, SimComponents.Construct, SimComponents.TargetBase));
         }
         var assignedVillagers = new HashSet<long>();
-        foreach (long foundation in scan.Foundations)
+        foreach (long foundation in scan.地基列表)
         {
             if (回收停滞地基(commands, world, foundation, busyBuilders))
             {
@@ -129,7 +129,7 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            long builder = NearestAvailableVillager(scan.Villagers, assignedVillagers, foundation);
+            long builder = 最近可用村民(scan.村民, assignedVillagers, foundation);
             if (builder < 0)
             {
                 continue;
@@ -179,11 +179,11 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private long NearestAvailableVillager(
+    private long 最近可用村民(
         List<long> villagers, HashSet<long> assignedVillagers, long foundation)
     {
         SimWorld world = Sim.World;
-        CellOf(foundation, out int targetX, out int targetY);
+        取格坐标(foundation, out int targetX, out int targetY);
         long bestVillager = -1;
         long bestDistance = long.MaxValue;
         foreach (long villager in villagers)
@@ -193,8 +193,8 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            CellOf(villager, out int villagerX, out int villagerY);
-            long distance = DistanceSquared(villagerX, villagerY, targetX, targetY);
+            取格坐标(villager, out int villagerX, out int villagerY);
+            long distance = 距离平方(villagerX, villagerY, targetX, targetY);
             if (distance < bestDistance || (distance == bestDistance
                 && (bestVillager < 0 || villager < bestVillager)))
             {

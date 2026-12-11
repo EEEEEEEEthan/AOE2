@@ -10,15 +10,15 @@ public sealed partial class ComputerPlayer
     /// 己方岛上的地面部队集结到岸边由空运输船装船，满载后驶向敌岛近岸水域卸载，
     /// 卸载后的部队在敌岛上就地推进。返回 true 表示本回合接管了地面部队，跳过常规陆路进攻。
     /// </summary>
-    private bool 规划渡海登陆(List<LockstepCommand> 指令, WorldScan 扫描)
+    private bool 规划渡海登陆(List<LockstepCommand> 指令, 世界扫描 扫描)
     {
-        if (扫描.TownCenter < 0
-            || (扫描.CompleteCount(BuildingTypes.Dock) == 0 && 扫描.运输船.Count == 0))
+        if (扫描.城镇中心 < 0
+            || (扫描.完工数量(BuildingTypes.Dock) == 0 && 扫描.运输船.Count == 0))
         {
             return false;
         }
-        if (!TryFindEnemyAnchor(扫描, out int 锚点X, out int 锚点Y)
-            || !TryApproachCell(锚点X, 锚点Y, out int 敌方X, out int 敌方Y))
+        if (!尝试寻找敌方锚点(扫描, out int 锚点X, out int 锚点Y)
+            || !尝试寻找邻近格(锚点X, 锚点Y, out int 敌方X, out int 敌方Y))
         {
             return false;
         }
@@ -27,7 +27,7 @@ public sealed partial class ComputerPlayer
         {
             return false;
         }
-        TryFindTownCenterApproachCell(扫描, out int 己方X, out int 己方Y);
+        尝试寻找城镇中心邻近格(扫描, out int 己方X, out int 己方Y);
         if (敌方场.Reachable(己方X, 己方Y))
         {
             return false;
@@ -38,16 +38,16 @@ public sealed partial class ComputerPlayer
         尝试寻找靠岸水域(己方X, 己方Y, (格X, 格Y) => !敌方场.Reachable(格X, 格Y),
             out int 己方水域X, out int 己方水域Y);
 
-        foreach (long 单位 in 扫描.Military)
+        foreach (long 单位 in 扫描.军事)
         {
             if (Traversal.DomainOf(Sim.World, 单位) != MovementDomain.Land)
             {
                 continue;
             }
-            CellOf(单位, out int 单位X, out int 单位Y);
+            取格坐标(单位, out int 单位X, out int 单位Y);
             if (敌方场.Reachable(单位X, 单位Y))
             {
-                if (!IsMarchingTo(单位, 敌方X, 敌方Y))
+                if (!正进攻移动至(单位, 敌方X, 敌方Y))
                 {
                     指令.Add(new LockstepCommand(
                         Team, LockstepCommand.KindAttackMove, entity: 单位,
@@ -58,7 +58,7 @@ public sealed partial class ComputerPlayer
 
         foreach (long 船只 in 扫描.运输船)
         {
-            CellOf(船只, out int 船只X, out int 船只Y);
+            取格坐标(船只, out int 船只X, out int 船只Y);
             long 载员 = Sim.World.GetValue(船只, SimComponents.Transport, SimComponents.Count);
             if (载员 > 0)
             {
@@ -83,7 +83,7 @@ public sealed partial class ComputerPlayer
 
     /// <summary>空船：已在岸边就把附近地面部队装船，否则驶回己方岸边并把部队调过来待装。</summary>
     private void 装船或集结(
-        List<LockstepCommand> 指令, WorldScan 扫描, long 船只,
+        List<LockstepCommand> 指令, 世界扫描 扫描, long 船只,
         int 船只X, int 船只Y, FlowField 敌方场, int 己方水域X, int 己方水域Y)
     {
         var 集结格 = new List<(int X, int Y)>();
@@ -109,7 +109,7 @@ public sealed partial class ComputerPlayer
         }
         long 载量 = TransportSystem.Capacity(Sim.World, 船只);
         int 已分配 = 0;
-        foreach (long 单位 in 扫描.Military)
+        foreach (long 单位 in 扫描.军事)
         {
             if (已分配 >= 载量)
             {
@@ -120,7 +120,7 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            CellOf(单位, out int 单位X, out int 单位Y);
+            取格坐标(单位, out int 单位X, out int 单位Y);
             if (敌方场.Reachable(单位X, 单位Y))
             {
                 continue;

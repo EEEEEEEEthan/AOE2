@@ -35,61 +35,61 @@ public sealed class ComputerPlayerState
 /// </summary>
 public sealed partial class ComputerPlayer
 {
-    private sealed class Profile
+    private sealed class 难度档案
     {
-        public int DecisionTurns;
-        public int TargetVillagers;
-        public int AttackThreshold;
-        public int FirstAttackTurn;
-        public int MaxMilitary;
-        public int HouseGap;
-        public int MilitaryQueueRoom;
-        public long TargetAge;
+        public int 决策间隔回合;
+        public int 目标村民数;
+        public int 进攻兵力阈值;
+        public int 首次进攻回合;
+        public int 最大军事数;
+        public int 房屋余量;
+        public int 军事队列空位;
+        public long 目标时代;
     }
 
-    private const int DefenseRadiusCells = 12;
-    private const int MaxHouses = 14;
+    private const int 防御半径格数 = 12;
+    private const int 最大房屋数 = 14;
     private const int 停滞地基回收回合数 = 600;
 
     /// <summary>
     /// 五档强度参数，顺序与 <see cref="AiDifficulty"/> 一一对应：最易 / 简单 / 普通 / 困难 / 最难。
     /// 中间三档即原三档，仅向两端各扩一档；全部整数，保证决策确定性与同种子可复现。
     /// </summary>
-    private static readonly Profile[] Profiles =
+    private static readonly 难度档案[] 难度档案表 =
     {
         new()
         {
-            DecisionTurns = 16, TargetVillagers = 5, AttackThreshold = 8,
-            FirstAttackTurn = 90, MaxMilitary = 8, HouseGap = 1, MilitaryQueueRoom = 1,
-            TargetAge = TechCatalog.AgeFeudal,
+            决策间隔回合 = 16, 目标村民数 = 5, 进攻兵力阈值 = 8,
+            首次进攻回合 = 90, 最大军事数 = 8, 房屋余量 = 1, 军事队列空位 = 1,
+            目标时代 = TechCatalog.AgeFeudal,
         },
         new()
         {
-            DecisionTurns = 12, TargetVillagers = 7, AttackThreshold = 6,
-            FirstAttackTurn = 60, MaxMilitary = 14, HouseGap = 2, MilitaryQueueRoom = 1,
-            TargetAge = TechCatalog.AgeFeudal,
+            决策间隔回合 = 12, 目标村民数 = 7, 进攻兵力阈值 = 6,
+            首次进攻回合 = 60, 最大军事数 = 14, 房屋余量 = 2, 军事队列空位 = 1,
+            目标时代 = TechCatalog.AgeFeudal,
         },
         new()
         {
-            DecisionTurns = 8, TargetVillagers = 12, AttackThreshold = 4,
-            FirstAttackTurn = 30, MaxMilitary = 30, HouseGap = 2, MilitaryQueueRoom = 2,
-            TargetAge = TechCatalog.AgeCastle,
+            决策间隔回合 = 8, 目标村民数 = 12, 进攻兵力阈值 = 4,
+            首次进攻回合 = 30, 最大军事数 = 30, 房屋余量 = 2, 军事队列空位 = 2,
+            目标时代 = TechCatalog.AgeCastle,
         },
         new()
         {
-            DecisionTurns = 5, TargetVillagers = 18, AttackThreshold = 3,
-            FirstAttackTurn = 18, MaxMilitary = 50, HouseGap = 3, MilitaryQueueRoom = 2,
-            TargetAge = TechCatalog.AgeImperial,
+            决策间隔回合 = 5, 目标村民数 = 18, 进攻兵力阈值 = 3,
+            首次进攻回合 = 18, 最大军事数 = 50, 房屋余量 = 3, 军事队列空位 = 2,
+            目标时代 = TechCatalog.AgeImperial,
         },
         new()
         {
-            DecisionTurns = 3, TargetVillagers = 24, AttackThreshold = 2,
-            FirstAttackTurn = 10, MaxMilitary = 80, HouseGap = 4, MilitaryQueueRoom = 3,
-            TargetAge = TechCatalog.AgeImperial,
+            决策间隔回合 = 3, 目标村民数 = 24, 进攻兵力阈值 = 2,
+            首次进攻回合 = 10, 最大军事数 = 80, 房屋余量 = 4, 军事队列空位 = 3,
+            目标时代 = TechCatalog.AgeImperial,
         },
     };
 
-    private static readonly long[] GatherMix =
+    private static readonly long[] 采集配比 =
     {
         GameSim.ResourceWood, GameSim.ResourceWood, GameSim.ResourceFood,
         GameSim.ResourceWood, GameSim.ResourceGold, GameSim.ResourceFood,
@@ -97,18 +97,18 @@ public sealed partial class ComputerPlayer
     };
 
     /// <summary>生产建筑轮询顺序：先基础兵营再靶场/马厩，最后攻城与城堡、码头。</summary>
-    private static readonly long[] ProductionBuildingOrder =
+    private static readonly long[] 生产建筑顺序 =
     {
         BuildingTypes.Barracks, BuildingTypes.ArcheryRange, BuildingTypes.Stable,
         BuildingTypes.SiegeWorkshop, BuildingTypes.Castle, BuildingTypes.Dock,
     };
 
-    private readonly struct BuildingStep
+    private readonly struct 建造阶梯项
     {
         public readonly long Type;
         public readonly int MaxCount;
 
-        public BuildingStep(long type, int maxCount)
+        public 建造阶梯项(long type, int maxCount)
         {
             Type = type;
             MaxCount = maxCount;
@@ -116,10 +116,10 @@ public sealed partial class ComputerPlayer
     }
 
     /// <summary>
-    /// 建造阶梯：兵营在 <see cref="PlanBuildings"/> 里优先单独处理，本表按经济→军事→防御→攻城/城堡排序。
+    /// 建造阶梯：兵营在 <see cref="规划建造"/> 里优先单独处理，本表按经济→军事→防御→攻城/城堡排序。
     /// 市场两座供贸易往返、修道院供僧侣、城门补防御，奇观用满科技后的大额盈余施压；码头两座支撑贸易船。
     /// </summary>
-    private static readonly BuildingStep[] BuildingLadder =
+    private static readonly 建造阶梯项[] 建造阶梯 =
     {
         new(BuildingTypes.LumberCamp, 1),
         new(BuildingTypes.Mill, 1),
@@ -145,7 +145,7 @@ public sealed partial class ComputerPlayer
     private const int 城墙段长度 = 4;
 
     /// <summary>研究优先表：经济科技先行，再铁匠铺攻防、兵种升级、大学与攻城补强；逐项校验时代/承载建筑/前置后取第一项可研究。</summary>
-    private static readonly long[] ResearchPlan =
+    private static readonly long[] 研究计划 =
     {
         TechCatalog.TechDoubleBitAxe, TechCatalog.TechWheelbarrow,
         TechCatalog.TechHorseCollar, TechCatalog.TechGoldMining,
@@ -184,47 +184,47 @@ public sealed partial class ComputerPlayer
         TechCatalog.TechAtonement, TechCatalog.TechHeresy,
     };
 
-    private sealed class WorldScan
+    private sealed class 世界扫描
     {
-        public readonly List<long> Villagers = new();
+        public readonly List<long> 村民 = new();
         public readonly List<long> 渔船 = new();
-        public readonly List<long> Military = new();
+        public readonly List<long> 军事 = new();
         public readonly List<long> 僧侣 = new();
         public readonly List<long> 运输船 = new();
         public readonly List<long> 贸易单位 = new();
-        public readonly Dictionary<long, List<long>> CompleteBuildings = new();
-        public readonly Dictionary<long, int> FoundationCounts = new();
-        public readonly List<long> Foundations = new();
-        public long TownCenter = -1;
-        public int TownCenterX;
-        public int TownCenterY;
-        public int HouseCount;
-        public int HouseFoundationCount;
+        public readonly Dictionary<long, List<long>> 完工建筑 = new();
+        public readonly Dictionary<long, int> 地基计数 = new();
+        public readonly List<long> 地基列表 = new();
+        public long 城镇中心 = -1;
+        public int 城镇中心X;
+        public int 城镇中心Y;
+        public int 房屋数;
+        public int 房屋地基数;
         public int 水域食物节点数;
 
-        public int CompleteCount(long type) =>
-            CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
+        public int 完工数量(long type) =>
+            完工建筑.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
 
-        public List<long>? CompleteBuildingsOfType(long type) =>
-            CompleteBuildings.TryGetValue(type, out List<long>? buildings) ? buildings : null;
+        public List<long>? 完工建筑列表(long type) =>
+            完工建筑.TryGetValue(type, out List<long>? buildings) ? buildings : null;
 
-        public int FoundationCount(long type) =>
-            FoundationCounts.TryGetValue(type, out int count) ? count : 0;
+        public int 地基数量(long type) =>
+            地基计数.TryGetValue(type, out int count) ? count : 0;
     }
 
     public GameSim Sim { get; }
     public long Team { get; }
     public AiDifficulty Difficulty { get; }
 
-    private readonly Profile _profile;
-    private readonly SimRng _rng;
-    private readonly int[] _enemyStartX;
-    private readonly int[] _enemyStartY;
-    private long _lastDecisionTurn = long.MinValue / 2;
-    private int _militaryTrained;
-    private bool _attacking;
-    private int _targetX = -1;
-    private int _targetY = -1;
+    private readonly 难度档案 _档案;
+    private readonly SimRng _随机流;
+    private readonly int[] _敌方起点X;
+    private readonly int[] _敌方起点Y;
+    private long _上次决策回合 = long.MinValue / 2;
+    private int _已训练军事数;
+    private bool _进攻中;
+    private int _目标X = -1;
+    private int _目标Y = -1;
     // 施工长期停在原地基（被后建建筑围死、村民无法到达）时的开始回合，超时后拆除重找位置。
     private readonly Dictionary<long, long> _停滞地基起始回合 = new();
 
@@ -238,11 +238,11 @@ public sealed partial class ComputerPlayer
         Sim = sim;
         Team = team;
         int difficultyIndex = (int)difficulty;
-        Difficulty = difficultyIndex >= 0 && difficultyIndex < Profiles.Length
+        Difficulty = difficultyIndex >= 0 && difficultyIndex < 难度档案表.Length
             ? difficulty
             : AiDifficulty.普通;
-        _profile = Profiles[(int)Difficulty];
-        _rng = new SimRng(seed ^ ((team + 1) * 0x9E37_79B9L));
+        _档案 = 难度档案表[(int)Difficulty];
+        _随机流 = new SimRng(seed ^ ((team + 1) * 0x9E37_79B9L));
 
         var enemyStartX = new List<int>();
         var enemyStartY = new List<int>();
@@ -260,8 +260,8 @@ public sealed partial class ComputerPlayer
                 enemyStartY.Add(start.Y + centerOffsetY);
             }
         }
-        _enemyStartX = enemyStartX.ToArray();
-        _enemyStartY = enemyStartY.ToArray();
+        _敌方起点X = enemyStartX.ToArray();
+        _敌方起点Y = enemyStartY.ToArray();
     }
 
     /// <summary>导出控制器状态，供对局存档保存随机流与决策进度。</summary>
@@ -269,12 +269,12 @@ public sealed partial class ComputerPlayer
     {
         Team = Team,
         Difficulty = (int)Difficulty,
-        RngState = _rng.State,
-        LastDecisionTurn = _lastDecisionTurn,
-        MilitaryTrained = _militaryTrained,
-        Attacking = _attacking,
-        TargetX = _targetX,
-        TargetY = _targetY,
+        RngState = _随机流.State,
+        LastDecisionTurn = _上次决策回合,
+        MilitaryTrained = _已训练军事数,
+        Attacking = _进攻中,
+        TargetX = _目标X,
+        TargetY = _目标Y,
     };
 
     /// <summary>读档时把控制器状态复位到存档时点，避免 AI 重放已做过的决策。</summary>
@@ -284,49 +284,49 @@ public sealed partial class ComputerPlayer
         {
             return;
         }
-        _rng.State = state.RngState;
-        _lastDecisionTurn = state.LastDecisionTurn;
-        _militaryTrained = state.MilitaryTrained;
-        _attacking = state.Attacking;
-        _targetX = state.TargetX;
-        _targetY = state.TargetY;
+        _随机流.State = state.RngState;
+        _上次决策回合 = state.LastDecisionTurn;
+        _已训练军事数 = state.MilitaryTrained;
+        _进攻中 = state.Attacking;
+        _目标X = state.TargetX;
+        _目标Y = state.TargetY;
     }
 
     /// <summary>本决策回合要提交的指令；空列表表示本回合不行动。</summary>
     public List<LockstepCommand> Think(long turn)
     {
         var commands = new List<LockstepCommand>();
-        if (_lastDecisionTurn + _profile.DecisionTurns > turn)
+        if (_上次决策回合 + _档案.决策间隔回合 > turn)
         {
             return commands;
         }
-        _lastDecisionTurn = turn;
-        WorldScan scan = ScanWorld();
-        PlanEconomy(commands, scan);
-        PlanBuildings(commands, scan);
+        _上次决策回合 = turn;
+        世界扫描 scan = 扫描世界();
+        规划经济(commands, scan);
+        规划建造(commands, scan);
         规划城墙(commands, scan);
-        PlanGather(commands, scan);
+        规划采集(commands, scan);
         规划渔业(commands, scan);
-        PlanConstruction(commands, scan);
+        规划施工(commands, scan);
         规划民用生产(commands, scan);
-        PlanMilitaryProduction(commands, scan);
+        规划军事生产(commands, scan);
         规划贸易路线(commands, scan);
         规划僧侣(commands, scan);
-        if (!PlanAge(commands, scan))
+        if (!规划时代(commands, scan))
         {
-            PlanResearch(commands, scan);
+            规划研究(commands, scan);
         }
-        PlanRally(commands, scan);
+        规划集结(commands, scan);
         if (!规划渡海登陆(commands, scan))
         {
-            PlanAttack(commands, scan, turn);
+            规划进攻(commands, scan, turn);
         }
         return commands;
     }
 
     // —— 共享工具方法（被多个职责文件调用） ——
 
-    private bool CanAfford(long unitType)
+    private bool 资源足够(long unitType)
     {
         for (long kind = 0; kind < 4; kind++)
         {
@@ -338,7 +338,7 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private static long QueuedTotal(SimWorld world, long building)
+    private static long 队列总数(SimWorld world, long building)
     {
         if (!world.HasComponent(building, SimComponents.Production))
         {
@@ -349,17 +349,17 @@ public sealed partial class ComputerPlayer
         return count + (current != ProductionSystem.None ? 1 : 0);
     }
 
-    private LockstepCommand TrainCommand(long building, long unitType) =>
+    private LockstepCommand 训练指令(long building, long unitType) =>
         new(Team, LockstepCommand.KindTrain, entity: building, targetEntity: -1, aux: unitType);
 
-    private void CellOf(long entity, out int cellX, out int cellY)
+    private void 取格坐标(long entity, out int cellX, out int cellY)
     {
         SimWorld world = Sim.World;
         cellX = (int)Fixed.ToInt(world.GetValue(entity, SimComponents.Position, SimComponents.X));
         cellY = (int)Fixed.ToInt(world.GetValue(entity, SimComponents.Position, SimComponents.Y));
     }
 
-    private static long DistanceSquared(int fromX, int fromY, int toX, int toY)
+    private static long 距离平方(int fromX, int fromY, int toX, int toY)
     {
         long deltaX = toX - fromX;
         long deltaY = toY - fromY;

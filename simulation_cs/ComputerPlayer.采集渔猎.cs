@@ -4,10 +4,10 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private void PlanGather(List<LockstepCommand> commands, WorldScan scan)
+    private void 规划采集(List<LockstepCommand> commands, 世界扫描 scan)
     {
         SimWorld world = Sim.World;
-        foreach (long villager in scan.Villagers)
+        foreach (long villager in scan.村民)
         {
             if (world.HasComponent(villager, SimComponents.Construct))
             {
@@ -18,7 +18,7 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            long desired = GatherMix[_rng.NextIntRange(0, GatherMix.Length - 1)];
+            long desired = 采集配比[_随机流.NextIntRange(0, 采集配比.Length - 1)];
             long node = 寻找最近节点(villager, desired, 取水域: false);
             if (node < 0)
             {
@@ -34,7 +34,7 @@ public sealed partial class ComputerPlayer
     }
 
     /// <summary>渔船采集：空闲渔船就近开往水面鱼群，由码头自动接收食物。</summary>
-    private void 规划渔业(List<LockstepCommand> 指令, WorldScan 扫描)
+    private void 规划渔业(List<LockstepCommand> 指令, 世界扫描 扫描)
     {
         if (扫描.渔船.Count == 0)
         {
@@ -65,7 +65,7 @@ public sealed partial class ComputerPlayer
     private long 寻找最近节点(long 单位, long 资源类型, bool 取水域)
     {
         SimWorld 世界 = Sim.World;
-        CellOf(单位, out int 起点X, out int 起点Y);
+        取格坐标(单位, out int 起点X, out int 起点Y);
         long 最佳节点 = -1;
         long 最近距离 = long.MaxValue;
         foreach (long 编号 in 世界.Entities())
@@ -84,12 +84,12 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            CellOf(编号, out int 节点X, out int 节点Y);
+            取格坐标(编号, out int 节点X, out int 节点Y);
             if (Sim.Terrain.IsWater(节点X, 节点Y) != 取水域)
             {
                 continue;
             }
-            long 距离 = DistanceSquared(起点X, 起点Y, 节点X, 节点Y);
+            long 距离 = 距离平方(起点X, 起点Y, 节点X, 节点Y);
             if (距离 < 最近距离 || (距离 == 最近距离
                 && (最佳节点 < 0 || 编号 < 最佳节点)))
             {

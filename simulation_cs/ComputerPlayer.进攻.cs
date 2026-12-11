@@ -5,35 +5,35 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private void PlanAttack(List<LockstepCommand> commands, WorldScan scan, long turn)
+    private void 规划进攻(List<LockstepCommand> commands, 世界扫描 scan, long turn)
     {
-        if (scan.Military.Count == 0)
+        if (scan.军事.Count == 0)
         {
             return;
         }
-        if (!_attacking)
+        if (!_进攻中)
         {
-            if (scan.Military.Count < _profile.AttackThreshold
-                || turn < _profile.FirstAttackTurn)
+            if (scan.军事.Count < _档案.进攻兵力阈值
+                || turn < _档案.首次进攻回合)
             {
                 return;
             }
-            _attacking = true;
-            _targetX = -1;
-            _targetY = -1;
+            _进攻中 = true;
+            _目标X = -1;
+            _目标Y = -1;
         }
-        if (!TryFindAttackTarget(scan, out int targetX, out int targetY))
+        if (!尝试寻找进攻目标(scan, out int targetX, out int targetY))
         {
             return;
         }
-        bool targetChanged = targetX != _targetX || targetY != _targetY;
-        foreach (long unit in scan.Military)
+        bool targetChanged = targetX != _目标X || targetY != _目标Y;
+        foreach (long unit in scan.军事)
         {
             if (Sim.World.HasComponent(unit, SimComponents.AttackTarget))
             {
                 continue;
             }
-            if (!targetChanged && IsMarchingTo(unit, targetX, targetY))
+            if (!targetChanged && 正进攻移动至(unit, targetX, targetY))
             {
                 continue;
             }
@@ -41,16 +41,16 @@ public sealed partial class ComputerPlayer
                 Team, LockstepCommand.KindAttackMove, entity: unit,
                 cellX: targetX, cellY: targetY));
         }
-        _targetX = targetX;
-        _targetY = targetY;
+        _目标X = targetX;
+        _目标Y = targetY;
     }
 
-    private bool TryFindAttackTarget(WorldScan scan, out int targetX, out int targetY)
+    private bool 尝试寻找进攻目标(世界扫描 scan, out int targetX, out int targetY)
     {
         SimWorld world = Sim.World;
         VisionGrid? vision = Sim.VisionFor(Team);
-        int anchorX = scan.TownCenterX;
-        int anchorY = scan.TownCenterY;
+        int anchorX = scan.城镇中心X;
+        int anchorY = scan.城镇中心Y;
         long defendUnit = -1;
         long defendDistance = long.MaxValue;
         int defendX = 0;
@@ -72,15 +72,15 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            CellOf(id, out int cellX, out int cellY);
+            取格坐标(id, out int cellX, out int cellY);
             if (vision != null && !vision.VisibleAt(cellX, cellY))
             {
                 continue;
             }
-            long distance = DistanceSquared(cellX, cellY, anchorX, anchorY);
+            long distance = 距离平方(cellX, cellY, anchorX, anchorY);
             bool isBuilding = world.HasComponent(id, SimComponents.Building);
             if (!isBuilding && world.HasComponent(id, SimComponents.Combat)
-                && distance <= DefenseRadiusCells * DefenseRadiusCells)
+                && distance <= 防御半径格数 * 防御半径格数)
             {
                 if (distance < defendDistance || (distance == defendDistance
                     && (defendUnit < 0 || id < defendUnit)))
@@ -102,23 +102,23 @@ public sealed partial class ComputerPlayer
         }
         if (defendUnit >= 0)
         {
-            return TryApproachCell(defendX, defendY, out targetX, out targetY);
+            return 尝试寻找邻近格(defendX, defendY, out targetX, out targetY);
         }
         if (closestEnemy >= 0)
         {
-            return TryApproachCell(enemyX, enemyY, out targetX, out targetY);
+            return 尝试寻找邻近格(enemyX, enemyY, out targetX, out targetY);
         }
-        if (!TryFindEnemyAnchor(scan, out int fallbackX, out int fallbackY))
+        if (!尝试寻找敌方锚点(scan, out int fallbackX, out int fallbackY))
         {
             targetX = 0;
             targetY = 0;
             return false;
         }
-        return TryApproachCell(fallbackX, fallbackY, out targetX, out targetY);
+        return 尝试寻找邻近格(fallbackX, fallbackY, out targetX, out targetY);
     }
 
     /// <summary>目标格可能落在建筑占地内而不可达，改为取最近的可站立邻格。</summary>
-    private bool TryApproachCell(int targetX, int targetY, out int cellX, out int cellY)
+    private bool 尝试寻找邻近格(int targetX, int targetY, out int cellX, out int cellY)
     {
         if (Traversal.CellPassable(Sim.Grid, Sim.Terrain, targetX, targetY, MovementDomain.Land))
         {
@@ -153,11 +153,11 @@ public sealed partial class ComputerPlayer
         return false;
     }
 
-    private bool TryFindEnemyAnchor(WorldScan scan, out int anchorX, out int anchorY)
+    private bool 尝试寻找敌方锚点(世界扫描 scan, out int anchorX, out int anchorY)
     {
         anchorX = 0;
         anchorY = 0;
-        if (_enemyStartX.Length == 0)
+        if (_敌方起点X.Length == 0)
         {
             anchorX = Sim.Grid.Width / 2;
             anchorY = Sim.Grid.Height / 2;
@@ -165,22 +165,22 @@ public sealed partial class ComputerPlayer
         }
         long bestDistance = long.MaxValue;
         int bestIndex = -1;
-        for (int index = 0; index < _enemyStartX.Length; index++)
+        for (int index = 0; index < _敌方起点X.Length; index++)
         {
-            long distance = DistanceSquared(
-                scan.TownCenterX, scan.TownCenterY, _enemyStartX[index], _enemyStartY[index]);
+            long distance = 距离平方(
+                scan.城镇中心X, scan.城镇中心Y, _敌方起点X[index], _敌方起点Y[index]);
             if (distance < bestDistance)
             {
                 bestDistance = distance;
                 bestIndex = index;
             }
         }
-        anchorX = _enemyStartX[bestIndex];
-        anchorY = _enemyStartY[bestIndex];
+        anchorX = _敌方起点X[bestIndex];
+        anchorY = _敌方起点Y[bestIndex];
         return true;
     }
 
-    private bool IsMarchingTo(long unit, int cellX, int cellY)
+    private bool 正进攻移动至(long unit, int cellX, int cellY)
     {
         SimWorld world = Sim.World;
         if (!world.HasComponent(unit, SimComponents.Order))

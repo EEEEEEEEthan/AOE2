@@ -4,9 +4,9 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private WorldScan ScanWorld()
+    private 世界扫描 扫描世界()
     {
-        var scan = new WorldScan();
+        var scan = new 世界扫描();
         SimWorld world = Sim.World;
         foreach (long id in world.Entities())
         {
@@ -20,7 +20,7 @@ public sealed partial class ComputerPlayer
                     && world.GetValue(id, SimComponents.ResourceNode, SimComponents.NodeType)
                         == GameSim.ResourceFood)
                 {
-                    CellOf(id, out int 节点X, out int 节点Y);
+                    取格坐标(id, out int 节点X, out int 节点Y);
                     if (Sim.Terrain.IsWater(节点X, 节点Y))
                     {
                         scan.水域食物节点数 += 1;
@@ -38,7 +38,7 @@ public sealed partial class ComputerPlayer
             }
             if (world.HasComponent(id, SimComponents.Building))
             {
-                ScanBuilding(scan, id);
+                扫描建筑(scan, id);
                 continue;
             }
             if (world.HasComponent(id, SimComponents.Transport))
@@ -64,23 +64,23 @@ public sealed partial class ComputerPlayer
                 }
                 else
                 {
-                    scan.Villagers.Add(id);
+                    scan.村民.Add(id);
                 }
                 continue;
             }
             if (world.HasComponent(id, SimComponents.Combat))
             {
-                scan.Military.Add(id);
+                scan.军事.Add(id);
             }
         }
-        if (scan.TownCenter < 0)
+        if (scan.城镇中心 < 0)
         {
-            UseFirstFoundationAsAnchor(scan);
+            用首个地基作锚点(scan);
         }
         return scan;
     }
 
-    private void ScanBuilding(WorldScan scan, long id)
+    private void 扫描建筑(世界扫描 scan, long id)
     {
         SimWorld world = Sim.World;
         long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
@@ -90,38 +90,38 @@ public sealed partial class ComputerPlayer
         }
         long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
         if (type == BuildingTypes.TownCenter && state == 建筑系统.StateComplete
-            && scan.TownCenter < 0)
+            && scan.城镇中心 < 0)
         {
-            scan.TownCenter = id;
-            CellOf(id, out scan.TownCenterX, out scan.TownCenterY);
+            scan.城镇中心 = id;
+            取格坐标(id, out scan.城镇中心X, out scan.城镇中心Y);
         }
         if (type == BuildingTypes.House)
         {
-            scan.HouseCount += 1;
+            scan.房屋数 += 1;
             if (state == 建筑系统.StateFoundation)
             {
-                scan.HouseFoundationCount += 1;
+                scan.房屋地基数 += 1;
             }
         }
         if (state == 建筑系统.StateComplete)
         {
-            if (!scan.CompleteBuildings.TryGetValue(type, out List<long>? buildings))
+            if (!scan.完工建筑.TryGetValue(type, out List<long>? buildings))
             {
                 buildings = new List<long>();
-                scan.CompleteBuildings[type] = buildings;
+                scan.完工建筑[type] = buildings;
             }
             buildings.Add(id);
         }
         else if (state == 建筑系统.StateFoundation)
         {
-            scan.Foundations.Add(id);
-            scan.FoundationCounts[type] = scan.FoundationCount(type) + 1;
+            scan.地基列表.Add(id);
+            scan.地基计数[type] = scan.地基数量(type) + 1;
         }
     }
 
-    private void UseFirstFoundationAsAnchor(WorldScan scan)
+    private void 用首个地基作锚点(世界扫描 scan)
     {
-        foreach (long foundation in scan.Foundations)
+        foreach (long foundation in scan.地基列表)
         {
             long type = Sim.World.GetValue(
                 foundation, SimComponents.Building, SimComponents.BuildingType);
@@ -129,8 +129,8 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            scan.TownCenter = foundation;
-            CellOf(foundation, out scan.TownCenterX, out scan.TownCenterY);
+            scan.城镇中心 = foundation;
+            取格坐标(foundation, out scan.城镇中心X, out scan.城镇中心Y);
             return;
         }
     }

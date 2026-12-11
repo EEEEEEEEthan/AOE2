@@ -5,24 +5,24 @@ namespace AoeSim;
 
 public sealed partial class ComputerPlayer
 {
-    private FlowField? BuildReachabilityField(WorldScan scan)
+    private FlowField? 构建可达域(世界扫描 scan)
     {
-        if (scan.Villagers.Count == 0)
+        if (scan.村民.Count == 0)
         {
             return null;
         }
-        if (!TryFindTownCenterApproachCell(scan, out int goalX, out int goalY))
+        if (!尝试寻找城镇中心邻近格(scan, out int goalX, out int goalY))
         {
-            CellOf(scan.Villagers[0], out goalX, out goalY);
+            取格坐标(scan.村民[0], out goalX, out goalY);
         }
         var field = new FlowField(Sim.Grid, Sim.Terrain, MovementDomain.Land);
         return field.Compute(Sim.Grid, goalX, goalY) ? field : null;
     }
 
-    private bool TryFindTownCenterApproachCell(WorldScan scan, out int cellX, out int cellY)
+    private bool 尝试寻找城镇中心邻近格(世界扫描 scan, out int cellX, out int cellY)
     {
-        int originX = scan.TownCenterX;
-        int originY = scan.TownCenterY;
+        int originX = scan.城镇中心X;
+        int originY = scan.城镇中心Y;
         int sizeWidth = BuildingTypes.SizeWidth(BuildingTypes.TownCenter);
         int sizeHeight = BuildingTypes.SizeHeight(BuildingTypes.TownCenter);
         for (int cell = originY - 1; cell <= originY + sizeHeight; cell++)
@@ -49,10 +49,10 @@ public sealed partial class ComputerPlayer
         return false;
     }
 
-    private static int OccupiesType(WorldScan scan, long type) =>
-        scan.CompleteCount(type) + scan.FoundationCount(type);
+    private static int 占用类型数(世界扫描 scan, long type) =>
+        scan.完工数量(type) + scan.地基数量(type);
 
-    private bool CanAffordBuilding(long buildingType)
+    private bool 建筑资源足够(long buildingType)
     {
         ResourceCost cost = BuildingTypes.Cost(buildingType);
         for (long kind = 0; kind < 4; kind++)
@@ -65,9 +65,9 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private bool TryPlace(List<LockstepCommand> commands, long type, WorldScan scan, FlowField? reachField)
+    private bool 尝试放置(List<LockstepCommand> commands, long type, 世界扫描 scan, FlowField? reachField)
     {
-        if (!TryFindPlacement(type, scan.TownCenterX, scan.TownCenterY, reachField, out int cellX, out int cellY))
+        if (!尝试寻找放置点(type, scan.城镇中心X, scan.城镇中心Y, reachField, out int cellX, out int cellY))
         {
             return false;
         }
@@ -76,7 +76,7 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private bool TryFindPlacement(
+    private bool 尝试寻找放置点(
         long type, int centerX, int centerY, FlowField? reachField, out int cellX, out int cellY)
     {
         for (int radius = 2; radius <= 16; radius++)
@@ -92,9 +92,9 @@ public sealed partial class ComputerPlayer
                     int candidateX = centerX + offsetX;
                     int candidateY = centerY + offsetY;
                     if (建筑系统.CanPlace(Sim.World, Sim.Grid, Sim.Terrain, type, candidateX, candidateY, Team)
-                        && !FootprintHasUnit(type, candidateX, candidateY)
-                        && FootprintHasClearance(type, candidateX, candidateY)
-                        && HasBuildableAdjacentTile(type, candidateX, candidateY, reachField))
+                        && !占地内有单位(type, candidateX, candidateY)
+                        && 占地留有间隙(type, candidateX, candidateY)
+                        && 有可建造邻格(type, candidateX, candidateY, reachField))
                     {
                         cellX = candidateX;
                         cellY = candidateY;
@@ -109,7 +109,7 @@ public sealed partial class ComputerPlayer
     }
 
     /// <summary>地基外圈至少要有 1 格陆地可站立且不被其它建筑占地，否则村民永远贴不到边、无法完工。</summary>
-    private bool HasBuildableAdjacentTile(long type, int originX, int originY, FlowField? reachField)
+    private bool 有可建造邻格(long type, int originX, int originY, FlowField? reachField)
     {
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
@@ -128,7 +128,7 @@ public sealed partial class ComputerPlayer
                 {
                     continue;
                 }
-                if (InsideAnyBuildingFootprint(cellX, cellY))
+                if (位于任一建筑占地(cellX, cellY))
                 {
                     continue;
                 }
@@ -146,7 +146,7 @@ public sealed partial class ComputerPlayer
     /// 新建筑占地（含外扩 1 格）不得与任何现存建筑相邻，强制建筑之间留出一条通道。
     /// 否则一排地基会把资源区与城镇中心之间的走廊封死，村民出不去也回不来。
     /// </summary>
-    private bool FootprintHasClearance(long type, int originX, int originY)
+    private bool 占地留有间隙(long type, int originX, int originY)
     {
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
@@ -154,7 +154,7 @@ public sealed partial class ComputerPlayer
         {
             for (int cellX = originX - 1; cellX <= originX + sizeWidth; cellX++)
             {
-                if (InsideAnyBuildingFootprint(cellX, cellY))
+                if (位于任一建筑占地(cellX, cellY))
                 {
                     return false;
                 }
@@ -163,7 +163,7 @@ public sealed partial class ComputerPlayer
         return true;
     }
 
-    private bool InsideAnyBuildingFootprint(int cellX, int cellY)
+    private bool 位于任一建筑占地(int cellX, int cellY)
     {
         SimWorld world = Sim.World;
         foreach (long id in world.Entities())
@@ -178,7 +178,7 @@ public sealed partial class ComputerPlayer
                 continue;
             }
             long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
-            CellOf(id, out int originX, out int originY);
+            取格坐标(id, out int originX, out int originY);
             if (cellX >= originX && cellX < originX + BuildingTypes.SizeWidth(type)
                 && cellY >= originY && cellY < originY + BuildingTypes.SizeHeight(type))
             {
@@ -188,7 +188,7 @@ public sealed partial class ComputerPlayer
         return false;
     }
 
-    private bool FootprintHasUnit(long type, int originX, int originY)
+    private bool 占地内有单位(long type, int originX, int originY)
     {
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
@@ -200,7 +200,7 @@ public sealed partial class ComputerPlayer
             {
                 continue;
             }
-            CellOf(id, out int cellX, out int cellY);
+            取格坐标(id, out int cellX, out int cellY);
             if (cellX >= originX && cellX < originX + sizeWidth
                 && cellY >= originY && cellY < originY + sizeHeight)
             {
