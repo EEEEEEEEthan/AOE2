@@ -13,6 +13,7 @@ var 快捷按钮: Array[Button] = []
 var _selected_transport_id = -1
 var _selected_garrison_building_id = -1
 var _selected_gate_id = -1
+var _selected_farm_id = -1
 
 
 func _init(hud, 辅助, 网格, 热键) -> void:
@@ -34,6 +35,7 @@ func 收集按钮() -> void:
 		_hud.get_node("%AttackGroundButton"), _hud.get_node("%HealButton"), _hud.get_node("%ConvertButton"), _hud.get_node("%PickupRelicButton"),
 		_hud.get_node("%DepositRelicButton"), _hud.get_node("%StopButton"), _hud.get_node("%ReturnWorkButton"), _hud.get_node("%DeleteButton"),
 		_hud.get_node("%GateOpenButton"), _hud.get_node("%GateCloseButton"), _hud.get_node("%GateLockButton"),
+		_hud.get_node("%ReseedFarmButton"),
 		_hud.get_node("%UnloadButton"), _hud.get_node("%GarrisonReleaseButton"), _hud.get_node("%CancelPlacementButton"),
 	]
 	快捷按钮 = [_hud.get_node("%TownBellButton"), _hud.get_node("%AutoReseedButton")]
@@ -203,6 +205,33 @@ func _selected_gate(selection: Array, my_team: int) -> Dictionary:
 	return entry
 
 
+## 重播按钮：仅选中单个己方已完工且已耗尽的农田时出现，木材不足时置灰。
+func 更新农田按钮(player: Dictionary, selection: Array, my_team: int) -> void:
+	var farm = _selected_farm(selection, my_team)
+	_selected_farm_id = int(farm.get("id", -1))
+	var button := _hud.get_node("%ReseedFarmButton") as Button
+	button.visible = not farm.is_empty()
+	if farm.is_empty():
+		return
+	button.text = tr("重播（%d 木材）") % _hud._farm_reseed_cost
+	button.disabled = int(player.get("wood", 0)) < _hud._farm_reseed_cost
+
+
+func _selected_farm(selection: Array, my_team: int) -> Dictionary:
+	if selection.size() != 1:
+		return {}
+	var entry: Dictionary = selection[0]
+	if int(entry["kind"]) != _hud._kind_building or int(entry["team"]) != my_team:
+		return {}
+	if int(entry.get("building_type", -1)) != _hud._building_farm:
+		return {}
+	if int(entry.get("building_state", -1)) != _hud._state_complete:
+		return {}
+	if int(entry.get("node_remaining", 0)) > 0:
+		return {}
+	return entry
+
+
 func 设置放置提示(building_name: String) -> void:
 	(_hud.get_node("%PlacementHint") as Label).text = tr("放置 %s：左键确认，右键或 Esc 取消") % building_name
 	(_hud.get_node("%PlacementHint") as Control).show()
@@ -235,3 +264,8 @@ func 请求放出驻军() -> void:
 func 请求城门(state: int) -> void:
 	if _selected_gate_id >= 0:
 		_hud.gate_state_requested.emit(_selected_gate_id, state)
+
+
+func 请求重播() -> void:
+	if _selected_farm_id >= 0:
+		_hud.reseed_farm_requested.emit(_selected_farm_id)

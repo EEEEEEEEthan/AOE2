@@ -173,6 +173,10 @@ internal static class 指令工厂
         Single(new AoeSim.LockstepCommand(
             team, AoeSim.LockstepCommand.KindSetAutoReseed, -1, 0, 0, -1, -1, -1, 0, 0, enabled ? 1 : 0));
 
+    /// <summary>空田手动重播：目标农田放在实体位，归属、完工与耗尽校验与扣费由模拟层裁决。</summary>
+    public static AoeSim.LockstepCommand[] ReseedFarm(long team, long building) =>
+        Single(new AoeSim.LockstepCommand(team, AoeSim.LockstepCommand.KindReseedFarm, building));
+
     /// <summary>外交关系指令：目标玩家放在 TargetEntity，关系值放在 Aux。</summary>
     public static AoeSim.LockstepCommand[] SetDiplomacy(long team, long target, long relation) =>
         Single(new AoeSim.LockstepCommand(

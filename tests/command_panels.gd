@@ -12,6 +12,7 @@ const KIND_HUNTING := 9
 const KIND_TRANSPORT := 10
 const BUILDING_GATE := 13
 const BUILDING_MARKET := 7
+const BUILDING_FARM := 7
 const BUILDING_DOCK := 11
 const BUILDING_STATE_FOUNDATION := 0
 const BUILDING_STATE_COMPLETE := 1
@@ -37,6 +38,7 @@ func run() -> void:
 	_delete_removes_building()
 	_gate_state_command_reaches_simulation()
 	_gate_buttons_follow_gate_state()
+	_reseed_farm_button_follows_selection()
 	_command_panel_follows_selection_context()
 	_command_grid_is_fixed_3x5_with_paging()
 	_命令页无变化时跳过重建()
@@ -414,6 +416,42 @@ func _gate_buttons_follow_gate_state() -> void:
 	hud.refresh(player, [], 0)
 	check_true(not open_button.visible and not close_button.visible and not lock_button.visible,
 			"empty selection hides the gate buttons")
+	scene.queue_free()
+
+
+## 重播按钮仅在选中己方已完工且已耗尽的农田时出现，木材不足置灰，按下发回选中农田 id。
+func _reseed_farm_button_follows_selection() -> void:
+	var scene := MAIN_SCENE.instantiate()
+	add_child(scene)
+	var hud: GameHud = scene.get_node("Hud")
+	var player := {
+		"wood": 100, "food": 0, "gold": 0, "stone": 0,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var farm := {
+		"id": 9, "name": "农田", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": BUILDING_FARM, "building_state": BUILDING_STATE_COMPLETE,
+		"building_progress": 1, "building_max_progress": 1, "node_remaining": 0,
+	}
+	var button: Button = scene.get_node("%ReseedFarmButton")
+	hud.refresh(player, [farm], 0)
+	check_true(button.visible, "empty farm selection shows the reseed button")
+	check_true(not button.disabled, "reseed button is enabled with enough wood")
+	for connection in hud.reseed_farm_requested.get_connections():
+		hud.reseed_farm_requested.disconnect(connection["callable"])
+	var emitted := [-1]
+	hud.reseed_farm_requested.connect(func(building_id: int) -> void: emitted[0] = building_id)
+	button.pressed.emit()
+	check_eq(emitted[0], 9, "reseed button emits the selected farm id")
+	farm["node_remaining"] = 50
+	hud.refresh(player, [farm], 0)
+	check_true(not button.visible, "half-full farm hides the reseed button")
+	farm["node_remaining"] = 0
+	player["wood"] = 0
+	hud.refresh(player, [farm], 0)
+	check_true(button.visible and button.disabled, "reseed button grays out when wood is short")
+	hud.refresh(player, [], 0)
+	check_true(not button.visible, "empty selection hides the reseed button")
 	scene.queue_free()
 
 

@@ -240,6 +240,7 @@ func _连接界面信号() -> void:
 	hud.auto_reseed_toggled.connect(经济.设置自动补种)
 	hud.garrison_release_requested.connect(指令.释放驻军)
 	hud.gate_state_requested.connect(指令.设置城门状态)
+	hud.reseed_farm_requested.connect(经济.手动重播)
 	hud.formation_requested.connect(指令.应用阵型)
 	hud.chat_submitted.connect(社交.发送聊天)
 	hud.map_signal_requested.connect(社交.发送地图信号)

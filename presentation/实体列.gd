@@ -25,6 +25,7 @@ var _采集状态列 := PackedInt32Array()
 var _携带类型列 := PackedInt32Array()
 var _携带量列 := PackedInt32Array()
 var _携带上限列 := PackedInt32Array()
+var _资源剩余列 := PackedInt32Array()
 var _移动列 := PackedInt32Array()
 var _施工列 := PackedInt32Array()
 var _建造进度列 := PackedFloat32Array()
@@ -107,6 +108,7 @@ func 设置批次(批次: Dictionary) -> void:
 	_携带类型列 = 批次.get("carry_type", PackedInt32Array())
 	_携带量列 = 批次.get("carry_amount", PackedInt32Array())
 	_携带上限列 = 批次.get("carry_capacity", PackedInt32Array())
+	_资源剩余列 = 批次.get("node_remaining", PackedInt32Array())
 	_移动列 = 批次.get("moving", PackedInt32Array())
 	_施工列 = 批次.get("constructing", PackedInt32Array())
 	_建造进度列 = 批次.get("building_progress", PackedFloat32Array())
@@ -382,6 +384,7 @@ func 条目(下标: int) -> Dictionary:
 		"width": _占地宽列[下标],
 		"height": _占地高列[下标],
 		"building_state": _建筑状态列[下标],
+		"node_remaining": _资源剩余列[下标] if 下标 < _资源剩余列.size() else 0,
 		"tower_level": 塔等级(下标),
 		"gather_state": 采集状态(下标),
 		"carry_type": 携带类型(下标),
