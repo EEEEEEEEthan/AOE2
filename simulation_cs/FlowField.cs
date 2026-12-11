@@ -18,18 +18,6 @@ public readonly struct GridDirection
 
 public sealed class FlowField
 {
-    private static readonly int[,] NeighborsOffsets =
-    {
-        { 1, 0 },
-        { -1, 0 },
-        { 0, 1 },
-        { 0, -1 },
-        { 1, 1 },
-        { 1, -1 },
-        { -1, 1 },
-        { -1, -1 },
-    };
-
     private const int OrthogonalCost = 1000;
     private const int DiagonalCost = 1414;
 
@@ -161,10 +149,11 @@ public sealed class FlowField
             }
             int currentX = cell % Width;
             int currentY = cell / Width;
-            for (int neighborIndex = 0; neighborIndex < NeighborsOffsets.GetLength(0); neighborIndex++)
+            ReadOnlySpan<GridDirection> 偏移 = 八邻域.偏移;
+            for (int neighborIndex = 0; neighborIndex < 八邻域.数量; neighborIndex++)
             {
-                int offsetX = NeighborsOffsets[neighborIndex, 0];
-                int offsetY = NeighborsOffsets[neighborIndex, 1];
+                int offsetX = 偏移[neighborIndex].X;
+                int offsetY = 偏移[neighborIndex].Y;
                 int neighborX = currentX + offsetX;
                 int neighborY = currentY + offsetY;
                 if (!Passable(grid, neighborX, neighborY))
@@ -236,10 +225,10 @@ public sealed class FlowField
         int bestCost = Cost[index];
         int bestOffsetX = 0;
         int bestOffsetY = 0;
-        for (int neighborIndex = 0; neighborIndex < NeighborsOffsets.GetLength(0); neighborIndex++)
+        for (int neighborIndex = 0; neighborIndex < 八邻域.数量; neighborIndex++)
         {
-            int offsetX = NeighborsOffsets[neighborIndex, 0];
-            int offsetY = NeighborsOffsets[neighborIndex, 1];
+            int offsetX = 八邻域.偏移[neighborIndex].X;
+            int offsetY = 八邻域.偏移[neighborIndex].Y;
             int neighborX = x + offsetX;
             int neighborY = y + offsetY;
             if (neighborX < 0 || neighborY < 0 || neighborX >= Width || neighborY >= Height)
