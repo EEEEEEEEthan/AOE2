@@ -54,6 +54,7 @@ public static class CivilizationSelfTest
         检查新文明独特科技(failures);
         CheckCivilopediaMetadata(failures);
         CheckEntryPoints(failures);
+        CheckRandomCivResolution(failures);
         CheckChecksum(failures);
         return failures;
     }
@@ -79,6 +80,34 @@ public static class CivilizationSelfTest
 
         custom.Progress(0).Civ = CivilizationCatalog.Generic;
         Expect(failures, custom.Civ(0) == CivilizationCatalog.Generic, "civ reads progress as source");
+    }
+
+    /// <summary>随机文明：哨兵解析成具体文明，显式文明不变，同一 seed 可复现，开局入口落到模拟层。</summary>
+    private static void CheckRandomCivResolution(List<string> failures)
+    {
+        var mixed = new[] { CivilizationCatalog.RandomChoice, CivilizationCatalog.Longbow };
+        long[] first = CivilizationCatalog.解析随机文明(mixed, 2, 4242);
+        long[] again = CivilizationCatalog.解析随机文明(mixed, 2, 4242);
+        Expect(failures,
+            CivilizationCatalog.IsValid(first[0]),
+            "random civ sentinel resolves to a concrete civilization");
+        Expect(failures,
+            first[0] == again[0] && first[1] == again[1],
+            "same seed reproduces the random civilization assignment");
+        Expect(failures,
+            first[1] == CivilizationCatalog.Longbow,
+            "explicit civilization survives random resolution");
+
+        MapData map = MapGenerator.Generate(MapType.Arabia, 619, 2);
+        var randomPair = new[] { CivilizationCatalog.RandomChoice, CivilizationCatalog.RandomChoice };
+        GameSim a = MapSetup.BuildGeneratedMatch(map, 619, 2, randomPair);
+        GameSim b = MapSetup.BuildGeneratedMatch(map, 619, 2, randomPair);
+        Expect(failures,
+            CivilizationCatalog.IsValid(a.Civ(0)) && CivilizationCatalog.IsValid(a.Civ(1)),
+            "build match resolves random civilizations to concrete ones");
+        Expect(failures,
+            a.Civ(0) == b.Civ(0) && a.Civ(1) == b.Civ(1),
+            "build match random civilizations are reproducible by seed");
     }
 
     private static GameSim Build(long seed, long[] civs) =>

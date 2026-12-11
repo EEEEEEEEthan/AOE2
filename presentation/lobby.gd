@@ -444,11 +444,12 @@ func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -
 		team_option.disabled = not editable_human or (locked_teams and not _network.IsHost)
 		team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
 		row.add_child(team_option)
+		civ_option.add_item(tr("随机"), MatchSetup.随机文明)
 		for civ in _civ_names.size():
 			civ_option.add_item(_civ_names[civ], civ)
-		civ_option.select(clampi(int(slot["civ"]), 0, maxi(_civ_names.size() - 1, 0)))
+		civ_option.select(clampi(_文明下标(civ_option, int(slot["civ"])), 0, civ_option.item_count - 1))
 		civ_option.disabled = not editable_human
-		civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id))
+		civ_option.item_selected.connect(_on_slot_civ_selected.bind(seat_id, civ_option))
 		row.add_child(civ_option)
 		swatch.color = PlayerColors.DEFAULT_TEAMS[int(slot["color"]) % PlayerColors.MAX_PLAYERS]["color"]
 		row.add_child(swatch)
@@ -496,6 +497,14 @@ func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -
 	tag_label.text = " ".join(tags)
 	row.add_child(tag_label)
 	return row
+
+
+## 按文明 id 反查下拉项下标，未知回退首项「随机」。
+func _文明下标(option: OptionButton, civ_id: int) -> int:
+	for index in option.item_count:
+		if option.get_item_id(index) == civ_id:
+			return index
+	return 0
 
 
 ## 每帧按服务器广播的延迟快照刷新槽位 ping 文本；房间未重建时也会更新。
@@ -567,9 +576,10 @@ func _on_slot_team_selected(index: int, seat: int) -> void:
 	_network.SetSeat(seat, index, int(_slot_civs.get(seat, 0)))
 
 
-func _on_slot_civ_selected(index: int, seat: int) -> void:
-	_slot_civs[seat] = index
-	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), index)
+func _on_slot_civ_selected(index: int, seat: int, option: OptionButton) -> void:
+	var civ_id := option.get_item_id(index)
+	_slot_civs[seat] = civ_id
+	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), civ_id)
 
 
 func _on_slot_kind_selected(index: int, seat: int) -> void:

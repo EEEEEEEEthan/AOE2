@@ -248,10 +248,11 @@ func _rebuild_civ_rows() -> void:
 		var civ := OptionButton.new()
 		civ.name = "CivOption"
 		civ.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		civ.add_item(tr("随机"), MatchSetup.随机文明)
 		for civ_id in _civ_names.size():
-			civ.add_item(_civ_names[civ_id])
-		civ.select(clampi(_selections[player], 0, maxi(_civ_names.size() - 1, 0)))
-		civ.item_selected.connect(_on_civ_selected.bind(player))
+			civ.add_item(_civ_names[civ_id], civ_id)
+		civ.select(_文明下标(civ, _selections[player]))
+		civ.item_selected.connect(_on_civ_selected.bind(player, civ))
 		row.add_child(civ)
 		var team := OptionButton.new()
 		team.name = "TeamOption"
@@ -276,8 +277,8 @@ func _on_player_count_selected(_index: int) -> void:
 	_rebuild_civ_rows()
 
 
-func _on_civ_selected(index: int, player: int) -> void:
-	_selections[player] = index
+func _on_civ_selected(index: int, player: int, option: OptionButton) -> void:
+	_selections[player] = option.get_item_id(index)
 
 
 func _on_team_selected(index: int, player: int) -> void:
@@ -368,5 +369,13 @@ func _resource_index() -> int:
 func _matching_index(values: Array, target: int) -> int:
 	for index in values.size():
 		if int(values[index]) == target:
+			return index
+	return 0
+
+
+## 按文明 id 反查下拉项下标，未知回退首项「随机」。
+func _文明下标(option: OptionButton, civ_id: int) -> int:
+	for index in option.item_count:
+		if option.get_item_id(index) == civ_id:
 			return index
 	return 0

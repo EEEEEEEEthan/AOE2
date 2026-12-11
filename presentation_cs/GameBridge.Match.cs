@@ -120,6 +120,10 @@ public partial class GameBridge
         _sourceMapPath = "";
         _存档服务.重置自动存档();
         long[]? matchCivs = ToLongs(civIds);
+        if (matchCivs is { Length: > 0 })
+        {
+            matchCivs = AoeSim.CivilizationCatalog.解析随机文明(matchCivs, playerCount, seed);
+        }
         long[]? 队伍 = ToLongs(playerTeams);
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
@@ -134,7 +138,8 @@ public partial class GameBridge
         _session = session;
         _accumulator = 0.0;
         ResetBatchCache();
-        _录像服务.开始录制(this, map, seed, playerCount, sim, civIds, startingResources, startingAge);
+        int[]? 录像文明 = matchCivs is { Length: > 0 } ? System.Array.ConvertAll(matchCivs, civ => (int)civ) : null;
+        _录像服务.开始录制(this, map, seed, playerCount, sim, 录像文明, startingResources, startingAge);
         if (aiDifficulty >= 0)
         {
             var difficulty = (AoeSim.AiDifficulty)aiDifficulty;
@@ -196,6 +201,11 @@ public partial class GameBridge
         long[]? matchCivs = map.HasPlayerSettings
             ? map.CivIdsForMatch(playerCount)
             : ToLongs(civIds);
+        if (matchCivs is { Length: > 0 })
+        {
+            // 自定义地图也可能带「随机文明」选择，统一在开局前按地图种子解析。
+            matchCivs = AoeSim.CivilizationCatalog.解析随机文明(matchCivs, playerCount, map.Seed);
+        }
         long[]? 队伍 = ToLongs(playerTeams);
         if ((队伍 == null || 队伍.Length == 0) && map.HasPlayerSettings)
         {

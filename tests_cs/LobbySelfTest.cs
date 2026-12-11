@@ -39,6 +39,17 @@ public static class LobbySelfTest
             Expect(failures, host.ViewerTeam == 0 && guest.ViewerTeam == 1,
                 "lobby seats map to observer teams");
 
+            // 「随机文明」哨兵必须能穿过大厅校验，作为 -1 原样进房间，开局时再解析成具体文明。
+            guest.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindSeat,
+                Seat = 1,
+                Team = 1,
+                Civ = CivilizationCatalog.RandomChoice,
+            });
+            Expect(failures, WaitUntil(pair, () => SlotCiv(host.Room, 1) == CivilizationCatalog.RandomChoice, 2000),
+                "random civ sentinel survives lobby seat validation");
+
             host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
             Expect(failures, WaitUntil(pair, () => RoomError(host.Room).Length > 0, 2000),
                 "host cannot start before the guest is ready");

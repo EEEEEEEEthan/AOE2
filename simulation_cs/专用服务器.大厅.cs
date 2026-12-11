@@ -317,7 +317,8 @@ public sealed partial class 专用服务器
         }
         long maxTeam = System.Math.Max(1, _lobbyRules.MaxPlayers) - 1;
         target.AllianceTeam = System.Math.Clamp(message.Team, 0, maxTeam);
-        target.Civ = CivilizationCatalog.IsValid(message.Civ)
+        // 「随机文明」哨兵要原样保留到开局再解析，其余非法编号仍回落通用文明。
+        target.Civ = CivilizationCatalog.IsRandom(message.Civ) || CivilizationCatalog.IsValid(message.Civ)
             ? message.Civ
             : CivilizationCatalog.Generic;
         error = "";
@@ -487,6 +488,12 @@ public sealed partial class 专用服务器
             civs[index] = CivilizationCatalog.Generic;
             // 电脑各占一支独立队伍；取值刻意避开真人可选队伍范围，保证默认与人类敌对。
             teams[index] = nextComputerTeam++;
+        }
+        // 开局前把「随机文明」按房主种子解析成具体文明；写回座位后广播，两端 HUD 都显示实际文明。
+        civs = CivilizationCatalog.解析随机文明(civs, playerCount, _lobbyRules!.Seed);
+        foreach (KeyValuePair<long, 客户端通道> entry in humansBySeat)
+        {
+            entry.Value.Civ = civs[indexBySeat[entry.Key]];
         }
         GameSim sim;
         MapData map;
