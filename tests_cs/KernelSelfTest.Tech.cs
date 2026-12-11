@@ -654,7 +654,7 @@ public static partial class KernelSelfTest
     /// 帝王时代门槛（AOE-382）：戟兵/作物轮作/城镇巡逻/重装骑射手/中型投石车/帕提亚战术、
     /// 六项精锐独特单位升级、蒙古操练/条顿铁壁/拜占庭后勤学，城堡时代均不可研究，帝王时代方可研究。
     /// </summary>
-    private static void CheckImperialGateTechs(List<string> failures)
+    private static void 检查帝王门槛科技(List<string> failures)
     {
         var 门槛科技 = new (long 科技, long 文明, long 前置)[]
         {
@@ -705,7 +705,7 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>大学补充科技（AOE-237）：城镇巡逻续阶视野、射击孔解除贴身盲区、踏轮起重机加快施工。</summary>
-    private static void CheckNewUniversityTechs(List<string> failures)
+    private static void 检查大学补充科技(List<string> failures)
     {
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechTownPatrol) == BuildingTypes.University

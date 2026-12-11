@@ -7,25 +7,25 @@ namespace AoeSim.SelfTests;
 /// <summary>兵种升级线与克制矩阵：扣费耗时、现存/队列/新造单位替换、附加伤害与决定性。</summary>
 public static partial class KernelSelfTest
 {
-    private static void CheckUnitUpgrades(List<string> failures)
+    private static void 检查单位升级(List<string> failures)
     {
-        CheckInfantryUpgrade(failures);
-        CheckArcherUpgrade(failures);
-        CheckCavalryUpgrade(failures);
-        CheckCamelLine(failures);
-        CheckScoutLine(failures);
-        CheckTrainingMapping(failures);
-        CheckCounterMatrix(failures);
-        CheckGunpowderUnits(failures);
-        CheckScorpionLine(failures);
-        CheckCavalryArcherLine(failures);
-        CheckRamLine(failures);
-        CheckMangonelLine(failures);
-        CheckUniqueEliteUpgrades(failures);
-        CheckUpgradeSnapshotAndChecksum(failures);
+        检查步兵升级(failures);
+        检查弓兵升级(failures);
+        检查骑兵升级(failures);
+        检查骆驼线(failures);
+        检查侦察线(failures);
+        检查训练映射(failures);
+        检查克制矩阵(failures);
+        检查火药单位(failures);
+        检查弩炮线(failures);
+        检查骑射手线(failures);
+        检查冲车线(failures);
+        检查投石车线(failures);
+        检查精锐独特升级(failures);
+        检查升级快照与校验和(failures);
     }
 
-    private static readonly (long Civ, long Base, long Elite, long Tech, string Name)[] UniqueEliteUpgrades =
+    private static readonly (long Civ, long Base, long Elite, long Tech, string Name)[] 独特升级表 =
     {
         (CivilizationCatalog.Longbow, UnitDefs.Longbowman, UnitDefs.EliteLongbowman,
             TechCatalog.TechEliteLongbowman, "不列颠"),
@@ -41,9 +41,9 @@ public static partial class KernelSelfTest
             TechCatalog.TechEliteCataphract, "拜占庭"),
     };
 
-    private static void CheckUniqueEliteUpgrades(List<string> failures)
+    private static void 检查精锐独特升级(List<string> failures)
     {
-        foreach ((long civ, long baseUnit, long eliteUnit, long tech, string name) in UniqueEliteUpgrades)
+        foreach ((long civ, long baseUnit, long eliteUnit, long tech, string name) in 独特升级表)
         {
             Expect(failures, TechCatalog.RequiredCiv(tech) == civ,
                 $"{name} elite unique tech belongs to its civ");
@@ -66,7 +66,7 @@ public static partial class KernelSelfTest
                 && UnitDefs.Get(eliteUnit).AttackDamage > UnitDefs.Get(baseUnit).AttackDamage,
                 $"{name} elite unique unit out-stats its base form");
 
-            var sim = NewCivUpgradeSim(720 + civ, civ);
+            var sim = 新建文明升级模拟(720 + civ, civ);
             long castle = SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 2, 0);
             Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, baseUnit),
                 $"{name} castle trains base unique unit");
@@ -85,25 +85,25 @@ public static partial class KernelSelfTest
                     && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.UnitType) == eliteUnit,
                 $"{name} existing unique unit upgrades in place");
 
-            long eliteBefore = CountUnitType(sim, 0, eliteUnit);
+            long eliteBefore = 统计单位数(sim, 0, eliteUnit);
             Expect(failures, sim.Train(castle, baseUnit),
                 $"{name} castle still queues base unique unit");
             AdvanceTicks(sim, (int)UnitCatalog.Ticks(baseUnit) + 1);
-            Expect(failures, CountUnitType(sim, 0, eliteUnit) == eliteBefore + 1,
+            Expect(failures, 统计单位数(sim, 0, eliteUnit) == eliteBefore + 1,
                 $"{name} trained unique unit spawns at elite level");
-            Expect(failures, CountUnitType(sim, 0, baseUnit) == 0,
+            Expect(failures, 统计单位数(sim, 0, baseUnit) == 0,
                 $"{name} no base unique unit remains after upgrade");
 
-            Expect(failures, EliteChecksum(civ, baseUnit, tech) == EliteChecksum(civ, baseUnit, tech),
+            Expect(failures, 精锐升级校验和(civ, baseUnit, tech) == 精锐升级校验和(civ, baseUnit, tech),
                 $"{name} elite unique upgrade run deterministic");
         }
 
-        var generic = NewCivUpgradeSim(739, CivilizationCatalog.Generic);
+        var generic = 新建文明升级模拟(739, CivilizationCatalog.Generic);
         Expect(failures, generic.SpawnUnit(2, 2, 0, UnitDefs.EliteLongbowman) == -1,
             "generic cannot spawn a foreign elite unique unit");
     }
 
-    private static GameSim NewCivUpgradeSim(long seed, long civ)
+    private static GameSim 新建文明升级模拟(long seed, long civ)
     {
         var sim = new GameSim(
             new NavGrid(24, 24), seed, 2, 6, null, null,
@@ -117,9 +117,9 @@ public static partial class KernelSelfTest
         return sim;
     }
 
-    private static long EliteChecksum(long civ, long baseUnit, long tech)
+    private static long 精锐升级校验和(long civ, long baseUnit, long tech)
     {
-        var sim = NewCivUpgradeSim(750 + civ, civ);
+        var sim = 新建文明升级模拟(750 + civ, civ);
         SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, baseUnit);
         sim.Research(0, tech);
@@ -128,9 +128,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckRamLine(List<string> failures)
+    private static void 检查冲车线(List<string> failures)
     {
-        var sim = NewUpgradeSim(713, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(713, TechCatalog.AgeImperial);
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
         Expect(failures,
@@ -150,7 +150,7 @@ public static partial class KernelSelfTest
 
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "battering ram training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BatteringRam) + 1);
-        long ram = FindUnitType(sim, 0, UnitDefs.BatteringRam);
+        long ram = 查找单位类型(sim, 0, UnitDefs.BatteringRam);
         Expect(failures, ram >= 0, "battering ram spawns after training");
 
         Expect(failures, sim.Research(0, TechCatalog.TechCappedRam), "capped ram upgrade starts");
@@ -173,19 +173,19 @@ public static partial class KernelSelfTest
                     == UnitDefs.SiegeRam,
             "existing capped ram upgraded to siege ram in place");
 
-        long siegeBefore = CountUnitType(sim, 0, UnitDefs.SiegeRam);
+        long siegeBefore = 统计单位数(sim, 0, UnitDefs.SiegeRam);
         Expect(failures, sim.Train(siege, UnitDefs.BatteringRam), "siege workshop still queues base ram");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BatteringRam) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.SiegeRam) == siegeBefore + 1,
+            统计单位数(sim, 0, UnitDefs.SiegeRam) == siegeBefore + 1,
             "trained ram spawns at current siege ram level");
 
-        Expect(failures, RamChecksum(true) == RamChecksum(true), "ram upgrade run deterministic");
+        Expect(failures, 冲车校验和(true) == 冲车校验和(true), "ram upgrade run deterministic");
     }
 
-    private static long RamChecksum(bool upgrade)
+    private static long 冲车校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(714, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(714, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.BatteringRam);
         if (upgrade)
@@ -201,9 +201,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckMangonelLine(List<string> failures)
+    private static void 检查投石车线(List<string> failures)
     {
-        var sim = NewUpgradeSim(715, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(715, TechCatalog.AgeImperial);
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
         Expect(failures,
@@ -227,7 +227,7 @@ public static partial class KernelSelfTest
 
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "mangonel training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Mangonel) + 1);
-        long mangonel = FindUnitType(sim, 0, UnitDefs.Mangonel);
+        long mangonel = 查找单位类型(sim, 0, UnitDefs.Mangonel);
         Expect(failures, mangonel >= 0, "mangonel spawns after training");
 
         Expect(failures, sim.Research(0, TechCatalog.TechOnager), "onager upgrade starts");
@@ -251,21 +251,21 @@ public static partial class KernelSelfTest
                     == UnitDefs.SiegeOnager,
             "existing onager upgraded to siege onager in place");
 
-        long upgradedBefore = CountUnitType(sim, 0, UnitDefs.SiegeOnager);
+        long upgradedBefore = 统计单位数(sim, 0, UnitDefs.SiegeOnager);
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel),
             "siege workshop still queues base mangonel");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Mangonel) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.SiegeOnager) == upgradedBefore + 1,
+            统计单位数(sim, 0, UnitDefs.SiegeOnager) == upgradedBefore + 1,
             "trained mangonel spawns at current siege onager level");
 
-        Expect(failures, MangonelChecksum(true) == MangonelChecksum(true),
+        Expect(failures, 投石车校验和(true) == 投石车校验和(true),
             "mangonel upgrade run deterministic");
     }
 
-    private static long MangonelChecksum(bool upgrade)
+    private static long 投石车校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(716, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(716, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Mangonel);
         if (upgrade)
@@ -281,7 +281,7 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static long FindUnitType(GameSim sim, long team, long unitType)
+    private static long 查找单位类型(GameSim sim, long team, long unitType)
     {
         foreach (long id in sim.World.Entities())
         {
@@ -296,9 +296,9 @@ public static partial class KernelSelfTest
         return -1;
     }
 
-    private static void CheckCavalryArcherLine(List<string> failures)
+    private static void 检查骑射手线(List<string> failures)
     {
-        var sim = NewUpgradeSim(711, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(711, TechCatalog.AgeImperial);
         long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
 
         Expect(failures,
@@ -326,7 +326,7 @@ public static partial class KernelSelfTest
 
         Expect(failures, sim.Train(archery, UnitDefs.CavalryArcher), "cavalry archer training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.CavalryArcher) + 1);
-        Expect(failures, CountUnitType(sim, 0, UnitDefs.CavalryArcher) == 1,
+        Expect(failures, 统计单位数(sim, 0, UnitDefs.CavalryArcher) == 1,
             "cavalry archer spawns after training");
 
         long archerId = -1;
@@ -354,22 +354,22 @@ public static partial class KernelSelfTest
                     == UnitDefs.HeavyCavalryArcher,
             "existing cavalry archer upgraded in place");
 
-        long heavyBefore = CountUnitType(sim, 0, UnitDefs.HeavyCavalryArcher);
+        long heavyBefore = 统计单位数(sim, 0, UnitDefs.HeavyCavalryArcher);
         Expect(failures, sim.Train(archery, UnitDefs.CavalryArcher),
             "archery range still queues base cavalry archer");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.CavalryArcher) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.HeavyCavalryArcher) == heavyBefore + 1,
+            统计单位数(sim, 0, UnitDefs.HeavyCavalryArcher) == heavyBefore + 1,
             "trained cavalry archer spawns at current heavy level");
 
         Expect(failures,
-            CavalryArcherChecksum(true) == CavalryArcherChecksum(true),
+            骑射手校验和(true) == 骑射手校验和(true),
             "cavalry archer upgrade run deterministic");
     }
 
-    private static long CavalryArcherChecksum(bool upgrade)
+    private static long 骑射手校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(712, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(712, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.CavalryArcher);
         if (upgrade)
@@ -382,9 +382,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckScorpionLine(List<string> failures)
+    private static void 检查弩炮线(List<string> failures)
     {
-        var sim = NewUpgradeSim(709, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(709, TechCatalog.AgeImperial);
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
         Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Scorpion),
@@ -405,7 +405,7 @@ public static partial class KernelSelfTest
 
         Expect(failures, sim.Train(siege, UnitDefs.Scorpion), "scorpion training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scorpion) + 1);
-        Expect(failures, CountUnitType(sim, 0, UnitDefs.Scorpion) == 1,
+        Expect(failures, 统计单位数(sim, 0, UnitDefs.Scorpion) == 1,
             "scorpion spawns after training");
 
         long scorpion = -1;
@@ -429,21 +429,21 @@ public static partial class KernelSelfTest
                     == UnitDefs.HeavyScorpion,
             "existing scorpion upgraded in place");
 
-        long heavyBefore = CountUnitType(sim, 0, UnitDefs.HeavyScorpion);
+        long heavyBefore = 统计单位数(sim, 0, UnitDefs.HeavyScorpion);
         Expect(failures, sim.Train(siege, UnitDefs.Scorpion), "siege workshop still queues base scorpion");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scorpion) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.HeavyScorpion) == heavyBefore + 1,
+            统计单位数(sim, 0, UnitDefs.HeavyScorpion) == heavyBefore + 1,
             "trained scorpion spawns at current heavy level");
 
         Expect(failures,
-            ScorpionChecksum(true) == ScorpionChecksum(true),
+            弩炮校验和(true) == 弩炮校验和(true),
             "scorpion upgrade run deterministic");
     }
 
-    private static long ScorpionChecksum(bool upgrade)
+    private static long 弩炮校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(710, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(710, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Scorpion);
         if (upgrade)
@@ -455,9 +455,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckGunpowderUnits(List<string> failures)
+    private static void 检查火药单位(List<string> failures)
     {
-        var sim = NewUpgradeSim(708, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(708, TechCatalog.AgeImperial);
         long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 2, 2, 0);
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
         SpawnCompleteBuilding(sim, BuildingTypes.University, 14, 2, 0);
@@ -496,18 +496,18 @@ public static partial class KernelSelfTest
 
         Expect(failures, sim.Train(archery, UnitDefs.HandCannoneer), "hand cannoneer training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.HandCannoneer) + 1);
-        Expect(failures, CountUnitType(sim, 0, UnitDefs.HandCannoneer) == 1,
+        Expect(failures, 统计单位数(sim, 0, UnitDefs.HandCannoneer) == 1,
             "hand cannoneer spawns after training");
 
         Expect(failures, sim.Train(siege, UnitDefs.BombardCannon), "bombard cannon training accepted");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.BombardCannon) + 1);
-        Expect(failures, CountUnitType(sim, 0, UnitDefs.BombardCannon) == 1,
+        Expect(failures, 统计单位数(sim, 0, UnitDefs.BombardCannon) == 1,
             "bombard cannon spawns after training");
     }
 
-    private static void CheckInfantryUpgrade(List<string> failures)
+    private static void 检查步兵升级(List<string> failures)
     {
-        var sim = NewUpgradeSim(701, TechCatalog.AgeFeudal);
+        var sim = 新建升级模拟(701, TechCatalog.AgeFeudal);
         long barracks = SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 6, 6, 0);
         long swordsman = sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
         long foodBefore = sim.Resource(0, GameSim.ResourceFood);
@@ -535,20 +535,20 @@ public static partial class KernelSelfTest
             sim.World.GetValue(swordsman, SimComponents.Health, SimComponents.Hp) <= expectedMax,
             "upgraded unit hp stays capped");
 
-        long before = CountUnitType(sim, 0, UnitDefs.ArmoredInfantry);
+        long before = 统计单位数(sim, 0, UnitDefs.ArmoredInfantry);
         Expect(failures, sim.Train(barracks, UnitDefs.Swordsman), "barracks still queues base swordsman");
         AdvanceTicks(sim, 40);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.ArmoredInfantry) == before + 1,
+            统计单位数(sim, 0, UnitDefs.ArmoredInfantry) == before + 1,
             "trained unit spawns at current level");
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.Swordsman) == 0,
+            统计单位数(sim, 0, UnitDefs.Swordsman) == 0,
             "no base swordsman remains after upgrade");
     }
 
-    private static void CheckArcherUpgrade(List<string> failures)
+    private static void 检查弓兵升级(List<string> failures)
     {
-        var sim = NewUpgradeSim(702, TechCatalog.AgeCastle);
+        var sim = 新建升级模拟(702, TechCatalog.AgeCastle);
         SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 6, 6, 0);
         long archer = sim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
         Expect(failures, sim.Research(0, TechCatalog.TechCrossbowman), "archer upgrade starts");
@@ -559,9 +559,9 @@ public static partial class KernelSelfTest
             "archer upgraded to crossbowman");
     }
 
-    private static void CheckCavalryUpgrade(List<string> failures)
+    private static void 检查骑兵升级(List<string> failures)
     {
-        var sim = NewUpgradeSim(703, TechCatalog.AgeCastle);
+        var sim = 新建升级模拟(703, TechCatalog.AgeCastle);
         SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
         long knight = sim.SpawnUnit(2, 2, 0, UnitDefs.Knight);
         Expect(failures, sim.Research(0, TechCatalog.TechCavalier), "cavalry upgrade starts");
@@ -572,9 +572,9 @@ public static partial class KernelSelfTest
             "knight upgraded to cavalier");
     }
 
-    private static void CheckCamelLine(List<string> failures)
+    private static void 检查骆驼线(List<string> failures)
     {
-        var sim = NewUpgradeSim(719, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(719, TechCatalog.AgeImperial);
         long stable = SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
         long camel = sim.SpawnUnit(2, 2, 0, UnitDefs.Camel);
 
@@ -609,20 +609,20 @@ public static partial class KernelSelfTest
             && UnitFamilies.LevelOf(UnitDefs.HeavyCamel) == 1,
             "heavy camel is the second camel family level");
 
-        long before = CountUnitType(sim, 0, UnitDefs.HeavyCamel);
+        long before = 统计单位数(sim, 0, UnitDefs.HeavyCamel);
         Expect(failures, sim.Train(stable, UnitDefs.Camel), "stable still queues base camel");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Camel) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.HeavyCamel) == before + 1,
+            统计单位数(sim, 0, UnitDefs.HeavyCamel) == before + 1,
             "trained camel spawns at current heavy camel level");
 
-        Expect(failures, CamelLineChecksum(true) == CamelLineChecksum(true),
+        Expect(failures, 骆驼校验和(true) == 骆驼校验和(true),
             "heavy camel upgrade run deterministic");
     }
 
-    private static long CamelLineChecksum(bool upgrade)
+    private static long 骆驼校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(719, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(719, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Camel);
         if (upgrade)
@@ -634,9 +634,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckScoutLine(List<string> failures)
+    private static void 检查侦察线(List<string> failures)
     {
-        var sim = NewUpgradeSim(717, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(717, TechCatalog.AgeImperial);
         long stable = SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
         long scout = sim.SpawnUnit(2, 2, 0, UnitDefs.Scout);
 
@@ -668,20 +668,20 @@ public static partial class KernelSelfTest
             UnitDefs.Get(UnitDefs.Hussar).MaxHp > UnitDefs.Get(UnitDefs.LightCavalry).MaxHp,
             "hussar has higher hp than light cavalry");
 
-        long before = CountUnitType(sim, 0, UnitDefs.Hussar);
+        long before = 统计单位数(sim, 0, UnitDefs.Hussar);
         Expect(failures, sim.Train(stable, UnitDefs.Scout), "stable still queues base scout");
         AdvanceTicks(sim, (int)UnitCatalog.Ticks(UnitDefs.Scout) + 1);
         Expect(failures,
-            CountUnitType(sim, 0, UnitDefs.Hussar) == before + 1,
+            统计单位数(sim, 0, UnitDefs.Hussar) == before + 1,
             "trained scout spawns at current hussar level");
 
-        Expect(failures, ScoutLineChecksum(true) == ScoutLineChecksum(true),
+        Expect(failures, 侦察校验和(true) == 侦察校验和(true),
             "hussar upgrade run deterministic");
     }
 
-    private static long ScoutLineChecksum(bool upgrade)
+    private static long 侦察校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(718, TechCatalog.AgeImperial);
+        var sim = 新建升级模拟(718, TechCatalog.AgeImperial);
         SpawnCompleteBuilding(sim, BuildingTypes.Stable, 6, 6, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Scout);
         if (upgrade)
@@ -697,9 +697,9 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    private static void CheckTrainingMapping(List<string> failures)
+    private static void 检查训练映射(List<string> failures)
     {
-        var sim = NewUpgradeSim(704, TechCatalog.AgeCastle);
+        var sim = 新建升级模拟(704, TechCatalog.AgeCastle);
         Expect(failures,
             UnitCatalog.IsProducible(sim, 0, BuildingTypes.Barracks, UnitDefs.Spearman),
             "barracks trains spearman");
@@ -718,7 +718,7 @@ public static partial class KernelSelfTest
             "upgraded units are not directly trainable");
     }
 
-    private static void CheckCounterMatrix(List<string> failures)
+    private static void 检查克制矩阵(List<string> failures)
     {
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.Pikeman, UnitArmorClass.Cavalry) == 22,
@@ -737,7 +737,7 @@ public static partial class KernelSelfTest
             UnitDefs.BonusDamage(UnitDefs.Swordsman, UnitArmorClass.Cavalry) == 0,
             "plain infantry has no cavalry bonus");
 
-        var sim = NewUpgradeSim(705, TechCatalog.AgeDark);
+        var sim = 新建升级模拟(705, TechCatalog.AgeDark);
         long pikeman = sim.SpawnUnit(5, 5, 0, UnitDefs.Pikeman, CombatStance.NoAttack);
         long knight = sim.SpawnUnit(6, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
         sim.IssueAttack(pikeman, knight);
@@ -746,9 +746,9 @@ public static partial class KernelSelfTest
         Expect(failures, dealt == 27, "pikeman deals counter damage in combat");
     }
 
-    private static void CheckUpgradeSnapshotAndChecksum(List<string> failures)
+    private static void 检查升级快照与校验和(List<string> failures)
     {
-        var sim = NewUpgradeSim(706, TechCatalog.AgeFeudal, withMatch: true);
+        var sim = 新建升级模拟(706, TechCatalog.AgeFeudal, withMatch: true);
         SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 6, 6, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
         sim.SpawnUnit(20, 20, 1, UnitDefs.Swordsman);
@@ -759,11 +759,11 @@ public static partial class KernelSelfTest
             frame.Players[0].Research == TechCatalog.ResearchBit(TechCatalog.TechArmoredInfantry),
             "snapshot carries upgrade research bit");
 
-        Expect(failures, UpgradeChecksum(true) == UpgradeChecksum(true), "upgrade run deterministic");
-        Expect(failures, UpgradeChecksum(true) != UpgradeChecksum(false), "upgrade participates in checksum");
+        Expect(failures, 升级校验和(true) == 升级校验和(true), "upgrade run deterministic");
+        Expect(failures, 升级校验和(true) != 升级校验和(false), "upgrade participates in checksum");
     }
 
-    private static GameSim NewUpgradeSim(long seed, long age, bool withMatch = false)
+    private static GameSim 新建升级模拟(long seed, long age, bool withMatch = false)
     {
         var sim = new GameSim(
             new NavGrid(24, 24), seed, 2, 6, withMatch ? MatchConfig.Standard : null);
@@ -775,7 +775,7 @@ public static partial class KernelSelfTest
         return sim;
     }
 
-    private static long CountUnitType(GameSim sim, long team, long unitType)
+    private static long 统计单位数(GameSim sim, long team, long unitType)
     {
         long count = 0;
         foreach (long id in sim.World.Entities())
@@ -796,9 +796,9 @@ public static partial class KernelSelfTest
         return count;
     }
 
-    private static long UpgradeChecksum(bool upgrade)
+    private static long 升级校验和(bool upgrade)
     {
-        var sim = NewUpgradeSim(707, TechCatalog.AgeFeudal);
+        var sim = 新建升级模拟(707, TechCatalog.AgeFeudal);
         SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 6, 6, 0);
         sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
         if (upgrade)

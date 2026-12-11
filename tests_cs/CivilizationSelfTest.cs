@@ -51,7 +51,7 @@ public static class CivilizationSelfTest
         CheckNewCivBonuses(failures);
         CheckTechClipping(failures);
         CheckUniqueTechs(failures);
-        CheckNewCivUniqueTechs(failures);
+        检查新文明独特科技(failures);
         CheckCivilopediaMetadata(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
@@ -310,7 +310,7 @@ public static class CivilizationSelfTest
     }
 
     /// <summary>新五文明城堡独特科技：各文明只能研究自己的那门，其他文明不可研究，且城堡承载。</summary>
-    private static void CheckNewCivUniqueTechs(List<string> failures)
+    private static void 检查新文明独特科技(List<string> failures)
     {
         foreach ((long civ, long tech, string name) in NewCivUniqueTechs)
         {
