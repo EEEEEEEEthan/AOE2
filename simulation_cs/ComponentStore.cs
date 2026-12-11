@@ -167,12 +167,6 @@ public sealed class ComponentStore
         return _sortedColumnNames!;
     }
 
-    public long[] ColumnValues(string column)
-    {
-        int columnId = ColumnId(column, create: false);
-        return columnId < 0 ? Array.Empty<long>() : _columns[columnId];
-    }
-
     /// <summary>按缓存好的列排序把单个实体的全部列值混入校验和，循环内不做查找与分配。</summary>
     public long HashEntity(long hash, long id)
     {
