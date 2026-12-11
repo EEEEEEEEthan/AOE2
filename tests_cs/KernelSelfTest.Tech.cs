@@ -7,7 +7,7 @@ namespace AoeSim.SelfTests;
 /// <summary>升时代与科技研究语义。</summary>
 public static partial class KernelSelfTest
 {
-    private static void CheckTech(List<string> failures)
+    private static void 检查升时代与科技研究(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(16, 16), 401, 2, 6);
         Expect(failures, sim.PlayerAge(0) == TechCatalog.AgeDark, "players start in dark age");
@@ -237,7 +237,7 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>多建筑并行研究：不同建筑各自计时、同建筑单槽、同科技去重、按建筑取消只退该项。</summary>
-    private static void CheckParallelResearch(List<string> failures)
+    private static void 检查多建筑并行研究(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(24, 24), 411, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeCastle;
@@ -303,7 +303,7 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>数据驱动科技：经济采集、按作用对象的攻防、建筑血量与确定性。</summary>
-    private static void CheckTechEffects(List<string> failures)
+    private static void 检查科技效果(List<string> failures)
     {
         var economy = new GameSim(new NavGrid(16, 16), 501, 2, 6);
         economy.Progress(0).Age = TechCatalog.AgeFeudal;
@@ -413,7 +413,7 @@ public static partial class KernelSelfTest
             "building hp tech applies to new buildings");
 
         Expect(failures,
-            TechEffectChecksum() == TechEffectChecksum(),
+            科技效果校验和() == 科技效果校验和(),
             "new tech effects deterministic and checksum-stable");
     }
 
@@ -1102,7 +1102,7 @@ public static partial class KernelSelfTest
         return fullHp - after;
     }
 
-    private static long TechEffectChecksum()
+    private static long 科技效果校验和()
     {
         var sim = new GameSim(new NavGrid(16, 16), 504, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeCastle;
