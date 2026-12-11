@@ -14,6 +14,7 @@ public sealed partial class GameSim
     public void SimulateTick()
     {
         _fieldCache.ResetTick();
+        _通行性缓存.开始Tick();
         if (Match != null && Match.Ended)
         {
             return;
@@ -34,7 +35,7 @@ public sealed partial class GameSim
         GarrisonSystem.Step(World);
         RepairSystem.Step(World, Grid, Terrain, this);
         TradeSystem.Step(World, Grid, Terrain, this);
-        MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain, World.Teams);
+        MovementSystem.Step(World, Grid, Occupancy, FieldProvider, Terrain, World.Teams, _通行性缓存);
         Spatial.Sync(World);
         _killEvents.Clear();
         _deaths.Clear();
@@ -153,13 +154,23 @@ public sealed partial class GameSim
     public FlowField FieldFor(int targetX, int targetY, long domain, long 观察者) =>
         FieldProvider(targetX, targetY, domain, 观察者);
 
-    public void InvalidateFields() => _fieldCache.Invalidate();
+    public void InvalidateFields()
+    {
+        _fieldCache.Invalidate();
+        _通行性缓存.失效();
+    }
 
-    internal void InvalidateFieldsForBlockedRect(int originX, int originY, int width, int height) =>
+    internal void InvalidateFieldsForBlockedRect(int originX, int originY, int width, int height)
+    {
         _fieldCache.InvalidateForBlockedRect(originX, originY, width, height);
+        _通行性缓存.失效();
+    }
 
-    internal void 失效解除阻挡矩形(int 起点X, int 起点Y, int 宽, int 高) =>
+    internal void 失效解除阻挡矩形(int 起点X, int 起点Y, int 宽, int 高)
+    {
         _fieldCache.解除阻挡矩形失效(起点X, 起点Y, 宽, 高);
+        _通行性缓存.失效();
+    }
 
     private FlowField FieldProvider(int targetX, int targetY, long domain, long 观察者) =>
         _fieldCache.Get(targetX, targetY, domain, 观察者, World.Teams);

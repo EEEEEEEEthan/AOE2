@@ -71,6 +71,7 @@ public sealed class FlowField
     private long _domain;
     private long _观察者;
     private TeamAlliance? _外交;
+    private 通行性缓存? _通行性缓存;
 
     // 桶队列的暂存区按线程复用（仿真单线程、Compute 不可重入），
     // 避免每张流场再额外分配三张 W×H 数组；线程隔离保证多仿真线程互不干扰。
@@ -80,12 +81,15 @@ public sealed class FlowField
     [System.ThreadStatic] private static int[] _bucketNext = System.Array.Empty<int>();
     [System.ThreadStatic] private static int[] _bucketOf = System.Array.Empty<int>();
 
-    public FlowField(NavGrid grid, TerrainGrid? terrain = null, long domain = MovementDomain.Land)
+    public FlowField(
+        NavGrid grid, TerrainGrid? terrain = null, long domain = MovementDomain.Land,
+        通行性缓存? 通行性缓存 = null)
     {
         Width = grid.Width;
         Height = grid.Height;
         _terrain = terrain;
         _domain = domain;
+        _通行性缓存 = 通行性缓存;
         Cost = new int[Width * Height];
         _方向编码 = new byte[Width * Height];
         System.Array.Fill(Cost, -1);
@@ -100,16 +104,20 @@ public sealed class FlowField
         new((编码 % 方向值数) - 1, (编码 / 方向值数) - 1);
 
     /// <summary>从对象池取出后重设通行域、观察玩家与外交关系表，复用已分配的数组。</summary>
-    internal void Reconfigure(TerrainGrid? terrain, long domain, long 观察者, TeamAlliance? 外交)
+    internal void Reconfigure(
+        TerrainGrid? terrain, long domain, long 观察者, TeamAlliance? 外交, 通行性缓存? 通行性缓存)
     {
         _terrain = terrain;
         _domain = domain;
         _观察者 = 观察者;
         _外交 = 外交;
+        _通行性缓存 = 通行性缓存;
     }
 
     private bool Passable(NavGrid grid, int x, int y) =>
-        Traversal.CellPassable(grid, _terrain, x, y, _domain, _观察者, _外交);
+        _通行性缓存 != null
+            ? _通行性缓存.可通行(grid, _terrain, x, y, _domain, _观察者, _外交)
+            : Traversal.CellPassable(grid, _terrain, x, y, _domain, _观察者, _外交);
 
     public bool Compute(NavGrid grid, int targetX, int targetY)
     {

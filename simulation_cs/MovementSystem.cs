@@ -43,84 +43,11 @@ public static class MovementSystem
     }
 
     /// <summary>
-    /// 单 tick 内的通行性记忆：同一移动批次里相邻单位反复询问同一批格子，按「格标记」做一次判定后复用，
-    /// 免去每单位每 tick 重复走 NavGrid/地形/资源层。标记随 tick 递增失效，跨批次不复用，保证建筑落位后立刻生效。
+    /// 未注入共享缓存时（如测试直接调用 <see cref="Step"/>）按线程复用的默认缓存；
+    /// <see cref="GameSim"/> 会显式传入自己的 <see cref="通行性缓存"/>，与流场共用同一份记忆。
     /// </summary>
-    private sealed class 通行性缓存
-    {
-        private bool[] _陆地可通行 = System.Array.Empty<bool>();
-        private bool[] _水面可通行 = System.Array.Empty<bool>();
-        private int[] _陆地标记 = System.Array.Empty<int>();
-        private int[] _水面标记 = System.Array.Empty<int>();
-        private long[] _陆地视图 = System.Array.Empty<long>();
-        private long[] _水面视图 = System.Array.Empty<long>();
-        private int _当前标记;
-
-        public void 开始Tick()
-        {
-            _当前标记 += 1;
-            if (_当前标记 != int.MaxValue)
-            {
-                return;
-            }
-            System.Array.Clear(_陆地标记);
-            System.Array.Clear(_水面标记);
-            _当前标记 = 1;
-        }
-
-        public bool 可通行(
-            NavGrid grid, TerrainGrid? terrain, int x, int y, long domain, long 观察者, TeamAlliance? 外交)
-        {
-            if (!grid.InBounds(x, y))
-            {
-                return false;
-            }
-            int 格数 = grid.Width * grid.Height;
-            int 索引 = (y * grid.Width) + x;
-            if (domain == MovementDomain.Water)
-            {
-                确保容量(格数);
-                if (_水面标记[索引] == _当前标记 && _水面视图[索引] == 观察者)
-                {
-                    return _水面可通行[索引];
-                }
-                bool 值 = Traversal.CellPassable(grid, terrain, x, y, domain, 观察者, 外交);
-                _水面标记[索引] = _当前标记;
-                _水面视图[索引] = 观察者;
-                _水面可通行[索引] = 值;
-                return 值;
-            }
-            确保容量(格数);
-            if (_陆地标记[索引] == _当前标记 && _陆地视图[索引] == 观察者)
-            {
-                return _陆地可通行[索引];
-            }
-            bool 陆地值 = Traversal.CellPassable(grid, terrain, x, y, domain, 观察者, 外交);
-            _陆地标记[索引] = _当前标记;
-            _陆地视图[索引] = 观察者;
-            _陆地可通行[索引] = 陆地值;
-            return 陆地值;
-        }
-
-        private void 确保容量(int 格数)
-        {
-            if (_陆地标记.Length >= 格数)
-            {
-                return;
-            }
-            _陆地可通行 = new bool[格数];
-            _水面可通行 = new bool[格数];
-            _陆地标记 = new int[格数];
-            _水面标记 = new int[格数];
-            _陆地视图 = new long[格数];
-            _水面视图 = new long[格数];
-            // 新数组标记为 0，token 必须避开 0，否则首查会误命中「未计算」的默认假值。
-            _当前标记 = 1;
-        }
-    }
-
     [System.ThreadStatic]
-    private static 通行性缓存? _通行性缓存;
+    private static 通行性缓存? _默认通行性缓存;
 
     /// <summary>
     /// 单 tick 内的流场记忆：整队共享同一目标格时，只解析一次 <paramref name="fieldProvider"/>，
@@ -162,7 +89,8 @@ public static class MovementSystem
         OccupancyMap occupancy,
         Func<int, int, long, long, FlowField> fieldProvider,
         TerrainGrid? terrain = null,
-        TeamAlliance? 外交 = null)
+        TeamAlliance? 外交 = null,
+        通行性缓存? 共享缓存 = null)
     {
         var layout = new MovementLayout(world);
         if (layout.移动.组件.Store.Count == 0)
@@ -170,8 +98,12 @@ public static class MovementSystem
             return;
         }
         occupancy.Sync(world);
-        通行性缓存 缓存 = _通行性缓存 ??= new 通行性缓存();
-        缓存.开始Tick();
+        // 注入共享缓存时由 GameSim 在 tick 起点统一推进 token，这里不再重置，避免抹掉同 tick 流场已算结果。
+        通行性缓存 缓存 = 共享缓存 ?? (_默认通行性缓存 ??= new 通行性缓存());
+        if (共享缓存 == null)
+        {
+            缓存.开始Tick();
+        }
         var 记忆 = new 流场记忆();
         foreach (long id in layout.移动.组件.Store.ActiveIds())
         {

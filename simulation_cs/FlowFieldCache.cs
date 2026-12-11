@@ -10,12 +10,13 @@ internal sealed class FlowFieldCache
 {
     private readonly NavGrid _grid;
     private readonly TerrainGrid _terrain;
+    private readonly 通行性缓存? _通行性缓存;
     private readonly Dictionary<long, FlowField> _fields = new();
     private readonly Dictionary<long, LinkedListNode<long>> _fieldNodes = new();
     private readonly LinkedList<long> _fieldRecency = new();
     private readonly Stack<FlowField> _fieldPool = new();
 
-    public FlowFieldCache(NavGrid grid, TerrainGrid terrain, int capacity)
+    public FlowFieldCache(NavGrid grid, TerrainGrid terrain, int capacity, 通行性缓存? 通行性缓存 = null)
     {
         if (capacity < 1)
         {
@@ -23,6 +24,7 @@ internal sealed class FlowFieldCache
         }
         _grid = grid;
         _terrain = terrain;
+        _通行性缓存 = 通行性缓存;
         Capacity = 计算容量(grid.Width, grid.Height, capacity);
     }
 
@@ -232,8 +234,8 @@ internal sealed class FlowFieldCache
         {
             RemoveField(_fieldRecency.First!.Value);
         }
-        field = _fieldPool.Count > 0 ? _fieldPool.Pop() : new FlowField(_grid, _terrain, domain);
-        field.Reconfigure(_terrain, domain, 观察者, 外交);
+        field = _fieldPool.Count > 0 ? _fieldPool.Pop() : new FlowField(_grid, _terrain, domain, _通行性缓存);
+        field.Reconfigure(_terrain, domain, 观察者, 外交, _通行性缓存);
         field.Compute(_grid, targetX, targetY);
         _fields[key] = field;
         _fieldNodes[key] = _fieldRecency.AddLast(key);
