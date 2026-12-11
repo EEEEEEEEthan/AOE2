@@ -9,18 +9,6 @@ public static class MovementSystem
     /// <summary>目标格被建筑占地挡住时，最多向外找多少环的可站立邻格作为实际落点。</summary>
     private const int ApproachSearchRadius = 16;
 
-    private static readonly int[,] Neighbors =
-    {
-        { 1, 0 },
-        { -1, 0 },
-        { 0, 1 },
-        { 0, -1 },
-        { 1, 1 },
-        { 1, -1 },
-        { -1, 1 },
-        { -1, -1 },
-    };
-
     /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
     private readonly struct MovementLayout
     {
@@ -295,10 +283,11 @@ public static class MovementSystem
         int bestDistance = Chebyshev(cellX, cellY, slotX, slotY);
         int bestSquared = int.MaxValue;
         bool found = false;
-        for (int index = 0; index < Neighbors.GetLength(0); index++)
+        ReadOnlySpan<GridDirection> 偏移 = 八邻域.偏移;
+        for (int index = 0; index < 八邻域.数量; index++)
         {
-            int offsetX = Neighbors[index, 0];
-            int offsetY = Neighbors[index, 1];
+            int offsetX = 偏移[index].X;
+            int offsetY = 偏移[index].Y;
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
             if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))
@@ -404,10 +393,11 @@ public static class MovementSystem
         GridDirection primary = field.DirectionAt(cellX, cellY);
         int bestCost = int.MaxValue;
         int bestRank = int.MaxValue;
-        for (int index = 0; index < Neighbors.GetLength(0); index++)
+        ReadOnlySpan<GridDirection> 偏移 = 八邻域.偏移;
+        for (int index = 0; index < 八邻域.数量; index++)
         {
-            int offsetX = Neighbors[index, 0];
-            int offsetY = Neighbors[index, 1];
+            int offsetX = 偏移[index].X;
+            int offsetY = 偏移[index].Y;
             int candidateX = cellX + offsetX;
             int candidateY = cellY + offsetY;
             if (!缓存.可通行(grid, terrain, candidateX, candidateY, domain, 观察者, 外交))

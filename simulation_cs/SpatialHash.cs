@@ -93,13 +93,6 @@ public sealed class SpatialHash
         _实体槽位.Remove(id);
     }
 
-    public List<long> QueryRadius(long xFixed, long yFixed, long radiusFixed)
-    {
-        var result = new List<long>();
-        QueryRadius(xFixed, yFixed, radiusFixed, result);
-        return result;
-    }
-
     /// <summary>把半径内候选写入调用方提供的复用缓冲（先清空），热路径用它消除每次分配。</summary>
     public void QueryRadius(long xFixed, long yFixed, long radiusFixed, List<long> result)
     {
