@@ -47,7 +47,7 @@ public sealed class ComputerPlayer
 
     private const int DefenseRadiusCells = 12;
     private const int MaxHouses = 14;
-    private const int StallTicks = 600;
+    private const int 停滞地基回收回合数 = 600;
 
     /// <summary>
     /// 五档强度参数，顺序与 <see cref="AiDifficulty"/> 一一对应：最易 / 简单 / 普通 / 困难 / 最难。
@@ -224,7 +224,7 @@ public sealed class ComputerPlayer
     private int _targetX = -1;
     private int _targetY = -1;
     // 施工长期停在原地基（被后建建筑围死、村民无法到达）时的开始回合，超时后拆除重找位置。
-    private readonly Dictionary<long, long> _stalledFoundations = new();
+    private readonly Dictionary<long, long> _停滞地基起始回合 = new();
 
     public ComputerPlayer(
         GameSim sim,
@@ -941,36 +941,36 @@ public sealed class ComputerPlayer
     /// 让后续决策换一个可到达的位置重建，避免整类建筑被一个死地基永久占住。
     /// </summary>
     private bool 回收停滞地基(
-        List<LockstepCommand> commands, SimWorld world, long foundation, HashSet<long> busyBuilders)
+        List<LockstepCommand> commands, SimWorld world, long 地基, HashSet<long> busyBuilders)
     {
-        long progress = world.GetValue(foundation, SimComponents.Building, SimComponents.Progress);
-        if (progress > 0 || !busyBuilders.Contains(foundation))
+        long 施工进度 = world.GetValue(地基, SimComponents.Building, SimComponents.Progress);
+        if (施工进度 > 0 || !busyBuilders.Contains(地基))
         {
-            _stalledFoundations.Remove(foundation);
+            _停滞地基起始回合.Remove(地基);
             return false;
         }
-        long turn = Sim.Lockstep.Turn;
-        if (!_stalledFoundations.TryGetValue(foundation, out long since))
+        long 当前回合 = Sim.Lockstep.Turn;
+        if (!_停滞地基起始回合.TryGetValue(地基, out long 起始回合))
         {
-            _stalledFoundations[foundation] = turn;
+            _停滞地基起始回合[地基] = 当前回合;
             return false;
         }
-        if (turn - since < StallTicks)
+        if (当前回合 - 起始回合 < 停滞地基回收回合数)
         {
             return false;
         }
-        _stalledFoundations.Remove(foundation);
+        _停滞地基起始回合.Remove(地基);
         foreach (long villager in world.Entities())
         {
             if (world.IsAlive(villager)
                 && world.HasComponent(villager, SimComponents.Construct)
-                && world.GetValue(villager, SimComponents.Construct, SimComponents.TargetBase) == foundation)
+                && world.GetValue(villager, SimComponents.Construct, SimComponents.TargetBase) == 地基)
             {
                 commands.Add(new LockstepCommand(Team, LockstepCommand.KindStop, entity: villager));
             }
         }
-        commands.Add(new LockstepCommand(Team, LockstepCommand.KindDelete, entity: foundation));
-        busyBuilders.Remove(foundation);
+        commands.Add(new LockstepCommand(Team, LockstepCommand.KindDelete, entity: 地基));
+        busyBuilders.Remove(地基);
         return true;
     }
 
@@ -1445,7 +1445,7 @@ public sealed class ComputerPlayer
             return false;
         }
         long nextAge = currentAge + 1;
-        if (CompletedBuildingsOfAge(scan, nextAge - 1) < TechCatalog.RequiredBuildings(nextAge))
+        if (已完工上一时代建筑数(scan, nextAge - 1) < TechCatalog.升时代所需建筑数(nextAge))
         {
             return false;
         }
@@ -1458,12 +1458,12 @@ public sealed class ComputerPlayer
         return true;
     }
 
-    private static long CompletedBuildingsOfAge(WorldScan scan, long age)
+    private static long 已完工上一时代建筑数(WorldScan scan, long age)
     {
         long count = 0;
         for (long type = BuildingTypes.TownCenter; type <= BuildingTypes.MaxKnown; type++)
         {
-            if (BuildingTypes.AgeOf(type) == age && BuildingTypes.CountsForAgeAdvance(type))
+            if (BuildingTypes.AgeOf(type) == age && BuildingTypes.是否计入升时代建筑(type))
             {
                 count += scan.CompleteCount(type);
             }

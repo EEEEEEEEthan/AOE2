@@ -140,20 +140,20 @@ internal static class GameQueries
         }
         // 按队伍统计「计入升时代」的上一时代已完工建筑数，供升时代按钮置灰与缺建筑提示。
         var 计入建筑数 = new System.Collections.Generic.Dictionary<long, long[]>();
-        foreach (AoeSim.EntitySnapshot entity in frame.Entities)
+        foreach (AoeSim.EntitySnapshot 实体 in frame.Entities)
         {
-            if (entity.Kind != AoeSim.EntityKind.Building
-                || entity.BuildingState != AoeSim.建筑系统.StateComplete
-                || !AoeSim.BuildingTypes.CountsForAgeAdvance(entity.BuildingType))
+            if (实体.Kind != AoeSim.EntityKind.Building
+                || 实体.BuildingState != AoeSim.建筑系统.StateComplete
+                || !AoeSim.BuildingTypes.是否计入升时代建筑(实体.BuildingType))
             {
                 continue;
             }
-            if (!计入建筑数.TryGetValue(entity.Team, out long[]? 分时代))
+            if (!计入建筑数.TryGetValue(实体.Team, out long[]? 分时代))
             {
                 分时代 = new long[AoeSim.TechCatalog.MaxAge + 1];
-                计入建筑数[entity.Team] = 分时代;
+                计入建筑数[实体.Team] = 分时代;
             }
-            分时代[AoeSim.BuildingTypes.AgeOf(entity.BuildingType)] += 1;
+            分时代[AoeSim.BuildingTypes.AgeOf(实体.BuildingType)] += 1;
         }
         foreach (AoeSim.PlayerSnapshot player in frame.Players)
         {
@@ -191,7 +191,7 @@ internal static class GameQueries
                 { "research_target", player.ResearchTarget },
                 { "research_progress", player.ResearchProgress },
                 { "research_max_progress", player.ResearchMaxProgress },
-                { "counted_buildings", 建筑数数组 },
+                { "计入升时代建筑数", 建筑数数组 },
                 { "wood", player.Wood },
                 { "food", player.Food },
                 { "gold", player.Gold },

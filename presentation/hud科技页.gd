@@ -112,7 +112,7 @@ func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 func _上一时代建筑数(player: Dictionary, age: int) -> int:
 	if age < 0:
 		return 0
-	var 分时代: Array = player.get("counted_buildings", [])
+	var 分时代: Array = player.get("计入升时代建筑数", [])
 	if age >= 分时代.size():
 		return 0
 	return int(分时代[age])

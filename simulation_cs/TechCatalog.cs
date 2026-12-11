@@ -580,7 +580,7 @@ public static class TechCatalog
     }
 
     /// <summary>升到目标时代所需的上一时代已完成建筑数：封建及以后各需 2 座上一时代建筑。</summary>
-    public static long RequiredBuildings(long targetAge) => targetAge >= AgeFeudal ? 2 : 0;
+    public static long 升时代所需建筑数(long targetAge) => targetAge >= AgeFeudal ? 2 : 0;
 
     public static long AgeFoodCostOf(long targetAge) => AgeFoodCost[targetAge];
 

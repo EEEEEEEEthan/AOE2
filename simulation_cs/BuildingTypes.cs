@@ -150,11 +150,12 @@ public static class BuildingTypes
     public static long AgeOf(long type) => 查询(type)?.时代 ?? TechCatalog.AgeDark;
 
     /// <summary>
-    /// 是否计入升时代所需的上一时代建筑数，与原作一致：城镇中心、房屋、农田不计，
-    /// 其余建筑（兵营、磨坊、伐木场、采矿营、码头、城墙等）各计一座。
+    /// 是否计入升时代所需的上一时代建筑数，与原作一致：城镇中心、房屋、农田与城墙体系不计，
+    /// 其余功能建筑（兵营、磨坊、伐木场、采矿营、码头等）各计一座，避免靠围城墙凑数。
     /// </summary>
-    public static bool CountsForAgeAdvance(long type) =>
-        IsKnown(type) && type != TownCenter && type != House && type != Farm;
+    public static bool 是否计入升时代建筑(long type) =>
+        IsKnown(type) && type != TownCenter && type != House && type != Farm
+        && !IsWallLike(type);
 
     public static int SizeWidth(long type) => 查询(type)?.宽 ?? 0;
 

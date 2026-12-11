@@ -25,6 +25,10 @@ public static partial class KernelSelfTest
         long foodBeforeAge = sim.Resource(0, GameSim.ResourceFood);
         Expect(failures, !sim.AgeUp(0, TechCatalog.AgeFeudal),
             "feudal age up rejected without dark age buildings");
+        SpawnCompleteBuilding(sim, BuildingTypes.PalisadeWall, 14, 15, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.PalisadeWall, 15, 15, 0);
+        Expect(failures, !sim.AgeUp(0, TechCatalog.AgeFeudal),
+            "walls alone do not count toward the dark age building requirement");
         SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 6, 6, 0);
         Expect(failures, !sim.AgeUp(0, TechCatalog.AgeFeudal),
             "feudal age up rejected with only one dark age building");
