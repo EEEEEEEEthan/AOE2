@@ -19,7 +19,7 @@ func _ready() -> void:
 	构建()
 	var 设置 := _设置存储()
 	if 设置 != null:
-		设置.locale_changed.connect(_on_locale_changed)
+		设置.locale_changed.connect(_当语言变更)
 
 
 func _设置存储() -> SettingsStore:
@@ -212,7 +212,7 @@ func _on_保存名称() -> void:
 	_状态.text = tr("名称已保存")
 
 
-func _on_locale_changed(_locale_code: String) -> void:
+func _当语言变更(_语言代码: String) -> void:
 	var 显示保存状态 := not _状态.text.is_empty()
 	刷新()
 	if 显示保存状态:

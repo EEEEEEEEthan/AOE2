@@ -20,7 +20,7 @@ func _ready() -> void:
 	_绑定静态文案()
 	var 设置 := _设置存储()
 	if 设置 != null:
-		设置.locale_changed.connect(_on_locale_changed)
+		设置.locale_changed.connect(_当语言变更)
 
 
 func _设置存储() -> SettingsStore:
@@ -40,7 +40,7 @@ func _绑定静态文案() -> void:
 	设置.bind_text(%关闭按钮, "关闭按钮")
 
 
-func _on_locale_changed(_locale_code: String) -> void:
+func _当语言变更(_语言代码: String) -> void:
 	_重建()
 
 
