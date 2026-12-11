@@ -7,6 +7,7 @@ const 成就场景 := "res://presentation/成就.tscn"
 const 个人资料场景 := "res://presentation/个人资料.tscn"
 const 文明百科场景 := "res://presentation/文明百科.tscn"
 const 科技树场景 := "res://presentation/科技树.tscn"
+const 战役场景 := "res://presentation/战役.tscn"
 
 
 func run() -> void:
@@ -29,6 +30,7 @@ func 检查场外界面本地化() -> void:
 	_检查个人资料界面()
 	_检查文明百科界面()
 	_检查科技树界面()
+	_检查战役界面()
 	设置.set_locale(原语言)
 
 
@@ -91,6 +93,33 @@ func _检查科技树界面() -> void:
 	for 节点名 in ["标题", "缩小按钮", "复位按钮", "放大按钮", "文明标签", "关闭按钮"]:
 		_检查文案无中文(界面.get_node_or_null(顶栏 + 节点名) as Control, "tech tree %s" % 节点名)
 	界面.queue_free()
+
+
+func _检查战役界面() -> void:
+	var 场景 := load(战役场景) as PackedScene
+	check_true(场景 != null, "campaign scene loads for locale check")
+	if 场景 == null:
+		return
+	var 界面 := 场景.instantiate()
+	add_child(界面)
+	var 内容 := "Margin/Content/"
+	_检查文案无中文(界面.get_node_or_null(内容 + "Title") as Control, "campaign title")
+	_检查文案无中文(界面.get_node_or_null(内容 + "ChapterTitle") as Control, "campaign chapter title")
+	_检查文案无中文(界面.get_node_or_null(内容 + "ChapterIntro") as Control, "campaign chapter intro")
+	_检查文案无中文(界面.get_node_or_null(内容 + "BackButton") as Control, "campaign back button")
+	var 任务列表 := 界面.get_node_or_null(内容 + "Scroll/任务列表")
+	check_true(任务列表 != null, "campaign mission list exists")
+	if 任务列表 != null:
+		for 任务行 in 任务列表.get_children():
+			_检查控件树无中文(任务行, "campaign mission row")
+	界面.queue_free()
+
+
+func _检查控件树无中文(节点: Node, 说明: String) -> void:
+	if 节点 is Label or 节点 is Button:
+		_检查文案无中文(节点 as Control, 说明)
+	for 子节点 in 节点.get_children():
+		_检查控件树无中文(子节点, 说明)
 
 
 func _检查文案无中文(控件: Control, 说明: String) -> void:

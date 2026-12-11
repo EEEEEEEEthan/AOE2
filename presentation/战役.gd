@@ -13,8 +13,31 @@ func _ready() -> void:
 	if _档案 == null:
 		_档案 = 玩家档案.new()
 		_档案.加载()
-	$Margin/Content/ChapterTitle.text = 战役数据.章节名称
-	$Margin/Content/ChapterIntro.text = 战役数据.章节简介
+	_绑定静态文本()
+	_刷新章节文本()
+	_填充任务()
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 != null:
+		设置.locale_changed.connect(_当语言变更)
+
+
+## 标题与返回按钮为 tscn 静态控件，交给 Settings 统一重取，切语言即时生效。
+func _绑定静态文本() -> void:
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 == null:
+		return
+	设置.bind_text($Margin/Content/Title, "战役")
+	设置.bind_text($Margin/Content/BackButton, "返回主菜单")
+
+
+func _刷新章节文本() -> void:
+	$Margin/Content/ChapterTitle.text = tr(战役数据.章节名称)
+	$Margin/Content/ChapterIntro.text = tr(战役数据.章节简介)
+
+
+## 章节、任务行均为 tr() 取值，切语言时整体刷新一次即可。
+func _当语言变更(_语言代码: String) -> void:
+	_刷新章节文本()
 	_填充任务()
 
 
@@ -54,12 +77,12 @@ func _构建任务行(任务: Dictionary, 已解锁: bool, 已完成: bool) -> C
 	横排.add_child(文本列)
 
 	var 名称 := Label.new()
-	名称.text = str(任务["名称"])
+	名称.text = tr(str(任务["名称"]))
 	名称.add_theme_font_size_override("font_size", 20)
 	文本列.add_child(名称)
 
 	var 简介 := Label.new()
-	简介.text = str(任务["简介"])
+	简介.text = tr(str(任务["简介"]))
 	简介.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	文本列.add_child(简介)
 	if 已解锁:
@@ -73,20 +96,20 @@ func _构建任务行(任务: Dictionary, 已解锁: bool, 已完成: bool) -> C
 	状态.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	状态.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if 已完成:
-		状态.text = "已完成"
+		状态.text = tr("已完成")
 		状态.add_theme_color_override("font_color", Color(0.55, 0.85, 0.55))
 	elif 已解锁:
-		状态.text = "可挑战"
+		状态.text = tr("可挑战")
 		状态.add_theme_color_override("font_color", Color(0.9, 0.8, 0.45))
 	else:
-		状态.text = "已锁定"
+		状态.text = tr("已锁定")
 		状态.add_theme_color_override("font_color", Color(0.5, 0.52, 0.56))
 	横排.add_child(状态)
 
 	var 按钮 := Button.new()
 	按钮.custom_minimum_size = Vector2(120, 44)
 	按钮.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	按钮.text = "再次挑战" if 已完成 else "开始"
+	按钮.text = tr("再次挑战") if 已完成 else tr("开始")
 	按钮.disabled = not 已解锁
 	if 已解锁:
 		按钮.pressed.connect(_进入任务.bind(任务))
