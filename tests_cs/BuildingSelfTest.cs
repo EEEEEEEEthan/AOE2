@@ -989,6 +989,11 @@ public static class BuildingSelfTest
             BuildingTypes.MaxHp(BuildingTypes.PalisadeWall) < BuildingTypes.MaxHp(BuildingTypes.Wall)
                 && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) > BuildingTypes.MaxHp(BuildingTypes.Wall),
             "wall hp ladder: palisade < stone < fortified");
+        Expect(failures,
+            BuildingTypes.MaxHp(BuildingTypes.Wall) == 1800
+                && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) == 3000
+                && BuildingTypes.MaxHp(BuildingTypes.Gate) == 2670,
+            "wall hp tiers match the original: stone 1800, fortified 3000, gate 2670");
 
         var sim = new GameSim(new NavGrid(16, 16), 540);
         sim.AddResource(0, GameSim.ResourceWood, 100);
