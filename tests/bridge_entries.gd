@@ -12,10 +12,10 @@ const BUILDING_STATE_COMPLETE := 1
 func run() -> void:
 	_match_entry_starts_session()
 	_demo_entry_spawns_units()
-	_move_command_is_accepted()
-	_idle_villager_tracks_snapshot_busy_flags()
+	_移动指令被接受()
+	_闲置村民在快照中反映忙碌标志()
 	_train_command_spawns_unit()
-	_place_and_construct_via_bridge()
+	_通过桥接放置并建造()
 	_market_endpoints_reach_lockstep()
 	_market_buy_spends_gold_and_moves_rate()
 	_tribute_endpoint_transfers_resource()
@@ -39,7 +39,7 @@ func _demo_entry_spawns_units() -> void:
 	bridge.queue_free()
 
 
-func _move_command_is_accepted() -> void:
+func _移动指令被接受() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	bridge.StartLocalMatch()
@@ -55,7 +55,7 @@ func _move_command_is_accepted() -> void:
 	bridge.queue_free()
 
 
-func _idle_villager_tracks_snapshot_busy_flags() -> void:
+func _闲置村民在快照中反映忙碌标志() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	bridge.StartLocalMatch()
@@ -93,7 +93,7 @@ func _train_command_spawns_unit() -> void:
 	bridge.queue_free()
 
 
-func _place_and_construct_via_bridge() -> void:
+func _通过桥接放置并建造() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	bridge.StartLocalMatch()
