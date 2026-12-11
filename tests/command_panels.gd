@@ -32,7 +32,7 @@ func run() -> void:
 	_attack_ground_button_follows_siege_selection()
 	_monk_action_buttons_follow_selection()
 	_hotkey_labels_match_settings_and_activate()
-	_combat_commands_reach_simulation()
+	_战斗指令抵达模拟()
 	_delete_removes_unit_and_releases_population()
 	_delete_removes_building()
 	_gate_state_command_reaches_simulation()
@@ -281,7 +281,7 @@ func _hotkey_labels_match_settings_and_activate() -> void:
 	scene.queue_free()
 
 
-func _combat_commands_reach_simulation() -> void:
+func _战斗指令抵达模拟() -> void:
 	var bridge := _start_bridge()
 	var attacker := _find_entity(bridge, KIND_UNIT, 0)
 	check_true(not attacker.is_empty(), "demo has a combat unit for command tests")

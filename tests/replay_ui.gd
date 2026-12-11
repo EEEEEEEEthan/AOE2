@@ -6,12 +6,12 @@ const KIND_VILLAGER := 1
 
 
 func run() -> void:
-	_record_and_replay()
+	_录制并回放()
 	_reject_corrupted_file()
 	_scene_entries()
 
 
-func _record_and_replay() -> void:
+func _录制并回放() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	bridge.StartGeneratedMatch(20261127, 2, 0, -1, PackedInt32Array())
