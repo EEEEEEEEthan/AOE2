@@ -82,7 +82,7 @@ public static partial class KernelSelfTest
                 SimComponents.Combat,
                 SimComponents.Damage) == expectedSpawnDamage,
             "research applies to new spawn");
-        Expect(failures, !sim.Research(0, TechCatalog.TechFletching), "age gated research rejected");
+        Expect(failures, !sim.Research(0, TechCatalog.TechMailArmor), "age gated research rejected");
         Expect(failures, !sim.Research(0, 999), "unknown tech rejected");
         Expect(failures, !sim.Research(5, TechCatalog.TechForging), "unknown player rejected");
 
@@ -224,7 +224,7 @@ public static partial class KernelSelfTest
     private static void CheckParallelResearch(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(24, 24), 411, 2, 6);
-        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
         sim.AddResource(0, GameSim.ResourceFood, 5000);
         sim.AddResource(0, GameSim.ResourceGold, 5000);
         sim.AddResource(0, GameSim.ResourceWood, 5000);
@@ -354,7 +354,7 @@ public static partial class KernelSelfTest
             "new villagers inherit wheelbarrow and hand cart bonuses");
 
         var defense = new GameSim(new NavGrid(16, 16), 502, 2, 6);
-        defense.Progress(0).Age = TechCatalog.AgeFeudal;
+        defense.Progress(0).Age = TechCatalog.AgeCastle;
         defense.AddResource(0, GameSim.ResourceFood, 2000);
         defense.AddResource(0, GameSim.ResourceGold, 2000);
         SpawnCompleteBuilding(defense, BuildingTypes.Blacksmith, 8, 8, 0);
@@ -1089,7 +1089,7 @@ public static partial class KernelSelfTest
     private static long TechEffectChecksum()
     {
         var sim = new GameSim(new NavGrid(16, 16), 504, 2, 6);
-        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
         sim.AddResource(0, GameSim.ResourceFood, 2000);
         sim.AddResource(0, GameSim.ResourceGold, 2000);
         sim.SpawnUnit(3, 3, 0, UnitDefs.Swordsman);
