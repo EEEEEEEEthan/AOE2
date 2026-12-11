@@ -41,6 +41,7 @@ public static class BuildingSelfTest
         CheckWallTypes(failures);
         CheckMilitaryTechBuildings(failures);
         CheckOutpostAndPetard(failures);
+        检查建筑视野(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -998,6 +999,11 @@ public static class BuildingSelfTest
             BuildingTypes.MaxHp(BuildingTypes.PalisadeWall) < BuildingTypes.MaxHp(BuildingTypes.Wall)
                 && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) > BuildingTypes.MaxHp(BuildingTypes.Wall),
             "wall hp ladder: palisade < stone < fortified");
+        Expect(failures,
+            BuildingTypes.MaxHp(BuildingTypes.Wall) == 1800
+                && BuildingTypes.MaxHp(BuildingTypes.FortifiedWall) == 3000
+                && BuildingTypes.MaxHp(BuildingTypes.Gate) == 2670,
+            "wall hp tiers match the original: stone 1800, fortified 3000, gate 2670");
 
         var sim = new GameSim(new NavGrid(16, 16), 540);
         sim.AddResource(0, GameSim.ResourceWood, 100);
@@ -1080,6 +1086,41 @@ public static class BuildingSelfTest
             buildSim.World.GetValue(range, SimComponents.Building, SimComponents.State)
                 == 建筑系统.StateComplete,
             "archery range can be built by a villager");
+    }
+
+    /// <summary>
+    /// 建筑视野按类型区分且防御建筑视野覆盖射程：城镇中心/箭塔/城堡不再统一为 4 格，
+    /// 迷雾下能看到射程内的敌方目标，射程外仍不可见。
+    /// </summary>
+    private static void 检查建筑视野(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.TownCenter) == 8,
+            "town center sight is eight tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Tower) == 8,
+            "tower sight is eight tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Castle) == 11,
+            "castle sight is eleven tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.Market) == 6,
+            "market sight is six tiles");
+        Expect(failures, BuildingTypes.SightTiles(BuildingTypes.House) == 4,
+            "house sight stays four tiles");
+
+        for (long 类型 = BuildingTypes.TownCenter; 类型 <= BuildingTypes.MaxKnown; 类型++)
+        {
+            Expect(failures,
+                BuildingTypes.SightTiles(类型) >= BuildingTypes.AttackRange(类型),
+                $"{BuildingTypes.DisplayName(类型)} 视野覆盖攻击射程");
+        }
+
+        var 模拟 = new GameSim(new NavGrid(32, 32), 3801);
+        模拟.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Tower);
+        模拟.SpawnUnit(18, 10, 1, UnitDefs.Scout);
+        模拟.SimulateTick();
+        VisionGrid 塔视野 = 模拟.VisionFor(0)!;
+        Expect(failures, 塔视野.VisibleAt(18, 10),
+            "tower reveals an enemy at the edge of its range");
+        Expect(failures, !塔视野.VisibleAt(10, 19),
+            "tower sight still has a finite radius beyond its range");
     }
 
     private static void CheckOutpostAndPetard(List<string> failures)

@@ -128,6 +128,13 @@ public static class SimComponents
     public const string BeastHomeY = "beast_home_y";
     /// <summary>诱捕目标实体：野猪被引诱时持续追击这名村民。</summary>
     public const string BeastLure = "beast_lure";
+    /// <summary>鹿非激怒猎物受击后的逃跑剩余 tick；0 表示未逃跑。</summary>
+    public const string BeastFleeTicks = "beast_flee_ticks";
+    /// <summary>上次观察到的血量，用于识别「本 tick 又挨了一下」而不是持续掉血的旧伤。</summary>
+    public const string BeastLastHp = "beast_last_hp";
+    /// <summary>最近一次威胁（攻击者）所在格，逃跑时据此计算背离方向。</summary>
+    public const string BeastThreatX = "beast_threat_x";
+    public const string BeastThreatY = "beast_threat_y";
     public const string AcceptMask = "accept_mask";
     public const string GatherState = "gather_state";
     public const string NodeEntity = "node_entity";
