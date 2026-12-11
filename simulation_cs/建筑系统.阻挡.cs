@@ -11,6 +11,11 @@ public static partial class 建筑系统
         int sizeWidth = (int)l.建筑.组件.Get(id, l.建筑.SizeWidth);
         int sizeHeight = (int)l.建筑.组件.Get(id, l.建筑.SizeHeight);
         grid.SetBuildingBlockedRect(originX, originY, sizeWidth, sizeHeight, value);
+        long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+        long gateOwner = value && BuildingTypes.IsGate(type)
+            ? l.阵营.组件.Get(id, l.阵营.TeamId)
+            : NavGrid.NoGateOwner;
+        grid.SetGateOwnerRect(originX, originY, sizeWidth, sizeHeight, gateOwner);
         if (!value)
         {
             grid.SetStructurePassableRect(originX, originY, sizeWidth, sizeHeight, false);

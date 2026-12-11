@@ -45,6 +45,7 @@ public static class BuildingSelfTest
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
         CheckGateSnapshotAndDeterminism(failures);
+        CheckGateTeamPassability(failures);
         CheckPalisadeGate(failures);
         CheckDeterminism(failures);
         CheckCommandRoundtrip(failures);
@@ -1275,6 +1276,63 @@ public static class BuildingSelfTest
         SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
         EntitySnapshot restored = FindEntity(decoded, gate);
         Expect(failures, restored.GateState == 建筑系统.GateOpen, "gate state survives snapshot roundtrip");
+    }
+
+    private static bool 城门格可通行(GameSim sim, int x, int y, long viewer) =>
+        Traversal.CellPassable(sim.Grid, sim.Terrain, x, y, MovementDomain.Land, viewer, sim.Teams);
+
+    private static void CheckGateTeamPassability(List<string> failures)
+    {
+        var grid = new NavGrid(16, 16);
+        var sim = new GameSim(grid, 547);
+        sim.AddResource(0, GameSim.ResourceStone, 200);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
+        建筑系统.Complete(sim.World, gate);
+
+        Expect(failures,
+            !城门格可通行(sim, 5, 5, 0) && !城门格可通行(sim, 5, 5, 1),
+            "closed gate blocks owner and enemy");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateOpen), "owner opens gate");
+        Expect(failures, 城门格可通行(sim, 5, 5, 0), "open gate lets owner through");
+        Expect(failures, !城门格可通行(sim, 5, 5, 1), "enemy never passes an open gate");
+        Expect(failures, !城门格可通行(sim, 5, 5, 2), "third player never passes an open gate");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateLocked), "owner locks gate");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "locked gate blocks owner");
+
+        Expect(failures, sim.IssueToggleGate(gate, 0, 建筑系统.GateClosed), "gate back to closed");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "closed gate blocks before approach");
+        long ally = sim.SpawnUnit(4, 5, 0, 100, 0, 0.0, 1.0, 0.0);
+        Expect(failures, ally >= 0, "friendly unit spawned beside gate");
+        sim.SimulateTick();
+        Expect(failures, grid.IsGateOpenAt(5, 5), "friendly proximity auto-opens the gate");
+        Expect(failures, 城门格可通行(sim, 5, 5, 0), "auto-opened gate lets friend through");
+        Expect(failures, !城门格可通行(sim, 5, 5, 1), "auto-opened gate still blocks enemy");
+
+        sim.World.SetValue(ally, SimComponents.Position, SimComponents.X, Fixed.FromInt(12) + Fixed.Half);
+        sim.World.SetValue(ally, SimComponents.Position, SimComponents.Y, Fixed.FromInt(5) + Fixed.Half);
+        sim.SimulateTick();
+        sim.SimulateTick();
+        Expect(failures, !grid.IsGateOpenAt(5, 5), "gate auto-closes after friend leaves");
+        Expect(failures, !城门格可通行(sim, 5, 5, 0), "closed gate blocks friend again");
+
+        Expect(failures, RunGateAutoCycle() == RunGateAutoCycle(),
+            "identical auto-open gate cycles share checksum");
+    }
+
+    private static long RunGateAutoCycle()
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 548);
+        sim.AddResource(0, GameSim.ResourceStone, 200);
+        long gate = sim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
+        建筑系统.Complete(sim.World, gate);
+        sim.SpawnUnit(4, 5, 0, 100, 0, 0.0, 1.0, 0.0);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.Checksum();
     }
 
     private static void CheckPalisadeGate(List<string> failures)
