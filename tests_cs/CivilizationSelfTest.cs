@@ -54,7 +54,7 @@ public static class CivilizationSelfTest
         检查新文明独特科技(failures);
         CheckCivilopediaMetadata(failures);
         CheckEntryPoints(failures);
-        CheckRandomCivResolution(failures);
+        检查随机文明解析(failures);
         CheckChecksum(failures);
         return failures;
     }
@@ -83,30 +83,30 @@ public static class CivilizationSelfTest
     }
 
     /// <summary>随机文明：哨兵解析成具体文明，显式文明不变，同一 seed 可复现，开局入口落到模拟层。</summary>
-    private static void CheckRandomCivResolution(List<string> failures)
+    private static void 检查随机文明解析(List<string> failures)
     {
-        var mixed = new[] { CivilizationCatalog.RandomChoice, CivilizationCatalog.Longbow };
-        long[] first = CivilizationCatalog.解析随机文明(mixed, 2, 4242);
-        long[] again = CivilizationCatalog.解析随机文明(mixed, 2, 4242);
+        var 混合文明 = new[] { CivilizationCatalog.随机文明, CivilizationCatalog.Longbow };
+        long[] 首次 = CivilizationCatalog.解析随机文明(混合文明, 2, 4242);
+        long[] 再次 = CivilizationCatalog.解析随机文明(混合文明, 2, 4242);
         Expect(failures,
-            CivilizationCatalog.IsValid(first[0]),
+            CivilizationCatalog.IsValid(首次[0]),
             "random civ sentinel resolves to a concrete civilization");
         Expect(failures,
-            first[0] == again[0] && first[1] == again[1],
+            首次[0] == 再次[0] && 首次[1] == 再次[1],
             "same seed reproduces the random civilization assignment");
         Expect(failures,
-            first[1] == CivilizationCatalog.Longbow,
+            首次[1] == CivilizationCatalog.Longbow,
             "explicit civilization survives random resolution");
 
-        MapData map = MapGenerator.Generate(MapType.Arabia, 619, 2);
-        var randomPair = new[] { CivilizationCatalog.RandomChoice, CivilizationCatalog.RandomChoice };
-        GameSim a = MapSetup.BuildGeneratedMatch(map, 619, 2, randomPair);
-        GameSim b = MapSetup.BuildGeneratedMatch(map, 619, 2, randomPair);
+        MapData 地图 = MapGenerator.Generate(MapType.Arabia, 619, 2);
+        var 随机组合 = new[] { CivilizationCatalog.随机文明, CivilizationCatalog.随机文明 };
+        GameSim 甲 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
+        GameSim 乙 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
         Expect(failures,
-            CivilizationCatalog.IsValid(a.Civ(0)) && CivilizationCatalog.IsValid(a.Civ(1)),
+            CivilizationCatalog.IsValid(甲.Civ(0)) && CivilizationCatalog.IsValid(甲.Civ(1)),
             "build match resolves random civilizations to concrete ones");
         Expect(failures,
-            a.Civ(0) == b.Civ(0) && a.Civ(1) == b.Civ(1),
+            甲.Civ(0) == 乙.Civ(0) && 甲.Civ(1) == 乙.Civ(1),
             "build match random civilizations are reproducible by seed");
     }
 

@@ -45,9 +45,9 @@ public static class LobbySelfTest
                 Kind = LobbyMessage.KindSeat,
                 Seat = 1,
                 Team = 1,
-                Civ = CivilizationCatalog.RandomChoice,
+                Civ = CivilizationCatalog.随机文明,
             });
-            Expect(failures, WaitUntil(pair, () => SlotCiv(host.Room, 1) == CivilizationCatalog.RandomChoice, 2000),
+            Expect(failures, WaitUntil(pair, () => SlotCiv(host.Room, 1) == CivilizationCatalog.随机文明, 2000),
                 "random civ sentinel survives lobby seat validation");
 
             host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });

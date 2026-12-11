@@ -318,7 +318,7 @@ public sealed partial class 专用服务器
         long maxTeam = System.Math.Max(1, _lobbyRules.MaxPlayers) - 1;
         target.AllianceTeam = System.Math.Clamp(message.Team, 0, maxTeam);
         // 「随机文明」哨兵要原样保留到开局再解析，其余非法编号仍回落通用文明。
-        target.Civ = CivilizationCatalog.IsRandom(message.Civ) || CivilizationCatalog.IsValid(message.Civ)
+        target.Civ = CivilizationCatalog.是否随机文明(message.Civ) || CivilizationCatalog.IsValid(message.Civ)
             ? message.Civ
             : CivilizationCatalog.Generic;
         error = "";
