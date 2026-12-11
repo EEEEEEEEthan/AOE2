@@ -23,6 +23,12 @@ public static partial class KernelSelfTest
         sim.AddResource(0, GameSim.ResourceFood, 5000);
         sim.AddResource(0, GameSim.ResourceGold, 5000);
         long foodBeforeAge = sim.Resource(0, GameSim.ResourceFood);
+        Expect(failures, !sim.AgeUp(0, TechCatalog.AgeFeudal),
+            "feudal age up rejected without dark age buildings");
+        SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 6, 6, 0);
+        Expect(failures, !sim.AgeUp(0, TechCatalog.AgeFeudal),
+            "feudal age up rejected with only one dark age building");
+        SpawnCompleteBuilding(sim, BuildingTypes.Mill, 10, 6, 0);
         Expect(failures, sim.AgeUp(0, TechCatalog.AgeFeudal), "age up starts research");
         Expect(failures, sim.PlayerAge(0) == TechCatalog.AgeDark, "age does not apply instantly");
         Expect(failures,
@@ -56,7 +62,7 @@ public static partial class KernelSelfTest
 
         long foodBeforeResearch = sim.Resource(0, GameSim.ResourceFood);
         Expect(failures, !sim.Research(0, TechCatalog.TechForging), "research needs its prerequisite building");
-        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 6, 6, 0);
+        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 6, 10, 0);
         Expect(failures, sim.Research(0, TechCatalog.TechForging), "feudal research starts after blacksmith");
         Expect(failures, !sim.IsResearched(0, TechCatalog.TechForging), "research not applied instantly");
         Expect(failures,
@@ -115,6 +121,8 @@ public static partial class KernelSelfTest
         var dispatch = new GameSim(new NavGrid(12, 12), 405, 2, 6);
         dispatch.AddResource(0, GameSim.ResourceFood, 2000);
         dispatch.AddResource(0, GameSim.ResourceGold, 1000);
+        SpawnCompleteBuilding(dispatch, BuildingTypes.Barracks, 4, 4, 0);
+        SpawnCompleteBuilding(dispatch, BuildingTypes.Mill, 8, 4, 0);
         dispatch.ApplyCommand(new LockstepCommand(
             player: 0, kind: LockstepCommand.KindAgeUp, aux: TechCatalog.AgeFeudal));
         Expect(failures,
@@ -122,7 +130,7 @@ public static partial class KernelSelfTest
             "age up command starts research");
         AdvanceTicks(dispatch, 220);
         Expect(failures, dispatch.PlayerAge(0) == TechCatalog.AgeFeudal, "age up command completes");
-        SpawnCompleteBuilding(dispatch, BuildingTypes.Blacksmith, 6, 6, 0);
+        SpawnCompleteBuilding(dispatch, BuildingTypes.Blacksmith, 8, 8, 0);
         dispatch.ApplyCommand(new LockstepCommand(
             player: 0, kind: LockstepCommand.KindResearch, aux: TechCatalog.TechForging));
         Expect(failures,
@@ -133,6 +141,8 @@ public static partial class KernelSelfTest
 
         var cancelSim = new GameSim(new NavGrid(12, 12), 409, 2, 6);
         cancelSim.AddResource(0, GameSim.ResourceFood, 2000);
+        SpawnCompleteBuilding(cancelSim, BuildingTypes.Barracks, 4, 4, 0);
+        SpawnCompleteBuilding(cancelSim, BuildingTypes.Mill, 8, 4, 0);
         long foodBeforeCancel = cancelSim.Resource(0, GameSim.ResourceFood);
         Expect(failures, cancelSim.AgeUp(0, TechCatalog.AgeFeudal), "cancel case starts age up");
         cancelSim.ApplyCommand(new LockstepCommand(
@@ -163,6 +173,8 @@ public static partial class KernelSelfTest
         snapshotSim.SpawnUnit(10, 10, 1, 50, 0, 0.0, 0.0, 0.0);
         snapshotSim.AddResource(0, GameSim.ResourceFood, 2000);
         snapshotSim.AddResource(0, GameSim.ResourceGold, 1000);
+        SpawnCompleteBuilding(snapshotSim, BuildingTypes.Barracks, 4, 4, 0);
+        SpawnCompleteBuilding(snapshotSim, BuildingTypes.Mill, 8, 4, 0);
         snapshotSim.AgeUp(0, TechCatalog.AgeFeudal);
         SnapshotFrame frame = SnapshotFrame.Build(
             snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
@@ -174,7 +186,7 @@ public static partial class KernelSelfTest
             && frame.Players[1].ResearchKind == ResearchSystem.KindNone,
             "snapshot carries in-progress research");
         AdvanceTicks(snapshotSim, 220);
-        SpawnCompleteBuilding(snapshotSim, BuildingTypes.Blacksmith, 6, 6, 0);
+        SpawnCompleteBuilding(snapshotSim, BuildingTypes.Blacksmith, 6, 8, 0);
         snapshotSim.Research(0, TechCatalog.TechForging);
         AdvanceTicks(snapshotSim, 120);
         frame = SnapshotFrame.Build(
@@ -1317,6 +1329,8 @@ public static partial class KernelSelfTest
         {
             sim.AddResource(0, GameSim.ResourceFood, 5000);
             sim.AddResource(0, GameSim.ResourceGold, 5000);
+            SpawnCompleteBuilding(sim, BuildingTypes.Barracks, 10, 6, 0);
+            SpawnCompleteBuilding(sim, BuildingTypes.Mill, 2, 6, 0);
             sim.AgeUp(0, TechCatalog.AgeFeudal);
             AdvanceTicks(sim, 220);
             SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 6, 6, 0);

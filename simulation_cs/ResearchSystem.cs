@@ -372,7 +372,8 @@ public static class ResearchSystem
             {
                 continue;
             }
-            if (BuildingTypes.AgeOf(l.建筑.组件.Get(id, l.建筑.BuildingType)) == age)
+            long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
+            if (BuildingTypes.AgeOf(type) == age && BuildingTypes.CountsForAgeAdvance(type))
             {
                 count += 1;
             }

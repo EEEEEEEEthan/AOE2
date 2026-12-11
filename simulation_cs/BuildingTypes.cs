@@ -142,8 +142,15 @@ public static class BuildingTypes
     /// <summary>是否为可开关的城门：石制城门与木栅栏城门共用同一套三态逻辑。</summary>
     public static bool IsGate(long type) => type == Gate || type == PalisadeGate;
 
-    /// <summary>建筑所属时代：升城堡/帝国时统计上一时代的已完成建筑数量。</summary>
+    /// <summary>建筑所属时代：升封建/城堡/帝国时统计上一时代的已完成建筑数量。</summary>
     public static long AgeOf(long type) => 查询(type)?.时代 ?? TechCatalog.AgeDark;
+
+    /// <summary>
+    /// 是否计入升时代所需的上一时代建筑数，与原作一致：城镇中心、房屋、农田不计，
+    /// 其余建筑（兵营、磨坊、伐木场、采矿营、码头、城墙等）各计一座。
+    /// </summary>
+    public static bool CountsForAgeAdvance(long type) =>
+        IsKnown(type) && type != TownCenter && type != House && type != Farm;
 
     public static int SizeWidth(long type) => 查询(type)?.宽 ?? 0;
 

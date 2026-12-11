@@ -47,6 +47,7 @@ public sealed class ComputerPlayer
 
     private const int DefenseRadiusCells = 12;
     private const int MaxHouses = 14;
+    private const int StallTicks = 600;
 
     /// <summary>
     /// 五档强度参数，顺序与 <see cref="AiDifficulty"/> 一一对应：最易 / 简单 / 普通 / 困难 / 最难。
@@ -222,6 +223,8 @@ public sealed class ComputerPlayer
     private bool _attacking;
     private int _targetX = -1;
     private int _targetY = -1;
+    // 施工长期停在原地基（被后建建筑围死、村民无法到达）时的开始回合，超时后拆除重找位置。
+    private readonly Dictionary<long, long> _stalledFoundations = new();
 
     public ComputerPlayer(
         GameSim sim,
@@ -913,6 +916,10 @@ public sealed class ComputerPlayer
         var assignedVillagers = new HashSet<long>();
         foreach (long foundation in scan.Foundations)
         {
+            if (回收停滞地基(commands, world, foundation, busyBuilders))
+            {
+                continue;
+            }
             if (busyBuilders.Contains(foundation))
             {
                 continue;
@@ -927,6 +934,44 @@ public sealed class ComputerPlayer
             assignedVillagers.Add(builder);
             busyBuilders.Add(foundation);
         }
+    }
+
+    /// <summary>
+    /// 地基长时间零进度且已有村民在施工，说明通道被后建建筑封死：拆掉地基并解除该村民施工，
+    /// 让后续决策换一个可到达的位置重建，避免整类建筑被一个死地基永久占住。
+    /// </summary>
+    private bool 回收停滞地基(
+        List<LockstepCommand> commands, SimWorld world, long foundation, HashSet<long> busyBuilders)
+    {
+        long progress = world.GetValue(foundation, SimComponents.Building, SimComponents.Progress);
+        if (progress > 0 || !busyBuilders.Contains(foundation))
+        {
+            _stalledFoundations.Remove(foundation);
+            return false;
+        }
+        long turn = Sim.Lockstep.Turn;
+        if (!_stalledFoundations.TryGetValue(foundation, out long since))
+        {
+            _stalledFoundations[foundation] = turn;
+            return false;
+        }
+        if (turn - since < StallTicks)
+        {
+            return false;
+        }
+        _stalledFoundations.Remove(foundation);
+        foreach (long villager in world.Entities())
+        {
+            if (world.IsAlive(villager)
+                && world.HasComponent(villager, SimComponents.Construct)
+                && world.GetValue(villager, SimComponents.Construct, SimComponents.TargetBase) == foundation)
+            {
+                commands.Add(new LockstepCommand(Team, LockstepCommand.KindStop, entity: villager));
+            }
+        }
+        commands.Add(new LockstepCommand(Team, LockstepCommand.KindDelete, entity: foundation));
+        busyBuilders.Remove(foundation);
+        return true;
     }
 
     private long NearestAvailableVillager(
@@ -1418,7 +1463,7 @@ public sealed class ComputerPlayer
         long count = 0;
         for (long type = BuildingTypes.TownCenter; type <= BuildingTypes.MaxKnown; type++)
         {
-            if (BuildingTypes.AgeOf(type) == age)
+            if (BuildingTypes.AgeOf(type) == age && BuildingTypes.CountsForAgeAdvance(type))
             {
                 count += scan.CompleteCount(type);
             }

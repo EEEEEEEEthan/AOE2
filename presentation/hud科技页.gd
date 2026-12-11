@@ -82,7 +82,16 @@ func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 	for button in 升时代按钮:
 		button.visible = is_town_center
 		if is_town_center:
-			button.disabled = int(button.get_meta("target_age", -1)) != age + 1
+			var 目标时代 = int(button.get_meta("target_age", -1))
+			var 时代就绪 = 目标时代 == age + 1
+			var 需要建筑 = 2 if 目标时代 >= 1 else 0
+			var 已有建筑 = _上一时代建筑数(player, 目标时代 - 1)
+			var 建筑就绪 = 需要建筑 == 0 or 已有建筑 >= 需要建筑
+			button.disabled = not 时代就绪 or not 建筑就绪
+			if 时代就绪 and not 建筑就绪:
+				button.tooltip_text = tr("需 %d 座上一时代建筑（已完工 %d）") % [需要建筑, 已有建筑]
+			else:
+				button.tooltip_text = ""
 	var signature = str(building_type) if building_ready else "-1"
 	if signature != _tech_signature:
 		_tech_signature = signature
@@ -98,6 +107,15 @@ func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 	market_row.visible = has_market_techs
 	for child in market_row.get_children():
 		_更新科技按钮状态(child as Button, player, age, research, research_high)
+
+
+func _上一时代建筑数(player: Dictionary, age: int) -> int:
+	if age < 0:
+		return 0
+	var 分时代: Array = player.get("counted_buildings", [])
+	if age >= 分时代.size():
+		return 0
+	return int(分时代[age])
 
 
 func _更新科技按钮状态(button: Button, player: Dictionary, age: int, research: int, research_high: int) -> void:
