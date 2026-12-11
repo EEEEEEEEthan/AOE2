@@ -246,6 +246,51 @@ public static partial class KernelSelfTest
     /// 容量与常驻字节按公式直接断言，不再靠在大地图上建满 200 张全图流场来验证；
     /// 填充与淘汰行为改用小地图（容量仍达固定上限、单张极小）实测，命中率与淘汰重建一致性保留。
     /// </summary>
+    /// <summary>
+    /// tick 级通行性缓存：同 tick 内多张不同目标的流场复用同一份「格 + 通行域 + 观察者」记忆，
+    /// 每个格子最多现算一次（判定次数不超过地图格数），且带缓存与现算的代价/方向逐格一致。
+    /// </summary>
+    private static void CheckFlowFieldPassabilityCache(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 9201, 1, 6);
+        const int cellCount = 32 * 32;
+        int[] goalsX = { 4, 28, 16, 4, 28, 16, 8, 24 };
+        int[] goalsY = { 4, 4, 16, 28, 28, 16, 28, 8 };
+        long before = sim.通行性判定次数;
+        for (int index = 0; index < goalsX.Length; index++)
+        {
+            sim.FieldFor(goalsX[index], goalsY[index]);
+        }
+        long computed = sim.通行性判定次数 - before;
+        Expect(failures, computed <= cellCount,
+            $"同 tick 多张流场共享通行性记忆，判定次数 {computed} 应不超过地图格数 {cellCount}");
+
+        FlowField cached = sim.FieldFor(goalsX[0], goalsY[0]);
+        var fresh = new FlowField(sim.Grid, sim.Terrain, MovementDomain.Land);
+        fresh.Compute(sim.Grid, goalsX[0], goalsY[0]);
+        bool identical = true;
+        for (int y = 0; y < 32; y++)
+        {
+            for (int x = 0; x < 32; x++)
+            {
+                if (cached.CostAt(x, y) != fresh.CostAt(x, y))
+                {
+                    identical = false;
+                }
+                else if (cached.CostAt(x, y) > 0)
+                {
+                    GridDirection 带缓存 = cached.DirectionAt(x, y);
+                    GridDirection 现算 = fresh.DirectionAt(x, y);
+                    if (带缓存.X != 现算.X || 带缓存.Y != 现算.Y)
+                    {
+                        identical = false;
+                    }
+                }
+            }
+        }
+        Expect(failures, identical, "带缓存流场与现算流场逐格一致");
+    }
+
     private static void CheckFlowFieldMemoryBounds(List<string> failures)
     {
         long 单张最大图 = FlowField.估算常驻字节(256, 256);

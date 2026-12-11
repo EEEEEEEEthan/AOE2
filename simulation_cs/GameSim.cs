@@ -42,6 +42,7 @@ public sealed partial class GameSim
 
     /// <summary>建筑与单位视野均由类型/兵种自身的 SightTiles 决定，科技视野加成在建筑上叠加。</summary>
     private readonly FlowFieldCache _fieldCache;
+    private readonly 通行性缓存 _通行性缓存 = new();
     private readonly PlayerEntityIndex _inventoryIndex = new();
     private readonly PlayerEntityIndex _progressIndex = new();
     private readonly VisionSystem _visionSystem = new();
@@ -68,6 +69,9 @@ public sealed partial class GameSim
 
     public long FieldsCreatedTotal => _fieldCache.CreatedTotal;
 
+    /// <summary>累计实际计算通行性的次数（缓存未命中的 <see cref="Traversal.CellPassable"/> 调用），供性能回归断言缓存复用效果。</summary>
+    public long 通行性判定次数 => _通行性缓存.判定次数;
+
     /// <summary>本 tick 视野系统实际重新揭示的实体数，供增量视野的回归测试断言。</summary>
     public int VisionRevealsThisTick => _visionSystem.LastRevealedEntities;
 
@@ -91,7 +95,7 @@ public sealed partial class GameSim
         {
             throw new System.ArgumentException("terrain dimensions must match nav grid");
         }
-        _fieldCache = new FlowFieldCache(Grid, Terrain, fieldCacheCapacity);
+        _fieldCache = new FlowFieldCache(Grid, Terrain, fieldCacheCapacity, _通行性缓存);
         World = new SimWorld(seed);
         World.Teams = new TeamAlliance(playerCount, playerTeams);
         World.PopulationCapMax = PopulationSystem.NormalizeCapMax(
