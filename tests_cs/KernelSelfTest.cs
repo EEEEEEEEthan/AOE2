@@ -69,11 +69,12 @@ public static partial class KernelSelfTest
         CheckBasicBlacksmithTechs(failures);
         CheckArmorLineTechs(failures);
         CheckUniversityTechs(failures);
-        CheckNewUniversityTechs(failures);
+        检查大学补充科技(failures);
+        检查帝王门槛科技(failures);
         CheckCastleTechs(failures);
         CheckCoreMilitaryTechs(failures);
         CheckTowerUpgrades(failures);
-        CheckUnitUpgrades(failures);
+        检查单位升级(failures);
         CheckTerrain(failures);
         CheckResourceBlocking(failures);
         CheckHighlandCombat(failures);

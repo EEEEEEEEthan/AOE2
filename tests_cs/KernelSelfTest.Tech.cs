@@ -650,8 +650,62 @@ public static partial class KernelSelfTest
         Expect(failures, landBase == landHeated, "heated shot leaves land targets unchanged");
     }
 
+    /// <summary>
+    /// 帝王时代门槛（AOE-382）：戟兵/作物轮作/城镇巡逻/重装骑射手/中型投石车/帕提亚战术、
+    /// 六项精锐独特单位升级、蒙古操练/条顿铁壁/拜占庭后勤学，城堡时代均不可研究，帝王时代方可研究。
+    /// </summary>
+    private static void 检查帝王门槛科技(List<string> failures)
+    {
+        var 门槛科技 = new (long 科技, long 文明, long 前置)[]
+        {
+            (TechCatalog.TechHalberdier, CivilizationCatalog.Generic, -1),
+            (TechCatalog.TechCropRotation, CivilizationCatalog.Generic, -1),
+            (TechCatalog.TechTownPatrol, CivilizationCatalog.Generic, TechCatalog.TechTownWatch),
+            (TechCatalog.TechHeavyCavalryArcher, CivilizationCatalog.Generic, -1),
+            (TechCatalog.TechOnager, CivilizationCatalog.Generic, -1),
+            (TechCatalog.TechParthianTactics, CivilizationCatalog.Generic, TechCatalog.TechThumbRing),
+            (TechCatalog.TechEliteLongbowman, CivilizationCatalog.Longbow, -1),
+            (TechCatalog.TechEliteThrowingAxeman, CivilizationCatalog.Franks, -1),
+            (TechCatalog.TechEliteHuskarl, CivilizationCatalog.Goths, -1),
+            (TechCatalog.TechEliteMangudai, CivilizationCatalog.Mongols, -1),
+            (TechCatalog.TechEliteTeutonicKnight, CivilizationCatalog.Teutons, -1),
+            (TechCatalog.TechEliteCataphract, CivilizationCatalog.Byzantines, -1),
+            (TechCatalog.TechCivMongolsDrill, CivilizationCatalog.Mongols, -1),
+            (TechCatalog.TechCivTeutonsIronclad, CivilizationCatalog.Teutons, -1),
+            (TechCatalog.TechCivByzantinesLogistica, CivilizationCatalog.Byzantines, -1),
+        };
+
+        long 种子 = 9500;
+        foreach ((long 科技, long 文明, long 前置) in 门槛科技)
+        {
+            Expect(failures, TechCatalog.RequiredAge(科技) == TechCatalog.AgeImperial,
+                $"{TechCatalog.TechName(科技)} is an imperial age tech");
+
+            var sim = new GameSim(
+                new NavGrid(24, 24), 种子++, 2, 6, null, null,
+                GameSim.DefaultFieldCacheCapacity, new[] { 文明, 文明 });
+            for (long kind = 0; kind < 4; kind++)
+            {
+                sim.AddResource(0, kind, 50000);
+            }
+            SpawnCompleteBuilding(sim, TechCatalog.RequiredBuilding(科技), 10, 10, 0);
+            if (前置 >= 0)
+            {
+                sim.Progress(0).Research = TechCatalog.ResearchBit(前置);
+            }
+
+            sim.Progress(0).Age = TechCatalog.AgeCastle;
+            Expect(failures, !sim.Research(0, 科技),
+                $"{TechCatalog.TechName(科技)} is blocked in the castle age");
+
+            sim.Progress(0).Age = TechCatalog.AgeImperial;
+            Expect(failures, sim.Research(0, 科技),
+                $"{TechCatalog.TechName(科技)} is researchable in the imperial age");
+        }
+    }
+
     /// <summary>大学补充科技（AOE-237）：城镇巡逻续阶视野、射击孔解除贴身盲区、踏轮起重机加快施工。</summary>
-    private static void CheckNewUniversityTechs(List<string> failures)
+    private static void 检查大学补充科技(List<string> failures)
     {
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechTownPatrol) == BuildingTypes.University
@@ -679,7 +733,7 @@ public static partial class KernelSelfTest
 
         // 城镇巡逻是城镇瞭望的续阶：研究后建筑视野在瞭望基础上继续扩大。
         var sight = new GameSim(new NavGrid(32, 32), 730, 2, 6);
-        sight.Progress(0).Age = TechCatalog.AgeCastle;
+        sight.Progress(0).Age = TechCatalog.AgeImperial;
         sight.AddResource(0, GameSim.ResourceFood, 3000);
         sight.AddResource(0, GameSim.ResourceGold, 3000);
         sight.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTownWatch);

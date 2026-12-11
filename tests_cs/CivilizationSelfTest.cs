@@ -51,7 +51,7 @@ public static class CivilizationSelfTest
         CheckNewCivBonuses(failures);
         CheckTechClipping(failures);
         CheckUniqueTechs(failures);
-        CheckNewCivUniqueTechs(failures);
+        检查新文明独特科技(failures);
         CheckCivilopediaMetadata(failures);
         CheckEntryPoints(failures);
         CheckChecksum(failures);
@@ -310,7 +310,7 @@ public static class CivilizationSelfTest
     }
 
     /// <summary>新五文明城堡独特科技：各文明只能研究自己的那门，其他文明不可研究，且城堡承载。</summary>
-    private static void CheckNewCivUniqueTechs(List<string> failures)
+    private static void 检查新文明独特科技(List<string> failures)
     {
         foreach ((long civ, long tech, string name) in NewCivUniqueTechs)
         {
@@ -336,14 +336,14 @@ public static class CivilizationSelfTest
             }
 
             GameSim own = Build(618, new[] { civ, civ });
-            own.Progress(0).Age = TechCatalog.AgeCastle;
+            own.Progress(0).Age = TechCatalog.AgeImperial;
             own.AddResource(0, GameSim.ResourceFood, 5000);
             own.AddResource(0, GameSim.ResourceGold, 5000);
             SpawnCompleteBuilding(own, BuildingTypes.Castle, 8, 8, 0);
             Expect(failures, own.Research(0, tech), $"{name} starts its unique tech in-game");
 
             GameSim generic = Build(618, GenericCivs);
-            generic.Progress(0).Age = TechCatalog.AgeCastle;
+            generic.Progress(0).Age = TechCatalog.AgeImperial;
             generic.AddResource(0, GameSim.ResourceFood, 5000);
             generic.AddResource(0, GameSim.ResourceGold, 5000);
             SpawnCompleteBuilding(generic, BuildingTypes.Castle, 8, 8, 0);
