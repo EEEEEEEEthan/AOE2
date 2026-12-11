@@ -221,7 +221,7 @@ public static class BeastSystem
     /// 每 tick 维护野猪的激怒状态：受击后锁定最近敌对单位反击；目标失效则冷静并返回出生巢穴。
     /// 放在 OrderSystem 之后、MovementSystem 之前，攻击目标由 CombatSystem 在后续步骤追击结算。
     /// </summary>
-    public static void Step(SimWorld world, SpatialHash spatial)
+    public static void Step(SimWorld world, SpatialHash spatial, NavGrid grid, TerrainGrid? terrain)
     {
         var l = new BeastLayout(world);
         if (l.野兽.组件.Store.Count == 0)
@@ -230,64 +230,194 @@ public static class BeastSystem
         }
         foreach (long id in l.野兽.组件.Store.ActiveIds())
         {
-            if (!world.IsAlive(id) || !l.猎物.组件.Has(id) || !l.战斗.组件.Has(id))
+            if (!world.IsAlive(id) || !l.猎物.组件.Has(id))
             {
                 continue;
             }
             long species = l.猎物.组件.Get(id, l.猎物.Species);
             if (!AnimalSpecies.IsAggressive(species))
             {
-                continue;
-            }
-            long hp = l.生命.组件.Get(id, l.生命.Hp);
-            long maxHp = l.生命.组件.Get(id, l.生命.MaxHp);
-            long roused = l.野兽.组件.Get(id, l.野兽.BeastRoused);
-            // 狼无需受击就主动索敌；野猪仅在被激怒（掉血）后反击。
-            bool activelyHostile = AnimalSpecies.ActivelyHostile(species);
-            long seekRadius = AnimalSpecies.SeekRadiusCells(species);
-            if (roused == 0)
-            {
-                if (hp < maxHp || activelyHostile)
+                // 非战斗猎物（鹿）受击惊逃，羊保持温顺原地待猎。
+                if (AnimalSpecies.FleesWhenHit(species))
                 {
-                    long target = NearestHostile(world, l, spatial, id, seekRadius, activelyHostile);
-                    if (target >= 0)
-                    {
-                        long team = l.阵营.组件.Get(target, l.阵营.TeamId);
-                        if (l.野兽.组件.Get(id, l.野兽.HerdOwner) == OwnerNone)
-                        {
-                            l.野兽.组件.Set(id, l.野兽.HerdOwner, team + 1);
-                        }
-                        Provoke(world, l, id, target, -1);
-                    }
-                    else if (activelyHostile)
-                    {
-                        // 主动野兽在半径内无目标时归巢待命，不在地图上游荡。
-                        Calm(world, l, id);
-                    }
+                    StepFlee(world, l, spatial, grid, terrain, id);
                 }
                 continue;
             }
-            // 已有有效攻击目标时交给 CombatSystem 追击结算。
-            if (l.攻击目标.组件.Has(id))
+            if (!l.战斗.组件.Has(id))
             {
                 continue;
             }
-            long lure = l.野兽.组件.Get(id, l.野兽.BeastLure);
-            if (lure >= 0 && world.IsAlive(lure) && l.位置.组件.Has(lure))
+            StepAggressive(world, l, spatial, id);
+        }
+    }
+
+    /// <summary>野猪受击激怒、狼主动索敌的既有行为；保持整数、实体 id 升序。</summary>
+    private static void StepAggressive(SimWorld world, in BeastLayout l, SpatialHash spatial, long id)
+    {
+        long species = l.猎物.组件.Get(id, l.猎物.Species);
+        long hp = l.生命.组件.Get(id, l.生命.Hp);
+        long maxHp = l.生命.组件.Get(id, l.生命.MaxHp);
+        long roused = l.野兽.组件.Get(id, l.野兽.BeastRoused);
+        // 狼无需受击就主动索敌；野猪仅在被激怒（掉血）后反击。
+        bool activelyHostile = AnimalSpecies.ActivelyHostile(species);
+        long seekRadius = AnimalSpecies.SeekRadiusCells(species);
+        if (roused == 0)
+        {
+            if (hp < maxHp || activelyHostile)
             {
-                ChaseEntity(world, l, id, lure);
-                continue;
+                long target = NearestHostile(world, l, spatial, id, seekRadius, activelyHostile);
+                if (target >= 0)
+                {
+                    long team = l.阵营.组件.Get(target, l.阵营.TeamId);
+                    if (l.野兽.组件.Get(id, l.野兽.HerdOwner) == OwnerNone)
+                    {
+                        l.野兽.组件.Set(id, l.野兽.HerdOwner, team + 1);
+                    }
+                    Provoke(world, l, id, target, -1);
+                }
+                else if (activelyHostile)
+                {
+                    // 主动野兽在半径内无目标时归巢待命，不在地图上游荡。
+                    Calm(world, l, id);
+                }
             }
-            long next = (hp < maxHp || activelyHostile)
-                ? NearestHostile(world, l, spatial, id, seekRadius, activelyHostile)
-                : -1;
-            if (next >= 0)
+            return;
+        }
+        // 已有有效攻击目标时交给 CombatSystem 追击结算。
+        if (l.攻击目标.组件.Has(id))
+        {
+            return;
+        }
+        long lure = l.野兽.组件.Get(id, l.野兽.BeastLure);
+        if (lure >= 0 && world.IsAlive(lure) && l.位置.组件.Has(lure))
+        {
+            ChaseEntity(world, l, id, lure);
+            return;
+        }
+        long next = (hp < maxHp || activelyHostile)
+            ? NearestHostile(world, l, spatial, id, seekRadius, activelyHostile)
+            : -1;
+        if (next >= 0)
+        {
+            Provoke(world, l, id, next, -1);
+        }
+        else
+        {
+            Calm(world, l, id);
+        }
+    }
+
+    /// <summary>鹿受击后惊逃：识别到新掉血就锁定最近攻击者，持续朝背离方向奔逃若干 tick。</summary>
+    private static void StepFlee(
+        SimWorld world, in BeastLayout l, SpatialHash spatial, NavGrid grid, TerrainGrid? terrain, long id)
+    {
+        if (!l.生命.组件.Has(id) || !l.移动.组件.Has(id))
+        {
+            return;
+        }
+        long hp = l.生命.组件.Get(id, l.生命.Hp);
+        long lastHp = l.野兽.组件.Get(id, l.野兽.BeastLastHp);
+        long flee = l.野兽.组件.Get(id, l.野兽.BeastFleeTicks);
+        if (hp < lastHp)
+        {
+            // 本 tick 刚挨了打，刷新威胁点并重新开始逃跑倒计时。
+            l.野兽.组件.Set(id, l.野兽.BeastLastHp, hp);
+            long attacker = NearestHostile(world, l, spatial, id, FleeSeekRadiusCells, unitsOnly: true);
+            if (attacker >= 0)
             {
-                Provoke(world, l, id, next, -1);
+                l.野兽.组件.Set(id, l.野兽.BeastThreatX, Fixed.ToInt(l.位置.组件.Get(attacker, l.位置.X)));
+                l.野兽.组件.Set(id, l.野兽.BeastThreatY, Fixed.ToInt(l.位置.组件.Get(attacker, l.位置.Y)));
             }
-            else
+            flee = FleeTicks;
+        }
+        if (flee <= 0)
+        {
+            return;
+        }
+        // 逃跑期间贴着最近攻击者持续背离；被驱赶时也优先逃命，倒计时结束才可重新驱赶。
+        long threat = NearestHostile(world, l, spatial, id, FleeSeekRadiusCells, unitsOnly: true);
+        if (threat >= 0)
+        {
+            l.野兽.组件.Set(id, l.野兽.BeastThreatX, Fixed.ToInt(l.位置.组件.Get(threat, l.位置.X)));
+            l.野兽.组件.Set(id, l.野兽.BeastThreatY, Fixed.ToInt(l.位置.组件.Get(threat, l.位置.Y)));
+        }
+        bool stuck = l.移动.组件.Get(id, l.移动.Active) == 0;
+        // 被障碍卡住时按 tick 轮换方向，避免一头撞死在同一条不可达直线上。
+        int rotation = stuck ? (int)(world.Tick % FleeDirectionCount) : 0;
+        SetFleeDestination(l, id, grid, terrain, rotation);
+        flee -= 1;
+        l.野兽.组件.Set(id, l.野兽.BeastFleeTicks, flee);
+        if (flee == 0)
+        {
+            l.移动.组件.Set(id, l.移动.Active, 0);
+        }
+    }
+
+    /// <summary>逃跑倒计时 tick 数：约可拉开 8 格，足够脱离近战，但不至于横穿半张地图。</summary>
+    private const long FleeTicks = 20;
+
+    /// <summary>惊逃时搜索攻击者的半径（格），覆盖多数远程射程。</summary>
+    private const long FleeSeekRadiusCells = 10;
+
+    /// <summary>逃跑落点距当前格的最大/最小跨度（格）。</summary>
+    private const int FleeDistanceFar = 5;
+    private const int FleeDistanceNear = 2;
+
+    /// <summary>八向单位向量，按枚举顺序顺时针；逃跑时以当前朝向为基准轮换。</summary>
+    private static readonly int[,] FleeDirections =
+    {
+        { 1, 0 }, { 1, 1 }, { 0, 1 }, { -1, 1 },
+        { -1, 0 }, { -1, -1 }, { 0, -1 }, { 1, -1 },
+    };
+
+    private const int FleeDirectionCount = 8;
+
+    /// <summary>选择背离威胁点、可站立且尽量远的逃跑落点并下发移动；找不到就原地不动。</summary>
+    private static void SetFleeDestination(
+        in BeastLayout l, long id, NavGrid grid, TerrainGrid? terrain, int rotation)
+    {
+        if (!l.移动.组件.Has(id) || !l.位置.组件.Has(id))
+        {
+            return;
+        }
+        int animalX = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.X));
+        int animalY = (int)Fixed.ToInt(l.位置.组件.Get(id, l.位置.Y));
+        int threatX = (int)l.野兽.组件.Get(id, l.野兽.BeastThreatX);
+        int threatY = (int)l.野兽.组件.Get(id, l.野兽.BeastThreatY);
+        int awayX = animalX - threatX;
+        int awayY = animalY - threatY;
+        if (awayX == 0 && awayY == 0)
+        {
+            awayX = 1;
+        }
+        int bestDirection = 0;
+        int bestScore = int.MinValue;
+        for (int index = 0; index < FleeDirectionCount; index++)
+        {
+            int score = (awayX * FleeDirections[index, 0]) + (awayY * FleeDirections[index, 1]);
+            if (score > bestScore)
             {
-                Calm(world, l, id);
+                bestScore = score;
+                bestDirection = index;
+            }
+        }
+        for (int distance = FleeDistanceFar; distance >= FleeDistanceNear; distance--)
+        {
+            for (int step = 0; step < FleeDirectionCount; step++)
+            {
+                int direction = ((bestDirection + rotation + step) % FleeDirectionCount + FleeDirectionCount)
+                    % FleeDirectionCount;
+                int targetX = animalX + (FleeDirections[direction, 0] * distance);
+                int targetY = animalY + (FleeDirections[direction, 1] * distance);
+                if (!Traversal.CellPassable(grid, terrain, targetX, targetY, MovementDomain.Land))
+                {
+                    continue;
+                }
+                l.移动.组件.Set(id, l.移动.TargetX, targetX);
+                l.移动.组件.Set(id, l.移动.TargetY, targetY);
+                l.移动.组件.Set(id, l.移动.Active, 1);
+                return;
             }
         }
     }

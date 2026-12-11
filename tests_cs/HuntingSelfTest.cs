@@ -29,6 +29,8 @@ public static class HuntingSelfTest
         CheckWolfIgnoresBuildings(failures);
         CheckWolfKillBecomesCorpse(failures);
         CheckWolfMapSymmetry(failures);
+        CheckDeerFlees(failures);
+        CheckDeerDriveAfterFlee(failures);
         CheckCorpseStopsMoving(failures);
         CheckDriveDeterminism(failures);
         CheckDeterminism(failures);
@@ -270,6 +272,57 @@ public static class HuntingSelfTest
         MapData first = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
         MapData second = new ArabiaMapGenerator(64, 64).Generate(Seed, 2);
         Expect(failures, first.Checksum() == second.Checksum(), "wolf map is deterministic");
+    }
+
+    private static void CheckDeerFlees(List<string> failures)
+    {
+        long first = RunDeerFleeScenario();
+        long second = RunDeerFleeScenario();
+        Expect(failures, first == second, "deer flee scenario is deterministic");
+
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long deer = sim.SpawnHuntingAnimal(10, 12, AnimalSpecies.Deer);
+        long hunter = sim.SpawnUnit(9, 12, 0, 50, 1, 1.0, 1.0, 0.2);
+        long startX = WorldX(sim, deer);
+        sim.IssueAttack(hunter, deer);
+        Run(sim, 10);
+        Expect(
+            failures,
+            sim.World.GetValue(deer, SimComponents.Beast, SimComponents.BeastFleeTicks) > 0,
+            "deer keeps fleeing after being hit");
+        Expect(failures, WorldX(sim, deer) > startX, "hit deer runs away from the attacker");
+    }
+
+    private static long RunDeerFleeScenario()
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        long deer = sim.SpawnHuntingAnimal(16, 12, AnimalSpecies.Deer);
+        long hunter = sim.SpawnUnit(15, 12, 0, 200, 1, 1.0, 1.0, 0.2);
+        sim.IssueAttack(hunter, deer);
+        Run(sim, 40);
+        return sim.World.Checksum();
+    }
+
+    private static void CheckDeerDriveAfterFlee(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(40, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(2, 10, 0, BuildingTypes.TownCenter);
+        long villager = sim.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long deer = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Deer);
+        long hunter = sim.SpawnUnit(19, 12, 0, 50, 1, 1.0, 1.0, 0.2);
+        sim.IssueAttack(hunter, deer);
+        Run(sim, 3);
+        sim.World.Despawn(hunter);
+        Run(sim, 40);
+        long flee = sim.World.GetValue(deer, SimComponents.Beast, SimComponents.BeastFleeTicks);
+        Expect(failures, flee == 0, "deer calms down after fleeing runs out");
+        long beforeDriveX = WorldX(sim, deer);
+        sim.IssueDrive(villager, deer, -1, -1);
+        Run(sim, 60);
+        Expect(
+            failures,
+            WorldX(sim, deer) < beforeDriveX,
+            "villager can still drive the deer back after it calms down");
     }
 
     private static void CheckCorpseStopsMoving(List<string> failures)

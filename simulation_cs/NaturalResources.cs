@@ -88,6 +88,9 @@ public static class AnimalSpecies
     /// <summary>带战斗能力的野兽：野猪受击才反击，狼会主动索敌。</summary>
     public static bool IsAggressive(long species) => species == Boar || species == Wolf;
 
+    /// <summary>受击会惊逃的非战斗猎物：鹿胆小逃跑，羊温顺原地待猎。</summary>
+    public static bool FleesWhenHit(long species) => species == Deer;
+
     /// <summary>无需受击就主动袭击附近单位；区别于野猪的「受击才激怒」。</summary>
     public static bool ActivelyHostile(long species) => species == Wolf;
 
