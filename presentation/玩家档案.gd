@@ -6,6 +6,7 @@ extends Node
 const 存档路径 := "user://profile.cfg"
 const 档案段 := "profile"
 const 文明段 := "civs"
+const 战役段 := "campaign"
 const 默认玩家名 := "玩家"
 const 最近对局上限 := 20
 
@@ -17,6 +18,8 @@ var _总胜场 := 0
 var _文明统计: Dictionary = {}
 ## 最近对局：{"文明": String, "胜利": bool, "时长秒": int, "难度": String}
 var _最近对局: Array = []
+## 战役进度：已完成的战役任务 id -> true，跨启动保留。
+var _战役已完成: Dictionary = {}
 
 
 func _init(路径: String = 存档路径) -> void:
@@ -33,6 +36,7 @@ func 加载() -> void:
 	_总胜场 = 0
 	_文明统计 = {}
 	_最近对局 = []
+	_战役已完成 = {}
 	var config := ConfigFile.new()
 	if config.load(_档案路径) != OK:
 		return
@@ -40,7 +44,8 @@ func 加载() -> void:
 	_总场次 = maxi(0, int(config.get_value(档案段, "matches", 0)))
 	_总胜场 = maxi(0, int(config.get_value(档案段, "wins", 0)))
 	_总胜场 = mini(_总胜场, _总场次)
-	for 文明 in config.get_section_keys(文明段):
+	var 文明键 := config.get_section_keys(文明段) if config.has_section(文明段) else PackedStringArray()
+	for 文明 in 文明键:
 		var 条目: Variant = config.get_value(文明段, 文明, {})
 		if not 条目 is Dictionary:
 			continue
@@ -55,6 +60,10 @@ func 加载() -> void:
 				_最近对局.append((项 as Dictionary).duplicate(true))
 	while _最近对局.size() > 最近对局上限:
 		_最近对局.pop_front()
+	if config.has_section(战役段):
+		for 任务 in config.get_section_keys(战役段):
+			if bool(config.get_value(战役段, 任务, false)):
+				_战役已完成[任务] = true
 
 
 func 保存() -> void:
@@ -65,6 +74,8 @@ func 保存() -> void:
 	config.set_value(档案段, "recent", _最近对局)
 	for 文明: String in _文明统计:
 		config.set_value(文明段, 文明, _文明统计[文明])
+	for 任务: String in _战役已完成:
+		config.set_value(战役段, 任务, true)
 	config.save(_档案路径)
 
 
@@ -137,12 +148,31 @@ func 最近对局() -> Array:
 	return _最近对局.duplicate(true)
 
 
+## 某战役任务是否已完成。
+func 战役已完成(任务id: String) -> bool:
+	return _战役已完成.has(任务id)
+
+
+## 记录一个战役任务完成并立即落盘；重复记录不再写盘。
+func 记录战役完成(任务id: String) -> void:
+	if 任务id.is_empty() or _战役已完成.has(任务id):
+		return
+	_战役已完成[任务id] = true
+	保存()
+
+
+## 已完成的战役任务 id 表，供界面判定解锁与回显。
+func 战役进度() -> Dictionary:
+	return _战役已完成.duplicate()
+
+
 func 清空() -> void:
 	_玩家名 = 默认玩家名
 	_总场次 = 0
 	_总胜场 = 0
 	_文明统计 = {}
 	_最近对局 = []
+	_战役已完成 = {}
 	保存()
 
 

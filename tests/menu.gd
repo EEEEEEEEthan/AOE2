@@ -91,8 +91,11 @@ func run() -> void:
 		add_child(campaign)
 		check_true(campaign.get_node_or_null("%TutorialButton") == null,
 				"campaign scene no longer hides the tutorial")
-		check(campaign.get_node("%CampaignPlaceholder") is Button, "campaign scene shows its list")
-		check(campaign.get_node("%BackButton") is Button, "campaign returns to the menu")
+		var 任务列表 := campaign.get_node_or_null("Margin/Content/Scroll/任务列表") as VBoxContainer
+		check_true(任务列表 != null and 任务列表.get_child_count() > 0,
+				"campaign scene lists at least one mission")
+		check_true(campaign.get_node("Margin/Content/BackButton") is Button,
+				"campaign returns to the menu")
 		campaign.queue_free()
 
 	MatchSetup.config["玩家颜色"] = PackedInt32Array([4, 6])
