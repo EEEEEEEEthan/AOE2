@@ -90,7 +90,7 @@ public static class PopulationSelfTest
     {
         var sim = new GameSim(new NavGrid(16, 16), 406);
         sim.AddPopulationCap(0, 10);
-        long villager = sim.SpawnVillager(4, 4, 0, 0.2, 10, 1.0, popCost: 2);
+        long villager = sim.生成村民(4, 4, 0, 0.2, 10, 1.0, popCost: 2);
         Expect(failures, villager >= 0, "villager within cap spawns");
         Expect(failures, sim.PopulationUsed(0) == 2, "villager reserves population");
     }

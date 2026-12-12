@@ -510,7 +510,7 @@ public sealed partial class GameSim
         return id;
     }
 
-    public long SpawnVillager(
+    public long 生成村民(
         int cellX,
         int cellY,
         long team,
@@ -519,7 +519,7 @@ public sealed partial class GameSim
         double gatherRatePerTick,
         long popCost = 0)
     {
-        long id = SpawnGatherUnit(
+        long id = 生成采集单位(
             cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
         if (id >= 0)
         {
@@ -532,7 +532,7 @@ public sealed partial class GameSim
     /// 采集型陆地单位通用生成：位置、移动、阵营、采集与占地，携带量与采集速率按村民科技结算。
     /// 村民在此基础上补生命与护甲；渔船复用它但只走渔船采集口径，不继承村民防御。
     /// </summary>
-    private long SpawnGatherUnit(
+    private long 生成采集单位(
         int cellX,
         int cellY,
         long team,
@@ -608,14 +608,14 @@ public sealed partial class GameSim
         研究位图 research = PlayerResearch(team);
         long target = TechCatalog.TargetVillager;
         long maxHp = TechCatalog.EffectiveStat(
-            civ, research, TechCatalog.StatMaxHp, UnitDefs.VillagerBaseMaxHp, target);
+            civ, research, TechCatalog.StatMaxHp, UnitDefs.村民基础最大生命, target);
         World.Attach(id, SimComponents.Health);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, maxHp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
         World.Attach(id, SimComponents.Combat);
         World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Villager);
         World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, UnitAttackClass.Melee);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Villager);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.村民);
         World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, 0);
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, 0);
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, 0);
@@ -651,7 +651,7 @@ public sealed partial class GameSim
         double gatherRatePerTick = 0.45,
         long popCost = 1)
     {
-        long id = SpawnGatherUnit(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+        long id = 生成采集单位(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);

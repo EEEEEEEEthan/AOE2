@@ -95,7 +95,7 @@ public static class HuntingSelfTest
         sim.IssueAttack(hunter, animal);
         Run(sim, 12);
         long drop = sim.SpawnDropSite(5, 8, 0b1111);
-        long villager = sim.SpawnVillager(5, 6, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(5, 6, 0, 0.3, 10, 1.0);
         Run(sim, 2);
         sim.IssueGather(villager, animal, drop);
         Run(sim, 120);
@@ -122,7 +122,7 @@ public static class HuntingSelfTest
     {
         var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
         long townCenter = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(16, 12, 0, 0.3, 10, 1.0);
         long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
         long startX = sim.World.GetValue(sheep, SimComponents.Position, SimComponents.X);
         sim.IssueDrive(villager, sheep, -1, -1);
@@ -148,8 +148,8 @@ public static class HuntingSelfTest
     private static void CheckDriveOwnership(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
-        long villagerA = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
-        long villagerB = sim.SpawnVillager(15, 15, 1, 0.3, 10, 1.0);
+        long villagerA = sim.生成村民(16, 12, 0, 0.3, 10, 1.0);
+        long villagerB = sim.生成村民(15, 15, 1, 0.3, 10, 1.0);
         long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
         sim.IssueDrive(villagerA, sheep, -1, -1);
         sim.IssueDrive(villagerB, sheep, -1, -1);
@@ -163,7 +163,7 @@ public static class HuntingSelfTest
     {
         var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
         sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(16, 12, 0, 0.3, 10, 1.0);
         long boar = sim.SpawnHuntingAnimal(19, 12, AnimalSpecies.Boar);
         long startX = sim.World.GetValue(boar, SimComponents.Position, SimComponents.X);
         sim.IssueDrive(villager, boar, -1, -1);
@@ -307,7 +307,7 @@ public static class HuntingSelfTest
     {
         var 模拟 = new GameSim(new NavGrid(40, 24), Seed, 2);
         模拟.SpawnCompletedBuilding(2, 10, 0, BuildingTypes.TownCenter);
-        long 村民 = 模拟.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long 村民 = 模拟.生成村民(20, 12, 0, 0.3, 10, 1.0);
         long 鹿 = 模拟.SpawnHuntingAnimal(20, 12, AnimalSpecies.Deer);
         long 猎人 = 模拟.SpawnUnit(19, 12, 0, 50, 1, 1.0, 1.0, 0.2);
         模拟.IssueAttack(猎人, 鹿);
@@ -329,7 +329,7 @@ public static class HuntingSelfTest
     {
         var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
         sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(20, 12, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(20, 12, 0, 0.3, 10, 1.0);
         long boar = sim.SpawnHuntingAnimal(24, 12, AnimalSpecies.Boar);
         sim.IssueDrive(villager, boar, -1, -1);
         Run(sim, 5);
@@ -368,10 +368,10 @@ public static class HuntingSelfTest
     {
         var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
         sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(16, 12, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(16, 12, 0, 0.3, 10, 1.0);
         long sheep = sim.SpawnHuntingAnimal(20, 12, AnimalSpecies.Sheep);
         long boar = sim.SpawnHuntingAnimal(18, 16, AnimalSpecies.Boar);
-        long lurer = sim.SpawnVillager(15, 16, 0, 0.3, 10, 1.0);
+        long lurer = sim.生成村民(15, 16, 0, 0.3, 10, 1.0);
         sim.IssueDrive(villager, sheep, -1, -1);
         sim.IssueDrive(lurer, boar, -1, -1);
         Run(sim, 150);
@@ -414,7 +414,7 @@ public static class HuntingSelfTest
         sim.IssueAttack(hunter, sheep);
         Run(sim, 10);
         long drop = sim.SpawnDropSite(5, 10, 0b1111);
-        long villager = sim.SpawnVillager(5, 8, 0, 0.25, 8, 1.0);
+        long villager = sim.生成村民(5, 8, 0, 0.25, 8, 1.0);
         sim.IssueGather(villager, sheep, drop);
         Run(sim, 60);
         sim.IssueAttack(hunter, deer);

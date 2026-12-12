@@ -310,7 +310,7 @@ public static partial class KernelSelfTest
         economy.AddResource(0, GameSim.ResourceFood, 2000);
         economy.AddResource(0, GameSim.ResourceGold, 2000);
         long lumberCamp = SpawnCompleteBuilding(economy, BuildingTypes.LumberCamp, 8, 8, 0);
-        long existingVillager = economy.SpawnVillager(2, 2, 0, 0.10, 10, 0.45);
+        long existingVillager = economy.生成村民(2, 2, 0, 0.10, 10, 0.45);
         long baseGatherRate = economy.World.GetValue(
             existingVillager, SimComponents.Gather, SimComponents.Rate);
         Expect(failures, lumberCamp >= 0, "economy tech carrier placed");
@@ -321,7 +321,7 @@ public static partial class KernelSelfTest
         Expect(failures,
             economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
             "gather tech applies to existing villagers");
-        long freshVillager = economy.SpawnVillager(3, 2, 0, 0.10, 10, 0.45);
+        long freshVillager = economy.生成村民(3, 2, 0, 0.10, 10, 0.45);
         Expect(failures,
             economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
             "gather tech applies to new villagers");
@@ -333,7 +333,7 @@ public static partial class KernelSelfTest
             cart.AddResource(0, kind, 5000);
         }
         SpawnCompleteBuilding(cart, BuildingTypes.TownCenter, 8, 8, 0);
-        long cartVillager = cart.SpawnVillager(2, 2, 0, 0.10, 20, 0.45);
+        long cartVillager = cart.生成村民(2, 2, 0, 0.10, 20, 0.45);
         long baseSpeed = cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed);
         long baseCapacity = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity);
         long baseRate = cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.Rate);
@@ -357,7 +357,7 @@ public static partial class KernelSelfTest
             + TechCatalog.EffectAmountOf(TechCatalog.TechWheelbarrow)
             + TechCatalog.EffectAmountOf(TechCatalog.TechHandCart);
         long handCartCapacity = baseCapacity + 3 + 4;
-        long freshCartVillager = cart.SpawnVillager(3, 2, 0, 0.10, 20, 0.45);
+        long freshCartVillager = cart.生成村民(3, 2, 0, 0.10, 20, 0.45);
         Expect(failures,
             cart.World.GetValue(cartVillager, SimComponents.Move, SimComponents.Speed) == handCartSpeed
             && cart.World.GetValue(cartVillager, SimComponents.Gather, SimComponents.CarryCapacity)
@@ -439,7 +439,7 @@ public static partial class KernelSelfTest
         sim.AddPopulationCap(0, 40);
         long dock = sim.SpawnDock(9, 4, 0);
         Expect(failures, dock >= 0, "dock tech: carrier placed on shore");
-        long villager = sim.SpawnVillager(2, 2, 0, 0.10, 10, 0.45);
+        long villager = sim.生成村民(2, 2, 0, 0.10, 10, 0.45);
         long fishing = sim.SpawnFishingShip(14, 4, 0);
         long warship = sim.SpawnWarship(15, 4, 0);
         long transport = sim.SpawnTransportShip(16, 4, 0);
@@ -989,7 +989,7 @@ public static partial class KernelSelfTest
             sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechSappers);
         }
         long target = sim.SpawnCompletedBuilding(6, 5, 1, BuildingTypes.House);
-        long villager = sim.SpawnVillager(5, 5, 0, 0.09, 10, 0.45);
+        long villager = sim.生成村民(5, 5, 0, 0.09, 10, 0.45);
         AttachVillagerCombat(sim, villager);
         return FirstBuildingHitDamage(sim, villager, target);
     }
@@ -1057,7 +1057,7 @@ public static partial class KernelSelfTest
             sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechTreadmillCrane);
         }
         long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        long builder = sim.SpawnVillager(6, 7, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(6, 7, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, building);
         for (int tick = 0; tick < ticks; tick++)
         {
@@ -1109,7 +1109,7 @@ public static partial class KernelSelfTest
         sim.AddResource(0, GameSim.ResourceFood, 2000);
         sim.AddResource(0, GameSim.ResourceGold, 2000);
         sim.SpawnUnit(3, 3, 0, UnitDefs.Swordsman);
-        sim.SpawnVillager(5, 5, 0, 0.10, 10, 0.45);
+        sim.生成村民(5, 5, 0, 0.10, 10, 0.45);
         SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
         SpawnCompleteBuilding(sim, BuildingTypes.Mill, 2, 8, 0);
         sim.Research(0, TechCatalog.TechMailArmor);
@@ -1664,61 +1664,61 @@ public static partial class KernelSelfTest
     /// 织布机（AOE-190）：城镇中心黑暗时代研究，村民获得生命、近战/远程护甲；
     /// 同时对现存与新生村民生效，村民可被击杀，护甲降低所受伤害，校验和确定。
     /// </summary>
-    private static void CheckLoom(List<string> failures)
+    private static void 检查织布机(List<string> failures)
     {
         Expect(failures,
-            TechCatalog.EffectStatOf(TechCatalog.TechLoom) == TechCatalog.StatMaxHp
-            && TechCatalog.EffectTargetOf(TechCatalog.TechLoom) == TechCatalog.TargetVillager
-            && TechCatalog.EffectAmountOf(TechCatalog.TechLoom) == 15
-            && TechCatalog.EffectCountOf(TechCatalog.TechLoom) == 3,
+            TechCatalog.EffectStatOf(TechCatalog.科技织布机) == TechCatalog.StatMaxHp
+            && TechCatalog.EffectTargetOf(TechCatalog.科技织布机) == TechCatalog.TargetVillager
+            && TechCatalog.EffectAmountOf(TechCatalog.科技织布机) == 15
+            && TechCatalog.EffectCountOf(TechCatalog.科技织布机) == 3,
             "loom carries hp + melee/pierce armor for villagers");
         Expect(failures,
-            TechCatalog.RequiredBuilding(TechCatalog.TechLoom) == BuildingTypes.TownCenter
-            && TechCatalog.RequiredAge(TechCatalog.TechLoom) == TechCatalog.AgeDark,
+            TechCatalog.RequiredBuilding(TechCatalog.科技织布机) == BuildingTypes.TownCenter
+            && TechCatalog.RequiredAge(TechCatalog.科技织布机) == TechCatalog.AgeDark,
             "loom is a dark age town center tech");
 
         var sim = new GameSim(new NavGrid(16, 16), 902, 2, 6);
         sim.AddResource(0, GameSim.ResourceFood, 5000);
         SpawnCompleteBuilding(sim, BuildingTypes.TownCenter, 8, 8, 0);
-        long existing = sim.SpawnVillager(2, 2, 0, 0.09, 20, 0.5, 1);
+        long existing = sim.生成村民(2, 2, 0, 0.09, 20, 0.5, 1);
         Expect(failures,
             sim.World.GetValue(existing, SimComponents.Health, SimComponents.MaxHp)
-                == UnitDefs.VillagerBaseMaxHp
+                == UnitDefs.村民基础最大生命
             && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorMelee) == 0
             && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.RangeMax) == 0
             && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.Stance)
                 == CombatStance.NoAttack,
             "villager starts with base hp, no armor and no attack");
 
-        Expect(failures, sim.Research(0, TechCatalog.TechLoom), "loom research starts");
-        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechLoom) + 5);
-        Expect(failures, sim.IsResearched(0, TechCatalog.TechLoom), "loom research completes");
+        Expect(failures, sim.Research(0, TechCatalog.科技织布机), "loom research starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.科技织布机) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.科技织布机), "loom research completes");
         Expect(failures,
             sim.World.GetValue(existing, SimComponents.Health, SimComponents.MaxHp)
-                == UnitDefs.VillagerBaseMaxHp + 15
+                == UnitDefs.村民基础最大生命 + 15
             && sim.World.GetValue(existing, SimComponents.Health, SimComponents.Hp)
-                == UnitDefs.VillagerBaseMaxHp + 15
+                == UnitDefs.村民基础最大生命 + 15
             && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorMelee) == 1
             && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorPierce) == 1,
             "loom buffs the existing villager");
 
-        long fresh = sim.SpawnVillager(3, 2, 0, 0.09, 20, 0.5, 1);
+        long fresh = sim.生成村民(3, 2, 0, 0.09, 20, 0.5, 1);
         Expect(failures,
             sim.World.GetValue(fresh, SimComponents.Health, SimComponents.MaxHp)
-                == UnitDefs.VillagerBaseMaxHp + 15
+                == UnitDefs.村民基础最大生命 + 15
             && sim.World.GetValue(fresh, SimComponents.Combat, SimComponents.ArmorMelee) == 1
             && sim.World.GetValue(fresh, SimComponents.Combat, SimComponents.ArmorPierce) == 1,
             "loom buffs newly trained villagers");
 
         Expect(failures,
-            VillagerMeleeDamage(loom: false) == VillagerMeleeDamage(loom: false),
+            村民单次近战掉血(loom: false) == 村民单次近战掉血(loom: false),
             "villager damage run is deterministic");
         Expect(failures,
-            VillagerMeleeDamage(loom: true) < VillagerMeleeDamage(loom: false),
+            村民单次近战掉血(loom: true) < 村民单次近战掉血(loom: false),
             "loom armor reduces melee damage taken by villagers");
 
         var combat = new GameSim(new NavGrid(16, 16), 903, 2, 6);
-        long victim = combat.SpawnVillager(5, 5, 1, 0.09, 20, 0.5, 1);
+        long victim = combat.生成村民(5, 5, 1, 0.09, 20, 0.5, 1);
         long attacker = combat.SpawnUnit(4, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
         combat.IssueAttack(attacker, victim);
         for (int tick = 0; tick < 600 && combat.World.IsAlive(victim); tick++)
@@ -1728,21 +1728,21 @@ public static partial class KernelSelfTest
         Expect(failures, !combat.World.IsAlive(victim), "villager can be killed by enemies");
 
         Expect(failures,
-            LoomRunChecksum(true) == LoomRunChecksum(true)
-            && LoomRunChecksum(true) != 0
-            && LoomRunChecksum(true) != LoomRunChecksum(false),
+            织布机运行校验和(true) == 织布机运行校验和(true)
+            && 织布机运行校验和(true) != 0
+            && 织布机运行校验和(true) != 织布机运行校验和(false),
             "loom run is deterministic and enters the checksum");
     }
 
     /// <summary>村民受一次近战攻击的掉血；可切换该队伍是否已研究织布机。</summary>
-    private static long VillagerMeleeDamage(bool loom)
+    private static long 村民单次近战掉血(bool loom)
     {
         var sim = new GameSim(new NavGrid(16, 16), 904, 2, 6);
         if (loom)
         {
-            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechLoom);
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.科技织布机);
         }
-        long villager = sim.SpawnVillager(5, 5, 0, 0.09, 20, 0.5, 1);
+        long villager = sim.生成村民(5, 5, 0, 0.09, 20, 0.5, 1);
         long attacker = sim.SpawnUnit(4, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
         long before = sim.World.GetValue(villager, SimComponents.Health, SimComponents.Hp);
         sim.IssueAttack(attacker, villager);
@@ -1755,15 +1755,15 @@ public static partial class KernelSelfTest
         return before - after;
     }
 
-    private static long LoomRunChecksum(bool withLoom)
+    private static long 织布机运行校验和(bool withLoom)
     {
         var sim = new GameSim(new NavGrid(16, 16), 905, 2, 6);
         if (withLoom)
         {
-            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechLoom);
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.科技织布机);
         }
-        sim.SpawnVillager(3, 3, 0, 0.09, 20, 0.5, 1);
-        sim.SpawnVillager(4, 3, 0, 0.09, 20, 0.5, 1);
+        sim.生成村民(3, 3, 0, 0.09, 20, 0.5, 1);
+        sim.生成村民(4, 3, 0, 0.09, 20, 0.5, 1);
         AdvanceTicks(sim, 10);
         return sim.World.Checksum();
     }

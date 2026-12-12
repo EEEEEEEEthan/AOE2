@@ -21,7 +21,7 @@ public static class UnitArmorClass
     /// 村民护甲类：村民现在可被攻击、有护甲，但既不吃步兵克制也不允许进入冲车，
     /// 单独归类以免误入军队索敌与步兵相关规则。
     /// </summary>
-    public const long Villager = 6;
+    public const long 村民 = 6;
 }
 
 /// <summary>攻击类型：决定基础攻击抵扣目标哪一档护甲。</summary>
@@ -168,7 +168,7 @@ public static class UnitDefs
 
 
     /// <summary>村民基础最大生命：织布机等科技在此之上叠加。村民可被攻击、受伤并死亡。</summary>
-    public const long VillagerBaseMaxHp = 25;
+    public const long 村民基础最大生命 = 25;
 
     /// <summary>非战斗单位没有 Combat 列，单独给一个基础视野：村民/贸易/运输船沿用 4 格，僧侣略远。</summary>
     public const double VillagerSightTiles = 4.0;

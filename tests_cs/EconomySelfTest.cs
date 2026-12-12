@@ -33,7 +33,7 @@ public static class EconomySelfTest
         long initialAmount = 100;
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, initialAmount);
         long drop = sim.SpawnDropSite(10, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 80; tick++)
         {
@@ -54,7 +54,7 @@ public static class EconomySelfTest
         sim.SpawnUnit(15, 15, 1, 50, 0, 0.0, 0.0, 0.0);
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceGold, initialAmount);
         long drop = sim.SpawnDropSite(10, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 80; tick++)
         {
@@ -83,11 +83,11 @@ public static class EconomySelfTest
         long gold = sim.SpawnResourceNode(4, 8, GameSim.ResourceGold, 100, ResourceSubtype.GoldMine);
         long berry = sim.SpawnResourceNode(8, 8, GameSim.ResourceFood, 100, ResourceSubtype.BerryBush);
         long drop = sim.SpawnDropSite(12, 6, 0b1111);
-        long woodFirst = sim.SpawnVillager(4, 5, 0, 0.2, 10, 1.0);
-        long woodSecond = sim.SpawnVillager(5, 5, 0, 0.2, 10, 1.0);
-        long goldOne = sim.SpawnVillager(4, 8, 0, 0.2, 10, 1.0);
-        long berryOne = sim.SpawnVillager(8, 8, 0, 0.2, 10, 1.0);
-        sim.SpawnVillager(20, 20, 0, 0.2, 10, 1.0);
+        long woodFirst = sim.生成村民(4, 5, 0, 0.2, 10, 1.0);
+        long woodSecond = sim.生成村民(5, 5, 0, 0.2, 10, 1.0);
+        long goldOne = sim.生成村民(4, 8, 0, 0.2, 10, 1.0);
+        long berryOne = sim.生成村民(8, 8, 0, 0.2, 10, 1.0);
+        sim.生成村民(20, 20, 0, 0.2, 10, 1.0);
         sim.IssueGather(woodFirst, wood, drop);
         sim.IssueGather(woodSecond, wood, drop);
         sim.IssueGather(goldOne, gold, drop);
@@ -124,7 +124,7 @@ public static class EconomySelfTest
         sim.SpawnUnit(14, 14, 1, 50, 0, 0.0, 0.0, 0.0);
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceStone, 50);
         long drop = sim.SpawnDropSite(12, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 3; tick++)
         {
@@ -160,7 +160,7 @@ public static class EconomySelfTest
         long initialAmount = 3;
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceStone, initialAmount);
         long drop = sim.SpawnDropSite(9, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 120; tick++)
         {
@@ -185,7 +185,7 @@ public static class EconomySelfTest
         long depleted = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, 2);
         long next = sim.SpawnResourceNode(5, 5, GameSim.ResourceWood, 50);
         long drop = sim.SpawnDropSite(10, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, depleted, drop);
         for (int tick = 0; tick < 200; tick++)
         {
@@ -208,7 +208,7 @@ public static class EconomySelfTest
         long left = sim.SpawnResourceNode(5, 6, GameSim.ResourceWood, 40);
         long right = sim.SpawnResourceNode(7, 6, GameSim.ResourceWood, 40);
         long drop = sim.SpawnDropSite(10, 6, 0b1111);
-        long villager = sim.SpawnVillager(6, 6, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(6, 6, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, depleted, drop);
         for (int tick = 0; tick < 160; tick++)
         {
@@ -229,7 +229,7 @@ public static class EconomySelfTest
         sim.SpawnResourceNode(7, 6, GameSim.ResourceGold, 40);
         long validWood = sim.SpawnResourceNode(8, 6, GameSim.ResourceWood, 40);
         long drop = sim.SpawnDropSite(12, 6, 0b1111);
-        long villager = sim.SpawnVillager(6, 6, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(6, 6, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, depleted, drop);
         for (int tick = 0; tick < 160; tick++)
         {
@@ -253,7 +253,7 @@ public static class EconomySelfTest
         sim.SpawnResourceNode(6, 5, GameSim.ResourceWood, 40);
         sim.SpawnResourceNode(6, 6, GameSim.ResourceWood, 40);
         long drop = sim.SpawnDropSite(11, 5, 0b1111);
-        long villager = sim.SpawnVillager(5, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(5, 5, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, depleted, drop);
         for (int tick = 0; tick < 150; tick++)
         {
@@ -274,7 +274,7 @@ public static class EconomySelfTest
         var sim = new GameSim(new NavGrid(20, 20), 907);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long farm = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
-        long builder = sim.SpawnVillager(10, 5, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(10, 5, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, farm);
         for (int tick = 0; tick < 400; tick++)
         {
@@ -285,7 +285,7 @@ public static class EconomySelfTest
                 == GameSim.ResourceFood,
             "farm node feeds the harvest loop");
         long drop = sim.SpawnDropSite(10, 10, 0b1111);
-        long villager = sim.SpawnVillager(7, 4, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(7, 4, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, farm, drop);
         for (int tick = 0; tick < 60; tick++)
         {
@@ -365,7 +365,7 @@ public static class EconomySelfTest
         var sim = new GameSim(new NavGrid(16, 16), 905, 2, 6);
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, nodeAmount);
         long drop = sim.SpawnDropSite(8, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.0, 10, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.0, 10, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 5; tick++)
         {
@@ -388,7 +388,7 @@ public static class EconomySelfTest
         long drop = sim.SpawnDropSite(10, 6, 0b1111);
         for (int index = 0; index < 4; index++)
         {
-            long villager = sim.SpawnVillager(4 + index, 4, 0, 0.2, 5, 1.0);
+            long villager = sim.生成村民(4 + index, 4, 0, 0.2, 5, 1.0);
             sim.IssueGather(villager, index % 2 == 0 ? wood : gold, drop);
         }
         for (int tick = 0; tick < 120; tick++)

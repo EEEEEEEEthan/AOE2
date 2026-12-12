@@ -71,7 +71,7 @@ public static class ComputerPlayerSelfTest
     private static int CountVillagers(GameSim sim, long team) =>
         CountTeamEntities(sim, team, SimComponents.Gather, excludeBuildings: true);
 
-    private static int CountMilitary(GameSim sim, long team)
+    private static int 统计军事单位数(GameSim sim, long team)
     {
         int count = 0;
         foreach (long id in sim.World.Entities())
@@ -160,7 +160,7 @@ public static class ComputerPlayerSelfTest
         Advance(server, 900);
 
         int villagers = CountVillagers(sim, 1);
-        int military = CountMilitary(sim, 1);
+        int military = 统计军事单位数(sim, 1);
         long barracks = FindBuilding(sim, 1, BuildingTypes.Barracks);
         long barracksState = barracks >= 0
             ? sim.World.GetValue(barracks, SimComponents.Building, SimComponents.State)
@@ -415,7 +415,7 @@ public static class ComputerPlayerSelfTest
         模拟.SpawnCompletedBuilding(14, 4, 1, BuildingTypes.Barracks);
         for (int 序号 = 0; 序号 < 3; 序号++)
         {
-            模拟.SpawnVillager(8 + 序号, 9, 1, 0.2, 10, 0.5);
+            模拟.生成村民(8 + 序号, 9, 1, 0.2, 10, 0.5);
         }
         模拟.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.TownCenter);
         var 出生点 = new List<PlayerStart>
@@ -474,7 +474,7 @@ public static class ComputerPlayerSelfTest
         模拟.SpawnCompletedBuilding(3, 2, 1, BuildingTypes.Barracks);
         for (int 序号 = 0; 序号 < 4; 序号++)
         {
-            模拟.SpawnVillager(3 + 序号, 11, 1, 0.2, 10, 0.5);
+            模拟.生成村民(3 + 序号, 11, 1, 0.2, 10, 0.5);
         }
         for (int 序号 = 0; 序号 < 5; 序号++)
         {

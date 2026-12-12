@@ -57,7 +57,7 @@ public static partial class KernelSelfTest
         // 按兵种视距：侦察骑兵明显大于村民，同队仍共享揭示。
         var sightSim = new GameSim(new NavGrid(24, 24), 306);
         sightSim.SpawnUnit(5, 5, 0, UnitDefs.Scout);
-        sightSim.SpawnVillager(18, 5, 0, 0.5, 20, 0.5);
+        sightSim.生成村民(18, 5, 0, 0.5, 20, 0.5);
         sightSim.SimulateTick();
         VisionGrid sightGrid = sightSim.VisionFor(0)!;
         Expect(failures, sightGrid.VisibleAt(5, 11), "scout cavalry sees farther than villagers");
@@ -188,7 +188,7 @@ public static partial class KernelSelfTest
     {
         var sim = new GameSim(new NavGrid(32, 32), 307);
         long scout = sim.SpawnUnit(4, 4, 0, UnitDefs.Scout);
-        long villager = sim.SpawnVillager(8, 4, 0, 0.5, 20, 0.5);
+        long villager = sim.生成村民(8, 4, 0, 0.5, 20, 0.5);
         long monk = sim.SpawnMonk(12, 4, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
         long outpost = sim.SpawnBuilding(16, 4, 0, 100);
         sim.World.SetValue(outpost, SimComponents.Building, SimComponents.BuildingType, BuildingTypes.Outpost);

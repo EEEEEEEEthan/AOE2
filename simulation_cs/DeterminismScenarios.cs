@@ -73,7 +73,7 @@ public static class DeterminismScenarios
         var 模拟 = new GameSim(new NavGrid(24, 24), 1302, 2, 6);
         模拟.SpawnUnit(6, 6, 0, 80, 5, 0.25, 2.75, 0.213);
         模拟.SpawnUnit(18, 18, 1, 80, 5, 0.25, 2.75, 0.213);
-        模拟.SpawnVillager(10, 10, 0, 0.37, 5, 1.0);
+        模拟.生成村民(10, 10, 0, 0.37, 5, 1.0);
         Run(模拟, 30);
         return 模拟.World.Checksum();
     }
@@ -106,12 +106,12 @@ public static class DeterminismScenarios
         var sim = new GameSim(new NavGrid(20, 20), 92, 2, 6);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long farm = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
-        long builder = sim.SpawnVillager(10, 5, 0, 0.4, 20, 0.5);
+        long builder = sim.生成村民(10, 5, 0, 0.4, 20, 0.5);
         sim.IssueConstruct(builder, farm);
         Run(sim, 200);
         sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, 5);
         long drop = sim.SpawnDropSite(10, 10, 0b1111);
-        long villager = sim.SpawnVillager(9, 6, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(9, 6, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, farm, drop);
         Run(sim, 120);
         sim.IssueReseedFarm(farm, 0);
@@ -223,7 +223,7 @@ public static class DeterminismScenarios
         long drop = sim.SpawnDropSite(10, 6, 0b1111);
         for (int index = 0; index < 4; index++)
         {
-            long villager = sim.SpawnVillager(4 + index, 4, 0, 0.2, 5, 1.0);
+            long villager = sim.生成村民(4 + index, 4, 0, 0.2, 5, 1.0);
             sim.IssueGather(villager, index % 2 == 0 ? wood : gold, drop);
         }
         for (int tick = 0; tick < 120; tick++)
@@ -307,7 +307,7 @@ public static class DeterminismScenarios
         var sim = new GameSim(new NavGrid(20, 20), 43);
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceStone, 3);
         long drop = sim.SpawnDropSite(9, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 120; tick++)
         {

@@ -188,7 +188,7 @@ public static class TechCatalog
 
     // 城镇中心经济科技「织布机」（AOE-190）：黑暗时代、由城镇中心研究，村民 +最大生命、
     // +1 近战护甲、+1 远程护甲；主效果承载生命，两条护甲走附加效果。追加在末尾、不改旧 id。
-    public const long TechLoom = 108;
+    public const long 科技织布机 = 108;
 
     public const long TechCount = 109;
 

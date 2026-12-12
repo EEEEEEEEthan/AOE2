@@ -246,7 +246,7 @@ public static class ProductionSystem
     {
         if (unitType == UnitDefs.Villager)
         {
-            return sim.SpawnVillager(
+            return sim.生成村民(
                 cellX, cellY, team, MapSetup.VillagerSpeed,
                 MapSetup.VillagerCarryCapacity, MapSetup.VillagerGatherRate, pop);
         }

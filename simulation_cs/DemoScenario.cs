@@ -148,7 +148,7 @@ public static class DemoScenario
         long townCenter = sim.SpawnDropSite(10, 10, 0b1111);
         for (int index = 0; index < 3; index++)
         {
-            long villager = sim.SpawnVillager(6 + index, 8, 0, 0.09, 20, 0.5);
+            long villager = sim.生成村民(6 + index, 8, 0, 0.09, 20, 0.5);
             sim.IssueGather(villager, forest, townCenter);
         }
     }
@@ -158,7 +158,7 @@ public static class DemoScenario
     {
         sim.AddResource(0, GameSim.ResourceWood, 300);
         long building = sim.IssuePlaceBuilding(BuildingTypes.Barracks, 3, 3, 0);
-        long builder = sim.SpawnVillager(8, 4, 0, 0.09, 20, 0.5);
+        long builder = sim.生成村民(8, 4, 0, 0.09, 20, 0.5);
         sim.IssueConstruct(builder, building);
     }
 }

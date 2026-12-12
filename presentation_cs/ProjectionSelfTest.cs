@@ -49,7 +49,7 @@ public static class ProjectionSelfTest
     private static void CheckVillagerCarryProjection(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(16, 16), 713, 2, 6);
-        long villager = sim.SpawnVillager(5, 5, 0, 0.2, 20, 1.0);
+        long villager = sim.生成村民(5, 5, 0, 0.2, 20, 1.0);
         sim.World.SetValue(villager, SimComponents.Gather, SimComponents.CarryType, GameSim.ResourceWood);
         sim.World.SetValue(villager, SimComponents.Gather, SimComponents.CarryAmount, 14);
         sim.World.SetValue(villager, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateGathering);
