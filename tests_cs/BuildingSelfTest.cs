@@ -1227,8 +1227,8 @@ public static class BuildingSelfTest
         Expect(failures, BuildingTypes.IsKnown(BuildingTypes.Wonder), "wonder is a known building");
         Expect(failures, BuildingTypes.DisplayName(BuildingTypes.Wonder) == "奇观", "wonder has a name");
         Expect(failures,
-            BuildingTypes.AgeOf(BuildingTypes.Wonder) == TechCatalog.AgeCastle,
-            "wonder belongs to the castle age");
+            BuildingTypes.AgeOf(BuildingTypes.Wonder) == TechCatalog.AgeImperial,
+            "wonder belongs to the imperial age");
 
         var grid = new NavGrid(16, 16);
         var sim = new GameSim(grid, 703, 2, 6);
@@ -1238,11 +1238,16 @@ public static class BuildingSelfTest
         }
         Expect(failures,
             sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0) == -1,
-            "wonder rejected before the castle age");
+            "wonder rejected before the imperial age");
 
         sim.Progress(0).Age = TechCatalog.AgeCastle;
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0) == -1,
+            "wonder rejected in the castle age");
+
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
         long wonder = sim.IssuePlaceBuilding(BuildingTypes.Wonder, 4, 4, 0);
-        Expect(failures, wonder >= 0, "wonder placeable in the castle age");
+        Expect(failures, wonder >= 0, "wonder placeable in the imperial age");
         Expect(failures,
             sim.World.HasComponent(wonder, SimComponents.Wonder)
                 && sim.World.GetValue(wonder, SimComponents.Wonder, SimComponents.Complete) == 0,
