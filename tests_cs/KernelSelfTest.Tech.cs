@@ -1409,8 +1409,8 @@ public static partial class KernelSelfTest
     /// </summary>
     private static void CheckCoreMilitaryTechs(List<string> failures)
     {
-        Expect(failures, TechCatalog.TechCount == 108,
-            "core military techs, heavy camel, cartography and heresy extend catalog to 108");
+        Expect(failures, TechCatalog.TechCount == 109,
+            "core military techs, heavy camel, cartography, heresy and loom extend catalog to 109");
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechBloodlines) == BuildingTypes.Stable
             && TechCatalog.RequiredBuilding(TechCatalog.TechHusbandry) == BuildingTypes.Stable
@@ -1657,6 +1657,114 @@ public static partial class KernelSelfTest
         {
             sim.SimulateTick();
         }
+        return sim.World.Checksum();
+    }
+
+    /// <summary>
+    /// 织布机（AOE-190）：城镇中心黑暗时代研究，村民获得生命、近战/远程护甲；
+    /// 同时对现存与新生村民生效，村民可被击杀，护甲降低所受伤害，校验和确定。
+    /// </summary>
+    private static void CheckLoom(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechLoom) == TechCatalog.StatMaxHp
+            && TechCatalog.EffectTargetOf(TechCatalog.TechLoom) == TechCatalog.TargetVillager
+            && TechCatalog.EffectAmountOf(TechCatalog.TechLoom) == 15
+            && TechCatalog.EffectCountOf(TechCatalog.TechLoom) == 3,
+            "loom carries hp + melee/pierce armor for villagers");
+        Expect(failures,
+            TechCatalog.RequiredBuilding(TechCatalog.TechLoom) == BuildingTypes.TownCenter
+            && TechCatalog.RequiredAge(TechCatalog.TechLoom) == TechCatalog.AgeDark,
+            "loom is a dark age town center tech");
+
+        var sim = new GameSim(new NavGrid(16, 16), 902, 2, 6);
+        sim.AddResource(0, GameSim.ResourceFood, 5000);
+        SpawnCompleteBuilding(sim, BuildingTypes.TownCenter, 8, 8, 0);
+        long existing = sim.SpawnVillager(2, 2, 0, 0.09, 20, 0.5, 1);
+        Expect(failures,
+            sim.World.GetValue(existing, SimComponents.Health, SimComponents.MaxHp)
+                == UnitDefs.VillagerBaseMaxHp
+            && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorMelee) == 0
+            && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.RangeMax) == 0
+            && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.Stance)
+                == CombatStance.NoAttack,
+            "villager starts with base hp, no armor and no attack");
+
+        Expect(failures, sim.Research(0, TechCatalog.TechLoom), "loom research starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechLoom) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechLoom), "loom research completes");
+        Expect(failures,
+            sim.World.GetValue(existing, SimComponents.Health, SimComponents.MaxHp)
+                == UnitDefs.VillagerBaseMaxHp + 15
+            && sim.World.GetValue(existing, SimComponents.Health, SimComponents.Hp)
+                == UnitDefs.VillagerBaseMaxHp + 15
+            && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorMelee) == 1
+            && sim.World.GetValue(existing, SimComponents.Combat, SimComponents.ArmorPierce) == 1,
+            "loom buffs the existing villager");
+
+        long fresh = sim.SpawnVillager(3, 2, 0, 0.09, 20, 0.5, 1);
+        Expect(failures,
+            sim.World.GetValue(fresh, SimComponents.Health, SimComponents.MaxHp)
+                == UnitDefs.VillagerBaseMaxHp + 15
+            && sim.World.GetValue(fresh, SimComponents.Combat, SimComponents.ArmorMelee) == 1
+            && sim.World.GetValue(fresh, SimComponents.Combat, SimComponents.ArmorPierce) == 1,
+            "loom buffs newly trained villagers");
+
+        Expect(failures,
+            VillagerMeleeDamage(loom: false) == VillagerMeleeDamage(loom: false),
+            "villager damage run is deterministic");
+        Expect(failures,
+            VillagerMeleeDamage(loom: true) < VillagerMeleeDamage(loom: false),
+            "loom armor reduces melee damage taken by villagers");
+
+        var combat = new GameSim(new NavGrid(16, 16), 903, 2, 6);
+        long victim = combat.SpawnVillager(5, 5, 1, 0.09, 20, 0.5, 1);
+        long attacker = combat.SpawnUnit(4, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        combat.IssueAttack(attacker, victim);
+        for (int tick = 0; tick < 600 && combat.World.IsAlive(victim); tick++)
+        {
+            combat.SimulateTick();
+        }
+        Expect(failures, !combat.World.IsAlive(victim), "villager can be killed by enemies");
+
+        Expect(failures,
+            LoomRunChecksum(true) == LoomRunChecksum(true)
+            && LoomRunChecksum(true) != 0
+            && LoomRunChecksum(true) != LoomRunChecksum(false),
+            "loom run is deterministic and enters the checksum");
+    }
+
+    /// <summary>村民受一次近战攻击的掉血；可切换该队伍是否已研究织布机。</summary>
+    private static long VillagerMeleeDamage(bool loom)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 904, 2, 6);
+        if (loom)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechLoom);
+        }
+        long villager = sim.SpawnVillager(5, 5, 0, 0.09, 20, 0.5, 1);
+        long attacker = sim.SpawnUnit(4, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long before = sim.World.GetValue(villager, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(attacker, villager);
+        long after = before;
+        for (int tick = 0; tick < 60 && after == before; tick++)
+        {
+            sim.SimulateTick();
+            after = sim.World.GetValue(villager, SimComponents.Health, SimComponents.Hp);
+        }
+        return before - after;
+    }
+
+    private static long LoomRunChecksum(bool withLoom)
+    {
+        var sim = new GameSim(new NavGrid(16, 16), 905, 2, 6);
+        if (withLoom)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechLoom);
+        }
+        sim.SpawnVillager(3, 3, 0, 0.09, 20, 0.5, 1);
+        sim.SpawnVillager(4, 3, 0, 0.09, 20, 0.5, 1);
+        AdvanceTicks(sim, 10);
         return sim.World.Checksum();
     }
 }

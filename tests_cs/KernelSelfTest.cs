@@ -76,6 +76,7 @@ public static partial class KernelSelfTest
         CheckCoreMilitaryTechs(failures);
         CheckTowerUpgrades(failures);
         检查单位升级(failures);
+        CheckLoom(failures);
         CheckTerrain(failures);
         CheckResourceBlocking(failures);
         CheckHighlandCombat(failures);

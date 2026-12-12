@@ -71,8 +71,24 @@ public static class ComputerPlayerSelfTest
     private static int CountVillagers(GameSim sim, long team) =>
         CountTeamEntities(sim, team, SimComponents.Gather, excludeBuildings: true);
 
-    private static int CountMilitary(GameSim sim, long team) =>
-        CountTeamEntities(sim, team, SimComponents.Combat, excludeBuildings: true);
+    private static int CountMilitary(GameSim sim, long team)
+    {
+        int count = 0;
+        foreach (long id in sim.World.Entities())
+        {
+            // 村民可被攻击后也带战斗组件，但属于采集单位，不计入军队。
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Combat)
+                || sim.World.HasComponent(id, SimComponents.Gather)
+                || sim.World.HasComponent(id, SimComponents.Building)
+                || !sim.World.HasComponent(id, SimComponents.Team)
+                || sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            count += 1;
+        }
+        return count;
+    }
 
     private static int CountTeamEntities(GameSim sim, long team, string component, bool excludeBuildings)
     {
@@ -324,6 +340,8 @@ public static class ComputerPlayerSelfTest
     private static void 检查市场修院城墙(List<string> 失败列表)
     {
         SimulationServer 服务器 = Build(731, AiDifficulty.困难, rich: true, out GameSim 模拟);
+        // 村民现已可被击杀，被动对手会被 AI 清空单位从而提前结束对局；本用例只验证 AI 的建造行为，故关掉胜负结算。
+        模拟.Match = null;
         Advance(服务器, 5000);
 
         Expect(失败列表, HasCompleteBuildingType(模拟, 1, BuildingTypes.Market),
