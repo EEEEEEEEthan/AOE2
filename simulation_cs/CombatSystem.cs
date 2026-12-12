@@ -48,6 +48,7 @@ public static class CombatSystem
         public readonly 占地列 占地;
         public readonly 投石机列 投石机;
         public readonly 驻军列 驻军;
+        public readonly 猎物列 猎物;
 
         public CombatLayout(SimWorld world)
         {
@@ -66,6 +67,7 @@ public static class CombatSystem
             占地 = new 占地列(world);
             投石机 = new 投石机列(world);
             驻军 = new 驻军列(world);
+            猎物 = new 猎物列(world);
         }
     }
 
@@ -441,6 +443,24 @@ public static class CombatSystem
         return (((uint)world.Tick + phase) & (AcquireIntervalTicks - 1)) == 0;
     }
 
+    /// <summary>
+    /// 自动索敌的敌我判定：普通玩家按外交矩阵敌对即可锁定；Gaia 队伍按物种细分，
+    /// 仅狼等主动敌对野兽（<see cref="AnimalSpecies.ActivelyHostile"/>）可被自动锁定并还击，
+    /// 羊/鹿与未激怒野猪继续只吃显式指令，保持原有狩猎行为。
+    /// </summary>
+    private static bool 可自动索敌(in CombatLayout layout, TeamAlliance teams, long team, long candidateTeam, long candidate)
+    {
+        if (teams.AreHostile(team, candidateTeam))
+        {
+            return true;
+        }
+        if (candidateTeam != GameSim.GaiaTeam || !layout.猎物.组件.Has(candidate))
+        {
+            return false;
+        }
+        return AnimalSpecies.ActivelyHostile(layout.猎物.组件.Get(candidate, layout.猎物.Species));
+    }
+
     /// <summary>按姿态索敌：驻守只看射程内，防御/进攻在射程外再放宽若干格。</summary>
     private static long AcquireTarget(
         SimWorld world,
@@ -481,8 +501,8 @@ public static class CombatSystem
                 continue;
             }
             long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
-            // 只对敌对关系自动索敌：盟友与中立都不主动攻击；Gaia 野生动物只吃显式指令。
-            if (!teams.AreHostile(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+            // 只对敌对关系自动索敌：盟友与中立都不主动攻击；敌对 Gaia（狼）可被还击，普通猎物仍不吃自动索敌。
+            if (!可自动索敌(layout, teams, team, candidateTeam, candidate))
             {
                 continue;
             }
@@ -621,7 +641,7 @@ public static class CombatSystem
                     continue;
                 }
                 long candidateTeam = layout.阵营.组件.Get(candidate, layout.阵营.TeamId);
-                if (!world.Teams.AreHostile(team, candidateTeam) || candidateTeam == GameSim.GaiaTeam)
+                if (!可自动索敌(layout, world.Teams, team, candidateTeam, candidate))
                 {
                     continue;
                 }

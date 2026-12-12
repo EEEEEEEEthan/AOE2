@@ -26,6 +26,8 @@ public static class HuntingSelfTest
         CheckLureBoar(failures);
         CheckBoarRetaliates(failures);
         CheckWolfActivelyAttacks(failures);
+        CheckWolfRetaliatedByUnit(failures);
+        CheckTownCenterShootsWolf(failures);
         CheckWolfIgnoresBuildings(failures);
         CheckWolfKillBecomesCorpse(failures);
         CheckWolfMapSymmetry(failures);
@@ -207,6 +209,29 @@ public static class HuntingSelfTest
             failures,
             sim.World.GetValue(wolf, SimComponents.Beast, SimComponents.BeastRoused) == 1,
             "wolf becomes roused on its own");
+    }
+
+    private static void CheckWolfRetaliatedByUnit(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 20), Seed, 2);
+        long wolf = sim.SpawnHuntingAnimal(10, 10, AnimalSpecies.Wolf);
+        long soldier = sim.SpawnUnit(9, 10, 0, 200, 10, 1.0, 1.0, 0.2);
+        long wolfMaxHp = sim.World.GetValue(wolf, SimComponents.Health, SimComponents.MaxHp);
+        Run(sim, 40);
+        long wolfHp = sim.World.GetValue(wolf, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, sim.World.IsAlive(soldier), "soldier survives the wolf fight");
+        Expect(failures, wolfHp < wolfMaxHp, "unit automatically retaliates against a hostile wolf");
+    }
+
+    private static void CheckTownCenterShootsWolf(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 24), Seed, 2);
+        sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long wolf = sim.SpawnHuntingAnimal(9, 6, AnimalSpecies.Wolf);
+        long wolfMaxHp = sim.World.GetValue(wolf, SimComponents.Health, SimComponents.MaxHp);
+        Run(sim, 60);
+        long wolfHp = sim.World.GetValue(wolf, SimComponents.Health, SimComponents.Hp);
+        Expect(failures, wolfHp < wolfMaxHp, "town center auto-fires at a hostile wolf in range");
     }
 
     private static void CheckWolfIgnoresBuildings(List<string> failures)
