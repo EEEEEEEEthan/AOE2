@@ -168,6 +168,61 @@ public static partial class KernelSelfTest
             "garrison heal capped at max hp");
 
         CheckGarrisonVolley(failures);
+        CheckGarrisonDeath(failures);
+    }
+
+    /// <summary>建筑被摧毁时驻军随建筑阵亡：废墟外不出现驻军，单位数正确下降；主动放出仍正常（已由上文覆盖）。</summary>
+    private static void CheckGarrisonDeath(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 604, 2, 6);
+        sim.AddResource(0, GameSim.ResourceWood, 2000);
+        sim.AddResource(0, GameSim.ResourceStone, 2000);
+        long tower = sim.IssuePlaceBuilding(BuildingTypes.Tower, 2, 2, 0);
+        建筑系统.Complete(sim.World, tower);
+        var garrisoned = new long[3];
+        for (int index = 0; index < garrisoned.Length; index++)
+        {
+            garrisoned[index] = sim.SpawnUnit(10 + index, 12, 0, UnitDefs.Swordsman);
+            Expect(failures, sim.IssueGarrison(garrisoned[index], tower), "death-test unit joins tower garrison");
+        }
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Garrison, SimComponents.Count) == garrisoned.Length,
+            "death-test tower holds all garrison");
+        // 把塔血量压到 1，贴边的敌方剑士一刀即摧毁，避免依赖长时间围攻。
+        sim.World.SetValue(tower, SimComponents.Health, SimComponents.Hp, 1);
+        long raider = sim.SpawnUnit(4, 2, 1, 1000, 500, 0.0, 1.0, 0.5);
+        int livingBefore = CountLiving(sim);
+        sim.IssueAttack(raider, tower);
+        for (int tick = 0; tick < 120; tick++)
+        {
+            sim.SimulateTick();
+        }
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.State) == 建筑系统.StateRuins,
+            "raided tower collapses into ruins");
+        bool allDead = true;
+        foreach (long unit in garrisoned)
+        {
+            allDead &= !sim.World.IsAlive(unit);
+        }
+        Expect(failures, allDead, "destroyed building's garrison dies with it");
+        Expect(failures,
+            CountLiving(sim) == livingBefore - garrisoned.Length,
+            "destroyed building removes exactly its garrison units");
+    }
+
+    /// <summary>统计当前存活实体数，用于核对驻军随建筑阵亡后的单位数下降。</summary>
+    private static int CountLiving(GameSim sim)
+    {
+        int count = 0;
+        foreach (long id in sim.World.Entities())
+        {
+            if (sim.World.IsAlive(id))
+            {
+                count += 1;
+            }
+        }
+        return count;
     }
 
     /// <summary>驻军齐射：箭数按驻军人数逐支追加，0 人单发、N 人 N+1 发，可同时命中多个目标。</summary>

@@ -261,7 +261,7 @@ public static class GarrisonSystem
         return true;
     }
 
-    /// <summary>建筑被摧毁时把其中的驻军全部放出，避免单位被锁在废墟里。</summary>
+    /// <summary>把建筑内的驻军逐个放出到建筑周边。用于玩家主动放出、建筑易主或主动删除；建筑被摧毁时应走 <see cref="KillGarrison"/> 令驻军随建筑阵亡。</summary>
     public static int ReleaseAll(SimWorld world, NavGrid grid, TerrainGrid terrain, long building)
     {
         var l = new GarrisonLayout(world);
@@ -283,6 +283,31 @@ public static class GarrisonSystem
             }
         }
         return released;
+    }
+
+    /// <summary>
+    /// 建筑被摧毁时按驻军账本清除其中全部单位：先归还其占用的人口再销毁实体，令驻军随建筑一同阵亡，
+    /// 废墟不留人也不回到世界（口径对标运输船 <see cref="TransportSystem.SinkPassengers"/>、冲车 <see cref="RamGarrisonSystem.KillPassengers"/>）。
+    /// 主动「放出驻军」仍走 <see cref="ReleaseAll"/>，不受影响。
+    /// </summary>
+    public static int KillGarrison(SimWorld world, long building)
+    {
+        var l = new GarrisonLayout(world);
+        var units = new List<long>();
+        ComponentStore store = l.驻守.组件.Store;
+        foreach (long id in store.ActiveIds())
+        {
+            if (l.驻守.组件.Get(id, l.驻守.TargetEntity) == building)
+            {
+                units.Add(id);
+            }
+        }
+        foreach (long id in units)
+        {
+            PopulationSystem.Release(world, id);
+            world.Despawn(id);
+        }
+        return units.Count;
     }
 
     /// <summary>城镇警钟召集：本玩家所有在野外采集的村民就近进入有容量的己方城镇中心，容量满者留在外面。</summary>
