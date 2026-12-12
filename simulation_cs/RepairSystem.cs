@@ -1,8 +1,8 @@
 namespace AoeSim;
 
 /// <summary>
-/// 村民修理：贴近受损友方建筑或可修理单位后按 tick 扣木材回血，满血或木材不足即停手。
-/// 建筑按占地环贴近，单位按当前位置单格贴近；遍历按实体 id 升序，保证确定性。
+/// 村民修理：贴近受损友方建筑或可修理单位后按 tick 扣费回血，费用按目标造价分摊到木/食/金/石，
+/// 任一所需资源不足即停手。建筑按占地环贴近，单位按当前位置单格贴近；遍历按实体 id 升序，保证确定性。
 /// </summary>
 public static class RepairSystem
 {
@@ -30,6 +30,41 @@ public static class RepairSystem
     public const long StateActive = 0;
     public const long HpPerTick = 10;
     public const long WoodPerTick = 1;
+
+    /// <summary>
+    /// 每 tick 的费用基准分摊到目标造价的四类资源上：按各类占比向上取整，用到哪类就至少扣 1，
+    /// 因此石制建筑耗石、船只与攻城器械耗木/金；总价为零的异常目标退回纯木材。
+    /// </summary>
+    private static ResourceCost 每步修理费用(SimWorld world, in 修理布局 布局, long targetId)
+    {
+        ResourceCost 造价 = 目标造价(world, 布局, targetId);
+        long 总价 = 造价.Wood + 造价.Food + 造价.Gold + 造价.Stone;
+        if (总价 <= 0)
+        {
+            return new ResourceCost(WoodPerTick, 0, 0, 0);
+        }
+        return new ResourceCost(
+            分摊(造价.Wood, 总价),
+            分摊(造价.Food, 总价),
+            分摊(造价.Gold, 总价),
+            分摊(造价.Stone, 总价));
+    }
+
+    private static long 分摊(long 资源造价, long 总价) =>
+        资源造价 <= 0 ? 0 : (资源造价 * WoodPerTick + 总价 - 1) / 总价;
+
+    private static ResourceCost 目标造价(SimWorld world, in 修理布局 布局, long targetId)
+    {
+        if (布局.建筑.组件.Has(targetId))
+        {
+            return BuildingTypes.Cost(布局.建筑.组件.Get(targetId, 布局.建筑.BuildingType));
+        }
+        if (布局.战斗.组件.Has(targetId))
+        {
+            return UnitDefs.Cost(布局.战斗.组件.Get(targetId, 布局.战斗.UnitType));
+        }
+        return UnitDefs.Cost(UnitDefs.TransportShip);
+    }
 
     public static void Step(SimWorld world, NavGrid grid, TerrainGrid terrain, GameSim sim)
     {
@@ -135,11 +170,18 @@ public static class RepairSystem
         long hp = 布局.生命.组件.Get(targetId, 布局.生命.Hp);
         long maxHp = 布局.生命.组件.Get(targetId, 布局.生命.MaxHp);
         long team = 布局.阵营.组件.Get(id, 布局.阵营.TeamId);
-        if (sim.Resource(team, GameSim.ResourceWood) < WoodPerTick)
+        ResourceCost 费用 = 每步修理费用(world, 布局, targetId);
+        for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
         {
-            return;
+            if (sim.Resource(team, resourceKind) < 费用.AmountOf(resourceKind))
+            {
+                return;
+            }
         }
-        sim.AddResource(team, GameSim.ResourceWood, -WoodPerTick);
+        for (long resourceKind = GameSim.ResourceWood; resourceKind <= GameSim.ResourceStone; resourceKind++)
+        {
+            sim.AddResource(team, resourceKind, -费用.AmountOf(resourceKind));
+        }
         long healed = System.Math.Min(HpPerTick, maxHp - hp);
         布局.生命.组件.Set(targetId, 布局.生命.Hp, hp + healed);
         if (hp + healed >= maxHp)
