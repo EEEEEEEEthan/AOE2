@@ -157,7 +157,7 @@ public static partial class 建筑系统
         {
             return -1;
         }
-        // 奇观按原作要求限城堡时代起建，其余建筑的时代限制仍由 HUD 按钮控制。
+        // 奇观按原作要求限帝王时代起建，其余建筑的时代限制仍由 HUD 按钮控制。
         if (type == BuildingTypes.Wonder
             && sim.PlayerAge(player) < BuildingTypes.AgeOf(type))
         {
