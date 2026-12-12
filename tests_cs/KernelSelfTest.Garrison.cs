@@ -168,6 +168,61 @@ public static partial class KernelSelfTest
             "garrison heal capped at max hp");
 
         CheckGarrisonVolley(failures);
+        检查驻军随建筑阵亡(failures);
+    }
+
+    /// <summary>建筑被摧毁时驻军随建筑阵亡：废墟外不出现驻军，单位数正确下降；主动放出仍正常（已由上文覆盖）。</summary>
+    private static void 检查驻军随建筑阵亡(List<string> failures)
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 604, 2, 6);
+        模拟.AddResource(0, GameSim.ResourceWood, 2000);
+        模拟.AddResource(0, GameSim.ResourceStone, 2000);
+        long 箭塔 = 模拟.IssuePlaceBuilding(BuildingTypes.Tower, 2, 2, 0);
+        建筑系统.Complete(模拟.World, 箭塔);
+        var 驻军 = new long[3];
+        for (int 序号 = 0; 序号 < 驻军.Length; 序号++)
+        {
+            驻军[序号] = 模拟.SpawnUnit(10 + 序号, 12, 0, UnitDefs.Swordsman);
+            Expect(failures, 模拟.IssueGarrison(驻军[序号], 箭塔), "驻军单位进入箭塔");
+        }
+        Expect(failures,
+            模拟.World.GetValue(箭塔, SimComponents.Garrison, SimComponents.Count) == 驻军.Length,
+            "箭塔账本记满全部驻军");
+        // 把塔血量压到 1，贴边的敌方剑士一刀即摧毁，避免依赖长时间围攻。
+        模拟.World.SetValue(箭塔, SimComponents.Health, SimComponents.Hp, 1);
+        long 攻方 = 模拟.SpawnUnit(4, 2, 1, 1000, 500, 0.0, 1.0, 0.5);
+        int 摧毁前存活数 = 统计存活实体(模拟);
+        模拟.IssueAttack(攻方, 箭塔);
+        for (int 节拍 = 0; 节拍 < 120; 节拍++)
+        {
+            模拟.SimulateTick();
+        }
+        Expect(failures,
+            模拟.World.GetValue(箭塔, SimComponents.Building, SimComponents.State) == 建筑系统.StateRuins,
+            "被攻破的箭塔化为废墟");
+        bool 全部阵亡 = true;
+        foreach (long 单位 in 驻军)
+        {
+            全部阵亡 &= !模拟.World.IsAlive(单位);
+        }
+        Expect(failures, 全部阵亡, "建筑被摧毁时驻军随之阵亡");
+        Expect(failures,
+            统计存活实体(模拟) == 摧毁前存活数 - 驻军.Length,
+            "建筑被摧毁后单位数恰好减少驻军人数");
+    }
+
+    /// <summary>统计当前存活实体数，用于核对驻军随建筑阵亡后的单位数下降。</summary>
+    private static int 统计存活实体(GameSim 模拟)
+    {
+        int 存活数 = 0;
+        foreach (long 编号 in 模拟.World.Entities())
+        {
+            if (模拟.World.IsAlive(编号))
+            {
+                存活数 += 1;
+            }
+        }
+        return 存活数;
     }
 
     /// <summary>驻军齐射：箭数按驻军人数逐支追加，0 人单发、N 人 N+1 发，可同时命中多个目标。</summary>

@@ -87,7 +87,7 @@ public static partial class 建筑系统
         }
         long state = l.建筑.组件.Get(id, l.建筑.State);
         long type = l.建筑.组件.Get(id, l.建筑.BuildingType);
-        GarrisonSystem.ReleaseAll(world, sim.Grid, sim.Terrain, id);
+        GarrisonSystem.放出全部驻军(world, sim.Grid, sim.Terrain, id);
         if (state == StateComplete)
         {
             AddPopulationCap(world, l, id, -1);
