@@ -35,6 +35,7 @@ public static class BuildingSelfTest
         CheckDropBuildings(failures);
         CheckRepair(failures);
         CheckRepairResourceShortage(failures);
+        CheckRepairResourceTypes(failures);
         CheckRepairRejects(failures);
         CheckRepairUnits(failures);
         CheckRepairDeterminism(failures);
@@ -848,6 +849,56 @@ public static class BuildingSelfTest
             "repair stalls without wood");
     }
 
+    private static void CheckRepairResourceTypes(List<string> failures)
+    {
+        var wallSim = new GameSim(new NavGrid(16, 16), 524);
+        ResourceCost wallCost = BuildingTypes.Cost(BuildingTypes.Wall);
+        wallSim.AddResource(0, GameSim.ResourceWood, 100);
+        wallSim.AddResource(0, GameSim.ResourceStone, wallCost.Stone + 100);
+        long wall = wallSim.IssuePlaceBuilding(BuildingTypes.Wall, 5, 5, 0);
+        wallSim.World.SetValue(wall, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
+        long wallMaxHp = wallSim.World.GetValue(wall, SimComponents.Health, SimComponents.MaxHp);
+        wallSim.World.SetValue(wall, SimComponents.Health, SimComponents.Hp, wallMaxHp - 100);
+        long wallRepairer = wallSim.生成村民(6, 5, 0, 0.5, 20, 0.5);
+        Expect(failures, wallSim.IssueRepair(wallRepairer, wall, 0), "villager accepts repair of stone wall");
+        long wallWoodBefore = wallSim.Resource(0, GameSim.ResourceWood);
+        long wallStoneBefore = wallSim.Resource(0, GameSim.ResourceStone);
+        for (int tick = 0; tick < 10; tick++)
+        {
+            wallSim.SimulateTick();
+        }
+        Expect(failures,
+            wallSim.World.GetValue(wall, SimComponents.Health, SimComponents.Hp) == wallMaxHp,
+            "stone wall repair restores full health");
+        Expect(failures,
+            wallStoneBefore - wallSim.Resource(0, GameSim.ResourceStone) == 10,
+            "stone wall repair spends stone");
+        Expect(failures,
+            wallSim.Resource(0, GameSim.ResourceWood) == wallWoodBefore,
+            "stone wall repair does not spend wood");
+
+        var shortageSim = new GameSim(new NavGrid(16, 16), 525);
+        shortageSim.AddResource(0, GameSim.ResourceWood, 100);
+        shortageSim.AddResource(0, GameSim.ResourceStone, wallCost.Stone);
+        long dryWall = shortageSim.IssuePlaceBuilding(BuildingTypes.Wall, 5, 5, 0);
+        shortageSim.World.SetValue(dryWall, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
+        long dryMaxHp = shortageSim.World.GetValue(dryWall, SimComponents.Health, SimComponents.MaxHp);
+        shortageSim.World.SetValue(dryWall, SimComponents.Health, SimComponents.Hp, dryMaxHp - 100);
+        long dryRepairer = shortageSim.生成村民(6, 5, 0, 0.5, 20, 0.5);
+        Expect(failures, shortageSim.IssueRepair(dryRepairer, dryWall, 0), "repair accepted despite missing stone");
+        long dryWoodBefore = shortageSim.Resource(0, GameSim.ResourceWood);
+        for (int tick = 0; tick < 20; tick++)
+        {
+            shortageSim.SimulateTick();
+        }
+        Expect(failures,
+            shortageSim.World.GetValue(dryWall, SimComponents.Health, SimComponents.Hp) == dryMaxHp - 100,
+            "stone wall repair stalls without stone");
+        Expect(failures,
+            shortageSim.Resource(0, GameSim.ResourceWood) == dryWoodBefore,
+            "stalled stone repair does not spend wood");
+    }
+
     private static void CheckRepairRejects(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(16, 16), 522);
@@ -868,6 +919,7 @@ public static class BuildingSelfTest
     {
         var sim = new GameSim(new NavGrid(16, 16), 560);
         sim.AddResource(0, GameSim.ResourceWood, 100);
+        sim.AddResource(0, GameSim.ResourceGold, 100);
         long ram = sim.SpawnUnit(6, 6, 0, UnitDefs.BatteringRam);
         long ramMaxHp = sim.World.GetValue(ram, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(ram, SimComponents.Health, SimComponents.Hp, ramMaxHp - 100);
@@ -878,6 +930,7 @@ public static class BuildingSelfTest
         EntitySnapshot ramSnapshot = FindEntity(frame, repairer);
         Expect(failures, ramSnapshot.RepairTarget == ram, "snapshot carries siege repair target");
         long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        long goldBefore = sim.Resource(0, GameSim.ResourceGold);
         for (int tick = 0; tick < 20; tick++)
         {
             sim.SimulateTick();
@@ -888,6 +941,9 @@ public static class BuildingSelfTest
         Expect(failures,
             woodBefore - sim.Resource(0, GameSim.ResourceWood) == 10,
             "siege repair spends wood per repaired tick");
+        Expect(failures,
+            goldBefore - sim.Resource(0, GameSim.ResourceGold) == 10,
+            "siege repair spends gold per repaired tick");
         Expect(failures, !sim.World.HasComponent(repairer, SimComponents.Repair), "siege repair ends at full health");
 
         long swordsman = sim.SpawnUnit(10, 6, 0, UnitDefs.Swordsman);
@@ -911,12 +967,14 @@ public static class BuildingSelfTest
         }
         var sea = new GameSim(waterNav, 561, terrain: terrain);
         sea.AddResource(0, GameSim.ResourceWood, 100);
+        sea.AddResource(0, GameSim.ResourceGold, 100);
         long ship = sea.SpawnWarship(8, 6, 0);
         long shipMaxHp = sea.World.GetValue(ship, SimComponents.Health, SimComponents.MaxHp);
         sea.World.SetValue(ship, SimComponents.Health, SimComponents.Hp, shipMaxHp - 100);
         long shipRepairer = sea.生成村民(6, 6, 0, 0.5, 20, 0.5);
         Expect(failures, sea.IssueRepair(shipRepairer, ship, 0), "villager accepts repair of damaged ship from shore");
         long shipWoodBefore = sea.Resource(0, GameSim.ResourceWood);
+        long shipGoldBefore = sea.Resource(0, GameSim.ResourceGold);
         for (int tick = 0; tick < 60; tick++)
         {
             sea.SimulateTick();
@@ -927,6 +985,9 @@ public static class BuildingSelfTest
         Expect(failures,
             shipWoodBefore - sea.Resource(0, GameSim.ResourceWood) == 10,
             "ship repair spends wood per repaired tick");
+        Expect(failures,
+            shipGoldBefore - sea.Resource(0, GameSim.ResourceGold) == 10,
+            "ship repair spends gold per repaired tick");
     }
 
     private static void CheckRepairDeterminism(List<string> failures)
