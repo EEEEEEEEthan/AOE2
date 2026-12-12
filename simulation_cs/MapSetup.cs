@@ -159,7 +159,7 @@ public static class MapSetup
     {
         if (placement.UnitType == UnitDefs.Villager)
         {
-            sim.SpawnVillager(
+            sim.生成村民(
                 placement.X, placement.Y, placement.Team, VillagerSpeed,
                 VillagerCarryCapacity, VillagerGatherRate, 0);
             return;
@@ -179,7 +179,7 @@ public static class MapSetup
             {
                 continue;
             }
-            long villager = sim.SpawnVillager(
+            long villager = sim.生成村民(
                 x, y, start.Team, VillagerSpeed, VillagerCarryCapacity, VillagerGatherRate, 1);
             if (villager < 0)
             {

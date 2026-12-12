@@ -179,6 +179,11 @@ public sealed class VisionSystem
         }
         if (isCombat)
         {
+            // 村民为可受击补挂了战斗组件承载护甲，但视距仍按村民口径，不套用兵种表。
+            if (unitType == UnitDefs.Villager)
+            {
+                return Fixed.FromFloat(UnitDefs.VillagerSightTiles);
+            }
             long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
             return baseRadius + TechCatalog.TechBonus(
                 research, TechCatalog.StatSightRange,

@@ -191,7 +191,7 @@ public sealed class TutorialScenario
             sim.AddResource(PlayerTeam, kind, 800);
         }
         sim.SpawnCompletedBuilding(8, 8, PlayerTeam, BuildingTypes.TownCenter);
-        sim.SpawnVillager(12, 11, PlayerTeam, MapSetup.VillagerSpeed,
+        sim.生成村民(12, 11, PlayerTeam, MapSetup.VillagerSpeed,
             MapSetup.VillagerCarryCapacity, MapSetup.VillagerGatherRate, 1);
         sim.SpawnUnit(14, 11, PlayerTeam, UnitDefs.Swordsman);
         sim.SpawnResourceNode(5, 13, GameSim.ResourceWood, 600);

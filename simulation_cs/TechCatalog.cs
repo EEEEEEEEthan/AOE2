@@ -186,7 +186,11 @@ public static class TechCatalog
     // 无属性效果，仅作为视野系统判定的研究标记；追加在末尾、不改旧 id。
     public const long TechCartography = 107;
 
-    public const long TechCount = 108;
+    // 城镇中心经济科技「织布机」（AOE-190）：黑暗时代、由城镇中心研究，村民 +最大生命、
+    // +1 近战护甲、+1 远程护甲；主效果承载生命，两条护甲走附加效果。追加在末尾、不改旧 id。
+    public const long 科技织布机 = 108;
+
+    public const long TechCount = 109;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;

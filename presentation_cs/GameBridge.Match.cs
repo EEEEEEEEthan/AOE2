@@ -376,7 +376,7 @@ public partial class GameBridge
             sim.SpawnUnit(2 + column * 2, 2 + row * 3, 0, type, AoeSim.CombatStance.NoAttack);
         }
         // 特殊单位：村民、僧侣、贸易车、渔船、贸易船、战舰、喷火船、爆破船、运输船。
-        sim.SpawnVillager(2, 17, 0, 0.09, 20, 0.4);
+        sim.生成村民(2, 17, 0, 0.09, 20, 0.4);
         sim.SpawnMonk(5, 17, 0, 60, 0.08, 10, 10, 3, 4.0, 0);
         sim.SpawnTradeCart(8, 17, 0);
         sim.SpawnTransportShip(20, 2, 0);
@@ -386,7 +386,7 @@ public partial class GameBridge
         sim.SpawnFireShip(24, 4, 0);
         sim.SpawnDemolitionShip(24, 10, 0);
         // 红方留一个单位，避免陈列页因「红方无单位」立刻判负弹出结算面板。
-        sim.SpawnVillager(16, 17, 1, 0.09, 20, 0.4);
+        sim.生成村民(16, 17, 1, 0.09, 20, 0.4);
         _session = new AoeSim.LocalSession(sim);
         _accumulator = 0.0;
         ResetBatchCache();
@@ -492,11 +492,11 @@ public partial class GameBridge
         sim.AddPopulationCap(0, 20);
         sim.SpawnCompletedBuilding(8, 9, 0, AoeSim.BuildingTypes.TownCenter);
         sim.SpawnCompletedBuilding(13, 13, 0, AoeSim.BuildingTypes.Tower);
-        long sheepVillager = sim.SpawnVillager(17, 10, 0, 0.3, 10, 1.0);
+        long sheepVillager = sim.生成村民(17, 10, 0, 0.3, 10, 1.0);
         long sheep = sim.SpawnHuntingAnimal(21, 10, AoeSim.AnimalSpecies.Sheep);
-        long deerVillager = sim.SpawnVillager(20, 13, 0, 0.3, 10, 1.0);
+        long deerVillager = sim.生成村民(20, 13, 0, 0.3, 10, 1.0);
         long deer = sim.SpawnHuntingAnimal(23, 13, AoeSim.AnimalSpecies.Deer);
-        long boarVillager = sim.SpawnVillager(17, 16, 0, 0.3, 10, 1.0);
+        long boarVillager = sim.生成村民(17, 16, 0, 0.3, 10, 1.0);
         long boar = sim.SpawnHuntingAnimal(21, 16, AoeSim.AnimalSpecies.Boar);
         sim.IssueDrive(sheepVillager, sheep, -1, -1);
         sim.IssueDrive(deerVillager, deer, -1, -1);
@@ -540,7 +540,7 @@ public partial class GameBridge
         _terrain = terrain;
         sim.AddPopulationCap(0, 20);
         sim.SpawnCompletedBuilding(6, 8, 0, AoeSim.BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(16, 10, 0, 0.3, 10, 1.0);
+        long villager = sim.生成村民(16, 10, 0, 0.3, 10, 1.0);
         sim.World.Attach(villager, AoeSim.SimComponents.Health);
         sim.World.SetValue(villager, AoeSim.SimComponents.Health, AoeSim.SimComponents.Hp, 25);
         sim.World.SetValue(villager, AoeSim.SimComponents.Health, AoeSim.SimComponents.MaxHp, 25);
@@ -687,8 +687,8 @@ public partial class GameBridge
         sim.SpawnUnit(13, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
         sim.SpawnUnit(15, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
         sim.SpawnUnit(17, 12, 0, AoeSim.UnitDefs.Petard, AoeSim.CombatStance.NoAttack);
-        sim.SpawnVillager(20, 4, 0, 0.09, 20, 0.4);
-        sim.SpawnVillager(34, 20, 1, 0.09, 20, 0.4);
+        sim.生成村民(20, 4, 0, 0.09, 20, 0.4);
+        sim.生成村民(34, 20, 1, 0.09, 20, 0.4);
         for (int tick = 0; tick < 6; tick++)
         {
             sim.SimulateTick();

@@ -106,7 +106,7 @@ public static partial class KernelSelfTest
         var villagers = new long[3];
         for (int index = 0; index < villagers.Length; index++)
         {
-            villagers[index] = bell.SpawnVillager(9 + index, 9, 0, 0.2, 10, 1.0);
+            villagers[index] = bell.生成村民(9 + index, 9, 0, 0.2, 10, 1.0);
             bell.IssueGather(villagers[index], node, drop);
         }
         Expect(failures, bell.IssueTownBell(0, false) == villagers.Length, "town bell summons all villagers");

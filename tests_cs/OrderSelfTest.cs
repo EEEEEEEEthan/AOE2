@@ -148,7 +148,7 @@ public static class OrderSelfTest
         var sim = new GameSim(new NavGrid(24, 24), 311, 2, 6);
         long node = sim.SpawnResourceNode(16, 5, GameSim.ResourceGold, 100);
         long townCenter = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
-        long villager = sim.SpawnVillager(10, 5, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(10, 5, 0, 0.2, 10, 1.0);
         sim.IssueSetRally(townCenter, 16, 5, node);
         Expect(failures, sim.ApplyRallyTo(townCenter, villager), "rally applies gather to villager");
         Expect(failures,
@@ -175,7 +175,7 @@ public static class OrderSelfTest
     {
         var sim = new GameSim(new NavGrid(16, 16), 310);
         sim.AddPopulationCap(0, 10);
-        long villager = sim.SpawnVillager(4, 4, 0, 0.2, 10, 0.5, 1);
+        long villager = sim.生成村民(4, 4, 0, 0.2, 10, 0.5, 1);
         long populationBefore = sim.PopulationUsed(0);
         var command = new LockstepCommand(0, LockstepCommand.KindDelete, villager);
         Expect(failures, sim.ApplyCommand(command), "delete command accepted");

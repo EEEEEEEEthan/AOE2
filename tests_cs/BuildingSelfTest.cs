@@ -180,7 +180,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(grid, 503);
         sim.AddResource(0, GameSim.ResourceWood, 100);
         long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, building);
         for (int tick = 0; tick < 300; tick++)
         {
@@ -211,7 +211,7 @@ public static class BuildingSelfTest
     {
         var sim = new GameSim(new NavGrid(20, 20), 561);
         sim.AddResource(0, GameSim.ResourceWood, 200);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         var place = new LockstepCommand(
             0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House);
         Expect(failures, sim.IsCommandAllowed(place), "place command is a valid player command");
@@ -249,7 +249,7 @@ public static class BuildingSelfTest
     {
         var sim = new GameSim(new NavGrid(20, 20), 562);
         sim.AddResource(0, GameSim.ResourceWood, 200);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         sim.ApplyCommand(new LockstepCommand(
             0, LockstepCommand.KindPlaceBuilding, -1, 5, 5, -1, -1, -1, 0, 0, BuildingTypes.House));
         long building = FindBuildingOfType(sim, BuildingTypes.House);
@@ -315,7 +315,7 @@ public static class BuildingSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
         long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, foundation);
         Expect(failures, grid.IsBuildingBlocked(5, 5), "foundation blocks before cancel");
         var command = new LockstepCommand(0, LockstepCommand.KindDelete, foundation);
@@ -337,7 +337,7 @@ public static class BuildingSelfTest
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
         long woodAfterPlace = sim.Resource(0, GameSim.ResourceWood);
-        long builder = sim.SpawnVillager(4, 5, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(4, 5, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, foundation);
         for (int tick = 0; tick < 40; tick++)
         {
@@ -387,7 +387,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(20, 20), 553);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long house = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, house);
         for (int tick = 0; tick < 30; tick++)
         {
@@ -527,7 +527,7 @@ public static class BuildingSelfTest
         Expect(failures,
             !sim.World.HasComponent(farm, SimComponents.ResourceNode),
             "farm carries no food node before completion");
-        long builder = sim.SpawnVillager(10, 5, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(10, 5, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, farm);
         for (int tick = 0; tick < 400; tick++)
         {
@@ -553,7 +553,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(20, 20), 511);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long farm = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
-        long builder = sim.SpawnVillager(10, 5, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(10, 5, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, farm);
         for (int tick = 0; tick < 400; tick++)
         {
@@ -590,7 +590,7 @@ public static class BuildingSelfTest
         Expect(failures, !sim.IssueReseedFarm(farm, 0), "reseed without wood is rejected");
         long foodBefore = sim.Resource(0, GameSim.ResourceFood);
         long drop = sim.SpawnDropSite(10, 10, 0b1111);
-        long villager = sim.SpawnVillager(7, 4, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(7, 4, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, farm, drop);
         sim.World.SetValue(farm, SimComponents.ResourceNode, SimComponents.Remaining, 2);
         for (int tick = 0; tick < 200; tick++)
@@ -694,7 +694,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(20, 20), 512);
         sim.AddResource(0, GameSim.ResourceWood, 500);
         long farm = sim.IssuePlaceBuilding(BuildingTypes.Farm, 4, 4, 0);
-        long builder = sim.SpawnVillager(10, 5, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(10, 5, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, farm);
         for (int tick = 0; tick < 400; tick++)
         {
@@ -760,7 +760,7 @@ public static class BuildingSelfTest
         Expect(failures, nearMiningStone == mining, "stone pick selects the nearest mining camp");
 
         long woodNode = sim.SpawnResourceNode(14, 12, GameSim.ResourceWood, 50);
-        long villager = sim.SpawnVillager(14, 13, 0, 0.2, 10, 1.0);
+        long villager = sim.生成村民(14, 13, 0, 0.2, 10, 1.0);
         sim.IssueGather(villager, woodNode, -1);
         Expect(failures,
             sim.World.GetValue(villager, SimComponents.Gather, SimComponents.DropEntity) == lumber,
@@ -778,7 +778,7 @@ public static class BuildingSelfTest
         mismatch.AddResource(0, GameSim.ResourceWood, 500);
         long mismatchMill = mismatch.IssuePlaceBuilding(BuildingTypes.Mill, 4, 4, 0);
         建筑系统.Complete(mismatch.World, mismatchMill);
-        long carrier = mismatch.SpawnVillager(6, 4, 0, 0.2, 10, 1.0);
+        long carrier = mismatch.生成村民(6, 4, 0, 0.2, 10, 1.0);
         long mismatchWoodBefore = mismatch.Resource(0, GameSim.ResourceWood);
         mismatch.World.SetValue(carrier, SimComponents.Gather, SimComponents.GatherState, GatherSystem.GatherStateReturning);
         mismatch.World.SetValue(carrier, SimComponents.Gather, SimComponents.DropEntity, mismatchMill);
@@ -799,7 +799,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 520);
         sim.AddResource(0, GameSim.ResourceWood, 100);
         long building = sim.IssuePlaceBuilding(BuildingTypes.House, 5, 5, 0);
-        long builder = sim.SpawnVillager(9, 6, 0, 0.5, 20, 0.5);
+        long builder = sim.生成村民(9, 6, 0, 0.5, 20, 0.5);
         sim.IssueConstruct(builder, building);
         for (int tick = 0; tick < 300; tick++)
         {
@@ -807,7 +807,7 @@ public static class BuildingSelfTest
         }
         long maxHp = sim.World.GetValue(building, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(building, SimComponents.Health, SimComponents.Hp, maxHp - 100);
-        long repairer = sim.SpawnVillager(7, 5, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(7, 5, 0, 0.5, 20, 0.5);
         Expect(failures, sim.IssueRepair(repairer, building, 0), "villager accepts repair of damaged building");
         Expect(failures, sim.World.HasComponent(repairer, SimComponents.Repair), "repair task attaches to villager");
         SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
@@ -837,7 +837,7 @@ public static class BuildingSelfTest
         sim.World.SetValue(building, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         long maxHp = sim.World.GetValue(building, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(building, SimComponents.Health, SimComponents.Hp, maxHp - 100);
-        long repairer = sim.SpawnVillager(7, 5, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(7, 5, 0, 0.5, 20, 0.5);
         Expect(failures, sim.IssueRepair(repairer, building, 0), "repair accepted regardless of stockpile");
         for (int tick = 0; tick < 20; tick++)
         {
@@ -853,13 +853,13 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(16, 16), 522);
         sim.AddResource(0, GameSim.ResourceWood, 200);
         long foundation = sim.IssuePlaceBuilding(BuildingTypes.House, 4, 4, 0);
-        long repairer = sim.SpawnVillager(10, 10, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(10, 10, 0, 0.5, 20, 0.5);
         Expect(failures, !sim.IssueRepair(repairer, foundation, 0), "foundation cannot be repaired");
         long complete = sim.IssuePlaceBuilding(BuildingTypes.House, 8, 8, 0);
         sim.World.SetValue(complete, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         Expect(failures, !sim.IssueRepair(repairer, complete, 0), "full health building cannot be repaired");
         sim.World.SetValue(complete, SimComponents.Health, SimComponents.Hp, 10);
-        long enemy = sim.SpawnVillager(9, 8, 1, 0.5, 20, 0.5);
+        long enemy = sim.生成村民(9, 8, 1, 0.5, 20, 0.5);
         Expect(failures, !sim.IssueRepair(enemy, complete, 1), "enemy cannot repair foreign building");
         Expect(failures, !sim.IssueRepair(repairer, complete, 1), "command player must own the villager");
     }
@@ -871,7 +871,7 @@ public static class BuildingSelfTest
         long ram = sim.SpawnUnit(6, 6, 0, UnitDefs.BatteringRam);
         long ramMaxHp = sim.World.GetValue(ram, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(ram, SimComponents.Health, SimComponents.Hp, ramMaxHp - 100);
-        long repairer = sim.SpawnVillager(5, 6, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(5, 6, 0, 0.5, 20, 0.5);
         Expect(failures, sim.IssueRepair(repairer, ram, 0), "villager accepts repair of damaged siege unit");
         Expect(failures, sim.World.HasComponent(repairer, SimComponents.Repair), "repair task attaches for siege unit");
         SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
@@ -914,7 +914,7 @@ public static class BuildingSelfTest
         long ship = sea.SpawnWarship(8, 6, 0);
         long shipMaxHp = sea.World.GetValue(ship, SimComponents.Health, SimComponents.MaxHp);
         sea.World.SetValue(ship, SimComponents.Health, SimComponents.Hp, shipMaxHp - 100);
-        long shipRepairer = sea.SpawnVillager(6, 6, 0, 0.5, 20, 0.5);
+        long shipRepairer = sea.生成村民(6, 6, 0, 0.5, 20, 0.5);
         Expect(failures, sea.IssueRepair(shipRepairer, ship, 0), "villager accepts repair of damaged ship from shore");
         long shipWoodBefore = sea.Resource(0, GameSim.ResourceWood);
         for (int tick = 0; tick < 60; tick++)
@@ -947,7 +947,7 @@ public static class BuildingSelfTest
         sim.World.SetValue(building, SimComponents.Building, SimComponents.State, 建筑系统.StateComplete);
         long maxHp = sim.World.GetValue(building, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(building, SimComponents.Health, SimComponents.Hp, maxHp - 100);
-        long repairer = sim.SpawnVillager(7, 5, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(7, 5, 0, 0.5, 20, 0.5);
         if (repair)
         {
             sim.IssueRepair(repairer, building, 0);
@@ -966,7 +966,7 @@ public static class BuildingSelfTest
         long ram = sim.SpawnUnit(6, 6, 0, UnitDefs.BatteringRam);
         long maxHp = sim.World.GetValue(ram, SimComponents.Health, SimComponents.MaxHp);
         sim.World.SetValue(ram, SimComponents.Health, SimComponents.Hp, maxHp - 100);
-        long repairer = sim.SpawnVillager(5, 6, 0, 0.5, 20, 0.5);
+        long repairer = sim.生成村民(5, 6, 0, 0.5, 20, 0.5);
         if (repair)
         {
             sim.IssueRepair(repairer, ram, 0);
@@ -1092,7 +1092,7 @@ public static class BuildingSelfTest
         var buildSim = new GameSim(new NavGrid(16, 16), 702);
         buildSim.AddResource(0, GameSim.ResourceWood, 500);
         long range = buildSim.IssuePlaceBuilding(BuildingTypes.ArcheryRange, 4, 4, 0);
-        long builder = buildSim.SpawnVillager(9, 5, 0, 0.5, 20, 0.5);
+        long builder = buildSim.生成村民(9, 5, 0, 0.5, 20, 0.5);
         buildSim.IssueConstruct(builder, range);
         for (int tick = 0; tick < 300; tick++)
         {
@@ -1495,7 +1495,7 @@ public static class BuildingSelfTest
         var sim = new GameSim(new NavGrid(20, 20), 505);
         sim.AddResource(0, GameSim.ResourceWood, 200);
         long building = sim.IssuePlaceBuilding(BuildingTypes.Barracks, 4, 4, 0);
-        long builder = sim.SpawnVillager(10, 6, 0, 0.4, 20, 0.5);
+        long builder = sim.生成村民(10, 6, 0, 0.4, 20, 0.5);
         sim.IssueConstruct(builder, building);
         for (int tick = 0; tick < 220; tick++)
         {

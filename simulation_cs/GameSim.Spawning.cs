@@ -510,7 +510,7 @@ public sealed partial class GameSim
         return id;
     }
 
-    public long SpawnVillager(
+    public long 生成村民(
         int cellX,
         int cellY,
         long team,
@@ -518,6 +518,28 @@ public sealed partial class GameSim
         long carryCapacity,
         double gatherRatePerTick,
         long popCost = 0)
+    {
+        long id = 生成采集单位(
+            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+        if (id >= 0)
+        {
+            装配村民防御(id, team);
+        }
+        return id;
+    }
+
+    /// <summary>
+    /// 采集型陆地单位通用生成：位置、移动、阵营、采集与占地，携带量与采集速率按村民科技结算。
+    /// 村民在此基础上补生命与护甲；渔船复用它但只走渔船采集口径，不继承村民防御。
+    /// </summary>
+    private long 生成采集单位(
+        int cellX,
+        int cellY,
+        long team,
+        double speedTilesPerTick,
+        long carryCapacity,
+        double gatherRatePerTick,
+        long popCost)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -576,6 +598,42 @@ public sealed partial class GameSim
         return id;
     }
 
+    /// <summary>
+    /// 给村民挂生命与护甲：可被索敌、受伤、死亡并走既有死亡清理与人口结算。
+    /// 战斗组件只承载护甲与受击身份（无攻击力、禁止还击），不参与自主索敌。
+    /// </summary>
+    private void 装配村民防御(long id, long team)
+    {
+        long civ = Civ(team);
+        研究位图 research = PlayerResearch(team);
+        long target = TechCatalog.TargetVillager;
+        long maxHp = TechCatalog.EffectiveStat(
+            civ, research, TechCatalog.StatMaxHp, UnitDefs.村民基础最大生命, target);
+        World.Attach(id, SimComponents.Health);
+        World.SetValue(id, SimComponents.Health, SimComponents.Hp, maxHp);
+        World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, maxHp);
+        World.Attach(id, SimComponents.Combat);
+        World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Villager);
+        World.SetValue(id, SimComponents.Combat, SimComponents.AttackClass, UnitAttackClass.Melee);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.村民);
+        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, 1);
+        World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.Damage, 0);
+        World.SetValue(id, SimComponents.Combat, SimComponents.Stance, CombatStance.NoAttack);
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorMelee,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorMelee, 0, target));
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorPierce,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorPierce, 0, target));
+        World.SetValue(
+            id, SimComponents.Combat, SimComponents.ArmorSiege,
+            TechCatalog.EffectiveStat(civ, research, TechCatalog.StatArmorSiege, 0, target));
+    }
+
     /// <summary>陆地/水面通行域标记；未挂域组件的实体一律按陆地处理。</summary>
     private void AttachDomain(long id, long domain)
     {
@@ -593,7 +651,7 @@ public sealed partial class GameSim
         double gatherRatePerTick = 0.45,
         long popCost = 1)
     {
-        long id = SpawnVillager(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+        long id = 生成采集单位(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);

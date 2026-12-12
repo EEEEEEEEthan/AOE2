@@ -50,7 +50,7 @@ public static partial class KernelSelfTest
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, 2);
         sim.Grid.SetResourceBlocked(4, 5, true);
         long drop = sim.SpawnDropSite(9, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 6, 0, 0.2, 20, 1.0);
+        long villager = sim.生成村民(4, 6, 0, 0.2, 20, 1.0);
         Expect(failures, sim.Grid.IsResourceBlocked(4, 5), "resource cell starts blocked");
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 600; tick++)

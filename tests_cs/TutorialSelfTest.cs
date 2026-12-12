@@ -41,9 +41,9 @@ public static class TutorialSelfTest
     {
         GameSim sim = TutorialScenario.Build(TutorialScenario.ValleyId);
         sim.SpawnCompletedBuilding(5, 5, TutorialScenario.PlayerTeam, BuildingTypes.House);
-        sim.SpawnVillager(12, 12, TutorialScenario.PlayerTeam, MapSetup.VillagerSpeed,
+        sim.生成村民(12, 12, TutorialScenario.PlayerTeam, MapSetup.VillagerSpeed,
             MapSetup.VillagerCarryCapacity, MapSetup.VillagerGatherRate, 1);
-        sim.SpawnVillager(13, 12, TutorialScenario.PlayerTeam, MapSetup.VillagerSpeed,
+        sim.生成村民(13, 12, TutorialScenario.PlayerTeam, MapSetup.VillagerSpeed,
             MapSetup.VillagerCarryCapacity, MapSetup.VillagerGatherRate, 1);
         sim.Match!.RecordKill(TutorialScenario.PlayerTeam, TutorialScenario.EnemyTeam);
         sim.SimulateTick();

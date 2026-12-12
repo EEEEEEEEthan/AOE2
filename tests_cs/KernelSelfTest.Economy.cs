@@ -12,7 +12,7 @@ public static partial class KernelSelfTest
         var sim = new GameSim(new NavGrid(20, 20), 42);
         long node = sim.SpawnResourceNode(4, 5, GameSim.ResourceWood, 100);
         long drop = sim.SpawnDropSite(10, 5, 0b1111);
-        long villager = sim.SpawnVillager(4, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(4, 5, 0, 0.2, 4, 1.0);
         sim.IssueGather(villager, node, drop);
         for (int tick = 0; tick < 80; tick++)
         {
@@ -28,7 +28,7 @@ public static partial class KernelSelfTest
     private static void CheckSnapshotBusyFlags(List<string> failures)
     {
         var sim = new GameSim(new NavGrid(12, 12), 404);
-        long villager = sim.SpawnVillager(5, 5, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(5, 5, 0, 0.2, 4, 1.0);
         SnapshotFrame idle = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
         SnapshotFrame idleDecoded = SnapshotFrame.Decode(idle.Encode());
         Expect(failures, BusyFlags(idleDecoded, villager) == (0, 0), "idle villager has no busy flags in snapshot");
@@ -63,7 +63,7 @@ public static partial class KernelSelfTest
     {
         var sim = new GameSim(new NavGrid(16, 16), 406);
         long sword = sim.SpawnUnit(4, 4, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
-        long villager = sim.SpawnVillager(6, 6, 0, 0.2, 4, 1.0);
+        long villager = sim.生成村民(6, 6, 0, 0.2, 4, 1.0);
         SnapshotFrame idle = SnapshotFrame.Decode(SnapshotFrame.Build(sim.World, sim.Lockstep.Turn).Encode());
         Expect(failures, IdleFlag(idle, sword) == 1, "idle combat unit flagged idle in snapshot round-trip");
         Expect(failures, IdleFlag(idle, villager) == 0, "villager never flagged idle military");
