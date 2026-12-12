@@ -74,7 +74,7 @@ public sealed partial class GameSim
             if (World.HasComponent(id, SimComponents.Building))
             {
                 // 建筑倒塌时驻军随建筑一同阵亡：按驻军账本清空，不放出到废墟外（对齐运输船/冲车乘员损失口径）。
-                GarrisonSystem.KillGarrison(World, id);
+                GarrisonSystem.击杀驻军(World, id);
                 建筑系统.Ruin(World, Grid, id);
                 失效建筑解除阻挡流场(id);
                 continue;

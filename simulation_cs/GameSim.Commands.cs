@@ -226,7 +226,7 @@ public sealed partial class GameSim
     public int IssueUngarrisonBuilding(long carrier) =>
         RamGarrisonSystem.IsRamCarrier(World, carrier)
             ? RamGarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier)
-            : GarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier);
+            : GarrisonSystem.放出全部驻军(World, Grid, Terrain, carrier);
 
     /// <summary>把本队陆地单位装上运输船；要求船靠岸/临码头、单位在船边且船未满载。</summary>
     public bool IssueTransportLoad(long unit, long ship) =>

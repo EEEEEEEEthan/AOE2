@@ -261,53 +261,53 @@ public static class GarrisonSystem
         return true;
     }
 
-    /// <summary>把建筑内的驻军逐个放出到建筑周边。用于玩家主动放出、建筑易主或主动删除；建筑被摧毁时应走 <see cref="KillGarrison"/> 令驻军随建筑阵亡。</summary>
-    public static int ReleaseAll(SimWorld world, NavGrid grid, TerrainGrid terrain, long building)
+    /// <summary>把建筑内的驻军逐个放出到建筑周边。用于玩家主动放出、建筑易主或主动删除；建筑被摧毁时应走 <see cref="击杀驻军"/> 令驻军随建筑阵亡。</summary>
+    public static int 放出全部驻军(SimWorld world, NavGrid grid, TerrainGrid terrain, long building)
     {
-        var l = new GarrisonLayout(world);
-        var units = new List<long>();
-        ComponentStore store = l.驻守.组件.Store;
-        foreach (long id in store.ActiveIds())
+        var 布局 = new GarrisonLayout(world);
+        var 单位列表 = new List<long>();
+        ComponentStore 驻守列 = 布局.驻守.组件.Store;
+        foreach (long 编号 in 驻守列.ActiveIds())
         {
-            if (l.驻守.组件.Get(id, l.驻守.TargetEntity) == building)
+            if (布局.驻守.组件.Get(编号, 布局.驻守.TargetEntity) == building)
             {
-                units.Add(id);
+                单位列表.Add(编号);
             }
         }
-        int released = 0;
-        foreach (long id in units)
+        int 放出数 = 0;
+        foreach (long 编号 in 单位列表)
         {
-            if (Release(world, grid, terrain, id))
+            if (Release(world, grid, terrain, 编号))
             {
-                released += 1;
+                放出数 += 1;
             }
         }
-        return released;
+        return 放出数;
     }
 
     /// <summary>
     /// 建筑被摧毁时按驻军账本清除其中全部单位：先归还其占用的人口再销毁实体，令驻军随建筑一同阵亡，
     /// 废墟不留人也不回到世界（口径对标运输船 <see cref="TransportSystem.SinkPassengers"/>、冲车 <see cref="RamGarrisonSystem.KillPassengers"/>）。
-    /// 主动「放出驻军」仍走 <see cref="ReleaseAll"/>，不受影响。
+    /// 主动「放出驻军」仍走 <see cref="放出全部驻军"/>，不受影响。
     /// </summary>
-    public static int KillGarrison(SimWorld world, long building)
+    public static int 击杀驻军(SimWorld world, long building)
     {
-        var l = new GarrisonLayout(world);
-        var units = new List<long>();
-        ComponentStore store = l.驻守.组件.Store;
-        foreach (long id in store.ActiveIds())
+        var 布局 = new GarrisonLayout(world);
+        var 单位列表 = new List<long>();
+        ComponentStore 驻守列 = 布局.驻守.组件.Store;
+        foreach (long 编号 in 驻守列.ActiveIds())
         {
-            if (l.驻守.组件.Get(id, l.驻守.TargetEntity) == building)
+            if (布局.驻守.组件.Get(编号, 布局.驻守.TargetEntity) == building)
             {
-                units.Add(id);
+                单位列表.Add(编号);
             }
         }
-        foreach (long id in units)
+        foreach (long 编号 in 单位列表)
         {
-            PopulationSystem.Release(world, id);
-            world.Despawn(id);
+            PopulationSystem.Release(world, 编号);
+            world.Despawn(编号);
         }
-        return units.Count;
+        return 单位列表.Count;
     }
 
     /// <summary>城镇警钟召集：本玩家所有在野外采集的村民就近进入有容量的己方城镇中心，容量满者留在外面。</summary>

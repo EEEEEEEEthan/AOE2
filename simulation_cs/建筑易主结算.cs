@@ -48,7 +48,7 @@ public static class 建筑易主结算
         }
         long type = l.建筑.组件.Get(building, l.建筑.BuildingType);
 
-        GarrisonSystem.ReleaseAll(world, sim.Grid, sim.Terrain, building);
+        GarrisonSystem.放出全部驻军(world, sim.Grid, sim.Terrain, building);
         ResearchSystem.CancelAt(sim, oldTeam, building);
         l.生产.组件.Detach(building);
         l.集结点.组件.Detach(building);
