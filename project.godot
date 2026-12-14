@@ -19,7 +19,7 @@ Profile="*res://presentation/玩家档案.gd"
 [engine_host]
 
 version="4.8"
-flavor="beta5"
+flavor="stable"
 install_directory="~/godots"
 dotnet="true"
 

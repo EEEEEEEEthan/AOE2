@@ -189,7 +189,7 @@ dotnet run --project kernel_tests/AoeSim.KernelTests.csproj   # 脱离 Godot 直
 dotnet build AOE2Framework.sln                                # 编译含 Godot 表现层的完整解决方案
 ```
 
-引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `beta5` / `dotnet="true"`（自动取 mono 构建）。
+引擎版本固定在 `project.godot` 的 `[engine_host]`：`4.8` / `stable` / `dotnet="true"`（自动取 mono 构建）。
 
 ## 持续集成
 

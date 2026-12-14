@@ -194,9 +194,11 @@ func _hud_build_menu_covers_all_types() -> void:
 	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 2}, [], 0)
 	check_true(not _build_button(hud, 15).disabled, "城堡时代可建靶场")
 	check_true(not _build_button(hud, 20).disabled, "城堡时代可建城堡")
-	check_true(not _build_button(hud, 22).disabled, "城堡时代可建奇观")
+	check_true(_build_button(hud, 22).disabled, "城堡时代不能建奇观")
 	check_true("需要城堡时代" in _build_button(hud, 20).tooltip_text, "城堡提示所需时代")
-	check_true("需要城堡时代" in _build_button(hud, 22).tooltip_text, "奇观提示所需时代")
+	check_true("需要帝王时代" in _build_button(hud, 22).tooltip_text, "奇观提示所需时代")
+	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 3}, [], 0)
+	check_true(not _build_button(hud, 22).disabled, "帝王时代可建奇观")
 	var build_requests: Array = []
 	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
 	_build_button(hud, 24).pressed.emit()
@@ -418,7 +420,7 @@ func _hud_tech_menu_follows_building() -> void:
 	add_child(bridge)
 	hud.setup(bridge)
 	var rich := {"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 3, "research": 0}
-	check_true(_tech_ids(hud, rich, 1) == [21, 22], "城镇中心显示手推车与大粮车")
+	check_true(_tech_ids(hud, rich, 1) == [21, 22, 108], "城镇中心显示手推车、大粮车与织布机")
 	var blacksmith := _tech_ids(hud, rich, 17)
 	check_true(blacksmith.has(0) and blacksmith.has(27) and blacksmith.size() > 3, "铁匠铺显示攻防科技")
 	check_true(_tech_ids(hud, rich, 9).has(15), "伐木场显示伐木科技")
