@@ -567,8 +567,8 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    /// <summary>黑暗/封建铁匠铺基础科技对齐原作：锻造只加步兵与近战骑兵、鳞甲只加步兵护甲、锥形箭加弓兵攻击与射程。</summary>
-    private static void CheckBasicBlacksmithTechs(List<string> failures)
+    /// <summary>黑暗/封建铁匠铺基础科技对齐原作：锻造只加步兵与近战骑兵、鳞甲同时加步兵双护甲、锥形箭加弓兵攻击与射程，并校验铸铁/高炉覆盖近战骑兵。</summary>
+    private static void 检查铁匠铺基础科技(List<string> failures)
     {
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechForging) == TechCatalog.StatDamage
@@ -579,8 +579,19 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechScaleMail) == TechCatalog.StatArmorMelee
             && TechCatalog.EffectTargetOf(TechCatalog.TechScaleMail) == TechCatalog.TargetInfantry
-            && TechCatalog.EffectAmountOf(TechCatalog.TechScaleMail) == 1,
-            "scale mail is infantry melee armor +1");
+            && TechCatalog.EffectAmountOf(TechCatalog.TechScaleMail) == 1
+            && TechCatalog.EffectCountOf(TechCatalog.TechScaleMail) == 2,
+            "scale mail is infantry melee and pierce armor +1");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechIronCasting) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechIronCasting)
+                == TechCatalog.TargetMeleeInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechIronCasting) == 1
+            && TechCatalog.EffectStatOf(TechCatalog.TechBlastFurnace) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechBlastFurnace)
+                == TechCatalog.TargetMeleeInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechBlastFurnace) == 2,
+            "iron casting and blast furnace buff melee infantry and cavalry");
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechFletching) == TechCatalog.StatDamage
             && TechCatalog.EffectTargetOf(TechCatalog.TechFletching)
@@ -594,44 +605,73 @@ public static partial class KernelSelfTest
                 == TechCatalog.目标弓兵与骑射手及建筑,
             "bodkin arrow and bracer share the ranged-and-building attack target");
 
-        var sim = new GameSim(new NavGrid(20, 20), 524, 2, 6);
-        sim.Progress(0).Age = TechCatalog.AgeFeudal;
-        sim.AddResource(0, GameSim.ResourceFood, 5000);
-        sim.AddResource(0, GameSim.ResourceGold, 5000);
-        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
-        long infantry = sim.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
-        long cavalry = sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
-        long cavalryArcher = sim.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
-        long archer = sim.SpawnUnit(5, 2, 0, UnitDefs.Archer);
-        long siege = sim.SpawnUnit(6, 2, 0, UnitDefs.BatteringRam);
-        long infantryBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage);
-        long cavalryBase = sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage);
-        long cavalryArcherBase = sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage);
-        long archerBase = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage);
-        long siegeBase = sim.World.GetValue(siege, SimComponents.Combat, SimComponents.Damage);
-        long infantryArmorBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee);
+        var 基础模拟 = new GameSim(new NavGrid(20, 20), 524, 2, 6);
+        基础模拟.Progress(0).Age = TechCatalog.AgeFeudal;
+        基础模拟.AddResource(0, GameSim.ResourceFood, 5000);
+        基础模拟.AddResource(0, GameSim.ResourceGold, 5000);
+        SpawnCompleteBuilding(基础模拟, BuildingTypes.Blacksmith, 8, 8, 0);
+        long 近战步兵 = 基础模拟.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        long 近战骑兵 = 基础模拟.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long 基础骑射手 = 基础模拟.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
+        long 基础弓兵 = 基础模拟.SpawnUnit(5, 2, 0, UnitDefs.Archer);
+        long 基础攻城武器 = 基础模拟.SpawnUnit(6, 2, 0, UnitDefs.BatteringRam);
+        long 步兵基础伤害 = 基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.Damage);
+        long 骑兵基础伤害 = 基础模拟.World.GetValue(近战骑兵, SimComponents.Combat, SimComponents.Damage);
+        long 骑射手基础伤害 = 基础模拟.World.GetValue(基础骑射手, SimComponents.Combat, SimComponents.Damage);
+        long 弓兵基础伤害 = 基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.Damage);
+        long 攻城武器基础伤害 = 基础模拟.World.GetValue(基础攻城武器, SimComponents.Combat, SimComponents.Damage);
+        long 步兵基础近战护甲 = 基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.ArmorMelee);
+        long 步兵基础远程护甲 = 基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.ArmorPierce);
 
-        Expect(failures, sim.Research(0, TechCatalog.TechForging), "basic: forging starts");
-        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechForging) + 5);
+        Expect(failures, 基础模拟.Research(0, TechCatalog.TechForging), "basic: forging starts");
+        AdvanceTicks(基础模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechForging) + 5);
         Expect(failures,
-            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage) == infantryBase + 1
-            && sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage) == cavalryBase + 1,
+            基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.Damage) == 步兵基础伤害 + 1
+            && 基础模拟.World.GetValue(近战骑兵, SimComponents.Combat, SimComponents.Damage) == 骑兵基础伤害 + 1,
             "basic: forging buffs infantry and melee cavalry");
         Expect(failures,
-            sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage) == cavalryArcherBase
-            && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage) == archerBase
-            && sim.World.GetValue(siege, SimComponents.Combat, SimComponents.Damage) == siegeBase,
+            基础模拟.World.GetValue(基础骑射手, SimComponents.Combat, SimComponents.Damage) == 骑射手基础伤害
+            && 基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.Damage) == 弓兵基础伤害
+            && 基础模拟.World.GetValue(基础攻城武器, SimComponents.Combat, SimComponents.Damage) == 攻城武器基础伤害,
             "basic: forging leaves cavalry archers, archers and siege unchanged");
 
-        Expect(failures, sim.Research(0, TechCatalog.TechScaleMail), "basic: scale mail starts");
-        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechScaleMail) + 5);
+        Expect(failures, 基础模拟.Research(0, TechCatalog.TechScaleMail), "basic: scale mail starts");
+        AdvanceTicks(基础模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechScaleMail) + 5);
         Expect(failures,
-            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee) == infantryArmorBase + 1,
-            "basic: scale mail buffs infantry melee armor");
+            基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.ArmorMelee) == 步兵基础近战护甲 + 1
+            && 基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.ArmorPierce)
+                == 步兵基础远程护甲 + 1,
+            "basic: scale mail buffs infantry melee and pierce armor");
         Expect(failures,
-            sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
-                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
+            基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.ArmorMelee)
+                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee
+            && 基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.ArmorPierce)
+                == UnitDefs.Get(UnitDefs.Archer).ArmorPierce,
             "basic: scale mail leaves archers unchanged");
+
+        基础模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        long 锻造后步兵伤害 = 基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.Damage);
+        long 锻造后骑兵伤害 = 基础模拟.World.GetValue(近战骑兵, SimComponents.Combat, SimComponents.Damage);
+        Expect(failures, 基础模拟.Research(0, TechCatalog.TechIronCasting), "basic: iron casting starts");
+        AdvanceTicks(基础模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechIronCasting) + 5);
+        Expect(failures,
+            基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.Damage)
+                == 锻造后步兵伤害 + 1
+            && 基础模拟.World.GetValue(近战骑兵, SimComponents.Combat, SimComponents.Damage)
+                == 锻造后骑兵伤害 + 1
+            && 基础模拟.World.GetValue(基础骑射手, SimComponents.Combat, SimComponents.Damage) == 骑射手基础伤害
+            && 基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.Damage) == 弓兵基础伤害,
+            "basic: iron casting buffs melee infantry and cavalry only");
+        Expect(failures, 基础模拟.Research(0, TechCatalog.TechBlastFurnace), "basic: blast furnace starts");
+        AdvanceTicks(基础模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBlastFurnace) + 5);
+        Expect(failures,
+            基础模拟.World.GetValue(近战步兵, SimComponents.Combat, SimComponents.Damage)
+                == 锻造后步兵伤害 + 3
+            && 基础模拟.World.GetValue(近战骑兵, SimComponents.Combat, SimComponents.Damage)
+                == 锻造后骑兵伤害 + 3
+            && 基础模拟.World.GetValue(基础骑射手, SimComponents.Combat, SimComponents.Damage) == 骑射手基础伤害
+            && 基础模拟.World.GetValue(基础弓兵, SimComponents.Combat, SimComponents.Damage) == 弓兵基础伤害,
+            "basic: blast furnace adds +2 to melee infantry and cavalry only");
 
         // 箭术攻击线：锥形箭/锥头箭/护腕覆盖弓兵、散兵、骑射手与防御建筑，
         // 射程只覆盖弓兵与骑射手，建筑不获得射程，近战单位不受影响。
@@ -1239,8 +1279,8 @@ public static partial class KernelSelfTest
         return sim.World.Checksum();
     }
 
-    /// <summary>铁匠铺护甲线补齐三阶（AOE-251）：弓兵/骑兵各三阶、逐级前置、护甲逐阶提升且确定性。</summary>
-    private static void CheckArmorLineTechs(List<string> failures)
+    /// <summary>铁匠铺护甲线：步/弓/骑三线各三阶，同时提升近战与远程护甲，逐级前置且确定性。</summary>
+    private static void 检查铁匠铺护甲线科技(List<string> failures)
     {
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechPaddedArcherArmor) == BuildingTypes.Blacksmith
@@ -1270,61 +1310,99 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechRingArcherArmor) == TechCatalog.StatArmorPierce
             && TechCatalog.EffectTargetOf(TechCatalog.TechRingArcherArmor) == TechCatalog.TargetArcher
+            && TechCatalog.EffectAmountOf(TechCatalog.TechRingArcherArmor) == 2
             && TechCatalog.EffectStatOf(TechCatalog.TechChainBardingArmor) == TechCatalog.StatArmorMelee
-            && TechCatalog.EffectTargetOf(TechCatalog.TechChainBardingArmor) == TechCatalog.TargetCavalry,
-            "armor: new tiers feed the existing archer/cavalry armor columns");
+            && TechCatalog.EffectTargetOf(TechCatalog.TechChainBardingArmor) == TechCatalog.TargetCavalry
+            && TechCatalog.EffectCountOf(TechCatalog.TechRingArcherArmor) == 2
+            && TechCatalog.EffectCountOf(TechCatalog.TechChainBardingArmor) == 2,
+            "armor: new tiers feed both armor columns");
 
-        var sim = new GameSim(new NavGrid(16, 16), 641, 2, 6);
-        sim.Progress(0).Age = TechCatalog.AgeImperial;
-        sim.AddResource(0, GameSim.ResourceFood, 20000);
-        sim.AddResource(0, GameSim.ResourceGold, 20000);
-        SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
-        long archer = sim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
-        long knight = sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
-        long archerPierce = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce);
-        long knightMelee = sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee);
+        var 护甲模拟 = new GameSim(new NavGrid(16, 16), 641, 2, 6);
+        护甲模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        护甲模拟.AddResource(0, GameSim.ResourceFood, 20000);
+        护甲模拟.AddResource(0, GameSim.ResourceGold, 20000);
+        SpawnCompleteBuilding(护甲模拟, BuildingTypes.Blacksmith, 8, 8, 0);
+        long 弓兵 = 护甲模拟.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        long 骑兵 = 护甲模拟.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long 步兵 = 护甲模拟.SpawnUnit(4, 2, 0, UnitDefs.Swordsman);
+        long 弓兵近战护甲 = 护甲模拟.World.GetValue(弓兵, SimComponents.Combat, SimComponents.ArmorMelee);
+        long 弓兵远程护甲 = 护甲模拟.World.GetValue(弓兵, SimComponents.Combat, SimComponents.ArmorPierce);
+        long 骑兵近战护甲 = 护甲模拟.World.GetValue(骑兵, SimComponents.Combat, SimComponents.ArmorMelee);
+        long 骑兵远程护甲 = 护甲模拟.World.GetValue(骑兵, SimComponents.Combat, SimComponents.ArmorPierce);
+        long 步兵近战护甲 = 护甲模拟.World.GetValue(步兵, SimComponents.Combat, SimComponents.ArmorMelee);
+        long 步兵远程护甲 = 护甲模拟.World.GetValue(步兵, SimComponents.Combat, SimComponents.ArmorPierce);
 
-        Expect(failures, !sim.Research(0, TechCatalog.TechRingArcherArmor),
+        Expect(failures, !护甲模拟.Research(0, TechCatalog.TechRingArcherArmor),
             "armor: ring archer armor needs leather first");
-        Expect(failures, !sim.Research(0, TechCatalog.TechPlateBardingArmor),
+        Expect(failures, !护甲模拟.Research(0, TechCatalog.TechPlateBardingArmor),
             "armor: plate barding needs chain first");
 
-        foreach (long tech in new[]
+        foreach (long 科技 in new[]
         {
             TechCatalog.TechPaddedArcherArmor,
             TechCatalog.TechLeatherArcherArmor,
             TechCatalog.TechRingArcherArmor,
         })
         {
-            Expect(failures, sim.Research(0, tech), $"armor: archer tier {tech} starts");
-            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
-            archerPierce += 1;
+            Expect(failures, 护甲模拟.Research(0, 科技), $"armor: archer tier {科技} starts");
+            AdvanceTicks(护甲模拟, (int)TechCatalog.TechResearchTicksFor(科技) + 5);
+            弓兵近战护甲 += 1;
+            弓兵远程护甲 += 科技 == TechCatalog.TechRingArcherArmor ? 2 : 1;
             Expect(failures,
-                sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce) == archerPierce,
-                $"armor: archer pierce armor reaches {archerPierce}");
+                护甲模拟.World.GetValue(弓兵, SimComponents.Combat, SimComponents.ArmorMelee) == 弓兵近战护甲
+                && 护甲模拟.World.GetValue(弓兵, SimComponents.Combat, SimComponents.ArmorPierce) == 弓兵远程护甲,
+                $"armor: archer armor reaches {弓兵近战护甲}/{弓兵远程护甲}");
         }
-        foreach (long tech in new[]
+        foreach (long 科技 in new[]
         {
             TechCatalog.TechScaleBardingArmor,
             TechCatalog.TechChainBardingArmor,
             TechCatalog.TechPlateBardingArmor,
         })
         {
-            Expect(failures, sim.Research(0, tech), $"armor: cavalry tier {tech} starts");
-            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
-            knightMelee += 1;
+            Expect(failures, 护甲模拟.Research(0, 科技), $"armor: cavalry tier {科技} starts");
+            AdvanceTicks(护甲模拟, (int)TechCatalog.TechResearchTicksFor(科技) + 5);
+            骑兵近战护甲 += 1;
+            骑兵远程护甲 += 科技 == TechCatalog.TechPlateBardingArmor ? 2 : 1;
             Expect(failures,
-                sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee) == knightMelee,
-                $"armor: cavalry melee armor reaches {knightMelee}");
+                护甲模拟.World.GetValue(骑兵, SimComponents.Combat, SimComponents.ArmorMelee) == 骑兵近战护甲
+                && 护甲模拟.World.GetValue(骑兵, SimComponents.Combat, SimComponents.ArmorPierce) == 骑兵远程护甲,
+                $"armor: cavalry armor reaches {骑兵近战护甲}/{骑兵远程护甲}");
+        }
+        foreach (long 科技 in new[]
+        {
+            TechCatalog.TechScaleMail,
+            TechCatalog.TechMailArmor,
+            TechCatalog.TechPlateArmor,
+        })
+        {
+            Expect(failures, 护甲模拟.Research(0, 科技), $"armor: infantry tier {科技} starts");
+            AdvanceTicks(护甲模拟, (int)TechCatalog.TechResearchTicksFor(科技) + 5);
+            步兵近战护甲 += 1;
+            步兵远程护甲 += 科技 == TechCatalog.TechPlateArmor ? 2 : 1;
+            Expect(failures,
+                护甲模拟.World.GetValue(步兵, SimComponents.Combat, SimComponents.ArmorMelee) == 步兵近战护甲
+                && 护甲模拟.World.GetValue(步兵, SimComponents.Combat, SimComponents.ArmorPierce) == 步兵远程护甲,
+                $"armor: infantry armor reaches {步兵近战护甲}/{步兵远程护甲}");
         }
         Expect(failures,
             TechCatalog.EffectiveStatFor(
-                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetArcher) == 3,
-            "armor: three archer tiers total +3 pierce");
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetArcher) == 3
+            && TechCatalog.EffectiveStatFor(
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetArcher) == 4,
+            "armor: three archer tiers total +3 melee and +4 pierce");
         Expect(failures,
             TechCatalog.EffectiveStatFor(
-                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetCavalry) == 3,
-            "armor: three cavalry tiers total +3 melee");
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetCavalry) == 3
+            && TechCatalog.EffectiveStatFor(
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetCavalry) == 4,
+            "armor: three cavalry tiers total +3 melee and +4 pierce");
+        Expect(failures,
+            TechCatalog.EffectiveStatFor(
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetInfantry) == 3
+            && TechCatalog.EffectiveStatFor(
+                护甲模拟.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetInfantry) == 4,
+            "armor: three infantry tiers total +3 melee and +4 pierce");
         Expect(failures, ArmorLineChecksum() == ArmorLineChecksum(),
             "armor: three-tier research deterministic and checksum-stable");
     }
