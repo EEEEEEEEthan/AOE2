@@ -80,6 +80,7 @@ public static partial class KernelSelfTest
         CheckTowerUpgrades(failures);
         检查单位升级(failures);
         检查织布机(failures);
+        检查五文明第二城堡独特科技(failures);
         CheckTerrain(failures);
         CheckResourceBlocking(failures);
         CheckHighlandCombat(failures);

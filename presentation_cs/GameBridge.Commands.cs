@@ -265,14 +265,19 @@ public partial class GameBridge
                     building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksTotal) },
             });
         }
+        long 建筑类型 = world.GetValue(
+            building, AoeSim.SimComponents.Building, AoeSim.SimComponents.BuildingType);
         long count = world.GetValue(
             building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdQueueCount);
         for (long index = 0; index < count; index++)
         {
             string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
             long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
-            long ticks = AoeSim.ProductionSystem.EffectiveTicks(
-                _session.Server.Sim.Civ(MyTeam), _session.Server.Sim.PlayerResearch(MyTeam), unitType);
+            long ticks = AoeSim.ProductionSystem.有效训练耗时(
+                _session.Server.Sim.Civ(MyTeam),
+                _session.Server.Sim.PlayerResearch(MyTeam),
+                unitType,
+                建筑类型);
             result.Add(new Godot.Collections.Dictionary
             {
                 { "slot", index + 1 },

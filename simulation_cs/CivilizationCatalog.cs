@@ -86,7 +86,7 @@ public static class CivilizationCatalog
             {
                 文明加成记录 位 = 条目.加成[序];
                 if (位.属性 < 0 || 位.对象 < TechCatalog.TargetAll
-                    || 位.对象 > TechCatalog.目标弓兵与骑射手及建筑)
+                    || 位.对象 >= TechCatalog.效果目标总数)
                 {
                     throw new System.InvalidOperationException($"文明 {下标} 加成越界");
                 }

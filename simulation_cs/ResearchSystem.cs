@@ -251,6 +251,11 @@ public static class ResearchSystem
             {
                 sim.ApplyTowerUpgrades(team, newResearch);
             }
+            // 游牧：研究完成即让人口上限不再依赖房屋，直接达到当前对局上限。
+            if (target == TechCatalog.科技蒙古游牧)
+            {
+                PopulationSystem.应用游牧(world, team);
+            }
         }
     }
 
