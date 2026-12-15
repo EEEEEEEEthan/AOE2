@@ -40,9 +40,9 @@ public static class RelicSystem
         {
             return;
         }
-        System.ReadOnlySpan<long> active = relicStore.ActiveIds();
-        上次遍历实体数 += active.Length;
-        foreach (long id in active)
+        System.ReadOnlySpan<long> 活跃编号 = relicStore.ActiveIds();
+        上次遍历实体数 += 活跃编号.Length;
+        foreach (long id in 活跃编号)
         {
             if (!world.IsAlive(id))
             {
@@ -103,9 +103,9 @@ public static class RelicSystem
         {
             return -1;
         }
-        System.ReadOnlySpan<long> active = monkStore.ActiveIds();
-        上次遍历实体数 += active.Length;
-        foreach (long id in active)
+        System.ReadOnlySpan<long> 活跃编号 = monkStore.ActiveIds();
+        上次遍历实体数 += 活跃编号.Length;
+        foreach (long id in 活跃编号)
         {
             if (!world.IsAlive(id))
             {
@@ -134,9 +134,9 @@ public static class RelicSystem
         {
             return;
         }
-        System.ReadOnlySpan<long> active = monkStore.ActiveIds();
-        上次遍历实体数 += active.Length;
-        foreach (long id in active)
+        System.ReadOnlySpan<long> 活跃编号 = monkStore.ActiveIds();
+        上次遍历实体数 += 活跃编号.Length;
+        foreach (long id in 活跃编号)
         {
             if (!world.IsAlive(id))
             {
@@ -178,9 +178,9 @@ public static class RelicSystem
         {
             return;
         }
-        System.ReadOnlySpan<long> active = slotStore.ActiveIds();
-        上次遍历实体数 += active.Length;
-        foreach (long id in active)
+        System.ReadOnlySpan<long> 活跃编号 = slotStore.ActiveIds();
+        上次遍历实体数 += 活跃编号.Length;
+        foreach (long id in 活跃编号)
         {
             if (!world.IsAlive(id))
             {
@@ -229,9 +229,9 @@ public static class RelicSystem
             return 0;
         }
         long count = 0;
-        System.ReadOnlySpan<long> active = relicStore.ActiveIds();
-        上次遍历实体数 += active.Length;
-        foreach (long id in active)
+        System.ReadOnlySpan<long> 活跃编号 = relicStore.ActiveIds();
+        上次遍历实体数 += 活跃编号.Length;
+        foreach (long id in 活跃编号)
         {
             if (!world.IsAlive(id))
             {

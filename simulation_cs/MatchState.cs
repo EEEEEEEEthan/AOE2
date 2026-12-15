@@ -153,9 +153,9 @@ public sealed class MatchState
     internal readonly long[] 时代缓冲;
     internal readonly 研究位图[] 研究缓冲;
     internal readonly long[] 圣物归属缓冲;
-    internal readonly long[] 上TICK奇观保持缓冲;
-    internal readonly long[] 上TICK圣物保持缓冲;
-    internal readonly bool[] 上TICK曾有王缓冲;
+    internal readonly long[] 上一刻奇观保持缓冲;
+    internal readonly long[] 上一刻圣物保持缓冲;
+    internal readonly bool[] 上一刻曾有王缓冲;
 
     private MatchState(SimWorld world, long entity, long[] playerEntities, MatchConfig config)
     {
@@ -178,9 +178,9 @@ public sealed class MatchState
         时代缓冲 = new long[count];
         研究缓冲 = new 研究位图[count];
         圣物归属缓冲 = new long[count];
-        上TICK奇观保持缓冲 = new long[count];
-        上TICK圣物保持缓冲 = new long[count];
-        上TICK曾有王缓冲 = new bool[count];
+        上一刻奇观保持缓冲 = new long[count];
+        上一刻圣物保持缓冲 = new long[count];
+        上一刻曾有王缓冲 = new bool[count];
     }
 
     public static MatchState Create(SimWorld world, long playerCount, MatchConfig config)

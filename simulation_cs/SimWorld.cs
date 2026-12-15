@@ -31,8 +31,8 @@ public sealed class SimWorld
     private readonly NameIdCache _storeCache = new(256);
     private List<string>? _sortedComponentNames;
     private int[] _sortedComponentIds = Array.Empty<int>();
-    private long[] _aliveCache = Array.Empty<long>();
-    private int _aliveCacheCount;
+    private long[] _存活编号缓存 = Array.Empty<long>();
+    private int _存活编号数量;
     private bool _cacheDirty = true;
     internal long 实体全量遍历次数 { get; private set; }
     private readonly Dictionary<string, Dictionary<long, long>> _playerEntities = new(StringComparer.Ordinal);
@@ -256,28 +256,28 @@ public sealed class SimWorld
         实体全量遍历次数 += 1;
         if (_cacheDirty)
         {
-            if (_aliveCache.Length < _alive.Count)
+            if (_存活编号缓存.Length < _alive.Count)
             {
-                int 容量 = _aliveCache.Length == 0 ? 64 : _aliveCache.Length;
+                int 容量 = _存活编号缓存.Length == 0 ? 64 : _存活编号缓存.Length;
                 while (容量 < _alive.Count)
                 {
                     容量 *= 2;
                 }
-                _aliveCache = new long[容量];
+                _存活编号缓存 = new long[容量];
             }
             int 写出 = 0;
-            for (int id = 0; id < _alive.Count; id++)
+            for (int 实体编号 = 0; 实体编号 < _alive.Count; 实体编号++)
             {
-                if (_alive[id])
+                if (_alive[实体编号])
                 {
-                    _aliveCache[写出] = id;
+                    _存活编号缓存[写出] = 实体编号;
                     写出 += 1;
                 }
             }
-            _aliveCacheCount = 写出;
+            _存活编号数量 = 写出;
             _cacheDirty = false;
         }
-        return _aliveCache.AsSpan(0, _aliveCacheCount);
+        return _存活编号缓存.AsSpan(0, _存活编号数量);
     }
 
     public ComponentStore Store(string name)

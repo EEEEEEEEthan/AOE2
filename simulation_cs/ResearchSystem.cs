@@ -199,9 +199,9 @@ public static class ResearchSystem
             上次遍历实体数 = 0;
             return;
         }
-        System.ReadOnlySpan<long> active = store.ActiveIds();
-        上次遍历实体数 = active.Length;
-        foreach (long entity in active)
+        System.ReadOnlySpan<long> 活跃编号 = store.ActiveIds();
+        上次遍历实体数 = 活跃编号.Length;
+        foreach (long entity in 活跃编号)
         {
             if (!world.IsAlive(entity))
             {

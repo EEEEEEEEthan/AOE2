@@ -246,85 +246,85 @@ public static partial class KernelSelfTest
     /// 热点系统候选集回归：场上大批无生产/研究/圣物关系的单位不应进入每 tick 候选遍历。
     /// 生产、研究、圣物三个系统只按各自组件活跃集遍历，实体访问数在单位总量扩大后保持不变。
     /// </summary>
-    private static void CheckHotSystemCandidateScaling(List<string> failures)
+    private static void 检查热点系统候选集规模(List<string> 失败列表)
     {
-        AdvanceHotSystemScenario(120, out long smallProduction, out long smallResearch, out long smallRelic);
-        AdvanceHotSystemScenario(1200, out long largeProduction, out long largeResearch, out long largeRelic);
-        Expect(failures,
-            largeProduction == smallProduction && largeProduction <= 2,
-            $"production candidates scale with unit total: {smallProduction} -> {largeProduction}");
-        Expect(failures,
-            largeResearch == smallResearch && largeResearch <= 2,
-            $"research candidates scale with unit total: {smallResearch} -> {largeResearch}");
-        Expect(failures,
-            largeRelic == smallRelic && largeRelic <= 8,
-            $"relic candidates scale with unit total: {smallRelic} -> {largeRelic}");
+        推进热点系统场景(120, out long 小规模生产, out long 小规模研究, out long 小规模圣物);
+        推进热点系统场景(1200, out long 大规模生产, out long 大规模研究, out long 大规模圣物);
+        Expect(失败列表,
+            大规模生产 == 小规模生产 && 大规模生产 <= 2,
+            $"production candidates scale with unit total: {小规模生产} -> {大规模生产}");
+        Expect(失败列表,
+            大规模研究 == 小规模研究 && 大规模研究 <= 2,
+            $"research candidates scale with unit total: {小规模研究} -> {大规模研究}");
+        Expect(失败列表,
+            大规模圣物 == 小规模圣物 && 大规模圣物 <= 8,
+            $"relic candidates scale with unit total: {小规模圣物} -> {大规模圣物}");
     }
 
-    private static void AdvanceHotSystemScenario(
-        int unitCount,
-        out long productionVisited,
-        out long researchVisited,
-        out long relicVisited)
+    private static void 推进热点系统场景(
+        int 单位数量,
+        out long 生产访问数,
+        out long 研究访问数,
+        out long 圣物访问数)
     {
-        var sim = new GameSim(new NavGrid(80, 80), 414);
-        long barracks = sim.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Barracks);
-        ProductionSystem.Ensure(sim.World, barracks);
-        long monastery = sim.SpawnCompletedBuilding(6, 2, 0, BuildingTypes.Monastery);
-        SimWorld world = sim.World;
-        world.Attach(monastery, SimComponents.ResearchSlot);
-        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchKind, ResearchSystem.KindTech);
-        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchTarget, 0);
-        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchProgress, 0);
-        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchMaxProgress, 1_000_000);
-        sim.SpawnRelic(10, 10);
-        for (int index = 0; index < unitCount; index++)
+        var 模拟 = new GameSim(new NavGrid(80, 80), 414);
+        long 兵营 = 模拟.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Barracks);
+        ProductionSystem.Ensure(模拟.World, 兵营);
+        long 修道院 = 模拟.SpawnCompletedBuilding(6, 2, 0, BuildingTypes.Monastery);
+        SimWorld 世界 = 模拟.World;
+        世界.Attach(修道院, SimComponents.ResearchSlot);
+        世界.SetValue(修道院, SimComponents.ResearchSlot, SimComponents.ResearchKind, ResearchSystem.KindTech);
+        世界.SetValue(修道院, SimComponents.ResearchSlot, SimComponents.ResearchTarget, 0);
+        世界.SetValue(修道院, SimComponents.ResearchSlot, SimComponents.ResearchProgress, 0);
+        世界.SetValue(修道院, SimComponents.ResearchSlot, SimComponents.ResearchMaxProgress, 1_000_000);
+        模拟.SpawnRelic(10, 10);
+        for (int 序号 = 0; 序号 < 单位数量; 序号++)
         {
-            int cellX = 12 + index % 50;
-            int cellY = 12 + index / 50 % 50;
-            sim.SpawnUnit(cellX, cellY, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+            int 格横坐标 = 12 + 序号 % 50;
+            int 格纵坐标 = 12 + 序号 / 50 % 50;
+            模拟.SpawnUnit(格横坐标, 格纵坐标, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
         }
-        sim.SimulateTick();
-        productionVisited = ProductionSystem.上次遍历实体数;
-        researchVisited = ResearchSystem.上次遍历实体数;
-        relicVisited = RelicSystem.上次遍历实体数;
+        模拟.SimulateTick();
+        生产访问数 = ProductionSystem.上次遍历实体数;
+        研究访问数 = ResearchSystem.上次遍历实体数;
+        圣物访问数 = RelicSystem.上次遍历实体数;
     }
 
     /// <summary>
     /// MatchSystem 每 tick 复用玩家统计与上一 tick 快照缓冲：
     /// 除分数曲线采样 tick 外，反复推进不应为玩家数组成数组分配托管内存。
     /// </summary>
-    private static void CheckMatchTickPlayerBuffers(List<string> failures)
+    private static void 检查对局每Tick玩家缓冲(List<string> 失败列表)
     {
-        var sim = new GameSim(
+        var 模拟 = new GameSim(
             new NavGrid(24, 24),
             414,
             playerCount: 4,
             matchConfig: new MatchConfig { Rules = VictoryCondition.Conquest });
-        for (long team = 0; team < 4; team++)
+        for (long 队伍 = 0; 队伍 < 4; 队伍++)
         {
-            sim.SpawnUnit(2 + (int)team * 3, 2, team, UnitDefs.Swordsman, CombatStance.NoAttack);
-            sim.Progress(team);
+            模拟.SpawnUnit(2 + (int)队伍 * 3, 2, 队伍, UnitDefs.Swordsman, CombatStance.NoAttack);
+            模拟.Progress(队伍);
         }
-        sim.SpawnRelic(20, 20);
-        SimWorld world = sim.World;
-        MatchState match = sim.Match!;
-        world.Tick = 1;
-        for (int tick = 0; tick < 5; tick++)
+        模拟.SpawnRelic(20, 20);
+        SimWorld 世界 = 模拟.World;
+        MatchState 对局 = 模拟.Match!;
+        世界.Tick = 1;
+        for (int 轮次 = 0; 轮次 < 5; 轮次++)
         {
-            MatchSystem.Step(world, match);
-            world.Tick += 1;
+            MatchSystem.Step(世界, 对局);
+            世界.Tick += 1;
         }
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        for (int tick = 0; tick < 20; tick++)
+        long 起始分配 = GC.GetAllocatedBytesForCurrentThread();
+        for (int 轮次 = 0; 轮次 < 20; 轮次++)
         {
-            MatchSystem.Step(world, match);
-            world.Tick += 1;
+            MatchSystem.Step(世界, 对局);
+            世界.Tick += 1;
         }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
-        Expect(failures,
-            allocated == 0,
-            $"MatchSystem allocated {allocated} B over 20 ticks for player buffers");
+        long 已分配 = GC.GetAllocatedBytesForCurrentThread() - 起始分配;
+        Expect(失败列表,
+            已分配 == 0,
+            $"MatchSystem allocated {已分配} B over 20 ticks for player buffers");
     }
 
     private static void CheckColumnBinding(List<string> failures)
