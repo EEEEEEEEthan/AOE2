@@ -86,6 +86,7 @@ public static class ProjectileSystem
         l.弹道.组件.Attach(id);
         l.弹道.组件.Set(id, l.弹道.ProjectileTarget, target);
         l.弹道.组件.Set(id, l.弹道.ProjectileDamage, damage);
+        ApplyTrebuchetScatter(world, l, attacker, ref impactX, ref impactY);
         long splashRadius = SplashRadius(world, l, attacker);
         long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
         if (splashRadius > 0)
@@ -461,7 +462,79 @@ public static class ProjectileSystem
             return 0;
         }
         long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
+        if (unitType == UnitDefs.Trebuchet)
+        {
+            return TrebuchetHasWarwolf(world, l, attacker)
+                ? UnitDefs.TrebuchetSplashRadiusCells
+                : 0;
+        }
         return UnitDefs.SplashRadiusCells(unitType);
+    }
+
+    /// <summary>投石机未研究狼牙棒时的确定性偏离：按发射时机与落点散列在相邻八格取固定偏移。</summary>
+    private static void ApplyTrebuchetScatter(
+        SimWorld world, in ProjectileLayout l, long attacker, ref long impactX, ref long impactY)
+    {
+        if (!l.战斗.组件.Has(attacker)
+            || l.战斗.组件.Get(attacker, l.战斗.UnitType) != UnitDefs.Trebuchet
+            || TrebuchetHasWarwolf(world, l, attacker))
+        {
+            return;
+        }
+        long impactCellX = Fixed.ToInt(impactX);
+        long impactCellY = Fixed.ToInt(impactY);
+        long seed = (attacker * 73856093L)
+            ^ (world.Tick * 19349663L)
+            ^ (impactCellX * 83492791L)
+            ^ (impactCellY * 2971215073L);
+        var scatter = new SimRng(seed);
+        long offsetIndex = scatter.NextIntRange(0, 7);
+        int offsetX = offsetIndex switch
+        {
+            0 => -1,
+            1 => 0,
+            2 => 1,
+            3 => 1,
+            4 => 1,
+            5 => 0,
+            6 => -1,
+            _ => -1,
+        };
+        int offsetY = offsetIndex switch
+        {
+            0 => -1,
+            1 => -1,
+            2 => -1,
+            3 => 0,
+            4 => 1,
+            5 => 1,
+            6 => 1,
+            _ => 0,
+        };
+        impactX = Fixed.Add(impactX, Fixed.FromInt(offsetX));
+        impactY = Fixed.Add(impactY, Fixed.FromInt(offsetY));
+    }
+
+    private static bool TrebuchetHasWarwolf(SimWorld world, in ProjectileLayout l, long attacker)
+    {
+        if (!l.阵营.组件.Has(attacker))
+        {
+            return false;
+        }
+        long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
+        return HasResearch(world, l, team, TechCatalog.TechCivBritonsWarwolf);
+    }
+
+    private static bool HasResearch(SimWorld world, in ProjectileLayout l, long team, long techId)
+    {
+        if (team < 0 || !world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
+        {
+            return false;
+        }
+        var research = new 研究位图(
+            l.玩家进度.组件.Get(progress, l.玩家进度.Research),
+            l.玩家进度.组件.Get(progress, l.玩家进度.ResearchHigh));
+        return TechCatalog.IsResearched(research, techId);
     }
 
     private static bool IsPiercingBolt(SimWorld world, in ProjectileLayout l, long attacker)
@@ -485,14 +558,7 @@ public static class ProjectileSystem
             return false;
         }
         long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
-        if (!world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
-        {
-            return false;
-        }
-        var research = new 研究位图(
-            l.玩家进度.组件.Get(progress, l.玩家进度.Research),
-            l.玩家进度.组件.Get(progress, l.玩家进度.ResearchHigh));
-        return TechCatalog.IsResearched(research, TechCatalog.TechBallistics);
+        return HasResearch(world, l, team, TechCatalog.TechBallistics);
     }
 
     private static long TravelTicks(SimWorld world, in ProjectileLayout l, long attacker, long targetX, long targetY)

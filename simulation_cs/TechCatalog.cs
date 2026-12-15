@@ -230,7 +230,9 @@ public static class TechCatalog
     public const long StatSpeedPercent = 23;
     // 对长枪兵家族的攻击附加伤害（整数），帕提亚战术供骑射手追加克制。
     public const long StatBonusVsSpear = 24;
-    public const long StatCount = 25;
+    // 对步兵附加伤害（整数），后勤学供甲胄骑兵追加克制。
+    public const long StatBonusVsInfantry = 25;
+    public const long StatCount = 26;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -254,6 +256,14 @@ public static class TechCatalog
     public const long TargetCastle = 12;
     // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
     public const long TargetInfantryCavalry = 13;
+    // 箭塔单独归类：自耕农的箭塔攻击只作用箭塔，建筑通用科技仍经 TargetMatches 生效。
+    public const long TargetTower = 14;
+    // 掷斧兵家族单独归类：胡须斧只给掷斧兵与精锐掷斧兵加射程，不扩散到其它步兵。
+    public const long TargetThrowingAxeman = 15;
+    // 甲胄骑兵家族单独归类：后勤学只作用于甲胄骑兵与精锐甲胄骑兵。
+    public const long TargetCataphract = 16;
+    // 目标分类全部取值个数：TargetAll..TargetCataphract 连续编号 0..16。
+    public const long TargetCount = 17;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -293,7 +303,7 @@ public static class TechCatalog
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果属性越界");
             }
-            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetInfantryCavalry)
+            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetCataphract)
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果对象越界");
             }
@@ -304,7 +314,7 @@ public static class TechCatalog
             foreach (科技效果记录 附加 in 条目.效果条目)
             {
                 if (附加.效果属性 < 0 || 附加.效果属性 >= StatCount
-                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetInfantryCavalry)
+                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetCataphract)
                 {
                     throw new System.InvalidOperationException($"科技 {下标} 附加效果越界");
                 }
@@ -363,8 +373,8 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..TargetInfantryCavalry 连续编号 0..13。</summary>
-    private const int 目标种类数 = 14;
+    /// <summary>目标分类全部取值个数：TargetAll..TargetCataphract 连续编号 0..16。</summary>
+    private const int 目标种类数 = (int)TargetCount;
 
     /// <summary>
     /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
@@ -477,9 +487,17 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => 科技记录表[(int)techId].承载建筑;
 
-    /// <summary>建筑在科技结算中的效果对象：城堡用专属对象，其余建筑用 TargetBuilding。</summary>
-    public static long BuildingEffectTarget(long buildingType) =>
-        buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
+    /// <summary>建筑在科技结算中的效果对象：箭塔、城堡用专属对象，其余建筑用 TargetBuilding。</summary>
+    public static long BuildingEffectTarget(long buildingType) => buildingType switch
+    {
+        BuildingTypes.Castle => TargetCastle,
+        BuildingTypes.Tower => TargetTower,
+        _ => TargetBuilding,
+    };
+
+    /// <summary>狼牙棒是否已研发：决定投石机散布归零并开启范围伤害。</summary>
+    public static bool IsWarwolfResearched(研究位图 researchMask) =>
+        IsResearched(researchMask, TechCivBritonsWarwolf);
 
     /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技、护甲三阶与帕提亚战术必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
@@ -556,10 +574,13 @@ public static class TechCatalog
         TargetShip => "作战船只",
         TargetFishingShip => "渔船",
         TargetCastle => "城堡",
+        TargetTower => "箭塔",
+        TargetThrowingAxeman => "掷斧兵",
+        TargetCataphract => "甲胄骑兵",
         _ => "全体",
     };
 
-    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
+    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，特殊家族单独归类，其余按护甲类型。</summary>
     public static long TargetOfUnit(long unitType, long armorClass)
     {
         if (unitType == UnitDefs.BatteringRam
@@ -573,6 +594,15 @@ public static class TechCatalog
             || unitType == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
+        }
+        long family = UnitFamilies.FamilyOf(unitType);
+        if (family == UnitFamilies.UniqueThrowingAxeman)
+        {
+            return TargetThrowingAxeman;
+        }
+        if (family == UnitFamilies.UniqueCataphract)
+        {
+            return TargetCataphract;
         }
         return armorClass switch
         {
@@ -753,12 +783,19 @@ public static class TechCatalog
         {
             return true;
         }
-        if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        if (techTarget == TargetCavalry
+            && (unitTarget == TargetCavalryArcher || unitTarget == TargetCataphract))
         {
             return true;
         }
-        // 建筑类科技同样作用于城堡；城堡专属科技不反向扩散到其它建筑。
-        if (techTarget == TargetBuilding && unitTarget == TargetCastle)
+        // 步兵通用科技同样作用于掷斧兵；掷斧兵专属科技不反向扩散到其它步兵。
+        if (techTarget == TargetInfantry && unitTarget == TargetThrowingAxeman)
+        {
+            return true;
+        }
+        // 建筑类科技同样作用于箭塔与城堡；箭塔/城堡专属科技不反向扩散到其它建筑。
+        if (techTarget == TargetBuilding
+            && (unitTarget == TargetCastle || unitTarget == TargetTower))
         {
             return true;
         }
@@ -768,11 +805,16 @@ public static class TechCatalog
             return true;
         }
         return techTarget == TargetMeleeInfantryCavalry
-            && (unitTarget == TargetInfantry || unitTarget == TargetCavalry)
+            && (unitTarget == TargetInfantry
+                || unitTarget == TargetCavalry
+                || unitTarget == TargetThrowingAxeman
+                || unitTarget == TargetCataphract)
             || techTarget == TargetInfantryCavalry
             && (unitTarget == TargetInfantry
                 || unitTarget == TargetCavalry
-                || unitTarget == TargetCavalryArcher);
+                || unitTarget == TargetCavalryArcher
+                || unitTarget == TargetThrowingAxeman
+                || unitTarget == TargetCataphract);
     }
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>

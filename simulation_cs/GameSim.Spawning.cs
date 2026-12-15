@@ -309,11 +309,12 @@ public sealed partial class GameSim
     {
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
+        long target = TechCatalog.BuildingEffectTarget(BuildingTypes.Tower);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp,
-            BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerMaxHp(level), target);
         long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
         newHp = System.Math.Clamp(newHp, 0, newMax);
         if (oldHp > 0 && newHp <= 0)
@@ -322,13 +323,13 @@ public sealed partial class GameSim
         }
         long damage = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatDamage,
-            BuildingTypes.TowerAttackDamage(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackDamage(level), target);
         long rangeMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatRangeMax,
-            BuildingTypes.TowerAttackRange(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackRange(level), target);
         long cooldown = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatCooldown,
-            BuildingTypes.TowerAttackCooldown(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackCooldown(level), target);
         World.SetValue(id, SimComponents.Building, SimComponents.TowerLevel, level);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, newMax);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, newHp);

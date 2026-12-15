@@ -355,7 +355,7 @@ internal static class GameQueries
         long buildingType, long civ, AoeSim.研究位图 researchMask)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
+        foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ, researchMask))
         {
             result.Add(UnitOption(civ, type, researchMask));
         }

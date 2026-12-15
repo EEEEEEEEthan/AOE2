@@ -577,6 +577,7 @@ public static class CombatSystem
         {
             long killerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
             ApplyDamage(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
+            ApplyCataphractTrample(world, layout, spatial, attacker, target, deaths, deathSet, killEvents);
         }
         else
         {
@@ -802,8 +803,97 @@ public static class CombatSystem
         damage += ShipDamageBonus(world, layout, attacker, target);
         damage += BuildingDamageTechBonus(world, layout, attacker, target);
         damage += AntiSpearTechBonus(world, layout, attacker, target);
+        damage += AntiInfantryTechBonus(world, layout, attacker, target);
         damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
+    }
+
+    /// <summary>
+    /// 后勤学践踏：甲胄骑兵近战命中时对目标周围固定半径内的敌方地面单位造成固定伤害，
+    /// 只结算单位、不伤建筑，按实体 id 升序走空间哈希，保证跨端确定性。
+    /// </summary>
+    private static void ApplyCataphractTrample(
+        SimWorld world,
+        in CombatLayout layout,
+        SpatialHash spatial,
+        long attacker,
+        long target,
+        List<long> deaths,
+        HashSet<long> deathSet,
+        List<KillEvent> killEvents)
+    {
+        if (!layout.战斗.组件.Has(attacker) || !layout.阵营.组件.Has(attacker))
+        {
+            return;
+        }
+        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
+        if (!UnitDefs.IsCataphract(attackerType))
+        {
+            return;
+        }
+        long attackerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        if (!TechCatalog.TeamResearched(world, attackerTeam, TechCatalog.TechCivByzantinesLogistica))
+        {
+            return;
+        }
+        long targetX = layout.位置.组件.Get(target, layout.位置.X);
+        long targetY = layout.位置.组件.Get(target, layout.位置.Y);
+        long radius = UnitDefs.TrampleRadiusCells;
+        List<long> candidates = _candidates ??= new List<long>();
+        spatial.QueryRadius(targetX, targetY, Fixed.FromInt(radius), candidates);
+        candidates.Sort();
+        foreach (long victim in candidates)
+        {
+            if (victim == attacker || victim == target
+                || !world.IsAlive(victim)
+                || !layout.生命.组件.Has(victim)
+                || !layout.战斗.组件.Has(victim)
+                || !layout.位置.组件.Has(victim)
+                || layout.建筑.组件.Has(victim)
+                || layout.驻守.组件.Has(victim)
+                || layout.乘载.组件.Has(victim)
+                || !layout.阵营.组件.Has(victim)
+                || Traversal.DomainOf(world, victim) == MovementDomain.Water
+                || !world.Teams.AreHostile(attackerTeam, layout.阵营.组件.Get(victim, layout.阵营.TeamId)))
+            {
+                continue;
+            }
+            long distance = CellDistanceBetween(
+                targetX,
+                targetY,
+                layout.位置.组件.Get(victim, layout.位置.X),
+                layout.位置.组件.Get(victim, layout.位置.Y));
+            if (distance > radius)
+            {
+                continue;
+            }
+            ApplyDamage(
+                layout, victim, UnitDefs.TrampleDamage, deaths, deathSet, killEvents, attackerTeam);
+        }
+    }
+
+    /// <summary>
+    /// 对步兵附加伤害科技：目前由后勤学提供，目标为步兵护甲类时按攻击者的作用对象累计
+    /// StatBonusVsInfantry，甲胄骑兵专属对象保证不扩散到其它骑兵。
+    /// </summary>
+    private static long AntiInfantryTechBonus(
+        SimWorld world, in CombatLayout layout, long attacker, long target)
+    {
+        if (!layout.战斗.组件.Has(target)
+            || layout.战斗.组件.Get(target, layout.战斗.ArmorClass) != UnitArmorClass.Infantry)
+        {
+            return 0;
+        }
+        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
+        if (team < 0)
+        {
+            return 0;
+        }
+        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
+        long attackerTarget = TechCatalog.TargetOfUnit(
+            attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
+        return TechCatalog.TeamTechStat(
+            world, team, TechCatalog.StatBonusVsInfantry, 0, attackerTarget);
     }
 
     /// <summary>
