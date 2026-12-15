@@ -232,7 +232,9 @@ public static class TechCatalog
     public const long StatBonusVsSpear = 24;
     // 对步兵附加伤害（整数），后勤学供甲胄骑兵追加克制。
     public const long 属性对步兵额外伤害 = 25;
-    public const long StatCount = 26;
+    // 僧侣招降射程加成（定点格数），独立于治疗与圣物交互的 RangeSq。
+    public const long 属性招降射程 = 26;
+    public const long StatCount = 27;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -593,7 +595,7 @@ public static class TechCatalog
                 continue;
             }
             if (EffectStatOf(科技编号) == StatGatherRate
-                && TargetMatches(EffectTargetOf(科技编号), 作用对象))
+                && 科技目标匹配(EffectTargetOf(科技编号), 作用对象))
             {
                 加成 += EffectAmountOf(科技编号);
             }
@@ -604,7 +606,7 @@ public static class TechCatalog
             }
             foreach (ExtraEffect 附加项 in 附加效果)
             {
-                if (附加项.Stat == StatGatherRate && TargetMatches(附加项.Target, 作用对象))
+                if (附加项.Stat == StatGatherRate && 科技目标匹配(附加项.Target, 作用对象))
                 {
                     加成 += 附加项.Amount;
                 }

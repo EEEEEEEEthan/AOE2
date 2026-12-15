@@ -56,6 +56,8 @@ public static partial class KernelSelfTest
         CheckMonkCommands(failures);
         CheckRedemption(failures);
         CheckHeresy(failures);
+        检查赎罪前置(failures);
+        检查印刷术射程(failures);
         CheckLockstep(failures);
         CheckVision(failures);
         CheckVisionIncremental(failures);
