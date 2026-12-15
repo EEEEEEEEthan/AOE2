@@ -1027,6 +1027,12 @@ public sealed partial class GameSim
                 civ, research, TechCatalog.StatConversionResistance,
                 conversionResistance, TechCatalog.TargetMonk));
         World.SetValue(id, SimComponents.Monk, SimComponents.RangeSq, Fixed.Mul(rangeFixed, rangeFixed));
+        World.SetValue(
+            id,
+            SimComponents.Monk,
+            SimComponents.招降射程,
+            TechCatalog.EffectiveStat(
+                civ, research, TechCatalog.属性招降射程, rangeFixed, TechCatalog.TargetMonk));
         World.SetValue(id, SimComponents.Monk, SimComponents.LastHp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);

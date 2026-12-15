@@ -126,6 +126,7 @@ internal static class GameQueries
         AoeSim.TechCatalog.StatArmorSiege => "攻城护甲",
         AoeSim.TechCatalog.StatSpeed => "移动速度",
         AoeSim.TechCatalog.StatTrainingSpeed => "训练速度(%)",
+        AoeSim.TechCatalog.属性训练速度百分比 => "训练速度(%)",
         AoeSim.CivilizationCatalog.StatCostPercent => "造价(%)",
         _ => "",
     };

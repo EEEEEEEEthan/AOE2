@@ -190,7 +190,16 @@ public static class TechCatalog
     // +1 近战护甲、+1 远程护甲；主效果承载生命，两条护甲走附加效果。追加在末尾、不改旧 id。
     public const long 科技织布机 = 108;
 
-    public const long TechCount = 109;
+    // 五文明第二门城堡独特科技（AOE-408）：法兰克/哥特/蒙古/条顿/拜占庭各补一门原作科技，
+    // 承载建筑为城堡，RequiredCiv 指向所属文明。希腊火为城堡时代，其余为帝王时代。
+    // 追加在末尾，不改旧 id。
+    public const long 科技法兰克骑士精神 = 109;
+    public const long 科技哥特灌注 = 110;
+    public const long 科技蒙古游牧 = 111;
+    public const long 科技条顿城垛 = 112;
+    public const long 科技拜占庭希腊火 = 113;
+
+    public const long TechCount = 114;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -232,7 +241,11 @@ public static class TechCatalog
     public const long StatBonusVsSpear = 24;
     // 对步兵附加伤害（整数），后勤学供甲胄骑兵追加克制。
     public const long 属性对步兵额外伤害 = 25;
-    public const long StatCount = 26;
+    // 僧侣招降射程加成（定点格数），独立于治疗与圣物交互的 RangeSq。
+    public const long 属性招降射程 = 26;
+    // 训练速度百分比加成（定点比例，+100% 即耗时减半），按生产建筑分类作用于训练耗时。
+    public const long 属性训练速度百分比 = 27;
+    public const long StatCount = 28;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -262,10 +275,15 @@ public static class TechCatalog
     public const long 目标掷斧兵 = 15;
     // 甲胄骑兵家族单独归类：后勤学只作用于甲胄骑兵与精锐甲胄骑兵。
     public const long 目标甲胄骑兵 = 16;
+    // 火船家族单独归类：希腊火只强化火船与快速火船，不扩散到其它作战舰。
+    public const long 目标火船 = 17;
+    // 生产建筑训练目标：按承载训练的建筑区分速度加成，马厩与兵营各占一类。
+    public const long 目标马厩训练 = 18;
+    public const long 目标兵营训练 = 19;
     // 火药兵种附加标签：化学仅强化火枪手、火炮、炮船，兵种主归类保持不变。
-    public const long TargetGunpowder = 17;
-    // 目标分类全部取值个数：TargetAll..TargetGunpowder 连续编号 0..17。
-    public const long 效果目标总数 = 18;
+    public const long 目标火药 = 20;
+    // 目标分类全部取值个数：TargetAll..目标火药 连续编号 0..20。
+    public const long 效果目标总数 = 21;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -375,7 +393,7 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..TargetGunpowder 连续编号 0..17。</summary>
+    /// <summary>目标分类全部取值个数：TargetAll..目标火药 连续编号 0..20。</summary>
     private const int 目标种类数 = (int)效果目标总数;
 
     /// <summary>
@@ -440,6 +458,46 @@ public static class TechCatalog
         int 槽 = (int)(属性 * 目标种类数 + 请求目标);
         (列表[槽] ??= new System.Collections.Generic.List<科技加成贡献>())
             .Add(new 科技加成贡献(编号, 数值));
+    }
+
+    /// <summary>
+    /// 专属对象索引：只收「效果对象恰为该目标」的科技，不含 TargetAll 与组合目标等放宽匹配，
+    /// 供火药附加标签这类必须精确命中的查询使用，避免与主归类重复累计全局科技。
+    /// </summary>
+    private static readonly 科技加成贡献[][] 科技专属对象索引 = 构建科技专属对象索引();
+
+    private static 科技加成贡献[][] 构建科技专属对象索引()
+    {
+        int 槽数 = (int)(StatCount * 目标种类数);
+        var 列表 = new System.Collections.Generic.List<科技加成贡献>?[槽数];
+        for (long 编号 = 0; 编号 < TechCount; 编号++)
+        {
+            long 主属性 = EffectStatOf(编号);
+            long 主目标 = EffectTargetOf(编号);
+            if (主属性 >= 0 && 主属性 < StatCount && 主目标 >= 0 && 主目标 < 目标种类数)
+            {
+                追加贡献(列表, 主属性, (int)主目标, 编号, EffectAmountOf(编号));
+            }
+            ExtraEffect[]? 附加 = TechExtraEffects[(int)编号];
+            if (附加 == null)
+            {
+                continue;
+            }
+            foreach (ExtraEffect 效果 in 附加)
+            {
+                if (效果.Stat >= 0 && 效果.Stat < StatCount
+                    && 效果.Target >= 0 && 效果.Target < 目标种类数)
+                {
+                    追加贡献(列表, 效果.Stat, (int)效果.Target, 编号, 效果.Amount);
+                }
+            }
+        }
+        var 索引 = new 科技加成贡献[槽数][];
+        for (int 槽 = 0; 槽 < 槽数; 槽++)
+        {
+            索引[槽] = 列表[槽]?.ToArray() ?? System.Array.Empty<科技加成贡献>();
+        }
+        return 索引;
     }
 
     private static readonly long[] AgeFoodCost = { 0, 500, 800, 1000 };
@@ -640,8 +698,19 @@ public static class TechCatalog
         目标箭塔 => "箭塔",
         目标掷斧兵 => "掷斧兵",
         目标甲胄骑兵 => "甲胄骑兵",
-        TargetGunpowder => "火药单位",
+        目标火船 => "火船",
+        目标马厩训练 => "马厩训练",
+        目标兵营训练 => "兵营训练",
+        目标火药 => "火药单位",
         _ => "全体",
+    };
+
+    /// <summary>生产建筑对应的训练速度目标分类；非军事生产建筑返回 -1。</summary>
+    public static long 训练建筑目标(long 建筑类型) => 建筑类型 switch
+    {
+        BuildingTypes.Stable => 目标马厩训练,
+        BuildingTypes.Barracks => 目标兵营训练,
+        _ => -1,
     };
 
     /// <summary>火药兵种名单：化学仅强化这三类兵种，不复用也不覆盖它们原本的护甲/攻城归类。</summary>
@@ -676,6 +745,10 @@ public static class TechCatalog
             || 兵种 == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
+        }
+        if (兵种 == UnitDefs.FireShip || 兵种 == UnitDefs.FastFireShip)
+        {
+            return 目标火船;
         }
         long 家族 = UnitFamilies.FamilyOf(兵种);
         if (家族 == UnitFamilies.UniqueThrowingAxeman)
@@ -881,8 +954,9 @@ public static class TechCatalog
         {
             return true;
         }
-        // 船只通用科技（护甲/移速）同样作用于渔船；渔船专属科技不反向扩散到作战舰。
-        if (科技对象 == TargetShip && 兵种对象 == TargetFishingShip)
+        // 船只通用科技（护甲/移速）同样作用于渔船与火船；专属科技不反向扩散到其它舰船。
+        if (科技对象 == TargetShip
+            && (兵种对象 == TargetFishingShip || 兵种对象 == 目标火船))
         {
             return true;
         }
@@ -899,6 +973,58 @@ public static class TechCatalog
                 || 兵种对象 == 目标甲胄骑兵);
     }
 
+    /// <summary>
+    /// 仅累计效果对象恰为该目标的科技（不走 TargetAll 扩散）；
+    /// 火药附加标签必须用它，否则会与主归类里的全体科技重复叠加。
+    /// </summary>
+    public static long 专属对象科技加成(研究位图 researchMask, long stat, long target)
+    {
+        if (stat < 0 || stat >= StatCount || target < 0 || target >= 目标种类数)
+        {
+            return 逐项专属对象科技加成(researchMask, stat, target);
+        }
+        long bonus = 0;
+        科技加成贡献[] 贡献列表 = 科技专属对象索引[(int)(stat * 目标种类数 + target)];
+        for (int 下标 = 0; 下标 < 贡献列表.Length; 下标++)
+        {
+            科技加成贡献 贡献 = 贡献列表[下标];
+            if (IsResearched(researchMask, 贡献.科技编号))
+            {
+                bonus += 贡献.数值;
+            }
+        }
+        return bonus;
+    }
+
+    private static long 逐项专属对象科技加成(研究位图 researchMask, long stat, long target)
+    {
+        long bonus = 0;
+        for (long techId = 0; techId < TechCount; techId++)
+        {
+            if (!IsResearched(researchMask, techId))
+            {
+                continue;
+            }
+            if (EffectStatOf(techId) == stat && EffectTargetOf(techId) == target)
+            {
+                bonus += EffectAmountOf(techId);
+            }
+            ExtraEffect[]? 附加 = TechExtraEffects[(int)techId];
+            if (附加 == null)
+            {
+                continue;
+            }
+            foreach (ExtraEffect 效果 in 附加)
+            {
+                if (效果.Stat == stat && 效果.Target == target)
+                {
+                    bonus += 效果.Amount;
+                }
+            }
+        }
+        return bonus;
+    }
+
     /// <summary>按兵种口径累计科技加成：主归类之外，火药兵种额外叠加火药标签科技。</summary>
     public static long 兵种科技加成(研究位图 researchMask, long stat, long 兵种, long 护甲类型) =>
         兵种科技加成ForTarget(researchMask, stat, 兵种效果对象(兵种, 护甲类型), 兵种);
@@ -910,7 +1036,7 @@ public static class TechCatalog
         long bonus = TechBonus(researchMask, stat, target);
         if (是否火药兵种(兵种))
         {
-            bonus += TechBonus(researchMask, stat, TargetGunpowder);
+            bonus += 专属对象科技加成(researchMask, stat, 目标火药);
         }
         return bonus;
     }
@@ -928,7 +1054,7 @@ public static class TechCatalog
     public static long 兵种属性ForTarget(
         long civ, 研究位图 researchMask, long stat, long baseValue, long target, long 兵种) =>
         EffectiveStat(civ, researchMask, stat, baseValue, target)
-        + (是否火药兵种(兵种) ? TechBonus(researchMask, stat, TargetGunpowder) : 0);
+        + (是否火药兵种(兵种) ? 专属对象科技加成(researchMask, stat, 目标火药) : 0);
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>
     public static long EffectiveStat(研究位图 researchMask, long stat, long baseValue) =>
