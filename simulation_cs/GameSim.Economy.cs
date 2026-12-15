@@ -126,6 +126,11 @@ public sealed partial class GameSim
             }
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
+                if (stat == TechCatalog.StatGatherRate)
+                {
+                    应用采集速率加成差(id, target, oldResearch, newResearch);
+                    continue;
+                }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
                     - TechCatalog.TechBonus(oldResearch, stat, target);
                 if (delta != 0)
@@ -220,13 +225,6 @@ public sealed partial class GameSim
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));
                 }
                 break;
-            case TechCatalog.StatGatherRate:
-                if (World.HasComponent(id, SimComponents.Gather))
-                {
-                    long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
-                    World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
-                }
-                break;
             case TechCatalog.StatCarryCapacity:
                 if (World.HasComponent(id, SimComponents.Gather))
                 {
@@ -277,6 +275,27 @@ public sealed partial class GameSim
                 break;
             default:
                 break;
+        }
+    }
+
+    /// <summary>按资源种类分别补差采集速度加成，使木材/黄金/石料科技互不影响。</summary>
+    private void 应用采集速率加成差(long id, long 作用对象, 研究位图 旧研究, 研究位图 新研究)
+    {
+        if (!World.HasComponent(id, SimComponents.Gather))
+        {
+            return;
+        }
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            long 差值 = TechCatalog.科技采集速率加成(新研究, 资源种类, 作用对象)
+                - TechCatalog.科技采集速率加成(旧研究, 资源种类, 作用对象);
+            if (差值 == 0)
+            {
+                continue;
+            }
+            string 列名 = SimComponents.采集速率加成列名[(int)资源种类];
+            long 数值 = World.GetValue(id, SimComponents.Gather, 列名) + 差值;
+            World.SetValue(id, SimComponents.Gather, 列名, System.Math.Max(0, 数值));
         }
     }
 
