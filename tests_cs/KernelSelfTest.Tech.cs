@@ -571,9 +571,16 @@ public static partial class KernelSelfTest
             "scale mail is infantry melee armor +1");
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechFletching) == TechCatalog.StatDamage
-            && TechCatalog.EffectTargetOf(TechCatalog.TechFletching) == TechCatalog.TargetArcher
+            && TechCatalog.EffectTargetOf(TechCatalog.TechFletching)
+                == TechCatalog.TargetArcherCavalryArcherBuilding
             && TechCatalog.EffectCountOf(TechCatalog.TechFletching) == 2,
-            "fletching carries both damage and range effects");
+            "fletching carries damage (archers/cavalry archers/buildings) and range effects");
+        Expect(failures,
+            TechCatalog.EffectTargetOf(TechCatalog.TechBodkinArrow)
+                == TechCatalog.TargetArcherCavalryArcherBuilding
+            && TechCatalog.EffectTargetOf(TechCatalog.TechBracer)
+                == TechCatalog.TargetArcherCavalryArcherBuilding,
+            "bodkin arrow and bracer share the ranged-and-building attack target");
 
         var sim = new GameSim(new NavGrid(20, 20), 524, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeFeudal;
@@ -613,7 +620,105 @@ public static partial class KernelSelfTest
             sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
                 == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
             "basic: scale mail leaves archers unchanged");
+
+        // 箭术攻击线：锥形箭/锥头箭/护腕覆盖弓兵、散兵、骑射手与防御建筑，
+        // 射程只覆盖弓兵与骑射手，建筑不获得射程，近战单位不受影响。
+        var arrowSim = new GameSim(new NavGrid(40, 40), 525, 2, 6);
+        arrowSim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            arrowSim.AddResource(0, kind, 50000);
+        }
+        arrowSim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.ArcheryRange);
+        arrowSim.SpawnCompletedBuilding(4, 10, 0, BuildingTypes.Blacksmith);
+        long arrowArcher = arrowSim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        long arrowSkirmisher = arrowSim.SpawnUnit(3, 2, 0, UnitDefs.Skirmisher);
+        long arrowCavalryArcher = arrowSim.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
+        long arrowSwordsman = arrowSim.SpawnUnit(5, 2, 0, UnitDefs.Swordsman);
+        long arrowTownCenter = arrowSim.SpawnCompletedBuilding(24, 4, 0, BuildingTypes.TownCenter);
+        long arrowTower = arrowSim.SpawnCompletedBuilding(30, 4, 0, BuildingTypes.Tower);
+        long arrowCastle = arrowSim.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.Castle);
+        long[] rangedUnits = { arrowArcher, arrowSkirmisher, arrowCavalryArcher };
+        long[] defendedBuildings = { arrowTownCenter, arrowTower, arrowCastle };
+        long archerDamage = CombatValue(arrowSim, arrowArcher, SimComponents.Damage);
+        long skirmisherDamage = CombatValue(arrowSim, arrowSkirmisher, SimComponents.Damage);
+        long cavalryArcherDamage = CombatValue(arrowSim, arrowCavalryArcher, SimComponents.Damage);
+        long swordsmanDamage = CombatValue(arrowSim, arrowSwordsman, SimComponents.Damage);
+        long archerRange = CombatValue(arrowSim, arrowArcher, SimComponents.RangeMax);
+        long skirmisherRange = CombatValue(arrowSim, arrowSkirmisher, SimComponents.RangeMax);
+        long cavalryArcherRange = CombatValue(arrowSim, arrowCavalryArcher, SimComponents.RangeMax);
+        long[] buildingBaseDamage = new long[defendedBuildings.Length];
+        long[] buildingBaseRange = new long[defendedBuildings.Length];
+        for (int index = 0; index < defendedBuildings.Length; index++)
+        {
+            buildingBaseDamage[index] = CombatValue(arrowSim, defendedBuildings[index], SimComponents.Damage);
+            buildingBaseRange[index] = CombatValue(arrowSim, defendedBuildings[index], SimComponents.RangeMax);
+        }
+
+        Expect(failures, arrowSim.Research(0, TechCatalog.TechFletching), "arrow line: fletching starts");
+        AdvanceTicks(arrowSim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechFletching) + 5);
+        Expect(failures,
+            CombatValue(arrowSim, arrowArcher, SimComponents.Damage) == archerDamage + 1
+            && CombatValue(arrowSim, arrowSkirmisher, SimComponents.Damage) == skirmisherDamage + 1
+            && CombatValue(arrowSim, arrowCavalryArcher, SimComponents.Damage) == cavalryArcherDamage + 1
+            && CombatValue(arrowSim, arrowArcher, SimComponents.RangeMax) == archerRange + 1
+            && CombatValue(arrowSim, arrowSkirmisher, SimComponents.RangeMax) == skirmisherRange + 1
+            && CombatValue(arrowSim, arrowCavalryArcher, SimComponents.RangeMax) == cavalryArcherRange + 1,
+            "arrow line: fletching adds damage and range to archers, skirmishers and cavalry archers");
+        Expect(failures,
+            CombatValue(arrowSim, arrowSwordsman, SimComponents.Damage) == swordsmanDamage,
+            "arrow line: fletching leaves melee unchanged");
+
+        for (int index = 0; index < 3; index++)
+        {
+            Expect(failures,
+                CombatValue(arrowSim, defendedBuildings[index], SimComponents.Damage)
+                    == buildingBaseDamage[index] + 1
+                && CombatValue(arrowSim, defendedBuildings[index], SimComponents.RangeMax)
+                    == buildingBaseRange[index],
+                $"arrow line: fletching adds building damage without range ({index})");
+        }
+
+        int step = 1;
+        long[] techs = { TechCatalog.TechBodkinArrow, TechCatalog.TechBracer };
+        foreach (long tech in techs)
+        {
+            Expect(failures, arrowSim.Research(0, tech), $"arrow line: tech {tech} starts");
+            AdvanceTicks(arrowSim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+            Expect(failures,
+                CombatValue(arrowSim, arrowArcher, SimComponents.Damage) == archerDamage + 1 + step
+                && CombatValue(arrowSim, arrowSkirmisher, SimComponents.Damage) == skirmisherDamage + 1 + step
+                && CombatValue(arrowSim, arrowCavalryArcher, SimComponents.Damage)
+                    == cavalryArcherDamage + 1 + step
+                && CombatValue(arrowSim, arrowArcher, SimComponents.RangeMax) == archerRange + 1
+                && CombatValue(arrowSim, arrowSkirmisher, SimComponents.RangeMax) == skirmisherRange + 1
+                && CombatValue(arrowSim, arrowCavalryArcher, SimComponents.RangeMax)
+                    == cavalryArcherRange + 1,
+                $"arrow line: tech {tech} adds damage only to ranged units");
+            for (int index = 0; index < 3; index++)
+            {
+                Expect(failures,
+                    CombatValue(arrowSim, defendedBuildings[index], SimComponents.Damage)
+                        == buildingBaseDamage[index] + 1 + step
+                    && CombatValue(arrowSim, defendedBuildings[index], SimComponents.RangeMax)
+                        == buildingBaseRange[index],
+                    $"arrow line: tech {tech} adds building damage without range ({index})");
+            }
+            step++;
+        }
+        Expect(failures,
+            CombatValue(arrowSim, arrowSwordsman, SimComponents.Damage) == swordsmanDamage
+            && TechCatalog.TechBonus(
+                arrowSim.PlayerResearch(0), TechCatalog.StatArmorPierce,
+                TechCatalog.TargetCavalryArcher) == 0
+            && TechCatalog.TechBonus(
+                arrowSim.PlayerResearch(0), TechCatalog.StatArmorPierce,
+                TechCatalog.TargetBuilding) == 0,
+            "arrow line: ranged attack techs do not leak into melee or armor bonuses");
     }
+
+    private static long CombatValue(GameSim sim, long entity, string column) =>
+        sim.World.GetValue(entity, SimComponents.Combat, column);
 
     /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
     private static void CheckUniversityTechs(List<string> failures)
