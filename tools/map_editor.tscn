@@ -488,7 +488,7 @@ size_flags_horizontal = 3
 [connection signal="item_selected" from="Hud/PalettePanel/PaletteBox/PaletteTabs/单位/UnitList" to="." method="_on_unit_selected"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/PlayerCountRow/PlayerCountSpin" to="." method="_on_player_count_changed"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/PlayerSelectRow/PlayerSelect" to="." method="_on_player_selected"]
-[connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/CivRow/CivOption" to="." method="_on_civ_selected"]
+[connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/CivRow/CivOption" to="." method="_当文明选择"]
 [connection signal="item_selected" from="Hud/PlayerPanel/PlayerBox/外交队伍行/外交队伍选项" to="." method="_外交队伍选择"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/WoodRow/StartWoodSpin" to="." method="_on_start_wood_changed"]
 [connection signal="value_changed" from="Hud/PlayerPanel/PlayerBox/FoodRow/StartFoodSpin" to="." method="_on_start_food_changed"]

@@ -1,7 +1,7 @@
 class_name 科技树
 extends CanvasLayer
 
-signal closed
+signal 已关闭
 
 const 缩放步长 := 0.1
 const 最小缩放 := 0.5
@@ -44,7 +44,7 @@ func _当语言变更(_语言代码: String) -> void:
 	_重建()
 
 
-func open(bridge: GameBridge) -> void:
+func 打开(bridge: GameBridge) -> void:
 	_桥接 = bridge
 	_填充文明()
 	_重建()
@@ -53,36 +53,36 @@ func open(bridge: GameBridge) -> void:
 
 func _填充文明() -> void:
 	%CivSelect.clear()
-	for 文明 in range(_桥接.CivilizationCount):
-		%CivSelect.add_item(_桥接.CivilizationName(文明), 文明)
+	for 条目: Dictionary in _桥接.可选文明列表():
+		%CivSelect.add_item(str(条目["name"]), int(条目["id"]))
 	if %CivSelect.item_count > 0:
 		%CivSelect.select(0)
 		_文明 = %CivSelect.get_item_id(0)
 
 
-func _on_civ_selected(index: int) -> void:
+func _当文明选择(index: int) -> void:
 	_文明 = %CivSelect.get_item_id(index)
 	_重建()
 
 
-func _on_close_pressed() -> void:
+func _当关闭按下() -> void:
 	hide()
-	closed.emit()
+	已关闭.emit()
 
 
-func _on_zoom_in_pressed() -> void:
+func _当放大按下() -> void:
 	_缩放 = clampf(_缩放 + 缩放步长, 最小缩放, 最大缩放)
 	%画布.设置缩放(_缩放)
 	_更新缩放显示()
 
 
-func _on_zoom_out_pressed() -> void:
+func _当缩小按下() -> void:
 	_缩放 = clampf(_缩放 - 缩放步长, 最小缩放, 最大缩放)
 	%画布.设置缩放(_缩放)
 	_更新缩放显示()
 
 
-func _on_zoom_reset_pressed() -> void:
+func _当复位按下() -> void:
 	_缩放 = 1.0
 	%画布.设置缩放(_缩放)
 	_更新缩放显示()

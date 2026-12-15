@@ -87,19 +87,24 @@ public static class TechTreeSelfTest
                 TechCatalog.IsAvailable(CivilizationCatalog.Generic, techId) == expectedForGeneric,
                 "generic civ keeps every non-disabled common tech");
         }
-        // 文明独特科技归属：通用专属只对通用开放，不列颠专属只对不列颠开放。
+        // 文明独特科技归属：58/59 保留编号占位但全局禁用，不列颠专属只对不列颠开放。
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
-            && TechCatalog.RequiredCiv(TechCatalog.TechCivGenericMilitiaDrill) == CivilizationCatalog.Generic,
-            "generic unique tech belongs to generic civ");
+            && TechCatalog.RequiredCiv(TechCatalog.TechCivGenericMilitiaDrill) == CivilizationCatalog.Generic
+            && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericMilitiaDrill)
+            && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericFortifiedVillage),
+            "generic unique techs stay as globally disabled placeholders");
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivBritonsYeomen)
             && TechCatalog.RequiredCiv(TechCatalog.TechCivBritonsYeomen) == CivilizationCatalog.Longbow,
             "britons unique tech belongs to longbow civ");
-        Expect(failures,
-            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivGenericMilitiaDrill)
-            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic unique tech is exclusive to generic civ");
+        for (long civ = 0; civ < CivilizationCatalog.Count; civ++)
+        {
+            Expect(failures,
+                !TechCatalog.IsAvailable(civ, TechCatalog.TechCivGenericMilitiaDrill)
+                    && !TechCatalog.IsAvailable(civ, TechCatalog.TechCivGenericFortifiedVillage),
+                "generic fictional unique techs are unavailable to every civ");
+        }
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivBritonsYeomen)
             && !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechCivBritonsYeomen),

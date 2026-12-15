@@ -1625,4 +1625,4 @@ layer = 10
 [connection signal="pressed" from="Hud/PauseMenu/Center/PausePanel/Margin/Content/PauseExitButton" to="Hud/PauseMenu" method="_on_exit_pressed"]
 [connection signal="surrender_requested" from="Hud/PauseMenu" to="." method="_on_surrender_pressed"]
 [connection signal="return_to_menu_requested" from="Hud/PauseMenu" to="." method="_on_return_to_menu_pressed"]
-[connection signal="closed" from="科技树" to="." method="_on_tech_tree_closed"]
+[connection signal="已关闭" from="科技树" to="." method="_on_tech_tree_closed"]

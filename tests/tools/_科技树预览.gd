@@ -38,8 +38,8 @@ func _capture() -> void:
 
 	select.select(0)
 	select.item_selected.emit(0)
-	tree.call("_on_zoom_out_pressed")
-	tree.call("_on_zoom_out_pressed")
+	tree.call("_当缩小按下")
+	tree.call("_当缩小按下")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	var scroll: ScrollContainer = tree.get_node("外框/边距/内容/滚动")

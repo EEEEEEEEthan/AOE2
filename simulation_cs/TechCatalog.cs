@@ -95,7 +95,8 @@ public static class TechCatalog
     public const long TechHeavyCavalryArcher = 57;
 
     // 文明独特科技（城堡独特科技）：仅所属文明可研究，承载建筑为城堡。
-    // 通用文明以两条占位样板补齐维度，不列颠补「自耕农」「狼牙棒」两门原作城堡科技。
+    // 58/59 原为通用文明的虚构独特科技，已保留编号占位并加入全局禁用位图（AOE-412），
+    // 任何文明都不可研究、也不出现在界面；不列颠为「自耕农」「狼牙棒」两门原作城堡科技。
     public const long TechCivGenericMilitiaDrill = 58;
     public const long TechCivGenericFortifiedVillage = 59;
     public const long TechCivBritonsYeomen = 60;
@@ -822,10 +823,16 @@ public static class TechCatalog
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
-    /// 炮塔无对应建筑与升级路径，禁用后不留下可研究却无玩法的死科技。
+    /// 炮塔无对应建筑与升级路径，禁用后不留下可研究却无玩法的死科技；
+    /// 58/59 为已移除的通用文明虚构独特科技，占位保留但全局禁用（AOE-412）。
     /// </summary>
     public static readonly 研究位图 GloballyDisabledTechMask =
-        ResearchBit(TechBombardTower);
+        ResearchBit(TechBombardTower)
+        | ResearchBit(TechCivGenericMilitiaDrill)
+        | ResearchBit(TechCivGenericFortifiedVillage);
+
+    /// <summary>该科技是否被全局禁用（所有文明均不可研究，界面隐藏）。</summary>
+    public static bool 是否全局禁用(long techId) => GloballyDisabledTechMask.含(techId);
 
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);

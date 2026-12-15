@@ -81,7 +81,7 @@ func _ready() -> void:
 	_bridge = MapEditorBridge.new()
 	add_child(_bridge)
 	_setup_menus()
-	_setup_civ_options()
+	_设置文明选项()
 	_setup_building_palette()
 	_setup_unit_palette()
 	_sync_player_controls()
@@ -156,11 +156,11 @@ func _setup_menus() -> void:
 	%ViewMenu.id_pressed.connect(_on_view_menu_pressed)
 
 
-func _setup_civ_options() -> void:
-	var probe := GameBridge.new()
-	for civ in probe.CivilizationCount:
-		%CivOption.add_item(probe.CivilizationName(civ))
-	probe.free()
+func _设置文明选项() -> void:
+	var 探测桥接 := GameBridge.new()
+	for 条目: Dictionary in 探测桥接.可选文明列表():
+		%CivOption.add_item(str(条目["name"]), int(条目["id"]))
+	探测桥接.free()
 
 
 func _setup_team_options(player_count: int) -> void:
@@ -199,7 +199,7 @@ func _refresh_player_fields() -> void:
 	if player.is_empty():
 		return
 	_syncing_player_ui = true
-	%CivOption.select(clampi(int(player["civ"]), 0, maxi(%CivOption.item_count - 1, 0)))
+	%CivOption.select(_文明下标(%CivOption, int(player["civ"])))
 	%外交队伍选项.select(
 		clampi(int(player.get("alliance", index)), 0, maxi(%外交队伍选项.item_count - 1, 0)))
 	%StartWoodSpin.value = player["wood"]
@@ -597,10 +597,17 @@ func _on_player_selected(_index: int) -> void:
 	_refresh_player_fields()
 
 
-func _on_civ_selected(index: int) -> void:
+func _文明下标(option: OptionButton, 文明编号: int) -> int:
+	for index in option.item_count:
+		if option.get_item_id(index) == 文明编号:
+			return index
+	return 0
+
+
+func _当文明选择(index: int) -> void:
 	if _syncing_player_ui:
 		return
-	_model.set_player_civ(%PlayerSelect.selected, index)
+	_model.set_player_civ(%PlayerSelect.selected, %CivOption.get_item_id(index))
 
 
 ## 切换当前玩家的外交队伍：同队同盟、异队敌对，随地图保存并在测试开局生效。

@@ -65,9 +65,13 @@ func _重建() -> void:
 	if _桥接 == null:
 		return
 	var 条目表 := _桥接.Civilizations()
-	if _当前文明 < 0 or _当前文明 >= 条目表.size():
+	var 文明: Dictionary = {}
+	for 条目: Dictionary in 条目表:
+		if int(条目["id"]) == _当前文明:
+			文明 = 条目
+			break
+	if 文明.is_empty():
 		return
-	var 文明: Dictionary = 条目表[_当前文明]
 	_加标题(str(文明["name"]))
 	_加小节("独特单位", str(文明["unique_unit_name"]) if 文明["has_unique_unit"] else tr("无"))
 	_加小节("文明加成", _加成文本(文明["bonuses"]))
