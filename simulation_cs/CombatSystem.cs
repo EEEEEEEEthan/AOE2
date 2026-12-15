@@ -577,6 +577,7 @@ public static class CombatSystem
         {
             long killerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
             ApplyDamage(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
+            结算甲胄骑兵践踏(world, layout, spatial, attacker, target, deaths, deathSet, killEvents);
         }
         else
         {
@@ -699,7 +700,7 @@ public static class CombatSystem
         long damage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
-        long radius = UnitDefs.DemolitionSplashRadiusCells;
+        long radius = UnitDefs.爆破船溅射半径格数;
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
         // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
@@ -752,7 +753,7 @@ public static class CombatSystem
         long attackerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
-        long radius = UnitDefs.PetardSplashRadiusCells;
+        long radius = UnitDefs.破坏者溅射半径格数;
         List<long> candidates = _candidates ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
         // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
@@ -802,8 +803,97 @@ public static class CombatSystem
         damage += ShipDamageBonus(world, layout, attacker, target);
         damage += BuildingDamageTechBonus(world, layout, attacker, target);
         damage += AntiSpearTechBonus(world, layout, attacker, target);
+        damage += 对步兵科技加成(world, layout, attacker, target);
         damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
+    }
+
+    /// <summary>
+    /// 后勤学践踏：甲胄骑兵近战命中时对目标周围固定半径内的敌方地面单位造成固定伤害，
+    /// 只结算单位、不伤建筑，按实体 id 升序走空间哈希，保证跨端确定性。
+    /// </summary>
+    private static void 结算甲胄骑兵践踏(
+        SimWorld 世界,
+        in CombatLayout 布局,
+        SpatialHash 空间哈希,
+        long 攻击者,
+        long 目标,
+        List<long> 死亡列表,
+        HashSet<long> 死亡集合,
+        List<KillEvent> 击杀事件)
+    {
+        if (!布局.战斗.组件.Has(攻击者) || !布局.阵营.组件.Has(攻击者))
+        {
+            return;
+        }
+        long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
+        if (!UnitDefs.是否甲胄骑兵(攻击者兵种))
+        {
+            return;
+        }
+        long 攻击者队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        if (!TechCatalog.TeamResearched(世界, 攻击者队伍, TechCatalog.TechCivByzantinesLogistica))
+        {
+            return;
+        }
+        long 目标横坐标 = 布局.位置.组件.Get(目标, 布局.位置.X);
+        long 目标纵坐标 = 布局.位置.组件.Get(目标, 布局.位置.Y);
+        long 践踏半径 = UnitDefs.践踏半径格数;
+        List<long> 候选单位 = _candidates ??= new List<long>();
+        空间哈希.QueryRadius(目标横坐标, 目标纵坐标, Fixed.FromInt(践踏半径), 候选单位);
+        候选单位.Sort();
+        foreach (long 受击单位 in 候选单位)
+        {
+            if (受击单位 == 攻击者 || 受击单位 == 目标
+                || !世界.IsAlive(受击单位)
+                || !布局.生命.组件.Has(受击单位)
+                || !布局.战斗.组件.Has(受击单位)
+                || !布局.位置.组件.Has(受击单位)
+                || 布局.建筑.组件.Has(受击单位)
+                || 布局.驻守.组件.Has(受击单位)
+                || 布局.乘载.组件.Has(受击单位)
+                || !布局.阵营.组件.Has(受击单位)
+                || Traversal.DomainOf(世界, 受击单位) == MovementDomain.Water
+                || !世界.Teams.AreHostile(攻击者队伍, 布局.阵营.组件.Get(受击单位, 布局.阵营.TeamId)))
+            {
+                continue;
+            }
+            long 距离 = CellDistanceBetween(
+                目标横坐标,
+                目标纵坐标,
+                布局.位置.组件.Get(受击单位, 布局.位置.X),
+                布局.位置.组件.Get(受击单位, 布局.位置.Y));
+            if (距离 > 践踏半径)
+            {
+                continue;
+            }
+            ApplyDamage(
+                布局, 受击单位, UnitDefs.践踏伤害, 死亡列表, 死亡集合, 击杀事件, 攻击者队伍);
+        }
+    }
+
+    /// <summary>
+    /// 对步兵附加伤害科技：目前由后勤学提供，目标为步兵护甲类时按攻击者的作用对象累计
+    /// 属性对步兵额外伤害，甲胄骑兵专属对象保证不扩散到其它骑兵。
+    /// </summary>
+    private static long 对步兵科技加成(
+        SimWorld 世界, in CombatLayout 布局, long 攻击者, long 目标)
+    {
+        if (!布局.战斗.组件.Has(目标)
+            || 布局.战斗.组件.Get(目标, 布局.战斗.ArmorClass) != UnitArmorClass.Infantry)
+        {
+            return 0;
+        }
+        long 队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        if (队伍 < 0)
+        {
+            return 0;
+        }
+        long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
+        long 攻击者对象 = TechCatalog.兵种效果对象(
+            攻击者兵种, 布局.战斗.组件.Get(攻击者, 布局.战斗.ArmorClass));
+        return TechCatalog.TeamTechStat(
+            世界, 队伍, TechCatalog.属性对步兵额外伤害, 0, 攻击者对象);
     }
 
     /// <summary>
@@ -825,7 +915,7 @@ public static class CombatSystem
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         long attackerTarget = attackerType == UnitDefs.Villager
             ? TechCatalog.TargetVillager
-            : TechCatalog.TargetOfUnit(
+            : TechCatalog.兵种效果对象(
                 attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
         return TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatBonusVsBuilding, 0, attackerTarget);
@@ -854,7 +944,7 @@ public static class CombatSystem
             return 0;
         }
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        long attackerTarget = TechCatalog.TargetOfUnit(
+        long attackerTarget = TechCatalog.兵种效果对象(
             attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
         return TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatBonusVsSpear, 0, attackerTarget);
