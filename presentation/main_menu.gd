@@ -100,11 +100,11 @@ func _on_tech_tree_pressed() -> void:
 	if _tech_tree == null:
 		_tech_tree = load(TECH_TREE_SCENE).instantiate() as 科技树
 		add_child(_tech_tree)
-		_tech_tree.closed.connect(_on_tech_tree_closed)
+		_tech_tree.已关闭.connect(_on_tech_tree_closed)
 	if _tech_tree_bridge == null:
 		_tech_tree_bridge = GameBridge.new()
 		add_child(_tech_tree_bridge)
-	_tech_tree.open(_tech_tree_bridge)
+	_tech_tree.打开(_tech_tree_bridge)
 
 
 ## 关闭科技树后释放临时数据桥，避免菜单里多挂一个模拟节点。

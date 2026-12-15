@@ -734,7 +734,7 @@ public static class TechCatalog
         | ResearchBit(TechCivGenericFortifiedVillage);
 
     /// <summary>该科技是否被全局禁用（所有文明均不可研究，界面隐藏）。</summary>
-    public static bool IsGloballyDisabled(long techId) => GloballyDisabledTechMask.含(techId);
+    public static bool 是否全局禁用(long techId) => GloballyDisabledTechMask.含(techId);
 
     public static bool IsResearched(研究位图 researchMask, long techId) =>
         researchMask.含(techId);

@@ -75,7 +75,7 @@ func run() -> void:
 			for item in civ_select.item_count:
 				check_true(civ_select.get_item_text(item) != "通用" and civ_select.get_item_id(item) != 0,
 						"tech tree hides the internal generic civilization")
-		tech_tree.call("_on_close_pressed")
+		tech_tree.call("_当关闭按下")
 		check_true(not tech_tree.visible, "tech tree hides after close")
 	menu.call("_on_civilopedia_pressed")
 	var civilopedia: Variant = menu.get_node_or_null("Civilopedia")

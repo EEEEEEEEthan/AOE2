@@ -461,7 +461,7 @@ func _player_state_text(player: Dictionary) -> String:
 
 func _on_tech_tree_pressed() -> void:
 	%TechTreeButton.hide()
-	%科技树.open(bridge)
+	%科技树.打开(bridge)
 
 
 func _on_tech_tree_closed() -> void:

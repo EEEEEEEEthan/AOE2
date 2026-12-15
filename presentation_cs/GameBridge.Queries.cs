@@ -20,18 +20,18 @@ public partial class GameBridge
     public int CivilizationCount => (int)AoeSim.CivilizationCatalog.Count;
 
     /// <summary>玩家可选文明数量（不含内部通用基础文明），供界面与回归断言使用。</summary>
-    public int SelectableCivilizationCount => (int)AoeSim.CivilizationCatalog.SelectableCount;
+    public int 可选文明数量 => (int)AoeSim.CivilizationCatalog.可选文明数量;
 
     public int TechCount => (int)AoeSim.TechCatalog.TechCount;
 
     public string CivilizationName(long civ) => AoeSim.CivilizationCatalog.Name(civ);
 
     /// <summary>玩家可选文明列表（id 与名称），大厅、对局设置、科技树下拉统一读取。</summary>
-    public Godot.Collections.Array<Godot.Collections.Dictionary> SelectableCivilizations() =>
-        GameQueries.SelectableCivilizations();
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 可选文明列表() =>
+        GameQueries.可选文明列表();
 
     /// <summary>该科技是否全局禁用（保留编号占位但不展示、不可研究），供界面与自测过滤。</summary>
-    public bool TechGloballyDisabled(long techId) => AoeSim.TechCatalog.IsGloballyDisabled(techId);
+    public bool 科技是否全局禁用(long techId) => AoeSim.TechCatalog.是否全局禁用(techId);
 
     /// <summary>当前本地对局中某玩家实际生效的文明 id；无会话时返回 -1。</summary>
     public long PlayerCivilization(long team) => _session?.Server.Sim.Civ(team) ?? -1;

@@ -15,7 +15,7 @@ internal static class GameQueries
         var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
-            if (AoeSim.TechCatalog.IsGloballyDisabled(techId))
+            if (AoeSim.TechCatalog.是否全局禁用(techId))
             {
                 continue;
             }
@@ -62,10 +62,10 @@ internal static class GameQueries
     }
 
     /// <summary>玩家可选文明列表（不含内部通用基础文明）：id 与名称，供大厅、对局设置、科技树下拉。</summary>
-    public static Godot.Collections.Array<Godot.Collections.Dictionary> SelectableCivilizations()
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> 可选文明列表()
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        foreach (long civ in AoeSim.CivilizationCatalog.SelectableCivs)
+        foreach (long civ in AoeSim.CivilizationCatalog.可选文明编号列表)
         {
             result.Add(new Godot.Collections.Dictionary
             {
@@ -84,7 +84,7 @@ internal static class GameQueries
     public static Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations()
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        foreach (long civ in AoeSim.CivilizationCatalog.SelectableCivs)
+        foreach (long civ in AoeSim.CivilizationCatalog.可选文明编号列表)
         {
             AoeSim.CivilizationDef def = AoeSim.CivilizationCatalog.Get(civ);
             var bonuses = new Godot.Collections.Array<Godot.Collections.Dictionary>();
@@ -106,7 +106,7 @@ internal static class GameQueries
             var uniqueTechs = new Godot.Collections.Array<string>();
             for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
             {
-                if (AoeSim.TechCatalog.IsGloballyDisabled(techId))
+                if (AoeSim.TechCatalog.是否全局禁用(techId))
                 {
                     continue;
                 }

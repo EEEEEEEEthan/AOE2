@@ -60,15 +60,15 @@ public static class CivilizationCatalog
     /// 玩家可见、可选的文明池：仅六个原作文明。通用（0）只作内部基准与非法编号回落，
     /// 不出现在任何玩家界面，也不参与随机文明抽取。
     /// </summary>
-    public const long SelectableCount = 6;
+    public const long 可选文明数量 = 6;
     private static readonly long[] 可选文明编号 =
     {
         Longbow, Franks, Goths, Mongols, Teutons, Byzantines,
     };
-    public static System.Collections.Generic.IReadOnlyList<long> SelectableCivs => 可选文明编号;
+    public static System.Collections.Generic.IReadOnlyList<long> 可选文明编号列表 => 可选文明编号;
 
     /// <summary>该文明是否属于玩家可选池；通用文明返回 false。</summary>
-    public static bool IsSelectable(long civ) => civ > Generic && civ < Count;
+    public static bool 是否可选文明(long civ) => civ > Generic && civ < Count;
 
     /// <summary>造价百分比加成：正值为涨价、负值为折扣；100 表示原价。仅对目标兵种生效。</summary>
     public const long StatCostPercent = 100;

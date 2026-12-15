@@ -23,18 +23,18 @@ func _科技树桥接() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	check_true(bridge.CivilizationCount >= 2, "catalog lists civilizations")
-	check_eq(bridge.SelectableCivilizationCount, 6, "player roster holds six original civilizations")
+	check_eq(bridge.可选文明数量, 6, "player roster holds six original civilizations")
 	check_true(bridge.TechCount > 0, "catalog lists techs")
-	var 可选文明表 := bridge.SelectableCivilizations()
-	check_eq(可选文明表.size(), bridge.SelectableCivilizationCount, "selectable civ list matches count")
+	var 可选文明表 := bridge.可选文明列表()
+	check_eq(可选文明表.size(), bridge.可选文明数量, "selectable civ list matches count")
 	for 条目: Dictionary in 可选文明表:
 		check_true(int(条目["id"]) != 0 and not str(条目["name"]).is_empty(),
 				"selectable civ list excludes internal generic")
 	var expected_techs := 0
 	for tech in range(bridge.TechCount):
-		if not bridge.TechGloballyDisabled(tech):
+		if not bridge.科技是否全局禁用(tech):
 			expected_techs += 1
-	check_true(bridge.TechGloballyDisabled(58) and bridge.TechGloballyDisabled(59),
+	check_true(bridge.科技是否全局禁用(58) and bridge.科技是否全局禁用(59),
 			"generic fictional unique techs are globally disabled")
 	var disabled_seen := false
 	for civ in range(bridge.CivilizationCount):
@@ -65,7 +65,7 @@ func _文明百科() -> void:
 	var 桥接 := GameBridge.new()
 	add_child(桥接)
 	var 条目表 := 桥接.Civilizations()
-	check_eq(条目表.size(), 桥接.SelectableCivilizationCount, "civilopedia covers every selectable civilization")
+	check_eq(条目表.size(), 桥接.可选文明数量, "civilopedia covers every selectable civilization")
 	check_true(条目表.size() >= 2, "civilopedia lists civilizations")
 
 	var 有独特单位 := false

@@ -100,7 +100,7 @@ public static class CivilizationSelfTest
 
         // 随机池只含六个可选文明，旧存档里的显式通用 0 仍原样保留。
         Expect(failures,
-            CivilizationCatalog.IsSelectable(首次[0]),
+            CivilizationCatalog.是否可选文明(首次[0]),
             "random civ draws from the selectable pool only");
         long[] 旧档组合 = { CivilizationCatalog.Generic, CivilizationCatalog.Longbow };
         long[] 旧档结果 = CivilizationCatalog.解析随机文明(旧档组合, 2, 4242);
@@ -112,8 +112,8 @@ public static class CivilizationSelfTest
             long[] 随机结果 = CivilizationCatalog.解析随机文明(
                 new[] { CivilizationCatalog.随机文明, CivilizationCatalog.随机文明 }, 2, 种子);
             Expect(failures,
-                CivilizationCatalog.IsSelectable(随机结果[0])
-                    && CivilizationCatalog.IsSelectable(随机结果[1]),
+                CivilizationCatalog.是否可选文明(随机结果[0])
+                    && CivilizationCatalog.是否可选文明(随机结果[1]),
                 $"random civ pool never yields generic (seed {种子})");
         }
 
@@ -122,7 +122,7 @@ public static class CivilizationSelfTest
         GameSim 甲 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
         GameSim 乙 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
         Expect(failures,
-            CivilizationCatalog.IsSelectable(甲.Civ(0)) && CivilizationCatalog.IsSelectable(甲.Civ(1)),
+            CivilizationCatalog.是否可选文明(甲.Civ(0)) && CivilizationCatalog.是否可选文明(甲.Civ(1)),
             "build match resolves random civilizations to concrete selectable ones");
         Expect(failures,
             甲.Civ(0) == 乙.Civ(0) && 甲.Civ(1) == 乙.Civ(1),
@@ -144,15 +144,15 @@ public static class CivilizationSelfTest
         Expect(failures, UnitDefs.BaseUnitCount == 4, "four baseline unit types");
         Expect(failures, CivilizationCatalog.Count == 7, "seven civilization records including internal generic");
         Expect(failures,
-            CivilizationCatalog.SelectableCount == 6 && CivilizationCatalog.SelectableCivs.Count == 6,
+            CivilizationCatalog.可选文明数量 == 6 && CivilizationCatalog.可选文明编号列表.Count == 6,
             "six selectable civilizations in the player roster");
         Expect(failures,
-            !CivilizationCatalog.IsSelectable(CivilizationCatalog.Generic),
+            !CivilizationCatalog.是否可选文明(CivilizationCatalog.Generic),
             "generic civ stays valid internally but hidden from the player roster");
-        foreach (long civ in CivilizationCatalog.SelectableCivs)
+        foreach (long civ in CivilizationCatalog.可选文明编号列表)
         {
             Expect(failures,
-                CivilizationCatalog.IsSelectable(civ) && civ != CivilizationCatalog.Generic,
+                CivilizationCatalog.是否可选文明(civ) && civ != CivilizationCatalog.Generic,
                 "selectable roster contains only original civilizations");
         }
         Expect(failures, UnitDefs.Count == 53, "unit table grew with petard, siege upgrades, hussar, elite unique units and heavy camel");
@@ -333,8 +333,8 @@ public static class CivilizationSelfTest
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
                 && TechCatalog.IsCivUnique(TechCatalog.TechCivGenericFortifiedVillage)
-                && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericMilitiaDrill)
-                && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericFortifiedVillage),
+                && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericMilitiaDrill)
+                && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericFortifiedVillage),
             "generic fictional unique techs keep ids as globally disabled placeholders");
         for (long civ = 0; civ < CivilizationCatalog.Count; civ++)
         {
@@ -348,7 +348,7 @@ public static class CivilizationSelfTest
             if (TechCatalog.RequiredCiv(techId) == CivilizationCatalog.Generic)
             {
                 Expect(failures,
-                    TechCatalog.IsGloballyDisabled(techId),
+                    TechCatalog.是否全局禁用(techId),
                     "generic civilization exposes no researchable unique tech");
             }
         }

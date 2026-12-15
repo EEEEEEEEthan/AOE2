@@ -91,8 +91,8 @@ public static class TechTreeSelfTest
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
             && TechCatalog.RequiredCiv(TechCatalog.TechCivGenericMilitiaDrill) == CivilizationCatalog.Generic
-            && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericMilitiaDrill)
-            && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericFortifiedVillage),
+            && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericMilitiaDrill)
+            && TechCatalog.是否全局禁用(TechCatalog.TechCivGenericFortifiedVillage),
             "generic unique techs stay as globally disabled placeholders");
         Expect(failures,
             TechCatalog.IsCivUnique(TechCatalog.TechCivBritonsYeomen)

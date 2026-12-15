@@ -81,7 +81,7 @@ func _ready() -> void:
 	_bridge = MapEditorBridge.new()
 	add_child(_bridge)
 	_setup_menus()
-	_setup_civ_options()
+	_设置文明选项()
 	_setup_building_palette()
 	_setup_unit_palette()
 	_sync_player_controls()
@@ -156,11 +156,11 @@ func _setup_menus() -> void:
 	%ViewMenu.id_pressed.connect(_on_view_menu_pressed)
 
 
-func _setup_civ_options() -> void:
-	var probe := GameBridge.new()
-	for 条目: Dictionary in probe.SelectableCivilizations():
+func _设置文明选项() -> void:
+	var 探测桥接 := GameBridge.new()
+	for 条目: Dictionary in 探测桥接.可选文明列表():
 		%CivOption.add_item(str(条目["name"]), int(条目["id"]))
-	probe.free()
+	探测桥接.free()
 
 
 func _setup_team_options(player_count: int) -> void:
@@ -604,7 +604,7 @@ func _文明下标(option: OptionButton, 文明编号: int) -> int:
 	return 0
 
 
-func _on_civ_selected(index: int) -> void:
+func _当文明选择(index: int) -> void:
 	if _syncing_player_ui:
 		return
 	_model.set_player_civ(%PlayerSelect.selected, %CivOption.get_item_id(index))
