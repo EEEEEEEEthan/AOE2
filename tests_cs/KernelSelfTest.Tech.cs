@@ -728,8 +728,8 @@ public static partial class KernelSelfTest
             "arrow line: ranged attack techs do not leak into melee or armor bonuses");
     }
 
-    private static long 战斗值(GameSim sim, long entity, string column) =>
-        sim.World.GetValue(entity, SimComponents.Combat, column);
+    private static long 战斗值(GameSim 模拟, long 实体, string 列名) =>
+        模拟.World.GetValue(实体, SimComponents.Combat, 列名);
 
     /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
     private static void CheckUniversityTechs(List<string> failures)
