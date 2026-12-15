@@ -99,13 +99,16 @@ public static class GatherSystem
         Stop(world, l, id);
         long carryAmount = l.采集.组件.Get(id, l.采集.CarryAmount);
         long carryCapacity = l.采集.组件.Get(id, l.采集.CarryCapacity);
+        long resourceKind = NodeResourceKind(l, node);
         if (carryAmount == 0)
         {
-            l.采集.组件.Set(id, l.采集.CarryType, NodeResourceKind(l, node));
+            l.采集.组件.Set(id, l.采集.CarryType, resourceKind);
         }
         long subtype = NodeSubtype(l, node);
+        long rate = l.采集.组件.Get(id, l.采集.Rate)
+            + l.采集.组件.Get(id, l.采集.GatherBonusColumns[(int)resourceKind]);
         long progress = l.采集.组件.Get(id, l.采集.Progress)
-            + ResourceSubtype.GatherRate(l.采集.组件.Get(id, l.采集.Rate), subtype);
+            + ResourceSubtype.GatherRate(rate, subtype);
         while (progress >= Fixed.Scale && carryAmount < carryCapacity && remaining > 0)
         {
             progress -= Fixed.Scale;

@@ -540,6 +540,70 @@ public static class TechCatalog
     public static long EffectAmountOf(long techId) =>
         IsValidTech(techId) ? 科技记录表[(int)techId].效果数值 : 0;
 
+    /// <summary>所有采集速度类科技：木/食/金/石各自独立结算，不再共用单一速率。</summary>
+    private static readonly long[] 采集科技列表 =
+    {
+        TechDoubleBitAxe,
+        TechBowSaw,
+        TechTwoManSaw,
+        TechGoldMining,
+        TechGoldShaftMining,
+        TechStoneMining,
+        TechStoneShaftMining,
+        TechDockGillnets,
+    };
+
+    /// <summary>采集科技作用的资源种类（0..3），未知返回 -1。</summary>
+    public static long GatherResourceOf(long techId) => techId switch
+    {
+        TechDoubleBitAxe or TechBowSaw or TechTwoManSaw => GameSim.ResourceWood,
+        TechGoldMining or TechGoldShaftMining => GameSim.ResourceGold,
+        TechStoneMining or TechStoneShaftMining => GameSim.ResourceStone,
+        TechDockGillnets => GameSim.ResourceFood,
+        _ => -1,
+    };
+
+    /// <summary>按资源种类累计采集速度科技加成（定点），只统计作用于该资源且匹配目标的科技。</summary>
+    public static long GatherRateBonus(研究位图 researchMask, long resourceKind, long target)
+    {
+        if (resourceKind < 0 || resourceKind > 3)
+        {
+            return 0;
+        }
+        long bonus = 0;
+        for (int 下标 = 0; 下标 < 采集科技列表.Length; 下标++)
+        {
+            long techId = 采集科技列表[下标];
+            if (!IsResearched(researchMask, techId) || GatherResourceOf(techId) != resourceKind)
+            {
+                continue;
+            }
+            if (EffectStatOf(techId) == StatGatherRate && TargetMatches(EffectTargetOf(techId), target))
+            {
+                bonus += EffectAmountOf(techId);
+            }
+            ExtraEffect[]? extra = TechExtraEffects[(int)techId];
+            if (extra == null)
+            {
+                continue;
+            }
+            foreach (ExtraEffect effect in extra)
+            {
+                if (effect.Stat == StatGatherRate && TargetMatches(effect.Target, target))
+                {
+                    bonus += effect.Amount;
+                }
+            }
+        }
+        return bonus;
+    }
+
+    /// <summary>叠加文明加成后的分资源采集速度加成；文明加成无资源区分，视为对四种资源同时生效。</summary>
+    public static long EffectiveGatherRateBonus(
+        long civ, 研究位图 researchMask, long resourceKind, long target) =>
+        GatherRateBonus(researchMask, resourceKind, target)
+        + CivilizationCatalog.StatBonus(civ, StatGatherRate, target);
+
     /// <summary>目标分类的可读名称，供展示层列举文明定向加成。</summary>
     public static string TargetName(long target) => target switch
     {

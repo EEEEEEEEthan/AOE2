@@ -14,6 +14,7 @@ public static class EconomySelfTest
         CheckGatherConservation(failures);
         CheckSnapshotExposesEconomy(failures);
         CheckSnapshotGathererStats(failures);
+        CheckGatherTechsPerResource(failures);
         CheckSnapshotEconomyRoundtrip(failures);
         CheckDepletedNodeEndsCycle(failures);
         CheckRetargetsNearbySameResource(failures);
@@ -117,6 +118,96 @@ public static class EconomySelfTest
             && decoded.Players[0].FoodGatherRate == 450,
             "snapshot roundtrip keeps gatherer stats");
     }
+
+    /// <summary>采集科技按资源种类独立结算：木材/黄金/石料科技互不放大其它资源，快照统计同步。</summary>
+    private static void CheckGatherTechsPerResource(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 915, 2, 6, MatchConfig.Standard);
+        sim.SpawnUnit(23, 23, 1, 50, 0, 0.0, 0.0, 0.0);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        long lumberCamp = sim.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.LumberCamp);
+        long miningCamp = sim.SpawnCompletedBuilding(20, 2, 0, BuildingTypes.MiningCamp);
+        long drop = sim.SpawnDropSite(12, 10, 0b1111);
+        long woodNode = sim.SpawnResourceNode(5, 10, GameSim.ResourceWood, 500, ResourceSubtype.Tree);
+        long foodNode = sim.SpawnResourceNode(8, 10, GameSim.ResourceFood, 500, ResourceSubtype.BerryBush);
+        long goldNode = sim.SpawnResourceNode(15, 10, GameSim.ResourceGold, 500, ResourceSubtype.GoldMine);
+        long stoneNode = sim.SpawnResourceNode(18, 10, GameSim.ResourceStone, 500, ResourceSubtype.StoneMine);
+        long woodVillager = sim.生成村民(5, 10, 0, 0.2, 10, 1.0);
+        long foodVillager = sim.生成村民(8, 10, 0, 0.2, 10, 1.0);
+        long goldVillager = sim.生成村民(15, 10, 0, 0.2, 10, 1.0);
+        long stoneVillager = sim.生成村民(18, 10, 0, 0.2, 10, 1.0);
+        sim.IssueGather(woodVillager, woodNode, drop);
+        sim.IssueGather(foodVillager, foodNode, drop);
+        sim.IssueGather(goldVillager, goldNode, drop);
+        sim.IssueGather(stoneVillager, stoneNode, drop);
+        AdvanceTicks(sim, 5);
+        Expect(failures, lumberCamp >= 0 && miningCamp >= 0, "gather tech carriers placed");
+        long baseRate = sim.World.GetValue(woodVillager, SimComponents.Gather, SimComponents.Rate);
+
+        long axe = TechCatalog.EffectAmountOf(TechCatalog.TechDoubleBitAxe);
+        Expect(failures, sim.Research(0, TechCatalog.TechDoubleBitAxe), "wood gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDoubleBitAxe) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDoubleBitAxe), "wood gather tech completes");
+        Expect(failures,
+            GatherRateFor(sim, woodVillager, GameSim.ResourceWood) == baseRate + axe
+            && GatherRateFor(sim, woodVillager, GameSim.ResourceFood) == baseRate
+            && GatherRateFor(sim, woodVillager, GameSim.ResourceGold) == baseRate
+            && GatherRateFor(sim, woodVillager, GameSim.ResourceStone) == baseRate,
+            "wood tech only accelerates wood gathering");
+        long freshWoodVillager = sim.生成村民(6, 10, 0, 0.2, 10, 1.0);
+        Expect(failures,
+            GatherRateFor(sim, freshWoodVillager, GameSim.ResourceWood) == baseRate + axe
+            && GatherRateFor(sim, freshWoodVillager, GameSim.ResourceGold) == baseRate,
+            "new villagers inherit only the matching resource tech");
+
+        long goldTech = TechCatalog.EffectAmountOf(TechCatalog.TechGoldMining);
+        Expect(failures, sim.Research(0, TechCatalog.TechGoldMining), "gold gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechGoldMining) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechGoldMining), "gold gather tech completes");
+        Expect(failures,
+            GatherRateFor(sim, goldVillager, GameSim.ResourceGold) == baseRate + goldTech
+            && GatherRateFor(sim, goldVillager, GameSim.ResourceWood) == baseRate + axe
+            && GatherRateFor(sim, goldVillager, GameSim.ResourceFood) == baseRate
+            && GatherRateFor(sim, goldVillager, GameSim.ResourceStone) == baseRate
+            && GatherRateFor(sim, woodVillager, GameSim.ResourceWood) == baseRate + axe
+            && GatherRateFor(sim, woodVillager, GameSim.ResourceGold) == baseRate + goldTech
+            && GatherRateFor(sim, foodVillager, GameSim.ResourceFood) == baseRate,
+            "gold tech is independent of wood and food");
+
+        long stoneTech = TechCatalog.EffectAmountOf(TechCatalog.TechStoneMining);
+        Expect(failures, sim.Research(0, TechCatalog.TechStoneMining), "stone gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechStoneMining) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechStoneMining), "stone gather tech completes");
+        Expect(failures,
+            GatherRateFor(sim, stoneVillager, GameSim.ResourceStone) == baseRate + stoneTech
+            && GatherRateFor(sim, stoneVillager, GameSim.ResourceWood) == baseRate + axe
+            && GatherRateFor(sim, stoneVillager, GameSim.ResourceGold) == baseRate + goldTech
+            && GatherRateFor(sim, stoneVillager, GameSim.ResourceFood) == baseRate
+            && GatherRateFor(sim, foodVillager, GameSim.ResourceFood) == baseRate,
+            "stone tech is independent of wood, gold and food");
+
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        PlayerSnapshot mine = frame.Players[0];
+        long woodPerSecond = (baseRate + axe) * 30 * 10 / Fixed.Scale;
+        long foodPerSecond = (baseRate + baseRate / 2) * 30 * 10 / Fixed.Scale;
+        long goldPerSecond = (baseRate + goldTech) * 30 * 10 / Fixed.Scale;
+        long stonePerSecond = (baseRate + stoneTech) * 30 * 10 / Fixed.Scale;
+        Expect(failures,
+            mine.WoodGatherRate == woodPerSecond
+            && mine.FoodGatherRate == foodPerSecond
+            && mine.GoldGatherRate == goldPerSecond
+            && mine.StoneGatherRate == stonePerSecond,
+            "snapshot gather rates use the matching per-resource tech bonus");
+    }
+
+    private static long GatherRateFor(GameSim sim, long villager, long resourceKind) =>
+        sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate)
+        + sim.World.GetValue(
+            villager, SimComponents.Gather, SimComponents.GatherBonusColumns[(int)resourceKind]);
 
     private static void CheckSnapshotEconomyRoundtrip(List<string> failures)
     {

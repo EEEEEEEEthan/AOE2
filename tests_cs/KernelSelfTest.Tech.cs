@@ -317,14 +317,22 @@ public static partial class KernelSelfTest
         Expect(failures, economy.Research(0, TechCatalog.TechDoubleBitAxe), "gather tech starts");
         AdvanceTicks(economy, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDoubleBitAxe) + 5);
         Expect(failures, economy.IsResearched(0, TechCatalog.TechDoubleBitAxe), "gather tech completes");
-        long expectedRate = baseGatherRate + TechCatalog.EffectAmountOf(TechCatalog.TechDoubleBitAxe);
+        long woodBonus = TechCatalog.EffectAmountOf(TechCatalog.TechDoubleBitAxe);
+        string woodColumn = SimComponents.GatherBonusColumns[(int)GameSim.ResourceWood];
         Expect(failures,
-            economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
-            "gather tech applies to existing villagers");
+            economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.Rate) == baseGatherRate
+            && economy.World.GetValue(existingVillager, SimComponents.Gather, woodColumn) == woodBonus,
+            "wood gather tech applies to existing villagers without touching other resources");
+        Expect(failures,
+            economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.GatherBonusColumns[1]) == 0
+            && economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.GatherBonusColumns[2]) == 0
+            && economy.World.GetValue(existingVillager, SimComponents.Gather, SimComponents.GatherBonusColumns[3]) == 0,
+            "wood gather tech leaves food, gold and stone rates unchanged");
         long freshVillager = economy.生成村民(3, 2, 0, 0.10, 10, 0.45);
         Expect(failures,
-            economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == expectedRate,
-            "gather tech applies to new villagers");
+            economy.World.GetValue(freshVillager, SimComponents.Gather, SimComponents.Rate) == baseGatherRate
+            && economy.World.GetValue(freshVillager, SimComponents.Gather, woodColumn) == woodBonus,
+            "wood gather tech applies to new villagers");
 
         var cart = new GameSim(new NavGrid(16, 16), 505, 2, 6);
         cart.Progress(0).Age = TechCatalog.AgeFeudal;
@@ -457,15 +465,19 @@ public static partial class KernelSelfTest
         AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDockGillnets) + 5);
         Expect(failures, sim.IsResearched(0, TechCatalog.TechDockGillnets), "dock tech: gillnets completes");
         long gillnets = TechCatalog.EffectAmountOf(TechCatalog.TechDockGillnets);
+        string foodColumn = SimComponents.GatherBonusColumns[(int)GameSim.ResourceFood];
         Expect(failures,
-            sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            sim.World.GetValue(fishing, SimComponents.Gather, SimComponents.Rate) == fishingRate
+            && sim.World.GetValue(fishing, SimComponents.Gather, foodColumn) == gillnets,
             "dock tech: gillnets speeds up existing fishing ships");
         Expect(failures,
-            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate) == villagerRate,
+            sim.World.GetValue(villager, SimComponents.Gather, SimComponents.Rate) == villagerRate
+            && sim.World.GetValue(villager, SimComponents.Gather, foodColumn) == 0,
             "dock tech: gillnets leaves land villagers unchanged");
         long freshFishing = sim.SpawnFishingShip(14, 5, 0);
         Expect(failures,
-            sim.World.GetValue(freshFishing, SimComponents.Gather, SimComponents.Rate) == fishingRate + gillnets,
+            sim.World.GetValue(freshFishing, SimComponents.Gather, SimComponents.Rate) == fishingRate
+            && sim.World.GetValue(freshFishing, SimComponents.Gather, foodColumn) == gillnets,
             "dock tech: new fishing ships inherit gillnets");
 
         Expect(failures, sim.Research(0, TechCatalog.TechDockCareening), "dock tech: careening starts");

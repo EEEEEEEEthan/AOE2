@@ -140,6 +140,14 @@ public static class SimComponents
     public const string NodeEntity = "node_entity";
     public const string DropEntity = "drop_entity";
     public const string Rate = "rate";
+    /// <summary>按资源种类（木/食/金/石）分列的采集速率加成，下标与 <see cref="ResourceColumns"/> 对齐。</summary>
+    public static readonly string[] GatherBonusColumns =
+    {
+        "gather_bonus_wood",
+        "gather_bonus_food",
+        "gather_bonus_gold",
+        "gather_bonus_stone",
+    };
     public const string CarryType = "carry_type";
     public const string CarryAmount = "carry_amount";
     public const string CarryCapacity = "carry_capacity";

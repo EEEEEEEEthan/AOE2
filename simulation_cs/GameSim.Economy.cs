@@ -126,6 +126,11 @@ public sealed partial class GameSim
             }
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
+                if (stat == TechCatalog.StatGatherRate)
+                {
+                    ApplyGatherRateDelta(id, target, oldResearch, newResearch);
+                    continue;
+                }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
                     - TechCatalog.TechBonus(oldResearch, stat, target);
                 if (delta != 0)
@@ -220,13 +225,6 @@ public sealed partial class GameSim
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));
                 }
                 break;
-            case TechCatalog.StatGatherRate:
-                if (World.HasComponent(id, SimComponents.Gather))
-                {
-                    long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
-                    World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
-                }
-                break;
             case TechCatalog.StatCarryCapacity:
                 if (World.HasComponent(id, SimComponents.Gather))
                 {
@@ -277,6 +275,27 @@ public sealed partial class GameSim
                 break;
             default:
                 break;
+        }
+    }
+
+    /// <summary>按资源种类分别补差采集速度加成，使木材/黄金/石料科技互不影响。</summary>
+    private void ApplyGatherRateDelta(long id, long target, 研究位图 oldResearch, 研究位图 newResearch)
+    {
+        if (!World.HasComponent(id, SimComponents.Gather))
+        {
+            return;
+        }
+        for (long resourceKind = 0; resourceKind < 4; resourceKind++)
+        {
+            long delta = TechCatalog.GatherRateBonus(newResearch, resourceKind, target)
+                - TechCatalog.GatherRateBonus(oldResearch, resourceKind, target);
+            if (delta == 0)
+            {
+                continue;
+            }
+            string column = SimComponents.GatherBonusColumns[(int)resourceKind];
+            long value = World.GetValue(id, SimComponents.Gather, column) + delta;
+            World.SetValue(id, SimComponents.Gather, column, System.Math.Max(0, value));
         }
     }
 
