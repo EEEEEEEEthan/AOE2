@@ -177,17 +177,98 @@ static func _emit_edge(
 static func greedy_mesh(voxels: Dictionary, scale: Vector3, skip_bottom: bool) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if voxels.is_empty():
+		return st.commit()
+	# 外壳模型内部可能留有封闭空腔；只朝外部可达的空格生面，避免内壁产生不可见腔体面。
+	var 外部空格 := _外部空格网格(voxels)
 	for entry in FACE_DIRS:
 		var dir: Vector3i = entry[0]
 		if skip_bottom and dir == Vector3i(0, -1, 0):
 			continue
-		_collect_faces(st, voxels, dir, int(entry[1]), int(entry[2]), int(entry[3]), scale)
+		_collect_faces(st, voxels, 外部空格, dir, int(entry[1]), int(entry[2]), int(entry[3]), scale)
 	return st.commit()
+
+
+## 从模型包围盒外的空角出发对空格做六邻洪泛，标记所有外部可达空格。
+## 网格四周留一圈实心墙，避免洪泛过程中的越界判断；空格结果 1，体素 2，墙与外边界 3。
+static func _外部空格网格(voxels: Dictionary) -> Dictionary:
+	var 最小 := Vector3i(2147483647, 2147483647, 2147483647)
+	var 最大 := Vector3i(-2147483648, -2147483648, -2147483648)
+	for key in voxels:
+		var 坐标: Vector3i = key
+		最小.x = mini(最小.x, 坐标.x)
+		最小.y = mini(最小.y, 坐标.y)
+		最小.z = mini(最小.z, 坐标.z)
+		最大.x = maxi(最大.x, 坐标.x)
+		最大.y = maxi(最大.y, 坐标.y)
+		最大.z = maxi(最大.z, 坐标.z)
+	# 原点在包围盒外扩 2 格：外扩 1 格是待洪泛的空气层，再外 1 格作围墙。
+	var 原点 := 最小 - Vector3i(2, 2, 2)
+	var 宽 := 最大.x - 最小.x + 5
+	var 高 := 最大.y - 最小.y + 5
+	var 层 := 最大.z - 最小.z + 5
+	var 面步长 := 宽 * 高
+	var 网格 := PackedByteArray()
+	网格.resize(面步长 * 层)
+	for x in 宽:
+		网格[x] = 3
+		网格[x + 面步长 * (层 - 1)] = 3
+	for z in 层:
+		for y in 高:
+			var 行起点 := z * 面步长 + y * 宽
+			网格[行起点] = 3
+			网格[行起点 + 宽 - 1] = 3
+	for key in voxels:
+		var p: Vector3i = (key as Vector3i) - 原点
+		网格[p.x + 宽 * (p.y + 高 * p.z)] = 2
+	# 从 (1,1,1) 开洪泛：它在包围盒外扩 1 格的空气层角落，必为空。
+	var 队列 := PackedInt32Array()
+	var 起点 := 1 + 宽 * (1 + 高)
+	网格[起点] = 1
+	队列.append(起点)
+	var 头 := 0
+	while 头 < 队列.size():
+		var 当前 := 队列[头]
+		头 += 1
+		var 邻居 := 当前 + 1
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+		邻居 = 当前 - 1
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+		邻居 = 当前 + 宽
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+		邻居 = 当前 - 宽
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+		邻居 = 当前 + 面步长
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+		邻居 = 当前 - 面步长
+		if 网格[邻居] == 0:
+			网格[邻居] = 1
+			队列.append(邻居)
+	return {"网格": 网格, "原点": 原点, "宽": 宽, "高": 高}
+
+
+static func _邻格可达外部(外部空格: Dictionary, 坐标: Vector3i) -> bool:
+	var p := 坐标 - (外部空格["原点"] as Vector3i)
+	var 宽: int = 外部空格["宽"]
+	var 高: int = 外部空格["高"]
+	var 网格: PackedByteArray = 外部空格["网格"]
+	return 网格[p.x + 宽 * (p.y + 高 * p.z)] == 1
 
 
 static func _collect_faces(
 	st: SurfaceTool,
 	voxels: Dictionary,
+	外部空格: Dictionary,
 	dir: Vector3i,
 	axis: int,
 	u_axis: int,
@@ -196,7 +277,10 @@ static func _collect_faces(
 	var positive := _component(dir, axis) > 0
 	var layers := {}
 	for key in voxels:
-		if voxels.has(key + dir):
+		var 邻格: Vector3i = (key as Vector3i) + dir
+		if voxels.has(邻格):
+			continue
+		if not _邻格可达外部(外部空格, 邻格):
 			continue
 		var color: Color = voxels[key]
 		var slice := _component(key, axis) + (1 if positive else 0)
