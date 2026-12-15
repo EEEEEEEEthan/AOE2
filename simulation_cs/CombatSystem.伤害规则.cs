@@ -10,18 +10,18 @@ public static partial class CombatSystem
     /// 全程整数，保证跨端确定性。
     /// </summary>
     private static long 结算伤害(
-        SimWorld world, in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
+        SimWorld 世界, in 战斗布局 布局, TerrainGrid 地形, long 攻击者, long 目标)
     {
-        long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
-        long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
-        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        long damage = 伤害结算.基础伤害(layout.战斗, layout.建筑, target, attackClass, baseDamage, attackerType);
-        damage += 对船只伤害加成(world, layout, attacker, target);
-        damage += 对建筑科技加成(world, layout, attacker, target);
-        damage += 对长枪兵科技加成(world, layout, attacker, target);
-        damage += 对步兵科技加成(world, layout, attacker, target);
-        damage += 高地伤害修正(layout, terrain, attacker, target);
-        return Math.Max(damage, 1);
+        long 攻击类型 = 布局.战斗.组件.Get(攻击者, 布局.战斗.AttackClass);
+        long 基础伤害 = 布局.战斗.组件.Get(攻击者, 布局.战斗.Damage);
+        long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
+        long 伤害 = 伤害结算.基础伤害(布局.战斗, 布局.建筑, 目标, 攻击类型, 基础伤害, 攻击者兵种);
+        伤害 += 对船只伤害加成(世界, 布局, 攻击者, 目标);
+        伤害 += 对建筑科技加成(世界, 布局, 攻击者, 目标);
+        伤害 += 对长枪兵科技加成(世界, 布局, 攻击者, 目标);
+        伤害 += 对步兵科技加成(世界, 布局, 攻击者, 目标);
+        伤害 += 高地伤害修正(布局, 地形, 攻击者, 目标);
+        return Math.Max(伤害, 1);
     }
 
     /// <summary>
@@ -52,26 +52,26 @@ public static partial class CombatSystem
     /// 村民走独立目标，避免与步兵科技互相误伤；无对应科技时返回 0。
     /// </summary>
     private static long 对建筑科技加成(
-        SimWorld world, in 战斗布局 layout, long attacker, long target)
+        SimWorld 世界, in 战斗布局 布局, long 攻击者, long 目标)
     {
-        if (!layout.建筑.组件.Has(target))
+        if (!布局.建筑.组件.Has(目标))
         {
             return 0;
         }
-        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
-        if (team < 0)
+        long 队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        if (队伍 < 0)
         {
             return 0;
         }
-        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        if (attackerType == UnitDefs.Villager)
+        long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
+        if (攻击者兵种 == UnitDefs.Villager)
         {
             return TechCatalog.TeamTechStat(
-                world, team, TechCatalog.StatBonusVsBuilding, 0, TechCatalog.TargetVillager);
+                世界, 队伍, TechCatalog.StatBonusVsBuilding, 0, TechCatalog.TargetVillager);
         }
         return TechCatalog.TeamTechStatForUnit(
-            world, team, TechCatalog.StatBonusVsBuilding, 0,
-            attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
+            世界, 队伍, TechCatalog.StatBonusVsBuilding, 0,
+            攻击者兵种, 布局.战斗.组件.Get(攻击者, 布局.战斗.ArmorClass));
     }
 
     /// <summary>
@@ -80,58 +80,58 @@ public static partial class CombatSystem
     /// 故按目标兵种家族判定，而非护甲类，避免误伤其它步兵。
     /// </summary>
     private static long 对长枪兵科技加成(
-        SimWorld world, in 战斗布局 layout, long attacker, long target)
+        SimWorld 世界, in 战斗布局 布局, long 攻击者, long 目标)
     {
-        if (!layout.战斗.组件.Has(target))
+        if (!布局.战斗.组件.Has(目标))
         {
             return 0;
         }
-        long targetType = layout.战斗.组件.Get(target, layout.战斗.UnitType);
-        if (UnitFamilies.FamilyOf(targetType) != UnitFamilies.Spear)
+        long 目标兵种 = 布局.战斗.组件.Get(目标, 布局.战斗.UnitType);
+        if (UnitFamilies.FamilyOf(目标兵种) != UnitFamilies.Spear)
         {
             return 0;
         }
-        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
-        if (team < 0)
+        long 队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        if (队伍 < 0)
         {
             return 0;
         }
-        long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
+        long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
         return TechCatalog.TeamTechStatForUnit(
-            world, team, TechCatalog.StatBonusVsSpear, 0,
-            attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
+            世界, 队伍, TechCatalog.StatBonusVsSpear, 0,
+            攻击者兵种, 布局.战斗.组件.Get(攻击者, 布局.战斗.ArmorClass));
     }
 
     /// <summary>
     /// 攻击方站位相对目标站位的高度档差：取双方占地中彼此最近的代表格，用格高度层相减后
     /// 按 <see cref="高地每档层数"/> 折算，纯整数、结果确定。正数代表居高，负数代表居低。
     /// </summary>
-    private static int 高度档差(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
+    private static int 高度档差(in 战斗布局 布局, TerrainGrid 地形, long 攻击者, long 目标)
     {
-        占地矩形 攻方矩形 = 占地几何.矩形(layout.位置, layout.占地, attacker);
-        占地矩形 目标矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
+        占地矩形 攻方矩形 = 占地几何.矩形(布局.位置, 布局.占地, 攻击者);
+        占地矩形 目标矩形 = 占地几何.矩形(布局.位置, 布局.占地, 目标);
         int 攻方代表X = Math.Clamp(目标矩形.原点X, 攻方矩形.原点X, 攻方矩形.末X);
         int 攻方代表Y = Math.Clamp(目标矩形.原点Y, 攻方矩形.原点Y, 攻方矩形.末Y);
         int 目标代表X = Math.Clamp(攻方矩形.原点X, 目标矩形.原点X, 目标矩形.末X);
         int 目标代表Y = Math.Clamp(攻方矩形.原点Y, 目标矩形.原点Y, 目标矩形.末Y);
-        int 高差 = terrain.CellLevel(攻方代表X, 攻方代表Y) - terrain.CellLevel(目标代表X, 目标代表Y);
+        int 高差 = 地形.CellLevel(攻方代表X, 攻方代表Y) - 地形.CellLevel(目标代表X, 目标代表Y);
         return 高差 / 高地每档层数;
     }
 
     /// <summary>伤害修正：按高度档差线性增减并对称封顶，低于目标时削减但仍由外层保底 1。</summary>
-    private static int 高地伤害修正(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target) =>
-        Math.Clamp(高度档差(layout, terrain, attacker, target), -高地最大伤害修正, 高地最大伤害修正)
+    private static int 高地伤害修正(in 战斗布局 布局, TerrainGrid 地形, long 攻击者, long 目标) =>
+        Math.Clamp(高度档差(布局, 地形, 攻击者, 目标), -高地最大伤害修正, 高地最大伤害修正)
         * 高地每档伤害修正;
 
     /// <summary>远程单位居高时按档差抬升最大射程，近战不享受射程加成。</summary>
-    private static long 有效最大射程(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
+    private static long 有效最大射程(in 战斗布局 布局, TerrainGrid 地形, long 攻击者, long 目标)
     {
-        long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
-        if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
+        long 最大射程 = 布局.战斗.组件.Get(攻击者, 布局.战斗.RangeMax);
+        if (布局.战斗.组件.Get(攻击者, 布局.战斗.IsRanged) == 0)
         {
-            return rangeMax;
+            return 最大射程;
         }
-        return 射程加成(rangeMax, 高度档差(layout, terrain, attacker, target));
+        return 射程加成(最大射程, 高度档差(布局, 地形, 攻击者, 目标));
     }
 
     /// <summary>把高度档差折算成最大射程加成：居高才加成，逐档递增并封顶，居低与等高不变。</summary>
@@ -149,37 +149,37 @@ public static partial class CombatSystem
     /// 建筑自身的基础伤害保持不变，命中陆地单位与建筑时不附加该加成。
     /// </summary>
     private static long 对船只伤害加成(
-        SimWorld world, in 战斗布局 layout, long attacker, long target)
+        SimWorld 世界, in 战斗布局 布局, long 攻击者, long 目标)
     {
-        if (!layout.建筑.组件.Has(attacker)
-            || Traversal.DomainOf(world, target) != MovementDomain.Water)
+        if (!布局.建筑.组件.Has(攻击者)
+            || Traversal.DomainOf(世界, 目标) != MovementDomain.Water)
         {
             return 0;
         }
-        long team = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
-        return team >= 0
+        long 队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        return 队伍 >= 0
             ? TechCatalog.TeamTechStat(
-                world, team, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding)
+                世界, 队伍, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding)
             : 0;
     }
 
     private static void 应用伤害(
-        in 战斗布局 layout,
-        long target,
-        long damage,
-        List<long> deaths,
-        HashSet<long> deathSet,
-        List<KillEvent> killEvents,
-        long killerTeam)
+        in 战斗布局 布局,
+        long 目标,
+        long 伤害,
+        List<long> 死亡列表,
+        HashSet<long> 死亡集合,
+        List<KillEvent> 击杀事件,
+        long 击杀方队伍)
     {
-        long hp = layout.生命.组件.Get(target, layout.生命.Hp) - damage;
-        layout.生命.组件.Set(target, layout.生命.Hp, hp);
-        if (hp <= 0 && deathSet.Add(target))
+        long 生命值 = 布局.生命.组件.Get(目标, 布局.生命.Hp) - 伤害;
+        布局.生命.组件.Set(目标, 布局.生命.Hp, 生命值);
+        if (生命值 <= 0 && 死亡集合.Add(目标))
         {
-            deaths.Add(target);
-            if (killerTeam >= 0 && layout.阵营.组件.Has(target))
+            死亡列表.Add(目标);
+            if (击杀方队伍 >= 0 && 布局.阵营.组件.Has(目标))
             {
-                killEvents.Add(new KillEvent(target, killerTeam, layout.阵营.组件.Get(target, layout.阵营.TeamId)));
+                击杀事件.Add(new KillEvent(目标, 击杀方队伍, 布局.阵营.组件.Get(目标, 布局.阵营.TeamId)));
             }
         }
     }
