@@ -10,43 +10,43 @@ public static partial class CombatSystem
     /// 时每 tick 一次的空间查询分摊到多个 tick，最多带来该值减 1 个 tick 的索敌延迟。
     /// 取 2 的幂，相位用位与计算，避免取模并保持整数确定性。
     /// </summary>
-    private const int AcquireIntervalTicks = 4;
+    private const int 索敌间隔刻数 = 4;
 
     /// <summary>
     /// 追击移动单位时的共享锚点块边长（格）。目标在同一块内移动时复用同一张锚点流场，
     /// 只有跨块才换锚点，避免每 tick 因目标格抖动而重建整图流场；块取 2 的幂便于位运算。
     /// </summary>
-    private const int ChaseAnchorBlock = 4;
+    private const int 追击锚点块边长 = 4;
 
     /// <summary>
     /// 读取显式攻击目标并推进追击；目标非法或已死亡时清除锁定并停止移动。
     /// 返回有效的锁定目标 id，无锁定时返回 -1。显式指令优先级高于姿态自动索敌。
     /// </summary>
-    private static long LockedTarget(SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker)
+    private static long 锁定目标(SimWorld world, in 战斗布局 layout, TerrainGrid terrain, long attacker)
     {
         if (!layout.攻击目标.组件.Has(attacker))
         {
             return -1;
         }
         long target = layout.攻击目标.组件.Get(attacker, layout.攻击目标.TargetEntity);
-        if (!IsValidTarget(world, layout, attacker, target))
+        if (!是有效目标(world, layout, attacker, target))
         {
             layout.攻击目标.组件.Detach(attacker);
-            StopMoving(layout, attacker);
+            停止移动(layout, attacker);
             return -1;
         }
         if (InRange(layout, terrain, attacker, target))
         {
-            StopMoving(layout, attacker);
+            停止移动(layout, attacker);
         }
         else
         {
-            Chase(layout, attacker, target);
+            追击(layout, attacker, target);
         }
         return target;
     }
 
-    private static void ChaseCell(in CombatLayout layout, long attacker, long cellX, long cellY)
+    private static void 追击格子(in 战斗布局 layout, long attacker, long cellX, long cellY)
     {
         if (!layout.移动.组件.Has(attacker))
         {
@@ -61,9 +61,9 @@ public static partial class CombatSystem
     /// 按姿态决定是否自主索敌与追击：禁止还击不索敌；驻守只打射程内；防御短距离追击；
     /// 进攻在较大仇恨半径内追击。玩家移动中的单位不主动接战。
     /// </summary>
-    private static void AutoEngage(
+    private static void 自动接战(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
@@ -78,49 +78,49 @@ public static partial class CombatSystem
         long stance = layout.战斗.组件.Get(attacker, layout.战斗.Stance);
         if (!CombatStance.AutoAcquires(stance))
         {
-            ClearEngagement(layout, attacker);
+            清除接战(layout, attacker);
             return;
         }
-        long target = EngagedTarget(layout, attacker);
-        if (target >= 0 && (!IsValidTarget(world, layout, attacker, target) || !WithinLeash(layout, attacker, stance)))
+        long target = 已接战目标(layout, attacker);
+        if (target >= 0 && (!是有效目标(world, layout, attacker, target) || !仍在束缚半径内(layout, attacker, stance)))
         {
-            ClearEngagement(layout, attacker);
+            清除接战(layout, attacker);
             target = -1;
         }
         if (target < 0)
         {
-            if (IsMoving(layout, attacker))
+            if (正在移动(layout, attacker))
             {
                 return;
             }
             // 无目标且静止的单位按 id 错峰重扫：绝大多数 tick 附近仍无敌方，
             // 只有相位命中的 tick 才真正做半径查询，避免每 tick 重复空间遍历。
-            if (!AcquireDue(world, attacker))
+            if (!是否到达索敌时机(world, attacker))
             {
                 return;
             }
-            target = AcquireTarget(world, layout, terrain, spatial, attacker, stance);
+            target = 搜索目标(world, layout, terrain, spatial, attacker, stance);
             if (target < 0)
             {
                 return;
             }
-            BeginEngagement(layout, attacker, target);
+            开始接战(layout, attacker, target);
         }
         if (InRange(layout, terrain, attacker, target))
         {
-            StopMoving(layout, attacker);
-            Attack(world, layout, terrain, spatial, attacker, target, deaths, deathSet, killEvents);
+            停止移动(layout, attacker);
+            执行攻击(world, layout, terrain, spatial, attacker, target, deaths, deathSet, killEvents);
             return;
         }
         if (CombatStance.LeashTiles(stance) == 0)
         {
-            ClearEngagement(layout, attacker);
+            清除接战(layout, attacker);
             return;
         }
-        Chase(layout, attacker, target);
+        追击(layout, attacker, target);
     }
 
-    private static long EngagedTarget(in CombatLayout layout, long attacker)
+    private static long 已接战目标(in 战斗布局 layout, long attacker)
     {
         if (!layout.交战.组件.Has(attacker))
         {
@@ -129,7 +129,7 @@ public static partial class CombatSystem
         return layout.交战.组件.Get(attacker, layout.交战.AutoTarget);
     }
 
-    private static void BeginEngagement(in CombatLayout layout, long attacker, long target)
+    private static void 开始接战(in 战斗布局 layout, long attacker, long target)
     {
         layout.交战.组件.Attach(attacker);
         layout.交战.组件.Set(attacker, layout.交战.AutoTarget, target);
@@ -137,25 +137,25 @@ public static partial class CombatSystem
         layout.交战.组件.Set(attacker, layout.交战.OriginY, layout.位置.组件.Get(attacker, layout.位置.Y));
     }
 
-    private static void ClearEngagement(in CombatLayout layout, long attacker)
+    private static void 清除接战(in 战斗布局 layout, long attacker)
     {
         if (!layout.交战.组件.Has(attacker))
         {
             return;
         }
         layout.交战.组件.Detach(attacker);
-        StopMoving(layout, attacker);
+        停止移动(layout, attacker);
     }
 
     /// <summary>以接战起点衡量是否仍在 leash 内；超出即放弃追击。</summary>
-    private static bool WithinLeash(in CombatLayout layout, long attacker, long stance)
+    private static bool 仍在束缚半径内(in 战斗布局 layout, long attacker, long stance)
     {
         long leashTiles = CombatStance.LeashTiles(stance);
         if (leashTiles == 0)
         {
             return true;
         }
-        long distance = CellDistanceBetween(
+        long distance = 两格切比雪夫距离(
             layout.位置.组件.Get(attacker, layout.位置.X),
             layout.位置.组件.Get(attacker, layout.位置.Y),
             layout.交战.组件.Get(attacker, layout.交战.OriginX),
@@ -163,7 +163,7 @@ public static partial class CombatSystem
         return distance <= leashTiles;
     }
 
-    private static bool IsMoving(in CombatLayout layout, long id)
+    private static bool 正在移动(in 战斗布局 layout, long id)
     {
         if (!layout.移动.组件.Has(id))
         {
@@ -172,7 +172,7 @@ public static partial class CombatSystem
         return layout.移动.组件.Get(id, layout.移动.Active) != 0;
     }
 
-    private static bool IsValidTarget(SimWorld world, in CombatLayout layout, long attacker, long target)
+    private static bool 是有效目标(SimWorld world, in 战斗布局 layout, long attacker, long target)
     {
         if (target == attacker || !world.IsAlive(target))
         {
@@ -188,7 +188,7 @@ public static partial class CombatSystem
             layout.阵营.组件.Get(target, layout.阵营.TeamId));
     }
 
-    private static void Chase(in CombatLayout layout, long attacker, long target)
+    private static void 追击(in 战斗布局 layout, long attacker, long target)
     {
         if (!layout.移动.组件.Has(attacker))
         {
@@ -209,7 +209,7 @@ public static partial class CombatSystem
             layout.移动.组件.Set(attacker, layout.移动.TargetX, originX + width / 2);
             layout.移动.组件.Set(attacker, layout.移动.TargetY, originY + height / 2);
             layout.移动.组件.Set(attacker, layout.移动.Active, 1);
-            ClearChase(in layout, attacker);
+            清除追击锚点(in layout, attacker);
             return;
         }
         // 移动单位目标：追击格仍是目标当前格（到达/射程判定不受影响），但流场改用按块量化的
@@ -219,15 +219,15 @@ public static partial class CombatSystem
         layout.移动.组件.Set(attacker, layout.移动.TargetX, goalX);
         layout.移动.组件.Set(attacker, layout.移动.TargetY, goalY);
         layout.移动.组件.Set(attacker, layout.移动.Active, 1);
-        int anchorX = (goalX & ~(ChaseAnchorBlock - 1)) + ChaseAnchorBlock / 2;
-        int anchorY = (goalY & ~(ChaseAnchorBlock - 1)) + ChaseAnchorBlock / 2;
+        int anchorX = (goalX & ~(追击锚点块边长 - 1)) + 追击锚点块边长 / 2;
+        int anchorY = (goalY & ~(追击锚点块边长 - 1)) + 追击锚点块边长 / 2;
         layout.移动.组件.Set(attacker, layout.移动.ChaseActive, 1);
         layout.移动.组件.Set(attacker, layout.移动.ChaseAnchorX, anchorX);
         layout.移动.组件.Set(attacker, layout.移动.ChaseAnchorY, anchorY);
     }
 
     /// <summary>清除追击共享锚点标记；仅在已建列且为激活态时写 0，避免给普通移动凭空建列。</summary>
-    private static void ClearChase(in CombatLayout layout, long id)
+    private static void 清除追击锚点(in 战斗布局 layout, long id)
     {
         if (layout.移动.组件.Get(id, layout.移动.ChaseActive) != 0)
         {
@@ -235,7 +235,7 @@ public static partial class CombatSystem
         }
     }
 
-    private static void StopMoving(in CombatLayout layout, long id)
+    private static void 停止移动(in 战斗布局 layout, long id)
     {
         if (!layout.移动.组件.Has(id))
         {
@@ -244,20 +244,20 @@ public static partial class CombatSystem
         layout.移动.组件.Set(id, layout.移动.Active, 0);
         layout.速度.组件.Set(id, layout.速度.X, 0);
         layout.速度.组件.Set(id, layout.速度.Y, 0);
-        ClearChase(in layout, id);
+        清除追击锚点(in layout, id);
     }
 
     /// <summary>
     /// 本次 tick 是否轮到该单位重扫敌情：相位由实体 id 混合世界 tick 得到，
     /// 纯整数、不引入额外列，跨端与重放一致。
     /// </summary>
-    internal static bool AcquireDue(SimWorld world, long id)
+    internal static bool 是否到达索敌时机(SimWorld world, long id)
     {
         uint phase = (uint)id;
         phase ^= phase >> 16;
         phase *= 0x7feb352dU;
         phase ^= phase >> 15;
-        return (((uint)world.Tick + phase) & (AcquireIntervalTicks - 1)) == 0;
+        return (((uint)world.Tick + phase) & (索敌间隔刻数 - 1)) == 0;
     }
 
     /// <summary>
@@ -265,7 +265,7 @@ public static partial class CombatSystem
     /// 仅狼等主动敌对野兽（<see cref="AnimalSpecies.ActivelyHostile"/>）可被自动锁定并还击，
     /// 羊/鹿与未激怒野猪继续只吃显式指令，保持原有狩猎行为。
     /// </summary>
-    private static bool 可自动索敌(in CombatLayout layout, TeamAlliance teams, long team, long candidateTeam, long candidate)
+    private static bool 可自动索敌(in 战斗布局 layout, TeamAlliance teams, long team, long candidateTeam, long candidate)
     {
         if (teams.AreHostile(team, candidateTeam))
         {
@@ -279,9 +279,9 @@ public static partial class CombatSystem
     }
 
     /// <summary>按姿态索敌：驻守只看射程内，防御/进攻在射程外再放宽若干格。</summary>
-    private static long AcquireTarget(
+    private static long 搜索目标(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
@@ -298,7 +298,7 @@ public static partial class CombatSystem
         long queryRadius = Fixed.Add(Fixed.FromInt(queryMax * 2), Fixed.Half);
         TeamAlliance teams = world.Teams;
         bool petard = UnitDefs.IsPetard(layout.战斗.组件.Get(attacker, layout.战斗.UnitType));
-        List<long> candidates = _candidates ??= new List<long>();
+        List<long> candidates = _候选缓冲 ??= new List<long>();
         spatial.QueryRadius(x, y, queryRadius, candidates);
         long best = -1;
         long bestCellDistance = 0;
@@ -330,7 +330,7 @@ public static partial class CombatSystem
             }
             long candidateX = layout.位置.组件.Get(candidate, layout.位置.X);
             long candidateY = layout.位置.组件.Get(candidate, layout.位置.Y);
-            long cellDistance = FootprintDistance(layout, attacker, candidate);
+            long cellDistance = 占地距离(layout, attacker, candidate);
             long candidateAcquireMax = 有效最大射程(layout, terrain, attacker, candidate) + acquireTiles;
             if (cellDistance < rangeMin || cellDistance > candidateAcquireMax)
             {

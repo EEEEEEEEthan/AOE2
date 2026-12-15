@@ -821,7 +821,7 @@ public static class OrderSystem
         long radius = l.指令.组件.Get(id, l.指令.Aux);
         // 攻击移动的索敌与自动索敌共用同一套按 id 与 tick 的相位节流：
         // 未轮到本 tick 时不查空间哈希，直接继续赶路，把「每 tick 每单位全半径查询」摊薄到 1/AcquireIntervalTicks。
-        if (CombatSystem.AcquireDue(world, id))
+        if (CombatSystem.是否到达索敌时机(world, id))
         {
             long enemy = NearestEnemy(world, l, spatial, id, radius);
             if (enemy >= 0)

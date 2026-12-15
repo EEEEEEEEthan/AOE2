@@ -15,9 +15,9 @@ public static partial class CombatSystem
     /// 驻军齐射的追加箭矢：按最近优先、id 升序在射程内为每支箭挑选尚未被本轮锁定的敌方目标，
     /// 目标不够时多余的箭继续打主目标。每支箭独立结算伤害，可同时命中多个目标。
     /// </summary>
-    private static void FireExtraArrows(
+    private static void 发射追加箭矢(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
@@ -31,7 +31,7 @@ public static partial class CombatSystem
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long queryRadius = Fixed.Add(Fixed.FromInt(rangeMax * 2), Fixed.Half);
-        List<long> candidates = _candidates ??= new List<long>();
+        List<long> candidates = _候选缓冲 ??= new List<long>();
         spatial.QueryRadius(x, y, queryRadius, candidates);
         // QueryRadius 返回桶内插入序，先按 id 升序保证跨端确定性，再按距离挑选。
         candidates.Sort();
@@ -62,7 +62,7 @@ public static partial class CombatSystem
                 {
                     continue;
                 }
-                long cellDistance = FootprintDistance(layout, attacker, candidate);
+                long cellDistance = 占地距离(layout, attacker, candidate);
                 if (cellDistance < rangeMin || cellDistance > 有效最大射程(layout, terrain, attacker, candidate))
                 {
                     continue;
@@ -89,7 +89,7 @@ public static partial class CombatSystem
         }
         foreach (long target in 已选目标列表)
         {
-            long damage = ResolveDamage(world, layout, terrain, attacker, target);
+            long damage = 结算伤害(world, layout, terrain, attacker, target);
             ProjectileSystem.Launch(world, attacker, target, damage);
         }
         // 敌人少于箭数时，余下的箭继续打主目标，直观呈现「驻军越多箭越多」。
@@ -103,9 +103,9 @@ public static partial class CombatSystem
     /// 爆破船自爆：以自身坐标走空间哈希取半径内候选，再按现有「只伤水面非同队敌船」条件
     /// 精确过滤，按实体 id 升序结算一次性固定伤害，随后把自身标记死亡。全整数，保证锁步确定性。
     /// </summary>
-    private static void DetonateShip(
+    private static void 引爆爆破船(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         SpatialHash spatial,
         long attacker,
         List<long> deaths,
@@ -117,7 +117,7 @@ public static partial class CombatSystem
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long radius = UnitDefs.爆破船溅射半径格数;
-        List<long> candidates = _candidates ??= new List<long>();
+        List<long> candidates = _候选缓冲 ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
         // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
         candidates.Sort();
@@ -134,7 +134,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            long distance = CellDistanceBetween(
+            long distance = 两格切比雪夫距离(
                 x,
                 y,
                 layout.位置.组件.Get(victim, layout.位置.X),
@@ -143,7 +143,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            ApplyDamage(layout, victim, damage, deaths, deathSet, killEvents, attackerTeam);
+            应用伤害(layout, victim, damage, deaths, deathSet, killEvents, attackerTeam);
         }
         if (deathSet.Add(attacker))
         {
@@ -153,12 +153,12 @@ public static partial class CombatSystem
 
     /// <summary>
     /// 破坏者自爆：以自身坐标走空间哈希取溅射半径内的候选，只结算非同队敌方建筑，
-    /// 伤害走统一 <see cref="ResolveDamage"/>，因此能吃到对建筑的高额攻城加成。
+    /// 伤害走统一 <see cref="结算伤害"/>，因此能吃到对建筑的高额攻城加成。
     /// 按实体 id 升序结算、最后标记自身死亡，保证锁步确定性。
     /// </summary>
-    private static void DetonatePetard(
+    private static void 引爆破坏者(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
@@ -170,7 +170,7 @@ public static partial class CombatSystem
         long x = layout.位置.组件.Get(attacker, layout.位置.X);
         long y = layout.位置.组件.Get(attacker, layout.位置.Y);
         long radius = UnitDefs.破坏者溅射半径格数;
-        List<long> candidates = _candidates ??= new List<long>();
+        List<long> candidates = _候选缓冲 ??= new List<long>();
         spatial.QueryRadius(x, y, Fixed.FromInt(radius), candidates);
         // QueryRadius 返回桶内插入序，这里恢复 id 升序以保证结算与校验和确定。
         candidates.Sort();
@@ -186,7 +186,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            long distance = CellDistanceBetween(
+            long distance = 两格切比雪夫距离(
                 x,
                 y,
                 layout.位置.组件.Get(victim, layout.位置.X),
@@ -195,8 +195,8 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            ApplyDamage(
-                layout, victim, ResolveDamage(world, layout, terrain, attacker, victim),
+            应用伤害(
+                layout, victim, 结算伤害(world, layout, terrain, attacker, victim),
                 deaths, deathSet, killEvents, attackerTeam);
         }
         if (deathSet.Add(attacker))
@@ -211,7 +211,7 @@ public static partial class CombatSystem
     /// </summary>
     private static void 结算甲胄骑兵践踏(
         SimWorld 世界,
-        in CombatLayout 布局,
+        in 战斗布局 布局,
         SpatialHash 空间哈希,
         long 攻击者,
         long 目标,
@@ -236,7 +236,7 @@ public static partial class CombatSystem
         long 目标横坐标 = 布局.位置.组件.Get(目标, 布局.位置.X);
         long 目标纵坐标 = 布局.位置.组件.Get(目标, 布局.位置.Y);
         long 践踏半径 = UnitDefs.践踏半径格数;
-        List<long> 候选单位 = _candidates ??= new List<long>();
+        List<long> 候选单位 = _候选缓冲 ??= new List<long>();
         空间哈希.QueryRadius(目标横坐标, 目标纵坐标, Fixed.FromInt(践踏半径), 候选单位);
         候选单位.Sort();
         foreach (long 受击单位 in 候选单位)
@@ -255,7 +255,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            long 距离 = CellDistanceBetween(
+            long 距离 = 两格切比雪夫距离(
                 目标横坐标,
                 目标纵坐标,
                 布局.位置.组件.Get(受击单位, 布局.位置.X),
@@ -264,7 +264,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            ApplyDamage(
+            应用伤害(
                 布局, 受击单位, UnitDefs.践踏伤害, 死亡列表, 死亡集合, 击杀事件, 攻击者队伍);
         }
     }

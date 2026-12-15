@@ -6,13 +6,13 @@ namespace AoeSim;
 public static partial class CombatSystem
 {
     [ThreadStatic]
-    private static List<long>? _candidates;
+    private static List<long>? _候选缓冲;
 
     /// <summary>最近一次爆破船自爆经空间哈希取到的候选数，供热点回归测试断言不再全量扫描。</summary>
     public static int LastDetonationCandidates { get; private set; }
 
     /// <summary>组合共享组件列组，只声明本系统用到的子集。</summary>
-    private readonly struct CombatLayout
+    private readonly struct 战斗布局
     {
         public readonly 战斗列 战斗;
         public readonly 位置列 位置;
@@ -31,7 +31,7 @@ public static partial class CombatSystem
         public readonly 驻军列 驻军;
         public readonly 猎物列 猎物;
 
-        public CombatLayout(SimWorld world)
+        public 战斗布局(SimWorld world)
         {
             战斗 = new 战斗列(world, 立即建列: true);
             位置 = new 位置列(world, 立即建列: true);
@@ -72,7 +72,7 @@ public static partial class CombatSystem
         HashSet<long> deathSet,
         List<KillEvent> killEvents)
     {
-        var layout = new CombatLayout(world);
+        var layout = new 战斗布局(world);
         if (layout.战斗.组件.Store.Count == 0)
         {
             return;
@@ -93,7 +93,7 @@ public static partial class CombatSystem
             {
                 continue;
             }
-            long explicitTarget = LockedTarget(world, layout, terrain, id);
+            long explicitTarget = 锁定目标(world, layout, terrain, id);
             long cooldownLeft = layout.战斗.组件.Get(id, layout.战斗.CooldownLeft);
             if (cooldownLeft > 0)
             {
@@ -104,16 +104,16 @@ public static partial class CombatSystem
             {
                 if (InRange(layout, terrain, id, explicitTarget))
                 {
-                    Attack(world, layout, terrain, spatial, id, explicitTarget, deaths, deathSet, killEvents);
+                    执行攻击(world, layout, terrain, spatial, id, explicitTarget, deaths, deathSet, killEvents);
                 }
                 continue;
             }
             if (layout.攻地.组件.Has(id))
             {
-                StepAttackGround(world, layout, terrain, id);
+                攻击地面(world, layout, terrain, id);
                 continue;
             }
-            AutoEngage(world, layout, terrain, spatial, id, deaths, deathSet, killEvents);
+            自动接战(world, layout, terrain, spatial, id, deaths, deathSet, killEvents);
         }
     }
 
@@ -121,7 +121,7 @@ public static partial class CombatSystem
     /// 攻击地面：射程外先移动到落点，进入射程后按投石机架设规则开火。
     /// 落点是固定格坐标，命中由 <see cref="ProjectileSystem.LaunchGround"/> 统一做范围结算。
     /// </summary>
-    private static void StepAttackGround(SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker)
+    private static void 攻击地面(SimWorld world, in 战斗布局 layout, TerrainGrid terrain, long attacker)
     {
         long cellX = layout.攻地.组件.Get(attacker, layout.攻地.X);
         long cellY = layout.攻地.组件.Get(attacker, layout.攻地.Y);
@@ -135,10 +135,10 @@ public static partial class CombatSystem
         long rangeMax = 射程加成(layout.战斗.组件.Get(attacker, layout.战斗.RangeMax), 档差);
         if (distance > rangeMax)
         {
-            ChaseCell(layout, attacker, cellX, cellY);
+            追击格子(layout, attacker, cellX, cellY);
             return;
         }
-        StopMoving(layout, attacker);
+        停止移动(layout, attacker);
         if (layout.投石机.组件.Has(attacker))
         {
             long trebuchetState = layout.投石机.组件.Get(attacker, layout.投石机.State);
@@ -157,11 +157,11 @@ public static partial class CombatSystem
         layout.攻地.组件.Detach(attacker);
     }
 
-    private static bool InRange(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    private static bool InRange(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
     {
         long rangeMin = layout.战斗.组件.Get(attacker, layout.战斗.RangeMin);
         long rangeMax = 有效最大射程(layout, terrain, attacker, target);
-        long distance = FootprintDistance(layout, attacker, target);
+        long distance = 占地距离(layout, attacker, target);
         return distance >= rangeMin && distance <= rangeMax;
     }
 
@@ -169,7 +169,7 @@ public static partial class CombatSystem
     /// 攻击者格到目标 footprint 边缘的切比雪夫距离：贴边站立即为 1，落在占地内为 0。
     /// 占地口径统一由 <see cref="占地几何"/> 提供，近战与弹道共用。
     /// </summary>
-    private static long FootprintDistance(in CombatLayout layout, long attacker, long target)
+    private static long 占地距离(in 战斗布局 layout, long attacker, long target)
     {
         占地矩形 矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
         int attackerX = (int)Fixed.ToInt(layout.位置.组件.Get(attacker, layout.位置.X));
@@ -177,14 +177,14 @@ public static partial class CombatSystem
         return 占地几何.边缘距离(矩形, attackerX, attackerY);
     }
 
-    private static long CellDistanceBetween(long firstX, long firstY, long secondX, long secondY) =>
+    private static long 两格切比雪夫距离(long firstX, long firstY, long secondX, long secondY) =>
         Math.Max(
             Math.Abs((int)Fixed.ToInt(secondX) - (int)Fixed.ToInt(firstX)),
             Math.Abs((int)Fixed.ToInt(secondY) - (int)Fixed.ToInt(firstY)));
 
-    private static void Attack(
+    private static void 执行攻击(
         SimWorld world,
-        in CombatLayout layout,
+        in 战斗布局 layout,
         TerrainGrid terrain,
         SpatialHash spatial,
         long attacker,
@@ -209,22 +209,22 @@ public static partial class CombatSystem
         // 爆破船不做常规对射：进入近战射程后立即自爆，对周围敌船造成一次性范围伤害。
         if (UnitDefs.IsDemolitionShip(layout.战斗.组件.Get(attacker, layout.战斗.UnitType)))
         {
-            DetonateShip(world, layout, spatial, attacker, deaths, deathSet, killEvents);
+            引爆爆破船(world, layout, spatial, attacker, deaths, deathSet, killEvents);
             return;
         }
         // 破坏者同样不做常规对射：贴到目标后自爆，只对周围敌方建筑结算一次性攻城伤害。
         if (UnitDefs.IsPetard(layout.战斗.组件.Get(attacker, layout.战斗.UnitType)))
         {
-            DetonatePetard(world, layout, terrain, spatial, attacker, deaths, deathSet, killEvents);
+            引爆破坏者(world, layout, terrain, spatial, attacker, deaths, deathSet, killEvents);
             return;
         }
-        long damage = ResolveDamage(world, layout, terrain, attacker, target);
+        long damage = 结算伤害(world, layout, terrain, attacker, target);
         long cooldown = layout.战斗.组件.Get(attacker, layout.战斗.Cooldown);
         layout.战斗.组件.Set(attacker, layout.战斗.CooldownLeft, Math.Max(1, cooldown));
         if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
         {
             long killerTeam = layout.阵营.组件.Get(attacker, layout.阵营.TeamId);
-            ApplyDamage(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
+            应用伤害(layout, target, damage, deaths, deathSet, killEvents, killerTeam);
             结算甲胄骑兵践踏(world, layout, spatial, attacker, target, deaths, deathSet, killEvents);
         }
         else
@@ -238,7 +238,7 @@ public static partial class CombatSystem
             }
             if (extraArrows > 0)
             {
-                FireExtraArrows(world, layout, terrain, spatial, attacker, target, damage, extraArrows);
+                发射追加箭矢(world, layout, terrain, spatial, attacker, target, damage, extraArrows);
             }
         }
     }

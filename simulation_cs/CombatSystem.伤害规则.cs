@@ -9,16 +9,16 @@ public static partial class CombatSystem
     /// 原作式伤害：按攻击类型扣目标对应护甲，最少 1，再叠加兵种克制附加伤害。
     /// 全程整数，保证跨端确定性。
     /// </summary>
-    private static long ResolveDamage(
-        SimWorld world, in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    private static long 结算伤害(
+        SimWorld world, in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
     {
         long attackClass = layout.战斗.组件.Get(attacker, layout.战斗.AttackClass);
         long baseDamage = layout.战斗.组件.Get(attacker, layout.战斗.Damage);
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
         long damage = 伤害结算.基础伤害(layout.战斗, layout.建筑, target, attackClass, baseDamage, attackerType);
-        damage += ShipDamageBonus(world, layout, attacker, target);
-        damage += BuildingDamageTechBonus(world, layout, attacker, target);
-        damage += AntiSpearTechBonus(world, layout, attacker, target);
+        damage += 对船只伤害加成(world, layout, attacker, target);
+        damage += 对建筑科技加成(world, layout, attacker, target);
+        damage += 对长枪兵科技加成(world, layout, attacker, target);
         damage += 对步兵科技加成(world, layout, attacker, target);
         damage += 高地伤害修正(layout, terrain, attacker, target);
         return Math.Max(damage, 1);
@@ -29,7 +29,7 @@ public static partial class CombatSystem
     /// 属性对步兵额外伤害，甲胄骑兵专属对象保证不扩散到其它骑兵。
     /// </summary>
     private static long 对步兵科技加成(
-        SimWorld 世界, in CombatLayout 布局, long 攻击者, long 目标)
+        SimWorld 世界, in 战斗布局 布局, long 攻击者, long 目标)
     {
         if (!布局.战斗.组件.Has(目标)
             || 布局.战斗.组件.Get(目标, 布局.战斗.ArmorClass) != UnitArmorClass.Infantry)
@@ -51,8 +51,8 @@ public static partial class CombatSystem
     /// 对建筑附加伤害科技：目标为建筑时，按攻击者归类（步兵/村民）叠加纵火与工兵。
     /// 村民走独立目标，避免与步兵科技互相误伤；无对应科技时返回 0。
     /// </summary>
-    private static long BuildingDamageTechBonus(
-        SimWorld world, in CombatLayout layout, long attacker, long target)
+    private static long 对建筑科技加成(
+        SimWorld world, in 战斗布局 layout, long attacker, long target)
     {
         if (!layout.建筑.组件.Has(target))
         {
@@ -79,8 +79,8 @@ public static partial class CombatSystem
     /// 按攻击者的作用对象累计 StatBonusVsSpear。长枪兵与剑士同属 Infantry 护甲类，
     /// 故按目标兵种家族判定，而非护甲类，避免误伤其它步兵。
     /// </summary>
-    private static long AntiSpearTechBonus(
-        SimWorld world, in CombatLayout layout, long attacker, long target)
+    private static long 对长枪兵科技加成(
+        SimWorld world, in 战斗布局 layout, long attacker, long target)
     {
         if (!layout.战斗.组件.Has(target))
         {
@@ -106,7 +106,7 @@ public static partial class CombatSystem
     /// 攻击方站位相对目标站位的高度档差：取双方占地中彼此最近的代表格，用格高度层相减后
     /// 按 <see cref="高地每档层数"/> 折算，纯整数、结果确定。正数代表居高，负数代表居低。
     /// </summary>
-    private static int 高度档差(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    private static int 高度档差(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
     {
         占地矩形 攻方矩形 = 占地几何.矩形(layout.位置, layout.占地, attacker);
         占地矩形 目标矩形 = 占地几何.矩形(layout.位置, layout.占地, target);
@@ -119,12 +119,12 @@ public static partial class CombatSystem
     }
 
     /// <summary>伤害修正：按高度档差线性增减并对称封顶，低于目标时削减但仍由外层保底 1。</summary>
-    private static int 高地伤害修正(in CombatLayout layout, TerrainGrid terrain, long attacker, long target) =>
+    private static int 高地伤害修正(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target) =>
         Math.Clamp(高度档差(layout, terrain, attacker, target), -高地最大伤害修正, 高地最大伤害修正)
         * 高地每档伤害修正;
 
     /// <summary>远程单位居高时按档差抬升最大射程，近战不享受射程加成。</summary>
-    private static long 有效最大射程(in CombatLayout layout, TerrainGrid terrain, long attacker, long target)
+    private static long 有效最大射程(in 战斗布局 layout, TerrainGrid terrain, long attacker, long target)
     {
         long rangeMax = layout.战斗.组件.Get(attacker, layout.战斗.RangeMax);
         if (layout.战斗.组件.Get(attacker, layout.战斗.IsRanged) == 0)
@@ -148,8 +148,8 @@ public static partial class CombatSystem
     /// 加热射击只增强建筑对船只的伤害：目标须是水面通行域上的船只（含运输/渔船/贸易/战舰），
     /// 建筑自身的基础伤害保持不变，命中陆地单位与建筑时不附加该加成。
     /// </summary>
-    private static long ShipDamageBonus(
-        SimWorld world, in CombatLayout layout, long attacker, long target)
+    private static long 对船只伤害加成(
+        SimWorld world, in 战斗布局 layout, long attacker, long target)
     {
         if (!layout.建筑.组件.Has(attacker)
             || Traversal.DomainOf(world, target) != MovementDomain.Water)
@@ -163,8 +163,8 @@ public static partial class CombatSystem
             : 0;
     }
 
-    private static void ApplyDamage(
-        in CombatLayout layout,
+    private static void 应用伤害(
+        in 战斗布局 layout,
         long target,
         long damage,
         List<long> deaths,
