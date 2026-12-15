@@ -98,13 +98,32 @@ public static class CivilizationSelfTest
             首次[1] == CivilizationCatalog.Longbow,
             "explicit civilization survives random resolution");
 
+        // 随机池只含六个可选文明，旧存档里的显式通用 0 仍原样保留。
+        Expect(failures,
+            CivilizationCatalog.IsSelectable(首次[0]),
+            "random civ draws from the selectable pool only");
+        long[] 旧档组合 = { CivilizationCatalog.Generic, CivilizationCatalog.Longbow };
+        long[] 旧档结果 = CivilizationCatalog.解析随机文明(旧档组合, 2, 4242);
+        Expect(failures,
+            旧档结果[0] == CivilizationCatalog.Generic && 旧档结果[1] == CivilizationCatalog.Longbow,
+            "old saves keeping explicit generic civ still load");
+        for (long 种子 = 1; 种子 <= 64; 种子++)
+        {
+            long[] 随机结果 = CivilizationCatalog.解析随机文明(
+                new[] { CivilizationCatalog.随机文明, CivilizationCatalog.随机文明 }, 2, 种子);
+            Expect(failures,
+                CivilizationCatalog.IsSelectable(随机结果[0])
+                    && CivilizationCatalog.IsSelectable(随机结果[1]),
+                $"random civ pool never yields generic (seed {种子})");
+        }
+
         MapData 地图 = MapGenerator.Generate(MapType.Arabia, 619, 2);
         var 随机组合 = new[] { CivilizationCatalog.随机文明, CivilizationCatalog.随机文明 };
         GameSim 甲 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
         GameSim 乙 = MapSetup.BuildGeneratedMatch(地图, 619, 2, 随机组合);
         Expect(failures,
-            CivilizationCatalog.IsValid(甲.Civ(0)) && CivilizationCatalog.IsValid(甲.Civ(1)),
-            "build match resolves random civilizations to concrete ones");
+            CivilizationCatalog.IsSelectable(甲.Civ(0)) && CivilizationCatalog.IsSelectable(甲.Civ(1)),
+            "build match resolves random civilizations to concrete selectable ones");
         Expect(failures,
             甲.Civ(0) == 乙.Civ(0) && 甲.Civ(1) == 乙.Civ(1),
             "build match random civilizations are reproducible by seed");
@@ -123,7 +142,19 @@ public static class CivilizationSelfTest
             CivilizationCatalog.UniqueUnit(CivilizationCatalog.Longbow) == UnitDefs.Longbowman,
             "longbow maps its unique unit");
         Expect(failures, UnitDefs.BaseUnitCount == 4, "four baseline unit types");
-        Expect(failures, CivilizationCatalog.Count == 7, "seven civilizations in the roster");
+        Expect(failures, CivilizationCatalog.Count == 7, "seven civilization records including internal generic");
+        Expect(failures,
+            CivilizationCatalog.SelectableCount == 6 && CivilizationCatalog.SelectableCivs.Count == 6,
+            "six selectable civilizations in the player roster");
+        Expect(failures,
+            !CivilizationCatalog.IsSelectable(CivilizationCatalog.Generic),
+            "generic civ stays valid internally but hidden from the player roster");
+        foreach (long civ in CivilizationCatalog.SelectableCivs)
+        {
+            Expect(failures,
+                CivilizationCatalog.IsSelectable(civ) && civ != CivilizationCatalog.Generic,
+                "selectable roster contains only original civilizations");
+        }
         Expect(failures, UnitDefs.Count == 53, "unit table grew with petard, siege upgrades, hussar, elite unique units and heavy camel");
         foreach ((long civ, long uniqueUnit, string name) in NewCivs)
         {
@@ -296,9 +327,32 @@ public static class CivilizationSelfTest
             "longbow scale mail research rejected");
     }
 
-    /// <summary>文明独特科技：仅所属文明可研究，且在城堡承载、完成即生效。</summary>
+    /// <summary>文明独特科技：仅所属文明可研究，且在城堡承载、完成即生效；通用虚构独特科技全局禁用。</summary>
     private static void CheckUniqueTechs(List<string> failures)
     {
+        Expect(failures,
+            TechCatalog.IsCivUnique(TechCatalog.TechCivGenericMilitiaDrill)
+                && TechCatalog.IsCivUnique(TechCatalog.TechCivGenericFortifiedVillage)
+                && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericMilitiaDrill)
+                && TechCatalog.IsGloballyDisabled(TechCatalog.TechCivGenericFortifiedVillage),
+            "generic fictional unique techs keep ids as globally disabled placeholders");
+        for (long civ = 0; civ < CivilizationCatalog.Count; civ++)
+        {
+            Expect(failures,
+                !TechCatalog.IsAvailable(civ, TechCatalog.TechCivGenericMilitiaDrill)
+                    && !TechCatalog.IsAvailable(civ, TechCatalog.TechCivGenericFortifiedVillage),
+                "no civilization can research generic fictional unique techs");
+        }
+        for (long techId = 0; techId < TechCatalog.TechCount; techId++)
+        {
+            if (TechCatalog.RequiredCiv(techId) == CivilizationCatalog.Generic)
+            {
+                Expect(failures,
+                    TechCatalog.IsGloballyDisabled(techId),
+                    "generic civilization exposes no researchable unique tech");
+            }
+        }
+
         GameSim generic = Build(616, GenericCivs);
         GameSim longbow = Build(616, LongbowCivs);
         foreach (GameSim sim in new[] { generic, longbow })
@@ -310,15 +364,12 @@ public static class CivilizationSelfTest
         }
 
         Expect(failures,
-            generic.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic starts its own unique tech");
+            !generic.Research(0, TechCatalog.TechCivGenericMilitiaDrill)
+                && !generic.Research(0, TechCatalog.TechCivGenericFortifiedVillage),
+            "generic cannot start its removed fictional unique techs");
         Expect(failures,
             !longbow.Research(0, TechCatalog.TechCivGenericMilitiaDrill),
             "foreign civ cannot research generic unique tech");
-        AdvanceTicks(generic, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechCivGenericMilitiaDrill) + 5);
-        Expect(failures,
-            generic.IsResearched(0, TechCatalog.TechCivGenericMilitiaDrill),
-            "generic unique tech completes");
 
         Expect(failures,
             !generic.Research(0, TechCatalog.TechCivBritonsYeomen),

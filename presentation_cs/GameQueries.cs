@@ -15,6 +15,10 @@ internal static class GameQueries
         var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
+            if (AoeSim.TechCatalog.IsGloballyDisabled(techId))
+            {
+                continue;
+            }
             long requiredAge = AoeSim.TechCatalog.RequiredAge(techId);
             long requiredBuilding = AoeSim.TechCatalog.RequiredBuilding(techId);
             long prerequisite = AoeSim.TechCatalog.PrerequisiteTech(techId);
@@ -57,15 +61,30 @@ internal static class GameQueries
         return result;
     }
 
+    /// <summary>玩家可选文明列表（不含内部通用基础文明）：id 与名称，供大厅、对局设置、科技树下拉。</summary>
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> SelectableCivilizations()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (long civ in AoeSim.CivilizationCatalog.SelectableCivs)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "id", civ },
+                { "name", AoeSim.CivilizationCatalog.Name(civ) },
+            });
+        }
+        return result;
+    }
+
     /// <summary>
-    /// 文明百科只读数据：按文明目录顺序给出名称、独特单位、文明加成、禁用科技与
-    /// 独特科技，供场外「历史 / 文明百科」页浏览。数据全部来自 CivilizationCatalog /
-    /// TechCatalog / UnitDefs，表现层不再手抄文明元数据。
+    /// 文明百科只读数据：按玩家可选文明池顺序给出名称、独特单位、文明加成、禁用科技与
+    /// 独特科技，供场外「历史 / 文明百科」页浏览。通用基础文明与全局禁用科技不展示。
+    /// 数据全部来自 CivilizationCatalog / TechCatalog / UnitDefs，表现层不再手抄文明元数据。
     /// </summary>
     public static Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations()
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        for (long civ = 0; civ < AoeSim.CivilizationCatalog.Count; civ++)
+        foreach (long civ in AoeSim.CivilizationCatalog.SelectableCivs)
         {
             AoeSim.CivilizationDef def = AoeSim.CivilizationCatalog.Get(civ);
             var bonuses = new Godot.Collections.Array<Godot.Collections.Dictionary>();
@@ -87,6 +106,10 @@ internal static class GameQueries
             var uniqueTechs = new Godot.Collections.Array<string>();
             for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
             {
+                if (AoeSim.TechCatalog.IsGloballyDisabled(techId))
+                {
+                    continue;
+                }
                 if (def.DisabledTechMask.含(techId))
                 {
                     disabledTechs.Add(AoeSim.TechCatalog.TechName(techId));

@@ -67,8 +67,8 @@ text = "文明："
 unique_name_in_owner = true
 layout_mode = 2
 item_count = 1
-popup/item_0/text = "通用"
-popup/item_0/id = 0
+popup/item_0/text = "不列颠"
+popup/item_0/id = 1
 
 [node name="关闭按钮" type="Button" parent="外框/边距/内容/顶栏"]
 unique_name_in_owner = true

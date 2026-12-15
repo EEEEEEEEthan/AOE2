@@ -25,9 +25,10 @@ const DIFFICULTY_NAMES := SettingsStore.DIFFICULTY_LABELS
 ## 其余各项来自后端可达集合（见 MatchSetup.可达胜利条件），与多人大厅保持同一份定义。
 ## 地图尺寸/起始资源/起始时代的档位直接复用 MatchSetup 常量，避免两处漂移。
 
+var _civ_ids: PackedInt32Array = PackedInt32Array()
 var _civ_names: PackedStringArray = PackedStringArray()
 var _victory_rules: Array[int] = []
-var _selections: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0])
+var _selections: PackedInt32Array = PackedInt32Array([-1, -1, -1, -1, -1, -1, -1, -1])
 var _team_selections: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
 ## 每位玩家所选颜色，存 PlayerColors.DEFAULT_TEAMS 的下标，默认按座位取同序默认色。
 var _玩家颜色选择: PackedInt32Array = PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7])
@@ -60,10 +61,12 @@ func _store() -> SettingsStore:
 
 
 func _load_civ_names() -> PackedStringArray:
+	_civ_ids = PackedInt32Array()
 	var names := PackedStringArray()
 	var probe := GameBridge.new()
-	for civ in probe.CivilizationCount:
-		names.append(probe.CivilizationName(civ))
+	for 条目: Dictionary in probe.SelectableCivilizations():
+		_civ_ids.append(int(条目["id"]))
+		names.append(str(条目["name"]))
 	probe.free()
 	return names
 
@@ -249,8 +252,8 @@ func _rebuild_civ_rows() -> void:
 		civ.name = "CivOption"
 		civ.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		civ.add_item(tr("随机"), MatchSetup.随机文明)
-		for 文明编号 in _civ_names.size():
-			civ.add_item(_civ_names[文明编号], 文明编号)
+		for 文明下标 in _civ_names.size():
+			civ.add_item(_civ_names[文明下标], _civ_ids[文明下标])
 		civ.select(_文明下标(civ, _selections[player]))
 		civ.item_selected.connect(_当文明选择.bind(player, civ))
 		row.add_child(civ)

@@ -24,6 +24,7 @@ const AI_DIFFICULTY_NAMES := SettingsStore.DIFFICULTY_LABELS
 var _network: MultiplayerSession
 var _room_version := -1
 var _handing_off := false
+var _civ_ids := PackedInt32Array()
 var _civ_names := PackedStringArray()
 var _game_mode_option: OptionButton
 var _map_option: OptionButton
@@ -126,10 +127,12 @@ func _bind_option_items(option: OptionButton, keys: Array) -> void:
 
 
 func _load_civ_names() -> PackedStringArray:
+	_civ_ids = PackedInt32Array()
 	var names := PackedStringArray()
 	var probe := GameBridge.new()
-	for civ in probe.CivilizationCount:
-		names.append(probe.CivilizationName(civ))
+	for 条目: Dictionary in probe.SelectableCivilizations():
+		_civ_ids.append(int(条目["id"]))
+		names.append(str(条目["name"]))
 	probe.free()
 	return names
 
@@ -445,8 +448,8 @@ func _生成槽位行(slot: Dictionary, player_count: int, locked_teams: bool) -
 		team_option.item_selected.connect(_on_slot_team_selected.bind(seat_id))
 		row.add_child(team_option)
 		civ_option.add_item(tr("随机"), MatchSetup.随机文明)
-		for civ in _civ_names.size():
-			civ_option.add_item(_civ_names[civ], civ)
+		for 文明下标 in _civ_names.size():
+			civ_option.add_item(_civ_names[文明下标], _civ_ids[文明下标])
 		civ_option.select(clampi(_文明下标(civ_option, int(slot["civ"])), 0, civ_option.item_count - 1))
 		civ_option.disabled = not editable_human
 		civ_option.item_selected.connect(_当槽位文明选择.bind(seat_id, civ_option))
@@ -578,8 +581,8 @@ func _on_slot_team_selected(index: int, seat: int) -> void:
 
 func _当槽位文明选择(index: int, seat: int, option: OptionButton) -> void:
 	var 文明编号 := option.get_item_id(index)
-	_slot_civs[seat] = 文明编号
-	_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), 文明编号)
+		_slot_civs[seat] = 文明编号
+		_network.SetSeat(seat, int(_slot_teams.get(seat, seat)), 文明编号)
 
 
 func _on_slot_kind_selected(index: int, seat: int) -> void:

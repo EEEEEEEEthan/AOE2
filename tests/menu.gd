@@ -70,6 +70,11 @@ func run() -> void:
 		var civ_select := tech_tree.get_node("外框/边距/内容/顶栏/CivSelect") as OptionButton
 		check_true(civ_select != null and civ_select.item_count >= 2,
 				"tech tree lists civilizations from the catalog")
+		if civ_select != null:
+			check_eq(civ_select.item_count, 6, "tech tree lists only the six selectable civilizations")
+			for item in civ_select.item_count:
+				check_true(civ_select.get_item_text(item) != "通用" and civ_select.get_item_id(item) != 0,
+						"tech tree hides the internal generic civilization")
 		tech_tree.call("_on_close_pressed")
 		check_true(not tech_tree.visible, "tech tree hides after close")
 	menu.call("_on_civilopedia_pressed")
@@ -80,6 +85,11 @@ func run() -> void:
 		var civ_select := civilopedia.get_node("Frame/Margin/Content/TopBar/CivSelect") as OptionButton
 		check_true(civ_select != null and civ_select.item_count >= 2,
 				"civilopedia lists civilizations from the catalog")
+		if civ_select != null:
+			check_eq(civ_select.item_count, 6, "civilopedia lists only the six selectable civilizations")
+			for item in civ_select.item_count:
+				check_true(civ_select.get_item_text(item) != "通用" and civ_select.get_item_id(item) != 0,
+						"civilopedia hides the internal generic civilization")
 		civilopedia.call("_关闭")
 		check_true(not civilopedia.visible, "civilopedia hides after close")
 	menu.queue_free()

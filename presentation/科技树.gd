@@ -53,8 +53,8 @@ func open(bridge: GameBridge) -> void:
 
 func _填充文明() -> void:
 	%CivSelect.clear()
-	for 文明 in range(_桥接.CivilizationCount):
-		%CivSelect.add_item(_桥接.CivilizationName(文明), 文明)
+	for 条目: Dictionary in _桥接.SelectableCivilizations():
+		%CivSelect.add_item(str(条目["name"]), int(条目["id"]))
 	if %CivSelect.item_count > 0:
 		%CivSelect.select(0)
 		_文明 = %CivSelect.get_item_id(0)

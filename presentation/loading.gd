@@ -58,10 +58,10 @@ func _populate_info() -> void:
 		swatch.custom_minimum_size = Vector2(18, 18)
 		swatch.color = PlayerColors.DEFAULT_TEAMS[颜色下标]["color"]
 		var label := Label.new()
-		var civ := int(civ_ids[team]) if team < civ_ids.size() else 0
+		var civ := int(civ_ids[team]) if team < civ_ids.size() else MatchSetup.随机文明
 		var civ_name := tr("随机")
 		if civ != MatchSetup.随机文明:
-			civ_name = civ_names[civ] if civ >= 0 and civ < civ_names.size() else tr("通用")
+			civ_name = str(civ_names.get(civ, tr("通用")))
 		label.text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), civ_name]
 		row.add_child(swatch)
@@ -82,11 +82,11 @@ func _刷新文明标签() -> void:
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名]
 
 
-func _civilization_names() -> PackedStringArray:
-	var names := PackedStringArray()
+func _civilization_names() -> Dictionary:
+	var names := {}
 	var probe := GameBridge.new()
-	for civ in probe.CivilizationCount:
-		names.append(probe.CivilizationName(civ))
+	for 条目: Dictionary in probe.SelectableCivilizations():
+		names[int(条目["id"])] = str(条目["name"])
 	probe.free()
 	return names
 

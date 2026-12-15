@@ -38,8 +38,9 @@ public sealed class CivilizationDef
 }
 
 /// <summary>
-/// 文明定义表：通用 baseline 之外，先补齐不列颠、法兰克、哥特、蒙古、条顿、拜占庭
-/// 六个经典文明，每个都有独特单位、按目标分类的加成与被禁科技位图；后续铺开全文明内容另开 issue。
+/// 文明定义表：通用（0）仅作内部基准与非法编号回落，玩家界面不展示；
+/// 可选文明为不列颠、法兰克、哥特、蒙古、条顿、拜占庭六个经典文明，
+/// 每个都有独特单位、按目标分类的加成与被禁科技位图；后续铺开全文明内容另开 issue。
 /// 全部是整数常量，禁止 float，保证锁步校验和稳定。
 /// 加成按原作近似：属性加成对指定兵种/建筑生效，造价折扣由 <see cref="UnitCostPercent"/> 结算；
 /// 团队加成的玩法效果暂未接入模拟层，数据以 <see cref="CivilizationDef.TeamBonusImplemented"/> 明确标注。
@@ -54,6 +55,20 @@ public static class CivilizationCatalog
     public const long Teutons = 5;
     public const long Byzantines = 6;
     public const long Count = 7;
+
+    /// <summary>
+    /// 玩家可见、可选的文明池：仅六个原作文明。通用（0）只作内部基准与非法编号回落，
+    /// 不出现在任何玩家界面，也不参与随机文明抽取。
+    /// </summary>
+    public const long SelectableCount = 6;
+    private static readonly long[] 可选文明编号 =
+    {
+        Longbow, Franks, Goths, Mongols, Teutons, Byzantines,
+    };
+    public static System.Collections.Generic.IReadOnlyList<long> SelectableCivs => 可选文明编号;
+
+    /// <summary>该文明是否属于玩家可选池；通用文明返回 false。</summary>
+    public static bool IsSelectable(long civ) => civ > Generic && civ < Count;
 
     /// <summary>造价百分比加成：正值为涨价、负值为折扣；100 表示原价。仅对目标兵种生效。</summary>
     public const long StatCostPercent = 100;
@@ -127,8 +142,9 @@ public static class CivilizationCatalog
     public static bool 是否随机文明(long civ) => civ == 随机文明;
 
     /// <summary>
-    /// 把每个玩家的文明编号解析成具体文明：随机哨兵用对局种子驱动的确定性随机挑选，
-    /// 其余合法编号原样保留、非法编号回落通用文明。种子相同则结果一致，主机与各端、录像回放可复现。
+    /// 把每个玩家的文明编号解析成具体文明：随机哨兵用对局种子驱动的确定性随机挑选
+    /// （只从六个可选文明中抽取，不含通用），其余合法编号原样保留（含旧存档中的通用 0）、
+    /// 非法编号回落通用文明。种子相同则结果一致，主机与各端、录像回放可复现。
     /// </summary>
     public static long[] 解析随机文明(long[] 文明编号列表, int 玩家数, long 种子)
     {
@@ -141,7 +157,7 @@ public static class CivilizationCatalog
                 : Generic;
             if (是否随机文明(文明))
             {
-                文明 = 随机数.NextIntRange(0, Count - 1);
+                文明 = 随机数.NextIntRange(Longbow, Byzantines);
             }
             结果[玩家] = IsValid(文明) ? 文明 : Generic;
         }

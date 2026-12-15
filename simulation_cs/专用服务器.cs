@@ -31,7 +31,7 @@ public sealed partial class 专用服务器
             Name = $"玩家 {team + 1}";
             Color = team;
             AllianceTeam = team;
-            Civ = CivilizationCatalog.Generic;
+            Civ = CivilizationCatalog.随机文明;
         }
 
         public TcpClient Tcp { get; }

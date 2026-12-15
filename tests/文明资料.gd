@@ -23,13 +23,27 @@ func _科技树桥接() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	check_true(bridge.CivilizationCount >= 2, "catalog lists civilizations")
+	check_eq(bridge.SelectableCivilizationCount, 6, "player roster holds six original civilizations")
 	check_true(bridge.TechCount > 0, "catalog lists techs")
+	var 可选文明表 := bridge.SelectableCivilizations()
+	check_eq(可选文明表.size(), bridge.SelectableCivilizationCount, "selectable civ list matches count")
+	for 条目: Dictionary in 可选文明表:
+		check_true(int(条目["id"]) != 0 and not str(条目["name"]).is_empty(),
+				"selectable civ list excludes internal generic")
+	var expected_techs := 0
+	for tech in range(bridge.TechCount):
+		if not bridge.TechGloballyDisabled(tech):
+			expected_techs += 1
+	check_true(bridge.TechGloballyDisabled(58) and bridge.TechGloballyDisabled(59),
+			"generic fictional unique techs are globally disabled")
 	var disabled_seen := false
 	for civ in range(bridge.CivilizationCount):
 		var tree := bridge.TechTree(civ)
-		check_eq(tree.size(), bridge.TechCount, "civ tree covers every tech")
+		check_eq(tree.size(), expected_techs, "civ tree hides globally disabled techs")
 		var available := 0
 		for entry: Dictionary in tree:
+			check_true(int(entry["id"]) != 58 and int(entry["id"]) != 59,
+					"generic fictional unique techs never show in tech tree")
 			check_true(not str(entry["name"]).is_empty(), "tech name present")
 			check_true(not str(entry["description"]).is_empty(), "tech description present")
 			check_true(not str(entry["required_age_name"]).is_empty(), "tech age name present")
@@ -51,7 +65,7 @@ func _文明百科() -> void:
 	var 桥接 := GameBridge.new()
 	add_child(桥接)
 	var 条目表 := 桥接.Civilizations()
-	check_eq(条目表.size(), 桥接.CivilizationCount, "civilopedia covers every civilization")
+	check_eq(条目表.size(), 桥接.SelectableCivilizationCount, "civilopedia covers every selectable civilization")
 	check_true(条目表.size() >= 2, "civilopedia lists civilizations")
 
 	var 有独特单位 := false
@@ -60,9 +74,13 @@ func _文明百科() -> void:
 	var 有独特科技 := false
 	var 有禁用科技 := false
 	var 有历史 := false
-	var 无历史已标注 := false
 	for 条目: Dictionary in 条目表:
 		check_true(not str(条目["name"]).is_empty(), "civilization name present")
+		check_true(str(条目["name"]) != "通用" and int(条目["id"]) != 0,
+				"civilopedia hides internal generic civilization")
+		check_true(not str(条目["unique_techs"]).contains("民兵操练")
+				and not str(条目["unique_techs"]).contains("城防工事"),
+				"civilopedia hides generic fictional unique techs")
 		check_true(not str(条目["team_bonus"]).is_empty(), "team bonus present or explicitly none")
 		if str(条目["team_bonus"]) != "无":
 			有队伍加成 = true
@@ -70,7 +88,6 @@ func _文明百科() -> void:
 			有历史 = true
 			check_true(not str(条目["history"]).is_empty(), "history text present with flag")
 		else:
-			无历史已标注 = true
 			check_true(str(条目["history"]).is_empty(), "missing history keeps empty text")
 		if 条目["has_unique_unit"]:
 			有独特单位 = true
@@ -93,5 +110,4 @@ func _文明百科() -> void:
 	check_true(有独特科技, "some civilization has a unique tech")
 	check_true(有禁用科技, "some civilization disables a tech")
 	check_true(有历史, "some civilization has history text")
-	check_true(无历史已标注, "civilizations without history are marked explicitly")
 	桥接.queue_free()

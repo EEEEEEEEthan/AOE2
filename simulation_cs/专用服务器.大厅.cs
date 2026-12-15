@@ -485,11 +485,11 @@ public sealed partial class 专用服务器
         foreach (long seat in computersBySeat.Keys)
         {
             int index = indexBySeat[seat];
-            civs[index] = CivilizationCatalog.Generic;
+            civs[index] = CivilizationCatalog.随机文明;
             // 电脑各占一支独立队伍；取值刻意避开真人可选队伍范围，保证默认与人类敌对。
             teams[index] = nextComputerTeam++;
         }
-        // 开局前把「随机文明」按房主种子解析成具体文明；写回座位后广播，两端 HUD 都显示实际文明。
+        // 开局前把「随机文明」按房主种子解析成具体可选文明（不含通用）；写回座位后广播，两端 HUD 都显示实际文明。
         civs = CivilizationCatalog.解析随机文明(civs, playerCount, _lobbyRules!.Seed);
         foreach (KeyValuePair<long, 客户端通道> entry in humansBySeat)
         {
@@ -650,7 +650,7 @@ public sealed partial class 专用服务器
                 }
                 slots[seat] = new LobbySlot(
                     seat, computer ? "电脑" : "", seat % 8, false, seat,
-                    CivilizationCatalog.Generic, kind, difficulty);
+                    CivilizationCatalog.随机文明, kind, difficulty);
             }
             byte[] payload = new LobbyMessage
             {

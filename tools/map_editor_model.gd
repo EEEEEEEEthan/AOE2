@@ -370,7 +370,7 @@ func _default_player(index: int) -> Dictionary:
 	return {
 		"team": index,
 		"alliance": index,
-		"civ": 0,
+		"civ": 1,
 		"wood": DEFAULT_STARTING_WOOD,
 		"food": DEFAULT_STARTING_FOOD,
 		"gold": DEFAULT_STARTING_GOLD,
