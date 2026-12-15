@@ -1777,6 +1777,169 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
+    /// 化学（AOE-411）：只强化火药兵种攻击，不扩散到冷兵器、攻城武器与建筑；
+    /// 火药兵种保留原有护甲/攻城归类，火枪手仍吃弓兵护甲科技、火炮仍吃攻城工程师。
+    /// </summary>
+    private static void 检查化学科技(List<string> failures)
+    {
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechChemistry) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechChemistry) == TechCatalog.目标火药
+            && TechCatalog.EffectAmountOf(TechCatalog.TechChemistry) == 1
+            && TechCatalog.效果对象名称(TechCatalog.目标火药) == "火药单位",
+            "chemistry adds one damage to the gunpowder target");
+        Expect(failures,
+            TechCatalog.兵种效果对象(UnitDefs.HandCannoneer, UnitArmorClass.Archer)
+                == TechCatalog.TargetArcher
+            && TechCatalog.兵种效果对象(UnitDefs.BombardCannon, UnitArmorClass.Infantry)
+                == TechCatalog.TargetSiege
+            && TechCatalog.兵种效果对象(UnitDefs.CannonGalleon, UnitArmorClass.Ship)
+                == TechCatalog.TargetShip
+            && TechCatalog.是否火药兵种(UnitDefs.HandCannoneer)
+            && TechCatalog.是否火药兵种(UnitDefs.BombardCannon)
+            && TechCatalog.是否火药兵种(UnitDefs.CannonGalleon)
+            && !TechCatalog.是否火药兵种(UnitDefs.Swordsman),
+            "gunpowder units keep their original archer/siege/ship classification");
+
+        var sim = new GameSim(new NavGrid(30, 30), 9111, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 50000);
+        }
+        sim.SpawnCompletedBuilding(24, 24, 0, BuildingTypes.University);
+        sim.SpawnCompletedBuilding(24, 4, 0, BuildingTypes.Blacksmith);
+        long townCenter = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.TownCenter);
+        long tower = sim.SpawnCompletedBuilding(12, 4, 0, BuildingTypes.Tower);
+        long castle = sim.SpawnCompletedBuilding(16, 12, 0, BuildingTypes.Castle);
+
+        long handCannoneer = sim.SpawnUnit(2, 8, 0, UnitDefs.HandCannoneer);
+        long bombardCannon = sim.SpawnUnit(4, 8, 0, UnitDefs.BombardCannon);
+        long cannonGalleon = sim.SpawnUnit(6, 8, 0, UnitDefs.CannonGalleon);
+        long swordsman = sim.SpawnUnit(8, 8, 0, UnitDefs.Swordsman);
+        long archer = sim.SpawnUnit(10, 8, 0, UnitDefs.Archer);
+        long knight = sim.SpawnUnit(12, 8, 0, UnitDefs.Knight);
+        long ram = sim.SpawnUnit(14, 8, 0, UnitDefs.BatteringRam);
+        long mangonel = sim.SpawnUnit(16, 8, 0, UnitDefs.Mangonel);
+
+        long UnitDamage(long id) =>
+            sim.World.GetValue(id, SimComponents.Combat, SimComponents.Damage);
+        long[] 冷兵器 = { swordsman, archer, knight, ram, mangonel };
+        long[] 冷兵器攻击 = new long[冷兵器.Length];
+        for (int 下标 = 0; 下标 < 冷兵器.Length; 下标++)
+        {
+            冷兵器攻击[下标] = UnitDamage(冷兵器[下标]);
+        }
+        long[] 建筑 = { townCenter, tower, castle };
+        long[] 建筑BaseDamage = new long[建筑.Length];
+        for (int 下标 = 0; 下标 < 建筑.Length; 下标++)
+        {
+            Expect(failures,
+                sim.World.HasComponent(建筑[下标], SimComponents.Garrison)
+                && sim.World.HasComponent(建筑[下标], SimComponents.Building),
+                "defensive buildings carry a garrison damage ledger");
+            建筑BaseDamage[下标] = sim.World.GetValue(
+                建筑[下标], SimComponents.Garrison, SimComponents.BaseDamage);
+        }
+        long handCannoneerDamage = UnitDamage(handCannoneer);
+        long bombardCannonDamage = UnitDamage(bombardCannon);
+        long cannonGalleonDamage = UnitDamage(cannonGalleon);
+
+        ResearchTech(sim, TechCatalog.TechChemistry);
+        Expect(failures,
+            UnitDamage(handCannoneer) == handCannoneerDamage + 1
+            && UnitDamage(bombardCannon) == bombardCannonDamage + 1
+            && UnitDamage(cannonGalleon) == cannonGalleonDamage + 1,
+            "chemistry raises existing gunpowder unit damage by one");
+
+        bool 冷兵器不变 = true;
+        for (int 下标 = 0; 下标 < 冷兵器.Length; 下标++)
+        {
+            if (UnitDamage(冷兵器[下标]) != 冷兵器攻击[下标])
+            {
+                冷兵器不变 = false;
+            }
+        }
+        Expect(failures, 冷兵器不变,
+            "chemistry leaves infantry, archers, cavalry and siege weapons unchanged");
+
+        bool 建筑不变 = true;
+        for (int 下标 = 0; 下标 < 建筑.Length; 下标++)
+        {
+            if (sim.World.GetValue(
+                    建筑[下标], SimComponents.Garrison, SimComponents.BaseDamage)
+                != 建筑BaseDamage[下标])
+            {
+                建筑不变 = false;
+            }
+        }
+        Expect(failures, 建筑不变,
+            "chemistry leaves town center, tower and castle attack unchanged");
+
+        long handCannoneerPierce = sim.World.GetValue(
+            handCannoneer, SimComponents.Combat, SimComponents.ArmorPierce);
+        ResearchTech(sim, TechCatalog.TechPaddedArcherArmor);
+        Expect(failures,
+            sim.World.GetValue(handCannoneer, SimComponents.Combat, SimComponents.ArmorPierce)
+                == handCannoneerPierce + 1,
+            "hand cannoneer still benefits from archer armor techs after chemistry");
+
+        long bombardCannonRange = sim.World.GetValue(
+            bombardCannon, SimComponents.Combat, SimComponents.RangeMax);
+        ResearchTech(sim, TechCatalog.TechSiegeEngineers);
+        Expect(failures,
+            sim.World.GetValue(bombardCannon, SimComponents.Combat, SimComponents.RangeMax)
+                == bombardCannonRange + 1
+            && TechCatalog.兵种科技加成(
+                sim.PlayerResearch(0), TechCatalog.StatBonusVsBuilding,
+                UnitDefs.BombardCannon, UnitDefs.Get(UnitDefs.BombardCannon).ArmorClass) == 20,
+            "bombard cannon still benefits from siege engineers after chemistry");
+
+        long freshHandCannoneer = sim.SpawnUnit(20, 8, 0, UnitDefs.HandCannoneer);
+        Expect(failures,
+            UnitDamage(freshHandCannoneer) == handCannoneerDamage + 1,
+            "newly spawned gunpowder units inherit the chemistry bonus");
+        Expect(failures,
+            TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatDamage, TechCatalog.目标火药) == 1
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatDamage, TechCatalog.TargetInfantry) == 0
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatDamage, TechCatalog.TargetBuilding) == 0
+            && TechCatalog.TechBonus(
+                sim.PlayerResearch(0), TechCatalog.StatDamage, TechCatalog.TargetCastle) == 0,
+            "chemistry damage bonus resolves only for the gunpowder target");
+        Expect(failures,
+            UnitCatalog.RequiresChemistry(UnitDefs.HandCannoneer)
+            && UnitCatalog.RequiresChemistry(UnitDefs.BombardCannon)
+            && UnitCatalog.RequiresChemistry(UnitDefs.CannonGalleon)
+            && UnitCatalog.IsUnlocked(sim, 0, UnitDefs.HandCannoneer),
+            "chemistry remains the gunpowder unlock prerequisite");
+
+        ResearchTech(sim, TechCatalog.TechConscription);
+        研究位图 conscriptResearch = sim.PlayerResearch(0);
+        long 征兵单次加成 = TechCatalog.TechBonus(
+            conscriptResearch, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll);
+        Expect(failures,
+            征兵单次加成 > 0
+            && TechCatalog.兵种科技加成(
+                conscriptResearch, TechCatalog.StatTrainingSpeed,
+                UnitDefs.HandCannoneer, UnitDefs.Get(UnitDefs.HandCannoneer).ArmorClass)
+                == 征兵单次加成,
+            "conscription training speed applies only once to gunpowder units");
+        long 基础训练耗时 = UnitCatalog.Ticks(UnitDefs.HandCannoneer);
+        long 训练总加成 = 征兵单次加成 + CivilizationCatalog.StatBonus(
+            sim.Civ(0), TechCatalog.StatTrainingSpeed, TechCatalog.TargetArcher);
+        long 期望训练耗时 = System.Math.Max(
+            1, 基础训练耗时 * (Fixed.Scale - 训练总加成) / Fixed.Scale);
+        Expect(failures,
+            ProductionSystem.有效训练耗时(
+                sim.Civ(0), conscriptResearch, UnitDefs.HandCannoneer) == 期望训练耗时
+            && 期望训练耗时 > 1,
+            "gunpowder unit training time is not double-shortened by conscription");
+    }
+
+    /// <summary>
     /// 织布机（AOE-190）：城镇中心黑暗时代研究，村民获得生命、近战/远程护甲；
     /// 同时对现存与新生村民生效，村民可被击杀，护甲降低所受伤害，校验和确定。
     /// </summary>
