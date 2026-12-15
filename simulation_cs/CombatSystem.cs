@@ -890,10 +890,9 @@ public static class CombatSystem
             return 0;
         }
         long 攻击者兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
-        long 攻击者对象 = TechCatalog.兵种效果对象(
+        return TechCatalog.TeamTechStatForUnit(
+            世界, 队伍, TechCatalog.属性对步兵额外伤害, 0,
             攻击者兵种, 布局.战斗.组件.Get(攻击者, 布局.战斗.ArmorClass));
-        return TechCatalog.TeamTechStat(
-            世界, 队伍, TechCatalog.属性对步兵额外伤害, 0, 攻击者对象);
     }
 
     /// <summary>
@@ -913,12 +912,14 @@ public static class CombatSystem
             return 0;
         }
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        long attackerTarget = attackerType == UnitDefs.Villager
-            ? TechCatalog.TargetVillager
-            : TechCatalog.兵种效果对象(
-                attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
-        return TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatBonusVsBuilding, 0, attackerTarget);
+        if (attackerType == UnitDefs.Villager)
+        {
+            return TechCatalog.TeamTechStat(
+                world, team, TechCatalog.StatBonusVsBuilding, 0, TechCatalog.TargetVillager);
+        }
+        return TechCatalog.TeamTechStatForUnit(
+            world, team, TechCatalog.StatBonusVsBuilding, 0,
+            attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
     }
 
     /// <summary>
@@ -944,10 +945,9 @@ public static class CombatSystem
             return 0;
         }
         long attackerType = layout.战斗.组件.Get(attacker, layout.战斗.UnitType);
-        long attackerTarget = TechCatalog.兵种效果对象(
+        return TechCatalog.TeamTechStatForUnit(
+            world, team, TechCatalog.StatBonusVsSpear, 0,
             attackerType, layout.战斗.组件.Get(attacker, layout.战斗.ArmorClass));
-        return TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatBonusVsSpear, 0, attackerTarget);
     }
 
     /// <summary>

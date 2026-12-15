@@ -124,6 +124,7 @@ public sealed partial class GameSim
             {
                 continue;
             }
+            long 火药目标 = EffectGunpowderTargetOfEntity(id);
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
                 if (stat == TechCatalog.StatGatherRate)
@@ -133,6 +134,11 @@ public sealed partial class GameSim
                 }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
                     - TechCatalog.TechBonus(oldResearch, stat, target);
+                if (火药目标 >= 0)
+                {
+                    delta += TechCatalog.专属对象科技加成(newResearch, stat, 火药目标)
+                        - TechCatalog.专属对象科技加成(oldResearch, stat, 火药目标);
+                }
                 if (delta != 0)
                 {
                     ApplyEntityStat(id, stat, delta);
@@ -166,6 +172,17 @@ public sealed partial class GameSim
         }
         // 运输船、贸易船等无战斗组件的水面单位，按船只归类以吃移速类科技。
         return onWater ? TechCatalog.TargetShip : -1;
+    }
+
+    /// <summary>火药兵种在主归类之外额外吃火药标签科技；非火药实体返回 -1。</summary>
+    private long EffectGunpowderTargetOfEntity(long id)
+    {
+        if (!World.HasComponent(id, SimComponents.Combat))
+        {
+            return -1;
+        }
+        long unitType = World.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+        return TechCatalog.是否火药兵种(unitType) ? TechCatalog.目标火药 : -1;
     }
 
     private void ApplyEntityStat(long id, long stat, long delta)

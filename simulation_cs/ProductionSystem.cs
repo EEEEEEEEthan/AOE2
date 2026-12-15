@@ -348,9 +348,10 @@ public static class ProductionSystem
         {
             return 耗时;
         }
-        long 目标 = TechCatalog.兵种效果对象(单位类型, UnitDefs.Get(单位类型).ArmorClass);
-        long 速度加成 = TechCatalog.TechBonus(
-            研究, TechCatalog.StatTrainingSpeed, 目标)
+        long 护甲类型 = UnitDefs.Get(单位类型).ArmorClass;
+        long 目标 = TechCatalog.兵种效果对象(单位类型, 护甲类型);
+        long 速度加成 = TechCatalog.兵种科技加成(
+            研究, TechCatalog.StatTrainingSpeed, 单位类型, 护甲类型)
             + CivilizationCatalog.StatBonus(文明, TechCatalog.StatTrainingSpeed, 目标);
         if (速度加成 > 0)
         {
