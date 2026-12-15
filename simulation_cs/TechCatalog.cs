@@ -254,6 +254,8 @@ public static class TechCatalog
     public const long TargetCastle = 12;
     // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
     public const long TargetInfantryCavalry = 13;
+    // 火药兵种单独归类：化学只强化火枪手、火炮、炮船，不扩散到冷兵器与建筑。
+    public const long TargetGunpowder = 14;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -293,7 +295,7 @@ public static class TechCatalog
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果属性越界");
             }
-            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetInfantryCavalry)
+            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetGunpowder)
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果对象越界");
             }
@@ -304,7 +306,7 @@ public static class TechCatalog
             foreach (科技效果记录 附加 in 条目.效果条目)
             {
                 if (附加.效果属性 < 0 || 附加.效果属性 >= StatCount
-                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetInfantryCavalry)
+                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetGunpowder)
                 {
                     throw new System.InvalidOperationException($"科技 {下标} 附加效果越界");
                 }
@@ -363,8 +365,8 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..TargetInfantryCavalry 连续编号 0..13。</summary>
-    private const int 目标种类数 = 14;
+    /// <summary>目标分类全部取值个数：TargetAll..TargetGunpowder 连续编号 0..14。</summary>
+    private const int 目标种类数 = 15;
 
     /// <summary>
     /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
@@ -556,12 +558,19 @@ public static class TechCatalog
         TargetShip => "作战船只",
         TargetFishingShip => "渔船",
         TargetCastle => "城堡",
+        TargetGunpowder => "火药单位",
         _ => "全体",
     };
 
     /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
     public static long TargetOfUnit(long unitType, long armorClass)
     {
+        if (unitType == UnitDefs.HandCannoneer
+            || unitType == UnitDefs.BombardCannon
+            || unitType == UnitDefs.CannonGalleon)
+        {
+            return TargetGunpowder;
+        }
         if (unitType == UnitDefs.BatteringRam
             || unitType == UnitDefs.CappedRam
             || unitType == UnitDefs.SiegeRam

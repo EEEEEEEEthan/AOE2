@@ -70,6 +70,7 @@ public static partial class KernelSelfTest
         CheckBasicBlacksmithTechs(failures);
         CheckArmorLineTechs(failures);
         CheckUniversityTechs(failures);
+        检查化学科技(failures);
         检查大学补充科技(failures);
         检查帝王门槛科技(failures);
         CheckCastleTechs(failures);
