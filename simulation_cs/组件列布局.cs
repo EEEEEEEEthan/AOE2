@@ -374,7 +374,7 @@ internal readonly struct 采集列
     public readonly ColumnSlot NodeEntity;
     public readonly ColumnSlot Progress;
     public readonly ColumnSlot Rate;
-    public readonly 列组4 GatherBonusColumns;
+    public readonly 列组4 采集速率加成列;
 
     public 采集列(SimWorld world)
     {
@@ -387,11 +387,11 @@ internal readonly struct 采集列
         NodeEntity = 组件.Slot(SimComponents.NodeEntity);
         Progress = 组件.Slot(SimComponents.Progress);
         Rate = 组件.Slot(SimComponents.Rate);
-        GatherBonusColumns = new 列组4(
-            组件.Slot(SimComponents.GatherBonusColumns[0]),
-            组件.Slot(SimComponents.GatherBonusColumns[1]),
-            组件.Slot(SimComponents.GatherBonusColumns[2]),
-            组件.Slot(SimComponents.GatherBonusColumns[3]));
+        采集速率加成列 = new 列组4(
+            组件.Slot(SimComponents.采集速率加成列名[0]),
+            组件.Slot(SimComponents.采集速率加成列名[1]),
+            组件.Slot(SimComponents.采集速率加成列名[2]),
+            组件.Slot(SimComponents.采集速率加成列名[3]));
     }
 }
 

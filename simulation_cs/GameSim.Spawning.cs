@@ -541,7 +541,7 @@ public sealed partial class GameSim
         long carryCapacity,
         double gatherRatePerTick,
         long popCost,
-        long gatherEffectTarget)
+        long 采集效果对象)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -580,19 +580,19 @@ public sealed partial class GameSim
             SimComponents.Gather,
             SimComponents.Rate,
             Fixed.FromFloat(gatherRatePerTick));
-        long gatherCiv = Civ(team);
-        研究位图 gatherResearch = PlayerResearch(team);
-        for (long resourceKind = 0; resourceKind < 4; resourceKind++)
+        long 采集文明 = Civ(team);
+        研究位图 采集研究 = PlayerResearch(team);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
         {
-            long bonus = TechCatalog.EffectiveGatherRateBonus(
-                gatherCiv, gatherResearch, resourceKind, gatherEffectTarget);
-            if (bonus != 0)
+            long 加成 = TechCatalog.有效采集速率加成(
+                采集文明, 采集研究, 资源种类, 采集效果对象);
+            if (加成 != 0)
             {
                 World.SetValue(
                     id,
                     SimComponents.Gather,
-                    SimComponents.GatherBonusColumns[(int)resourceKind],
-                    bonus);
+                    SimComponents.采集速率加成列名[(int)资源种类],
+                    加成);
             }
         }
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);

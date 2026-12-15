@@ -141,7 +141,7 @@ public static class SimComponents
     public const string DropEntity = "drop_entity";
     public const string Rate = "rate";
     /// <summary>按资源种类（木/食/金/石）分列的采集速率加成，下标与 <see cref="ResourceColumns"/> 对齐。</summary>
-    public static readonly string[] GatherBonusColumns =
+    public static readonly string[] 采集速率加成列名 =
     {
         "gather_bonus_wood",
         "gather_bonus_food",

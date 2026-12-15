@@ -128,7 +128,7 @@ public sealed partial class GameSim
             {
                 if (stat == TechCatalog.StatGatherRate)
                 {
-                    ApplyGatherRateDelta(id, target, oldResearch, newResearch);
+                    应用采集速率加成差(id, target, oldResearch, newResearch);
                     continue;
                 }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
@@ -279,23 +279,23 @@ public sealed partial class GameSim
     }
 
     /// <summary>按资源种类分别补差采集速度加成，使木材/黄金/石料科技互不影响。</summary>
-    private void ApplyGatherRateDelta(long id, long target, 研究位图 oldResearch, 研究位图 newResearch)
+    private void 应用采集速率加成差(long id, long 作用对象, 研究位图 旧研究, 研究位图 新研究)
     {
         if (!World.HasComponent(id, SimComponents.Gather))
         {
             return;
         }
-        for (long resourceKind = 0; resourceKind < 4; resourceKind++)
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
         {
-            long delta = TechCatalog.GatherRateBonus(newResearch, resourceKind, target)
-                - TechCatalog.GatherRateBonus(oldResearch, resourceKind, target);
-            if (delta == 0)
+            long 差值 = TechCatalog.科技采集速率加成(新研究, 资源种类, 作用对象)
+                - TechCatalog.科技采集速率加成(旧研究, 资源种类, 作用对象);
+            if (差值 == 0)
             {
                 continue;
             }
-            string column = SimComponents.GatherBonusColumns[(int)resourceKind];
-            long value = World.GetValue(id, SimComponents.Gather, column) + delta;
-            World.SetValue(id, SimComponents.Gather, column, System.Math.Max(0, value));
+            string 列名 = SimComponents.采集速率加成列名[(int)资源种类];
+            long 数值 = World.GetValue(id, SimComponents.Gather, 列名) + 差值;
+            World.SetValue(id, SimComponents.Gather, 列名, System.Math.Max(0, 数值));
         }
     }
 
