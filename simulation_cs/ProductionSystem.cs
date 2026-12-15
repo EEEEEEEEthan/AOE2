@@ -107,7 +107,7 @@ public static class ProductionSystem
         Pay(sim, team, unitType);
         if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
-            Start(world, l, building, unitType, sim.Civ(team), sim.PlayerResearch(team));
+            开始生产(world, l, building, unitType, sim.Civ(team), sim.PlayerResearch(team));
         }
         else
         {
@@ -305,7 +305,7 @@ public static class ProductionSystem
             return;
         }
         Pay(sim, team, repeatType);
-        Start(world, l, id, repeatType, sim.Civ(team), sim.PlayerResearch(team));
+        开始生产(world, l, id, repeatType, sim.Civ(team), sim.PlayerResearch(team));
     }
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
@@ -329,66 +329,66 @@ public static class ProductionSystem
     /// 该兵种在当前研究位图下的实际生产耗时：征兵按定点比例缩短军事单位耗时，
     /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
     /// </summary>
-    public static long EffectiveTicks(研究位图 research, long unitType) =>
-        EffectiveTicks(CivilizationCatalog.Generic, research, unitType);
+    public static long 有效训练耗时(研究位图 研究, long 单位类型) =>
+        有效训练耗时(CivilizationCatalog.Generic, 研究, 单位类型);
 
     /// <summary>不带承载建筑上下文时只结算全局与按兵种的目标加成，保持既有调用兼容。</summary>
-    public static long EffectiveTicks(long civ, 研究位图 research, long unitType) =>
-        EffectiveTicks(civ, research, unitType, -1);
+    public static long 有效训练耗时(long 文明, 研究位图 研究, long 单位类型) =>
+        有效训练耗时(文明, 研究, 单位类型, -1);
 
     /// <summary>
     /// 该兵种在当前研究位图、文明加成与承载建筑下的实际生产耗时：征兵等按比例缩短军事单位耗时；
     /// 训练速度百分比加成按承载建筑（马厩/兵营）区分，+100% 使耗时减半。
     /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
     /// </summary>
-    public static long EffectiveTicks(long civ, 研究位图 research, long unitType, long buildingType)
+    public static long 有效训练耗时(long 文明, 研究位图 研究, long 单位类型, long 建筑类型)
     {
-        long ticks = UnitCatalog.Ticks(unitType);
-        if (!UnitDefs.IsMilitaryUnit(unitType))
+        long 耗时 = UnitCatalog.Ticks(单位类型);
+        if (!UnitDefs.IsMilitaryUnit(单位类型))
         {
-            return ticks;
+            return 耗时;
         }
-        long target = TechCatalog.TargetOfUnit(unitType, UnitDefs.Get(unitType).ArmorClass);
-        long speedBonus = TechCatalog.TechBonus(
-            research, TechCatalog.StatTrainingSpeed, target)
-            + CivilizationCatalog.StatBonus(civ, TechCatalog.StatTrainingSpeed, target);
-        if (speedBonus > 0)
+        long 目标 = TechCatalog.TargetOfUnit(单位类型, UnitDefs.Get(单位类型).ArmorClass);
+        long 速度加成 = TechCatalog.TechBonus(
+            研究, TechCatalog.StatTrainingSpeed, 目标)
+            + CivilizationCatalog.StatBonus(文明, TechCatalog.StatTrainingSpeed, 目标);
+        if (速度加成 > 0)
         {
-            long remaining = Fixed.Scale - speedBonus;
-            if (remaining < 0)
+            long 剩余比例 = Fixed.Scale - 速度加成;
+            if (剩余比例 < 0)
             {
-                remaining = 0;
+                剩余比例 = 0;
             }
-            ticks = System.Math.Max(1, ticks * remaining / Fixed.Scale);
+            耗时 = System.Math.Max(1, 耗时 * 剩余比例 / Fixed.Scale);
         }
-        long buildingTarget = TechCatalog.TrainingBuildingTarget(buildingType);
-        if (buildingTarget >= 0)
+        long 建筑训练目标 = TechCatalog.训练建筑目标(建筑类型);
+        if (建筑训练目标 >= 0)
         {
-            long speedPercent = TechCatalog.TechBonus(
-                research, TechCatalog.StatTrainingSpeedPercent, buildingTarget)
+            long 训练速度百分比 = TechCatalog.TechBonus(
+                研究, TechCatalog.属性训练速度百分比, 建筑训练目标)
                 + CivilizationCatalog.StatBonus(
-                    civ, TechCatalog.StatTrainingSpeedPercent, buildingTarget);
-            if (speedPercent > 0)
+                    文明, TechCatalog.属性训练速度百分比, 建筑训练目标);
+            if (训练速度百分比 > 0)
             {
-                long denominator = Fixed.Scale + speedPercent;
-                long scaled = ticks * Fixed.Scale;
-                ticks = System.Math.Max(1, scaled / denominator);
+                long 分母 = Fixed.Scale + 训练速度百分比;
+                long 缩放耗时 = 耗时 * Fixed.Scale;
+                耗时 = System.Math.Max(1, 缩放耗时 / 分母);
             }
         }
-        return ticks;
+        return 耗时;
     }
 
-    private static void Start(
-        SimWorld world, in ProductionLayout l, long building, long unitType,
-        long civ, 研究位图 research)
+    private static void 开始生产(
+        SimWorld 世界, in ProductionLayout 布局, long 建筑, long 单位类型,
+        long 文明, 研究位图 研究)
     {
-        long buildingType = l.建筑.组件.Has(building)
-            ? l.建筑.组件.Get(building, l.建筑.BuildingType)
+        long 建筑类型 = 布局.建筑.组件.Has(建筑)
+            ? 布局.建筑.组件.Get(建筑, 布局.建筑.BuildingType)
             : -1;
-        long ticks = EffectiveTicks(civ, research, unitType, buildingType);
-        l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
-        l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
-        l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);
+        long 耗时 = 有效训练耗时(文明, 研究, 单位类型, 建筑类型);
+        布局.生产.组件.Set(建筑, 布局.生产.ProdCurrent, 单位类型);
+        布局.生产.组件.Set(建筑, 布局.生产.ProdTicksLeft, 耗时);
+        布局.生产.组件.Set(建筑, 布局.生产.ProdTicksTotal, 耗时);
     }
 
     private static void PullFront(
@@ -409,7 +409,7 @@ public static class ProductionSystem
         }
         l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
         l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
-        Start(world, l, building, front, civ, research);
+        开始生产(world, l, building, front, civ, research);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)

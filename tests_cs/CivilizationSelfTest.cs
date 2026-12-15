@@ -40,11 +40,11 @@ public static class CivilizationSelfTest
         (CivilizationCatalog.Mongols, TechCatalog.TechCivMongolsDrill, "蒙古"),
         (CivilizationCatalog.Teutons, TechCatalog.TechCivTeutonsIronclad, "条顿"),
         (CivilizationCatalog.Byzantines, TechCatalog.TechCivByzantinesLogistica, "拜占庭"),
-        (CivilizationCatalog.Franks, TechCatalog.TechCivFranksChivalry, "法兰克·骑士精神"),
-        (CivilizationCatalog.Goths, TechCatalog.TechCivGothsPerfusion, "哥特·灌注"),
-        (CivilizationCatalog.Mongols, TechCatalog.TechCivMongolsNomads, "蒙古·游牧"),
-        (CivilizationCatalog.Teutons, TechCatalog.TechCivTeutonsCrenellations, "条顿·城垛"),
-        (CivilizationCatalog.Byzantines, TechCatalog.TechCivByzantinesGreekFire, "拜占庭·希腊火"),
+        (CivilizationCatalog.Franks, TechCatalog.科技法兰克骑士精神, "法兰克·骑士精神"),
+        (CivilizationCatalog.Goths, TechCatalog.科技哥特灌注, "哥特·灌注"),
+        (CivilizationCatalog.Mongols, TechCatalog.科技蒙古游牧, "蒙古·游牧"),
+        (CivilizationCatalog.Teutons, TechCatalog.科技条顿城垛, "条顿·城垛"),
+        (CivilizationCatalog.Byzantines, TechCatalog.科技拜占庭希腊火, "拜占庭·希腊火"),
     };
 
     public static List<string> Run()
@@ -223,8 +223,8 @@ public static class CivilizationSelfTest
                 == TechCatalog.UnitCostAmount(UnitDefs.Swordsman, GameSim.ResourceFood, AoeSim.研究位图.空) * 65 / 100,
             "goths infantry costs 35% less");
         Expect(failures,
-            ProductionSystem.EffectiveTicks(CivilizationCatalog.Goths, AoeSim.研究位图.空, UnitDefs.Swordsman)
-                < ProductionSystem.EffectiveTicks(AoeSim.研究位图.空, UnitDefs.Swordsman),
+            ProductionSystem.有效训练耗时(CivilizationCatalog.Goths, AoeSim.研究位图.空, UnitDefs.Swordsman)
+                < ProductionSystem.有效训练耗时(AoeSim.研究位图.空, UnitDefs.Swordsman),
             "goths infantry trains faster");
 
         GameSim mongols = Build(617, MongolsCivs);

@@ -60,11 +60,11 @@ public sealed partial class ComputerPlayer
         {
             return;
         }
-        bool needsHouse = !Sim.IsResearched(Team, TechCatalog.TechCivMongolsNomads)
+        bool 需要房屋 = !Sim.IsResearched(Team, TechCatalog.科技蒙古游牧)
             && scan.房屋地基数 == 0
             && scan.房屋数 < 最大房屋数
             && Sim.PopulationCap(Team) - Sim.PopulationUsed(Team) <= _档案.房屋余量;
-        if (needsHouse
+        if (需要房屋
             && 建筑资源足够(BuildingTypes.House)
             && 尝试放置(commands, BuildingTypes.House, scan, Reach()))
         {
