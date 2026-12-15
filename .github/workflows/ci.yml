@@ -50,6 +50,15 @@ jobs:
       - name: 编译完整解决方案
         run: dotnet build AOE2Framework.sln -c Debug
 
+      # 发布约束：Release 映射必须真按 Release 编译表现层，且不得把自测程序集带入输出。
+      - name: 验证 Release 构建排除自测
+        run: |
+          dotnet build AOE2Framework.sln -c Release
+          if find .godot/mono/temp/bin/Release -name 'AoeSim.SelfTests.dll' | grep -q .; then
+            echo "Release 输出不得包含自测程序集 AoeSim.SelfTests.dll" >&2
+            exit 1
+          fi
+
       # 分析器与代码风格门禁：Directory.Build.props 已开启 EnableNETAnalyzers 与
       # TreatWarningsAsErrors，编译阶段阻断告警；这里再校验格式基线，告别“随便提交”。
       - name: 校验代码格式与分析器
