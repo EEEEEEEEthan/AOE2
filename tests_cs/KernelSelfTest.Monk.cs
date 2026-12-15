@@ -376,127 +376,126 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>赎罪科技：未研究时拒绝招降敌方僧侣，研究后允许。</summary>
-    private static void CheckAtonement(List<string> failures)
+    private static void 检查赎罪前置(List<string> 失败项)
     {
-        Expect(failures,
+        Expect(失败项,
             TechCatalog.EffectStatOf(TechCatalog.TechAtonement) == TechCatalog.StatNone
                 && TechCatalog.TechDescription(TechCatalog.TechAtonement).Contains("敌方僧侣"),
             "atonement unlocks enemy monk conversion instead of convert speed");
 
-        var denied = new GameSim(new NavGrid(16, 16), 601);
-        long deniedMonk = denied.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
-        long deniedTarget = denied.SpawnMonk(5, 6, 1, 60, 0.0, 0, 10, 30, 1.5, 0);
-        denied.IssueConvert(deniedMonk, deniedTarget);
-        for (int tick = 0; tick < 5; tick++)
+        var 禁止招降场景 = new GameSim(new NavGrid(16, 16), 601);
+        long 施法僧侣 = 禁止招降场景.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long 敌方僧侣目标 = 禁止招降场景.SpawnMonk(5, 6, 1, 60, 0.0, 0, 10, 30, 1.5, 0);
+        禁止招降场景.IssueConvert(施法僧侣, 敌方僧侣目标);
+        for (int 帧 = 0; 帧 < 5; 帧++)
         {
-            denied.SimulateTick();
+            禁止招降场景.SimulateTick();
         }
-        Expect(failures,
-            denied.World.GetValue(deniedMonk, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
+        Expect(失败项,
+            禁止招降场景.World.GetValue(施法僧侣, SimComponents.Monk, SimComponents.State) == MonkSystem.StateIdle,
             "atonement missing leaves monk idle");
-        Expect(failures,
-            denied.World.GetValue(deniedTarget, SimComponents.Team, SimComponents.TeamId) == 1,
+        Expect(失败项,
+            禁止招降场景.World.GetValue(敌方僧侣目标, SimComponents.Team, SimComponents.TeamId) == 1,
             "atonement missing blocks enemy monk conversion");
 
-        var allowed = new GameSim(new NavGrid(16, 16), 602);
-        long converter = allowed.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
-        long target = allowed.SpawnMonk(5, 6, 1, 60, 0.0, 0, 10, 30, 1.5, 0);
-        allowed.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechAtonement);
-        allowed.IssueConvert(converter, target);
-        for (int tick = 0; tick < 3; tick++)
+        var 允许招降场景 = new GameSim(new NavGrid(16, 16), 602);
+        long 招降僧侣 = 允许招降场景.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long 被招降僧侣 = 允许招降场景.SpawnMonk(5, 6, 1, 60, 0.0, 0, 10, 30, 1.5, 0);
+        允许招降场景.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechAtonement);
+        允许招降场景.IssueConvert(招降僧侣, 被招降僧侣);
+        for (int 帧 = 0; 帧 < 3; 帧++)
         {
-            allowed.SimulateTick();
+            允许招降场景.SimulateTick();
         }
-        Expect(failures,
-            allowed.World.GetValue(target, SimComponents.Team, SimComponents.TeamId) == 0,
+        Expect(失败项,
+            允许招降场景.World.GetValue(被招降僧侣, SimComponents.Team, SimComponents.TeamId) == 0,
             "atonement research enables enemy monk conversion");
     }
 
     /// <summary>印刷术科技：招降射程 +3，分别作用于现存与新造僧侣，不改变治疗/圣物范围。</summary>
-    private static void CheckBlockPrinting(List<string> failures)
+    private static void 检查印刷术射程(List<string> 失败项)
     {
-        Expect(failures,
-            TechCatalog.EffectStatOf(TechCatalog.TechBlockPrinting) == TechCatalog.StatConvertRange
+        Expect(失败项,
+            TechCatalog.EffectStatOf(TechCatalog.TechBlockPrinting) == TechCatalog.属性招降射程
                 && TechCatalog.EffectTargetOf(TechCatalog.TechBlockPrinting) == TechCatalog.TargetMonk
                 && TechCatalog.EffectAmountOf(TechCatalog.TechBlockPrinting) == Fixed.FromFloat(3),
             "block printing adds three conversion range to monks");
 
-        var sim = new GameSim(new NavGrid(24, 24), 611);
-        sim.Progress(0).Age = TechCatalog.AgeImperial;
-        sim.AddResource(0, GameSim.ResourceFood, 5000);
-        sim.AddResource(0, GameSim.ResourceGold, 5000);
-        SpawnCompleteBuilding(sim, BuildingTypes.Monastery, 20, 20, 0);
-        long monk = sim.SpawnMonk(10, 10, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
-        long baseRangeSq = sim.World.GetValue(monk, SimComponents.Monk, SimComponents.RangeSq);
-        Expect(failures,
-            sim.World.GetValue(monk, SimComponents.Monk, SimComponents.ConvertRange) == Fixed.FromFloat(1.5),
+        var 研究场景 = new GameSim(new NavGrid(24, 24), 611);
+        研究场景.Progress(0).Age = TechCatalog.AgeImperial;
+        研究场景.AddResource(0, GameSim.ResourceFood, 5000);
+        研究场景.AddResource(0, GameSim.ResourceGold, 5000);
+        SpawnCompleteBuilding(研究场景, BuildingTypes.Monastery, 20, 20, 0);
+        long 原僧侣 = 研究场景.SpawnMonk(10, 10, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
+        long 原基础射程平方 = 研究场景.World.GetValue(原僧侣, SimComponents.Monk, SimComponents.RangeSq);
+        Expect(失败项,
+            研究场景.World.GetValue(原僧侣, SimComponents.Monk, SimComponents.招降射程) == Fixed.FromFloat(1.5),
             "monk starts with base conversion range");
-        Expect(failures, sim.Research(0, TechCatalog.TechBlockPrinting), "block printing research starts");
-        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBlockPrinting) + 5);
-        Expect(failures,
-            sim.IsResearched(0, TechCatalog.TechBlockPrinting),
+        Expect(失败项, 研究场景.Research(0, TechCatalog.TechBlockPrinting), "block printing research starts");
+        AdvanceTicks(研究场景, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBlockPrinting) + 5);
+        Expect(失败项,
+            研究场景.IsResearched(0, TechCatalog.TechBlockPrinting),
             "block printing completes");
-        Expect(failures,
-            sim.World.GetValue(monk, SimComponents.Monk, SimComponents.ConvertRange) == Fixed.FromFloat(4.5),
+        Expect(失败项,
+            研究场景.World.GetValue(原僧侣, SimComponents.Monk, SimComponents.招降射程) == Fixed.FromFloat(4.5),
             "block printing extends existing monk conversion range");
-        Expect(failures,
-            sim.World.GetValue(monk, SimComponents.Monk, SimComponents.RangeSq) == baseRangeSq,
+        Expect(失败项,
+            研究场景.World.GetValue(原僧侣, SimComponents.Monk, SimComponents.RangeSq) == 原基础射程平方,
             "block printing leaves heal and relic range unchanged");
-        long printed = sim.SpawnMonk(15, 10, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
-        Expect(failures,
-            sim.World.GetValue(printed, SimComponents.Monk, SimComponents.ConvertRange) == Fixed.FromFloat(4.5),
+        long 新造僧侣 = 研究场景.SpawnMonk(15, 10, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
+        Expect(失败项,
+            研究场景.World.GetValue(新造僧侣, SimComponents.Monk, SimComponents.招降射程) == Fixed.FromFloat(4.5),
             "new monk inherits researched conversion range");
 
-        var before = new GameSim(new NavGrid(16, 16), 612);
-        long beforeMonk = before.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
-        long beforeTarget = before.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
-        PutAtDistance(before, beforeMonk, beforeTarget, 2.0);
-        before.IssueConvert(beforeMonk, beforeTarget);
-        before.SimulateTick();
-        Expect(failures,
-            before.World.GetValue(beforeMonk, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
+        var 研究前场景 = new GameSim(new NavGrid(16, 16), 612);
+        long 研究前僧侣 = 研究前场景.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long 研究前目标 = 研究前场景.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        将目标放到指定距离(研究前场景, 研究前僧侣, 研究前目标, 2.0);
+        研究前场景.IssueConvert(研究前僧侣, 研究前目标);
+        研究前场景.SimulateTick();
+        Expect(失败项,
+            研究前场景.World.GetValue(研究前僧侣, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
             "target beyond base conversion range does not progress");
 
-        var after = new GameSim(new NavGrid(16, 16), 613);
-        after.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBlockPrinting);
-        long afterMonk = after.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
-        long inRange = after.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
-        PutAtDistance(after, afterMonk, inRange, 4.5);
-        after.IssueConvert(afterMonk, inRange);
-        after.SimulateTick();
-        Expect(failures,
-            after.World.GetValue(afterMonk, SimComponents.Monk, SimComponents.ConvertProgress) == 10,
+        var 研究后场景 = new GameSim(new NavGrid(16, 16), 613);
+        研究后场景.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBlockPrinting);
+        long 研究后僧侣 = 研究后场景.SpawnMonk(5, 5, 0, 60, 0.0, 0, 10, 30, 1.5, 0);
+        long 射程内目标 = 研究后场景.SpawnUnit(5, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        将目标放到指定距离(研究后场景, 研究后僧侣, 射程内目标, 4.5);
+        研究后场景.IssueConvert(研究后僧侣, 射程内目标);
+        研究后场景.SimulateTick();
+        Expect(失败项,
+            研究后场景.World.GetValue(研究后僧侣, SimComponents.Monk, SimComponents.ConvertProgress) == 10,
             "printed conversion reaches target at four and a half tiles");
-        long outOfRange = after.SpawnUnit(6, 6, 1, 100, 0, 0.0, 0.0, 0.0);
-        PutAtDistance(after, afterMonk, outOfRange, 4.6);
-        after.IssueConvert(afterMonk, outOfRange);
-        after.SimulateTick();
-        Expect(failures,
-            after.World.GetValue(afterMonk, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
+        long 射程外目标 = 研究后场景.SpawnUnit(6, 6, 1, 100, 0, 0.0, 0.0, 0.0);
+        将目标放到指定距离(研究后场景, 研究后僧侣, 射程外目标, 4.6);
+        研究后场景.IssueConvert(研究后僧侣, 射程外目标);
+        研究后场景.SimulateTick();
+        Expect(失败项,
+            研究后场景.World.GetValue(研究后僧侣, SimComponents.Monk, SimComponents.ConvertProgress) == 0,
             "printed conversion ignores target beyond four and a half tiles");
 
-        var heal = new GameSim(new NavGrid(16, 16), 614);
-        heal.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBlockPrinting);
-        long healMonk = heal.SpawnMonk(5, 5, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
-        long patient = heal.SpawnUnit(5, 6, 0, 100, 0, 0.0, 0.0, 0.0);
-        heal.World.SetValue(patient, SimComponents.Health, SimComponents.Hp, 40);
-        PutAtDistance(heal, healMonk, patient, 2.0);
-        heal.IssueHeal(healMonk, patient);
-        heal.SimulateTick();
-        Expect(failures,
-            heal.World.GetValue(patient, SimComponents.Health, SimComponents.Hp) == 40,
+        var 治疗场景 = new GameSim(new NavGrid(16, 16), 614);
+        治疗场景.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechBlockPrinting);
+        long 治疗僧侣 = 治疗场景.SpawnMonk(5, 5, 0, 60, 0.0, 10, 10, 30, 1.5, 0);
+        long 受伤友军 = 治疗场景.SpawnUnit(5, 6, 0, 100, 0, 0.0, 0.0, 0.0);
+        治疗场景.World.SetValue(受伤友军, SimComponents.Health, SimComponents.Hp, 40);
+        将目标放到指定距离(治疗场景, 治疗僧侣, 受伤友军, 2.0);
+        治疗场景.IssueHeal(治疗僧侣, 受伤友军);
+        治疗场景.SimulateTick();
+        Expect(失败项,
+            治疗场景.World.GetValue(受伤友军, SimComponents.Health, SimComponents.Hp) == 40,
             "block printing does not extend healing range");
     }
 
-    private static void PutAtDistance(GameSim sim, long source, long target, double tiles)
+    private static void 将目标放到指定距离(GameSim 模拟, long 来源单位, long 目标单位, double 格数)
     {
-        long sourceX = sim.World.GetValue(source, SimComponents.Position, SimComponents.X);
-        long sourceY = sim.World.GetValue(source, SimComponents.Position, SimComponents.Y);
-        sim.World.SetValue(
-            target, SimComponents.Position, SimComponents.X, Fixed.Add(sourceX, Fixed.FromFloat(tiles)));
-        sim.World.SetValue(target, SimComponents.Position, SimComponents.Y, sourceY);
+        long 来源横坐标 = 模拟.World.GetValue(来源单位, SimComponents.Position, SimComponents.X);
+        long 来源纵坐标 = 模拟.World.GetValue(来源单位, SimComponents.Position, SimComponents.Y);
+        模拟.World.SetValue(
+            目标单位, SimComponents.Position, SimComponents.X, Fixed.Add(来源横坐标, Fixed.FromFloat(格数)));
+        模拟.World.SetValue(目标单位, SimComponents.Position, SimComponents.Y, 来源纵坐标);
     }
-
     private static void ApplyCommands(GameSim sim, LockstepCommand[] commands)
     {
         foreach (LockstepCommand command in commands)

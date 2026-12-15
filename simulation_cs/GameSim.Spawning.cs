@@ -13,7 +13,7 @@ public sealed partial class GameSim
             return -1;
         }
         UnitDef def = UnitDefs.Get(unitType);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long id = SpawnUnitCore(
             cellX,
             cellY,
@@ -300,20 +300,21 @@ public sealed partial class GameSim
             {
                 continue;
             }
-            ReapplyTowerStats(id, team, level);
+            重算箭塔属性(id, team, level);
         }
     }
 
     /// <summary>按塔等级与当前科技/文明加成重写单座箭塔；血量按新旧上限比例迁移并封顶。</summary>
-    private void ReapplyTowerStats(long id, long team, long level)
+    private void 重算箭塔属性(long id, long team, long level)
     {
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
+        long 目标 = TechCatalog.建筑效果对象(BuildingTypes.Tower);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp,
-            BuildingTypes.TowerMaxHp(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerMaxHp(level), 目标);
         long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
         newHp = System.Math.Clamp(newHp, 0, newMax);
         if (oldHp > 0 && newHp <= 0)
@@ -322,13 +323,13 @@ public sealed partial class GameSim
         }
         long damage = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatDamage,
-            BuildingTypes.TowerAttackDamage(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackDamage(level), 目标);
         long rangeMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatRangeMax,
-            BuildingTypes.TowerAttackRange(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackRange(level), 目标);
         long cooldown = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatCooldown,
-            BuildingTypes.TowerAttackCooldown(level), TechCatalog.TargetBuilding);
+            BuildingTypes.TowerAttackCooldown(level), 目标);
         World.SetValue(id, SimComponents.Building, SimComponents.TowerLevel, level);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, newMax);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, newHp);
@@ -354,7 +355,7 @@ public sealed partial class GameSim
         UnitDef def = UnitDefs.Get(unitType);
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
@@ -520,7 +521,8 @@ public sealed partial class GameSim
         long popCost = 0)
     {
         long id = 生成采集单位(
-            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost,
+            TechCatalog.TargetVillager);
         if (id >= 0)
         {
             装配村民防御(id, team);
@@ -539,7 +541,8 @@ public sealed partial class GameSim
         double speedTilesPerTick,
         long carryCapacity,
         double gatherRatePerTick,
-        long popCost)
+        long popCost,
+        long 采集效果对象)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -577,11 +580,22 @@ public sealed partial class GameSim
             id,
             SimComponents.Gather,
             SimComponents.Rate,
-            Fixed.Add(
-                Fixed.FromFloat(gatherRatePerTick),
-                TechCatalog.EffectiveStat(
-                    Civ(team), PlayerResearch(team),
-                    TechCatalog.StatGatherRate, 0, TechCatalog.TargetVillager)));
+            Fixed.FromFloat(gatherRatePerTick));
+        long 采集文明 = Civ(team);
+        研究位图 采集研究 = PlayerResearch(team);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            long 加成 = TechCatalog.有效采集速率加成(
+                采集文明, 采集研究, 资源种类, 采集效果对象);
+            if (加成 != 0)
+            {
+                World.SetValue(
+                    id,
+                    SimComponents.Gather,
+                    SimComponents.采集速率加成列名[(int)资源种类],
+                    加成);
+            }
+        }
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
         World.SetValue(
@@ -651,19 +665,15 @@ public sealed partial class GameSim
         double gatherRatePerTick = 0.45,
         long popCost = 1)
     {
-        long id = 生成采集单位(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+        long id = 生成采集单位(
+            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost,
+            TechCatalog.TargetFishingShip);
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
             // 渔船采集只吃刺网等渔船专属科技，不继承村民经济科技；移速仍吃船只通用科技。
             研究位图 research = PlayerResearch(team);
             long civ = Civ(team);
-            World.SetValue(
-                id, SimComponents.Gather, SimComponents.Rate,
-                Fixed.Add(
-                    Fixed.FromFloat(gatherRatePerTick),
-                    TechCatalog.EffectiveStat(
-                        civ, research, TechCatalog.StatGatherRate, 0, TechCatalog.TargetFishingShip)));
             World.SetValue(
                 id, SimComponents.Move, SimComponents.Speed,
                 Fixed.Add(
@@ -682,7 +692,7 @@ public sealed partial class GameSim
         int cellX, int cellY, long team, long unitType, long popCost)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long id = SpawnUnitCore(
             cellX, cellY, team, def.MaxHp, def.AttackDamage,
             def.MinRangeTiles, def.MaxRangeTiles, def.SpeedTilesPerTick,
@@ -1016,9 +1026,9 @@ public sealed partial class GameSim
         World.SetValue(
             id,
             SimComponents.Monk,
-            SimComponents.ConvertRange,
+            SimComponents.招降射程,
             TechCatalog.EffectiveStat(
-                civ, research, TechCatalog.StatConvertRange, rangeFixed, TechCatalog.TargetMonk));
+                civ, research, TechCatalog.属性招降射程, rangeFixed, TechCatalog.TargetMonk));
         World.SetValue(id, SimComponents.Monk, SimComponents.LastHp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintWidth, 1);
         World.SetValue(id, SimComponents.Footprint, SimComponents.FootprintHeight, 1);

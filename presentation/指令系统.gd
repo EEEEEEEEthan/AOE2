@@ -285,9 +285,9 @@ func 开始待命动作(action: int) -> void:
 			_begin_pending_action(action, "治疗：左键选择受损友军或建筑，右键或 Esc 取消")
 		战斗判定.ACTION_CONVERT:
 			var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
-			if 控制器.bridge.CanConvertMonks() and 控制器.bridge.CanConvertBuildings():
+			if 控制器.bridge.可招降僧侣() and 控制器.bridge.CanConvertBuildings():
 				提示 = "招降：左键选择敌方单位、敌方僧侣或已完工建筑，右键或 Esc 取消"
-			elif 控制器.bridge.CanConvertMonks():
+			elif 控制器.bridge.可招降僧侣():
 				提示 = "招降：左键选择敌方单位或敌方僧侣，右键或 Esc 取消"
 			elif 控制器.bridge.CanConvertBuildings():
 				提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
@@ -351,7 +351,7 @@ func 可招降(entry: Dictionary) -> bool:
 			return false
 		return int(entry.get("building_state", -1)) == 控制器.完工状态
 	if int(entry.get("kind", -1)) == 控制器.僧侣种类:
-		return 控制器.bridge.CanConvertMonks()
+		return 控制器.bridge.可招降僧侣()
 	return true
 
 
