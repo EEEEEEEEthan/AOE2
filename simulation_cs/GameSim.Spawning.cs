@@ -13,7 +13,7 @@ public sealed partial class GameSim
             return -1;
         }
         UnitDef def = UnitDefs.Get(unitType);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long id = SpawnUnitCore(
             cellX,
             cellY,
@@ -300,21 +300,21 @@ public sealed partial class GameSim
             {
                 continue;
             }
-            ReapplyTowerStats(id, team, level);
+            重算箭塔属性(id, team, level);
         }
     }
 
     /// <summary>按塔等级与当前科技/文明加成重写单座箭塔；血量按新旧上限比例迁移并封顶。</summary>
-    private void ReapplyTowerStats(long id, long team, long level)
+    private void 重算箭塔属性(long id, long team, long level)
     {
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
-        long target = TechCatalog.BuildingEffectTarget(BuildingTypes.Tower);
+        long 目标 = TechCatalog.建筑效果对象(BuildingTypes.Tower);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatMaxHp,
-            BuildingTypes.TowerMaxHp(level), target);
+            BuildingTypes.TowerMaxHp(level), 目标);
         long newHp = oldMax > 0 ? oldHp * newMax / oldMax : newMax;
         newHp = System.Math.Clamp(newHp, 0, newMax);
         if (oldHp > 0 && newHp <= 0)
@@ -323,13 +323,13 @@ public sealed partial class GameSim
         }
         long damage = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatDamage,
-            BuildingTypes.TowerAttackDamage(level), target);
+            BuildingTypes.TowerAttackDamage(level), 目标);
         long rangeMax = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatRangeMax,
-            BuildingTypes.TowerAttackRange(level), target);
+            BuildingTypes.TowerAttackRange(level), 目标);
         long cooldown = TechCatalog.EffectiveStat(
             civ, research, TechCatalog.StatCooldown,
-            BuildingTypes.TowerAttackCooldown(level), target);
+            BuildingTypes.TowerAttackCooldown(level), 目标);
         World.SetValue(id, SimComponents.Building, SimComponents.TowerLevel, level);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, newMax);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, newHp);
@@ -355,7 +355,7 @@ public sealed partial class GameSim
         UnitDef def = UnitDefs.Get(unitType);
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long oldMax = World.GetValue(id, SimComponents.Health, SimComponents.MaxHp);
         long oldHp = World.GetValue(id, SimComponents.Health, SimComponents.Hp);
         long newMax = TechCatalog.EffectiveStat(
@@ -683,7 +683,7 @@ public sealed partial class GameSim
         int cellX, int cellY, long team, long unitType, long popCost)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long id = SpawnUnitCore(
             cellX, cellY, team, def.MaxHp, def.AttackDamage,
             def.MinRangeTiles, def.MaxRangeTiles, def.SpeedTilesPerTick,

@@ -58,13 +58,13 @@ public static class GarrisonSystem
 
     /// <summary>完工时为可驻军建筑挂上攻击所需的 Combat 与驻军账本；重复调用只补齐缺失列。</summary>
     public static void EnsureBuildingCombat(SimWorld world, long building) =>
-        ApplyBuildingCombat(world, building, false);
+        应用建筑战斗属性(world, building, false);
 
     /// <summary>按建筑当前所属队伍的科技与文明重算攻击/射程/冷却/驻军容量，供建筑易主后刷新。</summary>
     public static void RecalculateBuildingCombat(SimWorld world, long building) =>
-        ApplyBuildingCombat(world, building, true);
+        应用建筑战斗属性(world, building, true);
 
-    private static void ApplyBuildingCombat(SimWorld world, long building, bool overwriteExisting)
+    private static void 应用建筑战斗属性(SimWorld world, long building, bool overwriteExisting)
     {
         var l = new GarrisonLayout(world);
         if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
@@ -95,21 +95,21 @@ public static class GarrisonSystem
         long baseCapacity = type == BuildingTypes.Tower
             ? BuildingTypes.TowerGarrisonCapacity(towerLevel)
             : BuildingTypes.GarrisonCapacity(type);
-        long target = TechCatalog.BuildingEffectTarget(type);
+        long 目标 = TechCatalog.建筑效果对象(type);
         long damage = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatDamage,
-            baseDamage, target);
+            baseDamage, 目标);
         long rangeMax = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatRangeMax,
-            baseRange, target);
+            baseRange, 目标);
         long cooldown = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatCooldown,
-            baseCooldown, target);
+            baseCooldown, 目标);
         // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
         // 射击孔把最小射程降 1 格，从而能攻击贴边单位。距离口径见 CombatSystem.FootprintDistance。
         long rangeMin = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatMinRange,
-            2, target);
+            2, 目标);
         rangeMin = System.Math.Max(0, rangeMin);
         if (!l.战斗.组件.Has(building))
         {

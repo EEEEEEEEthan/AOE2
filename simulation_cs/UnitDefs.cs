@@ -153,7 +153,7 @@ public static class UnitDefs
     public const long Count = 53;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线具备基础范围伤害。</summary>
-    public static long SplashRadiusCells(long unitType) => unitType switch
+    public static long 基础溅射半径格数(long unitType) => unitType switch
     {
         Mangonel => 2,
         Onager => 2,
@@ -162,15 +162,15 @@ public static class UnitDefs
     };
 
     /// <summary>科研狼牙棒后投石机获得的范围伤害半径（格）。</summary>
-    public const long TrebuchetSplashRadiusCells = 1;
+    public const long 投石机溅射半径格数 = 1;
 
     /// <summary>后勤学践踏伤害的固定半径（格）与固定伤害，仅作用于周围敌方地面单位。</summary>
-    public const long TrampleRadiusCells = 1;
-    public const long TrampleDamage = 5;
+    public const long 践踏半径格数 = 1;
+    public const long 践踏伤害 = 5;
 
     /// <summary>是否属于甲胄骑兵家族：后勤学只赋予该家族额外反步兵与践踏伤害。</summary>
-    public static bool IsCataphract(long unitType) =>
-        UnitFamilies.FamilyOf(unitType) == UnitFamilies.UniqueCataphract;
+    public static bool 是否甲胄骑兵(long 兵种) =>
+        UnitFamilies.FamilyOf(兵种) == UnitFamilies.UniqueCataphract;
 
     /// <summary>弩炮线弩箭沿发射方向直线穿透，命中沿途多个单位，不按溅射半径结算。</summary>
     public static bool IsPiercingBolt(long unitType) =>
@@ -260,10 +260,10 @@ public static class UnitDefs
     public const long DemolitionShip = -9;
 
     /// <summary>爆破船自爆的溅射半径（格）。</summary>
-    public const long DemolitionSplashRadiusCells = 2;
+    public const long 爆破船溅射半径格数 = 2;
 
     /// <summary>破坏者自爆的溅射半径（格）：只结算该范围内的敌方建筑。</summary>
-    public const long PetardSplashRadiusCells = 1;
+    public const long 破坏者溅射半径格数 = 1;
 
     /// <summary>破坏者：近身引爆后自毁，只对敌方建筑造成一次性高额攻城伤害。</summary>
     public static bool IsPetard(long unitType) => unitType == Petard;

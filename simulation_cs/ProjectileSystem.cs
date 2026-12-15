@@ -86,8 +86,8 @@ public static class ProjectileSystem
         l.弹道.组件.Attach(id);
         l.弹道.组件.Set(id, l.弹道.ProjectileTarget, target);
         l.弹道.组件.Set(id, l.弹道.ProjectileDamage, damage);
-        ApplyTrebuchetScatter(world, l, attacker, ref impactX, ref impactY);
-        long splashRadius = SplashRadius(world, l, attacker);
+        投石机散布落点(world, l, attacker, ref impactX, ref impactY);
+        long splashRadius = 计算溅射半径(world, l, attacker);
         long travelTicks = TravelTicks(world, l, attacker, impactX, impactY);
         if (splashRadius > 0)
         {
@@ -116,7 +116,7 @@ public static class ProjectileSystem
         {
             // 非溅射箭矢保存发射瞬间落点；研究弹道学后按目标当前速度做固定提前量预判。
             if (target >= 0
-                && HasBallistics(world, l, attacker)
+                && 是否已研究弹道学(world, l, attacker)
                 && l.速度.组件.Has(target))
             {
                 long 速度X = l.速度.组件.Get(target, l.速度.X);
@@ -455,7 +455,7 @@ public static class ProjectileSystem
         // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
         伤害结算.基础伤害(l.战斗, l.建筑, victim, attackClass, rawDamage, unitType);
 
-    private static long SplashRadius(SimWorld world, in ProjectileLayout l, long attacker)
+    private static long 计算溅射半径(SimWorld world, in ProjectileLayout l, long attacker)
     {
         if (!l.战斗.组件.Has(attacker))
         {
@@ -464,32 +464,32 @@ public static class ProjectileSystem
         long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
         if (unitType == UnitDefs.Trebuchet)
         {
-            return TrebuchetHasWarwolf(world, l, attacker)
-                ? UnitDefs.TrebuchetSplashRadiusCells
+            return 投石机已研究狼牙棒(world, l, attacker)
+                ? UnitDefs.投石机溅射半径格数
                 : 0;
         }
-        return UnitDefs.SplashRadiusCells(unitType);
+        return UnitDefs.基础溅射半径格数(unitType);
     }
 
     /// <summary>投石机未研究狼牙棒时的确定性偏离：按发射时机与落点散列在相邻八格取固定偏移。</summary>
-    private static void ApplyTrebuchetScatter(
-        SimWorld world, in ProjectileLayout l, long attacker, ref long impactX, ref long impactY)
+    private static void 投石机散布落点(
+        SimWorld 世界, in ProjectileLayout 布局, long 攻击者, ref long 落点横坐标, ref long 落点纵坐标)
     {
-        if (!l.战斗.组件.Has(attacker)
-            || l.战斗.组件.Get(attacker, l.战斗.UnitType) != UnitDefs.Trebuchet
-            || TrebuchetHasWarwolf(world, l, attacker))
+        if (!布局.战斗.组件.Has(攻击者)
+            || 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType) != UnitDefs.Trebuchet
+            || 投石机已研究狼牙棒(世界, 布局, 攻击者))
         {
             return;
         }
-        long impactCellX = Fixed.ToInt(impactX);
-        long impactCellY = Fixed.ToInt(impactY);
-        long seed = (attacker * 73856093L)
-            ^ (world.Tick * 19349663L)
-            ^ (impactCellX * 83492791L)
-            ^ (impactCellY * 2971215073L);
-        var scatter = new SimRng(seed);
-        long offsetIndex = scatter.NextIntRange(0, 7);
-        int offsetX = offsetIndex switch
+        long 落点横格 = Fixed.ToInt(落点横坐标);
+        long 落点纵格 = Fixed.ToInt(落点纵坐标);
+        long 随机种子 = (攻击者 * 73856093L)
+            ^ (世界.Tick * 19349663L)
+            ^ (落点横格 * 83492791L)
+            ^ (落点纵格 * 2971215073L);
+        var 随机数 = new SimRng(随机种子);
+        long 偏移序号 = 随机数.NextIntRange(0, 7);
+        int 横向偏移 = 偏移序号 switch
         {
             0 => -1,
             1 => 0,
@@ -500,7 +500,7 @@ public static class ProjectileSystem
             6 => -1,
             _ => -1,
         };
-        int offsetY = offsetIndex switch
+        int 纵向偏移 = 偏移序号 switch
         {
             0 => -1,
             1 => -1,
@@ -511,30 +511,30 @@ public static class ProjectileSystem
             6 => 1,
             _ => 0,
         };
-        impactX = Fixed.Add(impactX, Fixed.FromInt(offsetX));
-        impactY = Fixed.Add(impactY, Fixed.FromInt(offsetY));
+        落点横坐标 = Fixed.Add(落点横坐标, Fixed.FromInt(横向偏移));
+        落点纵坐标 = Fixed.Add(落点纵坐标, Fixed.FromInt(纵向偏移));
     }
 
-    private static bool TrebuchetHasWarwolf(SimWorld world, in ProjectileLayout l, long attacker)
+    private static bool 投石机已研究狼牙棒(SimWorld 世界, in ProjectileLayout 布局, long 攻击者)
     {
-        if (!l.阵营.组件.Has(attacker))
+        if (!布局.阵营.组件.Has(攻击者))
         {
             return false;
         }
-        long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
-        return HasResearch(world, l, team, TechCatalog.TechCivBritonsWarwolf);
+        long 队伍 = 布局.阵营.组件.Get(攻击者, 布局.阵营.TeamId);
+        return 是否已研究(世界, 布局, 队伍, TechCatalog.TechCivBritonsWarwolf);
     }
 
-    private static bool HasResearch(SimWorld world, in ProjectileLayout l, long team, long techId)
+    private static bool 是否已研究(SimWorld 世界, in ProjectileLayout 布局, long 队伍, long 科技编号)
     {
-        if (team < 0 || !world.TryGetPlayerEntity(SimComponents.PlayerProgress, team, out long progress))
+        if (队伍 < 0 || !世界.TryGetPlayerEntity(SimComponents.PlayerProgress, 队伍, out long 进度实体))
         {
             return false;
         }
-        var research = new 研究位图(
-            l.玩家进度.组件.Get(progress, l.玩家进度.Research),
-            l.玩家进度.组件.Get(progress, l.玩家进度.ResearchHigh));
-        return TechCatalog.IsResearched(research, techId);
+        var 研究 = new 研究位图(
+            布局.玩家进度.组件.Get(进度实体, 布局.玩家进度.Research),
+            布局.玩家进度.组件.Get(进度实体, 布局.玩家进度.ResearchHigh));
+        return TechCatalog.IsResearched(研究, 科技编号);
     }
 
     private static bool IsPiercingBolt(SimWorld world, in ProjectileLayout l, long attacker)
@@ -548,7 +548,7 @@ public static class ProjectileSystem
     }
 
     /// <summary>发射方是否已研究弹道学且属于非建筑的远程单位。</summary>
-    private static bool HasBallistics(SimWorld world, in ProjectileLayout l, long attacker)
+    private static bool 是否已研究弹道学(SimWorld world, in ProjectileLayout l, long attacker)
     {
         if (!l.战斗.组件.Has(attacker)
             || l.建筑.组件.Has(attacker)
@@ -558,7 +558,7 @@ public static class ProjectileSystem
             return false;
         }
         long team = l.阵营.组件.Get(attacker, l.阵营.TeamId);
-        return HasResearch(world, l, team, TechCatalog.TechBallistics);
+        return 是否已研究(world, l, team, TechCatalog.TechBallistics);
     }
 
     private static long TravelTicks(SimWorld world, in ProjectileLayout l, long attacker, long targetX, long targetY)

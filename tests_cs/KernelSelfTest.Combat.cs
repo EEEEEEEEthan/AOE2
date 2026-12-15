@@ -459,23 +459,23 @@ public static partial class KernelSelfTest
         Expect(failures,
             pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000,
             "trebuchet does not fire while unpacking");
-          for (int tick = 0; tick < 10; tick++)
-          {
-              pack.SimulateTick();
-          }
-          Expect(failures,
-              pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000,
-              "trebuchet scatters off target before warwolf");
-          pack.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivBritonsWarwolf);
-          for (int tick = 0;
-              tick < 60 && pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000;
-              tick++)
-          {
-              pack.SimulateTick();
-          }
-          Expect(failures,
-              pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000 - 215,
-              "trebuchet deals high siege bonus to buildings after warwolf");
+        for (int tick = 0; tick < 10; tick++)
+        {
+            pack.SimulateTick();
+        }
+        Expect(failures,
+            pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000,
+            "trebuchet scatters off target before warwolf");
+        pack.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivBritonsWarwolf);
+        for (int tick = 0;
+            tick < 60 && pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000;
+            tick++)
+        {
+            pack.SimulateTick();
+        }
+        Expect(failures,
+            pack.World.GetValue(hall, SimComponents.Health, SimComponents.Hp) == 2000 - 215,
+            "trebuchet deals high siege bonus to buildings after warwolf");
         SnapshotFrame decoded = SnapshotFrame.Decode(
             SnapshotFrame.Build(pack.World, pack.Lockstep.Turn).Encode());
         long decodedState = -1;

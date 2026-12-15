@@ -38,7 +38,7 @@ public static class UnitCatalog
     public const long Petard = UnitDefs.Petard;
     public const long TradeShip = UnitDefs.TradeShip;
 
-    public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
+    public static bool 是否可训练(GameSim sim, long team, long buildingType, long unitType)
     {
         if (unitType == UnitDefs.Villager)
         {
@@ -114,17 +114,17 @@ public static class UnitCatalog
 
     /// <summary>
     /// 某类生产建筑在本文明下可训练的单位列表，顺序即界面按钮顺序。
-    /// 与 <see cref="IsProducible"/> 同源，供表现层动态生成训练栏。
+    /// 与 <see cref="是否可训练"/> 同源，供表现层动态生成训练栏。
     /// </summary>
-    public static long[] UnitsForBuilding(long buildingType, long civ) =>
-        UnitsForBuilding(buildingType, civ, 研究位图.空);
+    public static long[] 建筑可训练单位(long buildingType, long civ) =>
+        建筑可训练单位(buildingType, civ, 研究位图.空);
 
     /// <summary>按当前研究位图给出可训练列表：哥特研究无政府状态后兵营追加近卫军。</summary>
-    public static long[] UnitsForBuilding(long buildingType, long civ, 研究位图 researchMask) =>
+    public static long[] 建筑可训练单位(long buildingType, long civ, 研究位图 研究状态) =>
         buildingType switch
     {
         BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
-        BuildingTypes.Barracks => BarracksUnitList(civ, researchMask),
+        BuildingTypes.Barracks => 兵营可训练单位(civ, 研究状态),
         BuildingTypes.ArcheryRange => new[]
         {
             UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
@@ -148,10 +148,10 @@ public static class UnitCatalog
         _ => System.Array.Empty<long>(),
     };
 
-    /// <summary>兵营列表：哥特研究无政府状态后追加近卫军，与 IsProducible 同源。</summary>
-    private static long[] BarracksUnitList(long civ, 研究位图 researchMask) =>
+    /// <summary>兵营列表：哥特研究无政府状态后追加近卫军，与 是否可训练 同源。</summary>
+    private static long[] 兵营可训练单位(long civ, 研究位图 研究状态) =>
         civ == CivilizationCatalog.Goths
-        && TechCatalog.IsResearched(researchMask, TechCatalog.TechCivGothsAnarchy)
+        && TechCatalog.IsResearched(研究状态, TechCatalog.TechCivGothsAnarchy)
             ? new[] { UnitDefs.Swordsman, UnitDefs.Spearman, UnitDefs.Huskarl }
             : new[] { UnitDefs.Swordsman, UnitDefs.Spearman };
 

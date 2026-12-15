@@ -86,7 +86,7 @@ public static class CivilizationCatalog
             {
                 文明加成记录 位 = 条目.加成[序];
                 if (位.属性 < 0 || 位.对象 < TechCatalog.TargetAll
-                    || 位.对象 > TechCatalog.TargetCataphract)
+                    || 位.对象 > TechCatalog.目标甲胄骑兵)
                 {
                     throw new System.InvalidOperationException($"文明 {下标} 加成越界");
                 }
@@ -178,7 +178,7 @@ public static class CivilizationCatalog
         long bonus = 0;
         foreach (CivilizationBonus entry in Get(civ).Bonuses)
         {
-            if (entry.Stat == stat && TechCatalog.TargetMatches(entry.Target, target))
+            if (entry.Stat == stat && TechCatalog.科技目标匹配(entry.Target, target))
             {
                 bonus += entry.Amount;
             }
@@ -199,11 +199,11 @@ public static class CivilizationCatalog
                 return def.CheapUnitPercent;
             }
         }
-        long target = TechCatalog.TargetOfUnit(unitType, UnitDefs.Get(unitType).ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, UnitDefs.Get(unitType).ArmorClass);
         long percent = 100;
         foreach (CivilizationBonus entry in def.Bonuses)
         {
-            if (entry.Stat == StatCostPercent && TechCatalog.TargetMatches(entry.Target, target))
+            if (entry.Stat == StatCostPercent && TechCatalog.科技目标匹配(entry.Target, target))
             {
                 percent = percent * (100 + entry.Amount) / 100;
             }

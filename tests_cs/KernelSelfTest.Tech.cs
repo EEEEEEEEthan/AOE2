@@ -1623,7 +1623,7 @@ public static partial class KernelSelfTest
         {
             for (long 属性 = 0; 属性 < TechCatalog.StatCount; 属性++)
             {
-                for (long 目标 = 0; 目标 < TechCatalog.TargetCount; 目标++)
+                for (long 目标 = 0; 目标 < TechCatalog.效果目标总数; 目标++)
                 {
                     if (TechCatalog.TechBonus(位图, 属性, 目标)
                         != TechCatalog.逐项累计科技加成(位图, 属性, 目标))
@@ -1893,17 +1893,17 @@ public static partial class KernelSelfTest
         SpawnCompleteBuilding(anarchy, BuildingTypes.Castle, 26, 26, 0);
         long barracks = SpawnCompleteBuilding(anarchy, BuildingTypes.Barracks, 8, 8, 0);
         Expect(failures,
-            !UnitCatalog.IsProducible(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
+            !UnitCatalog.是否可训练(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
             && System.Array.IndexOf(
-                UnitCatalog.UnitsForBuilding(
+                UnitCatalog.建筑可训练单位(
                     BuildingTypes.Barracks, CivilizationCatalog.Goths, anarchy.PlayerResearch(0)),
                 UnitDefs.Huskarl) < 0,
             "anarchy is required to train huskarls at the barracks");
         ResearchTech(anarchy, TechCatalog.TechCivGothsAnarchy);
         Expect(failures,
-            UnitCatalog.IsProducible(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
+            UnitCatalog.是否可训练(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
             && System.Array.IndexOf(
-                UnitCatalog.UnitsForBuilding(
+                UnitCatalog.建筑可训练单位(
                     BuildingTypes.Barracks, CivilizationCatalog.Goths, anarchy.PlayerResearch(0)),
                 UnitDefs.Huskarl) >= 0,
             "anarchy unlocks huskarl training at the barracks");
@@ -1922,7 +1922,7 @@ public static partial class KernelSelfTest
         var genericAnarchy = 创建文明对局(CivilizationCatalog.Generic, 9605);
         genericAnarchy.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivGothsAnarchy);
         Expect(failures,
-            !UnitCatalog.IsProducible(genericAnarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl),
+            !UnitCatalog.是否可训练(genericAnarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl),
             "non-goths cannot train huskarls at the barracks");
 
         // 操练：攻城武器移动速度 +50%，不作用于骑兵与步兵。
@@ -2003,19 +2003,19 @@ public static partial class KernelSelfTest
         ResearchTech(logisticaData, TechCatalog.TechCivByzantinesLogistica);
         Expect(failures,
             TechCatalog.TechBonus(
-                logisticaData.PlayerResearch(0), TechCatalog.StatBonusVsInfantry,
-                TechCatalog.TargetCataphract) == 6
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
+                TechCatalog.目标甲胄骑兵) == 6
             && TechCatalog.TechBonus(
-                logisticaData.PlayerResearch(0), TechCatalog.StatBonusVsInfantry,
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
                 TechCatalog.TargetCavalry) == 0
             && TechCatalog.TechBonus(
-                logisticaData.PlayerResearch(0), TechCatalog.StatBonusVsInfantry,
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
                 TechCatalog.TargetInfantry) == 0,
             "logistica bonus applies to cataphracts only");
         Expect(failures,
-            UnitDefs.IsCataphract(UnitDefs.Cataphract)
-            && UnitDefs.IsCataphract(UnitDefs.EliteCataphract)
-            && UnitDefs.IsCataphract(UnitDefs.Knight) == false,
+            UnitDefs.是否甲胄骑兵(UnitDefs.Cataphract)
+            && UnitDefs.是否甲胄骑兵(UnitDefs.EliteCataphract)
+            && UnitDefs.是否甲胄骑兵(UnitDefs.Knight) == false,
             "cataphract family detection is scoped");
 
         long withoutLogistica = 后勤学单次攻击(false, out long withoutBystander, out long withoutFar,
@@ -2026,7 +2026,7 @@ public static partial class KernelSelfTest
             withLogistica == withoutLogistica + 6,
             "logistica adds bonus damage against infantry");
         Expect(failures,
-            withBystander == UnitDefs.TrampleDamage && withoutBystander == 0
+            withBystander == UnitDefs.践踏伤害 && withoutBystander == 0
             && withFar == 0 && withoutFar == 0
             && withAlly == 0 && withoutAlly == 0
             && withBuilding == 0 && withoutBuilding == 0,

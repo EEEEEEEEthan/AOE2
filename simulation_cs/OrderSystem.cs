@@ -460,7 +460,7 @@ public static class OrderSystem
             return;
         }
         long unitType = l.战斗.组件.Get(id, l.战斗.UnitType);
-        if (unitType != UnitDefs.Trebuchet && UnitDefs.SplashRadiusCells(unitType) <= 0)
+        if (unitType != UnitDefs.Trebuchet && UnitDefs.基础溅射半径格数(unitType) <= 0)
         {
             return;
         }
