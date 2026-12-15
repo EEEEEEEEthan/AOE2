@@ -124,10 +124,21 @@ public sealed partial class GameSim
             {
                 continue;
             }
+            long 火药目标 = EffectGunpowderTargetOfEntity(id);
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
+                if (stat == TechCatalog.StatGatherRate)
+                {
+                    应用采集速率加成差(id, target, oldResearch, newResearch);
+                    continue;
+                }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
                     - TechCatalog.TechBonus(oldResearch, stat, target);
+                if (火药目标 >= 0)
+                {
+                    delta += TechCatalog.TechBonus(newResearch, stat, 火药目标)
+                        - TechCatalog.TechBonus(oldResearch, stat, 火药目标);
+                }
                 if (delta != 0)
                 {
                     ApplyEntityStat(id, stat, delta);
@@ -142,7 +153,7 @@ public sealed partial class GameSim
         bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return TechCatalog.BuildingEffectTarget(
+            return TechCatalog.建筑效果对象(
                 World.GetValue(id, SimComponents.Building, SimComponents.BuildingType));
         }
         if (World.HasComponent(id, SimComponents.Monk))
@@ -155,12 +166,23 @@ public sealed partial class GameSim
         }
         if (World.HasComponent(id, SimComponents.Combat))
         {
-            return TechCatalog.TargetOfUnit(
+            return TechCatalog.兵种效果对象(
                 World.GetValue(id, SimComponents.Combat, SimComponents.UnitType),
                 World.GetValue(id, SimComponents.Combat, SimComponents.ArmorClass));
         }
         // 运输船、贸易船等无战斗组件的水面单位，按船只归类以吃移速类科技。
         return onWater ? TechCatalog.TargetShip : -1;
+    }
+
+    /// <summary>火药兵种在主归类之外额外吃火药标签科技；非火药实体返回 -1。</summary>
+    private long EffectGunpowderTargetOfEntity(long id)
+    {
+        if (!World.HasComponent(id, SimComponents.Combat))
+        {
+            return -1;
+        }
+        long unitType = World.GetValue(id, SimComponents.Combat, SimComponents.UnitType);
+        return TechCatalog.是否火药兵种(unitType) ? TechCatalog.TargetGunpowder : -1;
     }
 
     private void ApplyEntityStat(long id, long stat, long delta)
@@ -220,13 +242,6 @@ public sealed partial class GameSim
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));
                 }
                 break;
-            case TechCatalog.StatGatherRate:
-                if (World.HasComponent(id, SimComponents.Gather))
-                {
-                    long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
-                    World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
-                }
-                break;
             case TechCatalog.StatCarryCapacity:
                 if (World.HasComponent(id, SimComponents.Gather))
                 {
@@ -277,6 +292,27 @@ public sealed partial class GameSim
                 break;
             default:
                 break;
+        }
+    }
+
+    /// <summary>按资源种类分别补差采集速度加成，使木材/黄金/石料科技互不影响。</summary>
+    private void 应用采集速率加成差(long id, long 作用对象, 研究位图 旧研究, 研究位图 新研究)
+    {
+        if (!World.HasComponent(id, SimComponents.Gather))
+        {
+            return;
+        }
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            long 差值 = TechCatalog.科技采集速率加成(新研究, 资源种类, 作用对象)
+                - TechCatalog.科技采集速率加成(旧研究, 资源种类, 作用对象);
+            if (差值 == 0)
+            {
+                continue;
+            }
+            string 列名 = SimComponents.采集速率加成列名[(int)资源种类];
+            long 数值 = World.GetValue(id, SimComponents.Gather, 列名) + 差值;
+            World.SetValue(id, SimComponents.Gather, 列名, System.Math.Max(0, 数值));
         }
     }
 

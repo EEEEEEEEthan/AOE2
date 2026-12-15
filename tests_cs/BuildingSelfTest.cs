@@ -1239,10 +1239,10 @@ public static class BuildingSelfTest
         long hallHp = sim.World.GetValue(hall, SimComponents.Health, SimComponents.Hp);
         Expect(failures, hallHp <= 2000 - 400, "petard deals high siege damage to the building");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Petard),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Castle, UnitDefs.Petard),
             "petard is trainable at the castle");
         Expect(failures,
-            System.Array.IndexOf(UnitCatalog.UnitsForBuilding(BuildingTypes.Castle, sim.Civ(0)), UnitDefs.Petard) >= 0,
+            System.Array.IndexOf(UnitCatalog.建筑可训练单位(BuildingTypes.Castle, sim.Civ(0)), UnitDefs.Petard) >= 0,
             "petard appears in the castle training list");
         Expect(failures,
             PetardChecksum() == PetardChecksum(),

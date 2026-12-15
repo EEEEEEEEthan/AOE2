@@ -38,7 +38,7 @@ public static class UnitCatalog
     public const long Petard = UnitDefs.Petard;
     public const long TradeShip = UnitDefs.TradeShip;
 
-    public static bool IsProducible(GameSim sim, long team, long buildingType, long unitType)
+    public static bool 是否可训练(GameSim sim, long team, long buildingType, long unitType)
     {
         if (unitType == UnitDefs.Villager)
         {
@@ -76,7 +76,10 @@ public static class UnitCatalog
         return buildingType switch
         {
             BuildingTypes.Barracks =>
-                unitType == UnitDefs.Swordsman || unitType == UnitDefs.Spearman,
+                unitType == UnitDefs.Swordsman
+                || unitType == UnitDefs.Spearman
+                || (unitType == UnitDefs.Huskarl
+                    && sim.IsResearched(team, TechCatalog.TechCivGothsAnarchy)),
             BuildingTypes.ArcheryRange =>
                 unitType == UnitDefs.Archer
                 || unitType == UnitDefs.Skirmisher
@@ -111,12 +114,17 @@ public static class UnitCatalog
 
     /// <summary>
     /// 某类生产建筑在本文明下可训练的单位列表，顺序即界面按钮顺序。
-    /// 与 <see cref="IsProducible"/> 同源，供表现层动态生成训练栏。
+    /// 与 <see cref="是否可训练"/> 同源，供表现层动态生成训练栏。
     /// </summary>
-    public static long[] UnitsForBuilding(long buildingType, long civ) => buildingType switch
+    public static long[] 建筑可训练单位(long buildingType, long civ) =>
+        建筑可训练单位(buildingType, civ, 研究位图.空);
+
+    /// <summary>按当前研究位图给出可训练列表：哥特研究无政府状态后兵营追加近卫军。</summary>
+    public static long[] 建筑可训练单位(long buildingType, long civ, 研究位图 研究状态) =>
+        buildingType switch
     {
         BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
-        BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
+        BuildingTypes.Barracks => 兵营可训练单位(civ, 研究状态),
         BuildingTypes.ArcheryRange => new[]
         {
             UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
@@ -139,6 +147,13 @@ public static class UnitCatalog
         BuildingTypes.Castle => CastleUnitList(civ),
         _ => System.Array.Empty<long>(),
     };
+
+    /// <summary>兵营列表：哥特研究无政府状态后追加近卫军，与 是否可训练 同源。</summary>
+    private static long[] 兵营可训练单位(long civ, 研究位图 研究状态) =>
+        civ == CivilizationCatalog.Goths
+        && TechCatalog.IsResearched(研究状态, TechCatalog.TechCivGothsAnarchy)
+            ? new[] { UnitDefs.Swordsman, UnitDefs.Spearman, UnitDefs.Huskarl }
+            : new[] { UnitDefs.Swordsman, UnitDefs.Spearman };
 
     /// <summary>城堡可训练列表：投石机、破坏者与独特单位并存；通用文明无独特单位时省略该项。</summary>
     private static long[] CastleUnitList(long civ)

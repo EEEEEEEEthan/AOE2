@@ -27,7 +27,7 @@ public static partial class 建筑系统
             ? BuildingTypes.TowerMaxHp(towerLevel)
             : BuildingTypes.MaxHp(type);
         long maxHp = TechCatalog.TeamEffectiveStat(
-            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.BuildingEffectTarget(type));
+            world, team, TechCatalog.StatMaxHp, baseMaxHp, TechCatalog.建筑效果对象(type));
         l.生命.组件.Set(id, l.生命.Hp, maxHp);
         l.生命.组件.Set(id, l.生命.MaxHp, maxHp);
         l.阵营.组件.Set(id, l.阵营.TeamId, team);

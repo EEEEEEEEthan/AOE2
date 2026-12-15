@@ -162,23 +162,23 @@ public static class ProductionSelfTest
     {
         var sim = NewSim(614);
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Monastery, UnitDefs.Monk),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Monastery, UnitDefs.Monk),
             "monastery trains monk");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Market, UnitDefs.TradeCart),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Market, UnitDefs.TradeCart),
             "market trains trade cart");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.FishingShip)
-            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Warship)
-            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.FireShip)
-            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.DemolitionShip)
-            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.TransportShip),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.FishingShip)
+            && UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.Warship)
+            && UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.FireShip)
+            && UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.DemolitionShip)
+            && UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.TransportShip),
             "dock trains fishing ship, warship, fire ship, demolition ship and transport");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.Monk),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.Monk),
             "dock cannot train monk");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Monastery, UnitDefs.Swordsman),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Monastery, UnitDefs.Swordsman),
             "monastery cannot train swordsman");
     }
 
@@ -238,10 +238,10 @@ public static class ProductionSelfTest
         long castle = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.Castle);
         Expect(failures, castle >= 0, "castle placed");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Longbowman),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Castle, UnitDefs.Longbowman),
             "castle trains civilization unique unit");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, UnitDefs.Trebuchet),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Castle, UnitDefs.Trebuchet),
             "castle trains trebuchet alongside unique unit");
         Expect(failures, sim.Train(castle, UnitDefs.Longbowman), "unique unit training accepted");
         for (int tick = 0; tick < UnitCatalog.Ticks(UnitDefs.Longbowman); tick++)
@@ -252,7 +252,7 @@ public static class ProductionSelfTest
             HasUnitType(sim, 0, UnitDefs.Longbowman),
             "spawned unique unit keeps its type");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 1, BuildingTypes.Castle, UnitDefs.Longbowman),
+            !UnitCatalog.是否可训练(sim, 1, BuildingTypes.Castle, UnitDefs.Longbowman),
             "generic civilization cannot train longbowman");
     }
 
