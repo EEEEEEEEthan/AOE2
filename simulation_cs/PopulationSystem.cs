@@ -66,7 +66,27 @@ public static class PopulationSystem
     public static long Cap(SimWorld world, long team)
     {
         long id = FindLedger(world, team);
-        return id < 0 ? 0 : world.GetValue(id, SimComponents.Population, SimComponents.Cap);
+        if (id < 0)
+        {
+            return 0;
+        }
+        // 游牧：已研究文明不再依赖房屋提供人口上限，直接按当前对局上限封顶。
+        if (已研究游牧(world, team))
+        {
+            return world.GetValue(id, SimComponents.Population, SimComponents.CapMax);
+        }
+        return world.GetValue(id, SimComponents.Population, SimComponents.Cap);
+    }
+
+    private static bool 已研究游牧(SimWorld world, long team) =>
+        TechCatalog.TeamResearched(world, team, TechCatalog.科技蒙古游牧);
+
+    /// <summary>游牧研究完成：把人口上限直接抬到当前对局上限，已有房屋保留但不影响上限。</summary>
+    public static void 应用游牧(SimWorld world, long team)
+    {
+        long id = EnsurePlayer(world, team);
+        long capMax = world.GetValue(id, SimComponents.Population, SimComponents.CapMax);
+        world.SetValue(id, SimComponents.Population, SimComponents.Cap, capMax);
     }
 
     public static long CapMax(SimWorld world, long team)
@@ -79,6 +99,13 @@ public static class PopulationSystem
     public static long AddCap(SimWorld world, long team, long amount)
     {
         long id = EnsurePlayer(world, team);
+        if (已研究游牧(world, team))
+        {
+            // 游牧后房屋/城镇中心的增减都不再改变上限，始终钉在当前对局上限。
+            long 游牧人口上限 = world.GetValue(id, SimComponents.Population, SimComponents.CapMax);
+            world.SetValue(id, SimComponents.Population, SimComponents.Cap, 游牧人口上限);
+            return 游牧人口上限;
+        }
         long cap = world.GetValue(id, SimComponents.Population, SimComponents.Cap) + amount;
         long capMax = world.GetValue(id, SimComponents.Population, SimComponents.CapMax);
         if (cap < 0)
@@ -106,7 +133,9 @@ public static class PopulationSystem
             return true;
         }
         long used = world.GetValue(id, SimComponents.Population, SimComponents.Used);
-        long cap = world.GetValue(id, SimComponents.Population, SimComponents.Cap);
+        long cap = 已研究游牧(world, team)
+            ? world.GetValue(id, SimComponents.Population, SimComponents.CapMax)
+            : world.GetValue(id, SimComponents.Population, SimComponents.Cap);
         return used + cost <= cap;
     }
 
