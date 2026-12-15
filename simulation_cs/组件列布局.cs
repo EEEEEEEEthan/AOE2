@@ -588,6 +588,7 @@ internal readonly struct 僧侣列
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot ConversionResistance;
     public readonly ColumnSlot ConvertProgress;
+    public readonly ColumnSlot 招降射程;
     public readonly ColumnSlot ConvertRate;
     public readonly ColumnSlot ConvertRequired;
     public readonly ColumnSlot HealRate;
@@ -601,6 +602,7 @@ internal readonly struct 僧侣列
         组件 = world.Access(SimComponents.Monk);
         ConversionResistance = 组件.Slot(SimComponents.ConversionResistance);
         ConvertProgress = 组件.Slot(SimComponents.ConvertProgress);
+        招降射程 = 组件.Slot(SimComponents.招降射程);
         ConvertRate = 组件.Slot(SimComponents.ConvertRate);
         ConvertRequired = 组件.Slot(SimComponents.ConvertRequired);
         HealRate = 组件.Slot(SimComponents.HealRate);

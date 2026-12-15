@@ -285,7 +285,11 @@ func 开始待命动作(action: int) -> void:
 			_begin_pending_action(action, "治疗：左键选择受损友军或建筑，右键或 Esc 取消")
 		战斗判定.ACTION_CONVERT:
 			var 提示 := "招降：左键选择敌方单位，右键或 Esc 取消"
-			if 控制器.bridge.CanConvertBuildings():
+			if 控制器.bridge.可招降僧侣() and 控制器.bridge.CanConvertBuildings():
+				提示 = "招降：左键选择敌方单位、敌方僧侣或已完工建筑，右键或 Esc 取消"
+			elif 控制器.bridge.可招降僧侣():
+				提示 = "招降：左键选择敌方单位或敌方僧侣，右键或 Esc 取消"
+			elif 控制器.bridge.CanConvertBuildings():
 				提示 = "招降：左键选择敌方单位或已完工建筑，右键或 Esc 取消"
 			_begin_pending_action(action, 提示)
 		战斗判定.ACTION_PICKUP_RELIC:
@@ -346,6 +350,8 @@ func 可招降(entry: Dictionary) -> bool:
 		if not 控制器.bridge.CanConvertBuildings():
 			return false
 		return int(entry.get("building_state", -1)) == 控制器.完工状态
+	if int(entry.get("kind", -1)) == 控制器.僧侣种类:
+		return 控制器.bridge.可招降僧侣()
 	return true
 
 
@@ -437,7 +443,7 @@ func 确认待命动作(position: Vector2) -> void:
 			控制器.hud.set_notice("已下达治疗指令")
 		战斗判定.ACTION_CONVERT:
 			if not 可招降(target):
-				控制器.hud.set_notice("请选择可招降的敌方单位或已完工建筑")
+				控制器.hud.set_notice("请选择可招降的敌方目标")
 				return
 			var converters := _selected_monk_ids()
 			if converters.is_empty():

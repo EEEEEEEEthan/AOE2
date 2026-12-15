@@ -78,7 +78,7 @@ internal static class GameQueries
                 {
                     { "stat", bonus.Stat },
                     { "target", bonus.Target },
-                    { "target_name", AoeSim.TechCatalog.TargetName(bonus.Target) },
+                    { "target_name", AoeSim.TechCatalog.效果对象名称(bonus.Target) },
                     { "name", StatName(bonus.Stat) },
                     { "amount", displayAmount },
                 });
@@ -348,7 +348,7 @@ internal static class GameQueries
     }
 
     /// <summary>
-    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
+    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.建筑可训练单位"/>
     /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。
     /// 造价按已研发科技结算，保证造船匠折扣同步到界面。
     /// </summary>
@@ -356,7 +356,7 @@ internal static class GameQueries
         long buildingType, long civ, AoeSim.研究位图 researchMask)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
-        foreach (long type in AoeSim.UnitCatalog.UnitsForBuilding(buildingType, civ))
+        foreach (long type in AoeSim.UnitCatalog.建筑可训练单位(buildingType, civ, researchMask))
         {
             result.Add(UnitOption(civ, type, researchMask));
         }

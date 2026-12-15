@@ -88,7 +88,7 @@ public static class ProductionSystem
         }
         long buildingType = l.建筑.组件.Get(building, l.建筑.BuildingType);
         long team = l.阵营.组件.Get(building, l.阵营.TeamId);
-        if (!UnitCatalog.IsProducible(sim, team, buildingType, unitType))
+        if (!UnitCatalog.是否可训练(sim, team, buildingType, unitType))
         {
             return false;
         }
@@ -348,7 +348,7 @@ public static class ProductionSystem
         {
             return 耗时;
         }
-        long 目标 = TechCatalog.TargetOfUnit(单位类型, UnitDefs.Get(单位类型).ArmorClass);
+        long 目标 = TechCatalog.兵种效果对象(单位类型, UnitDefs.Get(单位类型).ArmorClass);
         long 速度加成 = TechCatalog.TechBonus(
             研究, TechCatalog.StatTrainingSpeed, 目标)
             + CivilizationCatalog.StatBonus(文明, TechCatalog.StatTrainingSpeed, 目标);

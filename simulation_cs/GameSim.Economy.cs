@@ -147,7 +147,7 @@ public sealed partial class GameSim
         bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return TechCatalog.BuildingEffectTarget(
+            return TechCatalog.建筑效果对象(
                 World.GetValue(id, SimComponents.Building, SimComponents.BuildingType));
         }
         if (World.HasComponent(id, SimComponents.Monk))
@@ -160,7 +160,7 @@ public sealed partial class GameSim
         }
         if (World.HasComponent(id, SimComponents.Combat))
         {
-            return TechCatalog.TargetOfUnit(
+            return TechCatalog.兵种效果对象(
                 World.GetValue(id, SimComponents.Combat, SimComponents.UnitType),
                 World.GetValue(id, SimComponents.Combat, SimComponents.ArmorClass));
         }
@@ -265,13 +265,16 @@ public sealed partial class GameSim
                 }
                 break;
             case TechCatalog.StatConvertRate:
-                ApplyMonkColumn(id, SimComponents.ConvertRate, delta);
+                应用僧侣列(id, SimComponents.ConvertRate, delta);
                 break;
             case TechCatalog.StatHealRate:
-                ApplyMonkColumn(id, SimComponents.HealRate, delta);
+                应用僧侣列(id, SimComponents.HealRate, delta);
                 break;
             case TechCatalog.StatConversionResistance:
-                ApplyMonkColumn(id, SimComponents.ConversionResistance, delta);
+                应用僧侣列(id, SimComponents.ConversionResistance, delta);
+                break;
+            case TechCatalog.属性招降射程:
+                应用僧侣列(id, SimComponents.招降射程, delta);
                 break;
             default:
                 break;
@@ -320,14 +323,14 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Combat, column, System.Math.Max(0, value));
     }
 
-    private void ApplyMonkColumn(long id, string column, long delta)
+    private void 应用僧侣列(long 实体编号, string 列名, long 增量)
     {
-        if (!World.HasComponent(id, SimComponents.Monk))
+        if (!World.HasComponent(实体编号, SimComponents.Monk))
         {
             return;
         }
-        long value = World.GetValue(id, SimComponents.Monk, column) + delta;
-        World.SetValue(id, SimComponents.Monk, column, System.Math.Max(0, value));
+        long 数值 = World.GetValue(实体编号, SimComponents.Monk, 列名) + 增量;
+        World.SetValue(实体编号, SimComponents.Monk, 列名, System.Math.Max(0, 数值));
     }
 
     /// <summary>累加某玩家的初始人口上限（房屋/城镇中心等上限来源在 AOE-5 接入时调用同一接口）。</summary>
