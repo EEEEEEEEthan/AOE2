@@ -19,6 +19,8 @@ public static partial class KernelSelfTest
         CheckColumnBinding(failures);
         CheckSimulationTickAllocation(failures);
         CheckMovingCombatTickAllocation(failures);
+        检查热点系统候选集规模(failures);
+        检查对局每Tick玩家缓冲(failures);
         CheckChaseFieldChurn(failures);
         检查大单位规模Tick耗时(failures);
         CheckSnapshotPathCost(failures);

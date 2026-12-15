@@ -187,6 +187,8 @@ public static class ResearchSystem
         l.研究槽.组件.Detach(carrier);
     }
 
+    internal static long 上次遍历实体数;
+
     public static void Step(GameSim sim)
     {
         SimWorld world = sim.World;
@@ -194,11 +196,14 @@ public static class ResearchSystem
         ComponentStore store = l.研究槽.组件.Store;
         if (store.Count == 0)
         {
+            上次遍历实体数 = 0;
             return;
         }
-        foreach (long entity in world.Entities())
+        System.ReadOnlySpan<long> 活跃编号 = store.ActiveIds();
+        上次遍历实体数 = 活跃编号.Length;
+        foreach (long entity in 活跃编号)
         {
-            if (!store.Has(entity) || !world.IsAlive(entity))
+            if (!world.IsAlive(entity))
             {
                 continue;
             }
@@ -310,9 +315,9 @@ public static class ResearchSystem
         {
             return -1;
         }
-        foreach (long id in world.Entities())
+        foreach (long id in store.ActiveIds())
         {
-            if (!store.Has(id) || !world.IsAlive(id) || TeamOf(world, l, id) != team)
+            if (!world.IsAlive(id) || TeamOf(world, l, id) != team)
             {
                 continue;
             }
