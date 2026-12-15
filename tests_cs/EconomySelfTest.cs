@@ -14,6 +14,7 @@ public static class EconomySelfTest
         CheckGatherConservation(failures);
         CheckSnapshotExposesEconomy(failures);
         CheckSnapshotGathererStats(failures);
+        检查采集科技按资源独立(failures);
         CheckSnapshotEconomyRoundtrip(failures);
         CheckDepletedNodeEndsCycle(failures);
         CheckRetargetsNearbySameResource(failures);
@@ -117,6 +118,96 @@ public static class EconomySelfTest
             && decoded.Players[0].FoodGatherRate == 450,
             "snapshot roundtrip keeps gatherer stats");
     }
+
+    /// <summary>采集科技按资源种类独立结算：木材/黄金/石料科技互不放大其它资源，快照统计同步。</summary>
+    private static void 检查采集科技按资源独立(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 915, 2, 6, MatchConfig.Standard);
+        sim.SpawnUnit(23, 23, 1, 50, 0, 0.0, 0.0, 0.0);
+        sim.Progress(0).Age = TechCatalog.AgeFeudal;
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            sim.AddResource(0, 资源种类, 5000);
+        }
+        long 伐木场 = sim.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.LumberCamp);
+        long 采矿场 = sim.SpawnCompletedBuilding(20, 2, 0, BuildingTypes.MiningCamp);
+        long 投放点 = sim.SpawnDropSite(12, 10, 0b1111);
+        long 木材节点 = sim.SpawnResourceNode(5, 10, GameSim.ResourceWood, 500, ResourceSubtype.Tree);
+        long 食物节点 = sim.SpawnResourceNode(8, 10, GameSim.ResourceFood, 500, ResourceSubtype.BerryBush);
+        long 黄金节点 = sim.SpawnResourceNode(15, 10, GameSim.ResourceGold, 500, ResourceSubtype.GoldMine);
+        long 石料节点 = sim.SpawnResourceNode(18, 10, GameSim.ResourceStone, 500, ResourceSubtype.StoneMine);
+        long 伐木村民 = sim.生成村民(5, 10, 0, 0.2, 10, 1.0);
+        long 食物村民 = sim.生成村民(8, 10, 0, 0.2, 10, 1.0);
+        long 黄金村民 = sim.生成村民(15, 10, 0, 0.2, 10, 1.0);
+        long 石料村民 = sim.生成村民(18, 10, 0, 0.2, 10, 1.0);
+        sim.IssueGather(伐木村民, 木材节点, 投放点);
+        sim.IssueGather(食物村民, 食物节点, 投放点);
+        sim.IssueGather(黄金村民, 黄金节点, 投放点);
+        sim.IssueGather(石料村民, 石料节点, 投放点);
+        AdvanceTicks(sim, 5);
+        Expect(failures, 伐木场 >= 0 && 采矿场 >= 0, "gather tech carriers placed");
+        long 基础速率 = sim.World.GetValue(伐木村民, SimComponents.Gather, SimComponents.Rate);
+
+        long 双刃斧加成 = TechCatalog.EffectAmountOf(TechCatalog.TechDoubleBitAxe);
+        Expect(failures, sim.Research(0, TechCatalog.TechDoubleBitAxe), "wood gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechDoubleBitAxe) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechDoubleBitAxe), "wood gather tech completes");
+        Expect(failures,
+            采集速率(sim, 伐木村民, GameSim.ResourceWood) == 基础速率 + 双刃斧加成
+            && 采集速率(sim, 伐木村民, GameSim.ResourceFood) == 基础速率
+            && 采集速率(sim, 伐木村民, GameSim.ResourceGold) == 基础速率
+            && 采集速率(sim, 伐木村民, GameSim.ResourceStone) == 基础速率,
+            "wood tech only accelerates wood gathering");
+        long 新伐木村民 = sim.生成村民(6, 10, 0, 0.2, 10, 1.0);
+        Expect(failures,
+            采集速率(sim, 新伐木村民, GameSim.ResourceWood) == 基础速率 + 双刃斧加成
+            && 采集速率(sim, 新伐木村民, GameSim.ResourceGold) == 基础速率,
+            "new villagers inherit only the matching resource tech");
+
+        long 金矿加成 = TechCatalog.EffectAmountOf(TechCatalog.TechGoldMining);
+        Expect(failures, sim.Research(0, TechCatalog.TechGoldMining), "gold gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechGoldMining) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechGoldMining), "gold gather tech completes");
+        Expect(failures,
+            采集速率(sim, 黄金村民, GameSim.ResourceGold) == 基础速率 + 金矿加成
+            && 采集速率(sim, 黄金村民, GameSim.ResourceWood) == 基础速率 + 双刃斧加成
+            && 采集速率(sim, 黄金村民, GameSim.ResourceFood) == 基础速率
+            && 采集速率(sim, 黄金村民, GameSim.ResourceStone) == 基础速率
+            && 采集速率(sim, 伐木村民, GameSim.ResourceWood) == 基础速率 + 双刃斧加成
+            && 采集速率(sim, 伐木村民, GameSim.ResourceGold) == 基础速率 + 金矿加成
+            && 采集速率(sim, 食物村民, GameSim.ResourceFood) == 基础速率,
+            "gold tech is independent of wood and food");
+
+        long 石矿加成 = TechCatalog.EffectAmountOf(TechCatalog.TechStoneMining);
+        Expect(failures, sim.Research(0, TechCatalog.TechStoneMining), "stone gather tech starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechStoneMining) + 5);
+        Expect(failures, sim.IsResearched(0, TechCatalog.TechStoneMining), "stone gather tech completes");
+        Expect(failures,
+            采集速率(sim, 石料村民, GameSim.ResourceStone) == 基础速率 + 石矿加成
+            && 采集速率(sim, 石料村民, GameSim.ResourceWood) == 基础速率 + 双刃斧加成
+            && 采集速率(sim, 石料村民, GameSim.ResourceGold) == 基础速率 + 金矿加成
+            && 采集速率(sim, 石料村民, GameSim.ResourceFood) == 基础速率
+            && 采集速率(sim, 食物村民, GameSim.ResourceFood) == 基础速率,
+            "stone tech is independent of wood, gold and food");
+
+        SnapshotFrame 快照 = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn, sim.Match);
+        PlayerSnapshot 我方 = 快照.Players[0];
+        long 木材每秒速率 = (基础速率 + 双刃斧加成) * 30 * 10 / Fixed.Scale;
+        long 食物每秒速率 = (基础速率 + 基础速率 / 2) * 30 * 10 / Fixed.Scale;
+        long 黄金每秒速率 = (基础速率 + 金矿加成) * 30 * 10 / Fixed.Scale;
+        long 石料每秒速率 = (基础速率 + 石矿加成) * 30 * 10 / Fixed.Scale;
+        Expect(failures,
+            我方.WoodGatherRate == 木材每秒速率
+            && 我方.FoodGatherRate == 食物每秒速率
+            && 我方.GoldGatherRate == 黄金每秒速率
+            && 我方.StoneGatherRate == 石料每秒速率,
+            "snapshot gather rates use the matching per-resource tech bonus");
+    }
+
+    private static long 采集速率(GameSim 模拟, long 村民, long 资源种类) =>
+        模拟.World.GetValue(村民, SimComponents.Gather, SimComponents.Rate)
+        + 模拟.World.GetValue(
+            村民, SimComponents.Gather, SimComponents.采集速率加成列名[(int)资源种类]);
 
     private static void CheckSnapshotEconomyRoundtrip(List<string> failures)
     {

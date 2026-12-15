@@ -520,7 +520,8 @@ public sealed partial class GameSim
         long popCost = 0)
     {
         long id = 生成采集单位(
-            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost,
+            TechCatalog.TargetVillager);
         if (id >= 0)
         {
             装配村民防御(id, team);
@@ -539,7 +540,8 @@ public sealed partial class GameSim
         double speedTilesPerTick,
         long carryCapacity,
         double gatherRatePerTick,
-        long popCost)
+        long popCost,
+        long 采集效果对象)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -577,11 +579,22 @@ public sealed partial class GameSim
             id,
             SimComponents.Gather,
             SimComponents.Rate,
-            Fixed.Add(
-                Fixed.FromFloat(gatherRatePerTick),
-                TechCatalog.EffectiveStat(
-                    Civ(team), PlayerResearch(team),
-                    TechCatalog.StatGatherRate, 0, TechCatalog.TargetVillager)));
+            Fixed.FromFloat(gatherRatePerTick));
+        long 采集文明 = Civ(team);
+        研究位图 采集研究 = PlayerResearch(team);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            long 加成 = TechCatalog.有效采集速率加成(
+                采集文明, 采集研究, 资源种类, 采集效果对象);
+            if (加成 != 0)
+            {
+                World.SetValue(
+                    id,
+                    SimComponents.Gather,
+                    SimComponents.采集速率加成列名[(int)资源种类],
+                    加成);
+            }
+        }
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryType, 0);
         World.SetValue(id, SimComponents.Gather, SimComponents.CarryAmount, 0);
         World.SetValue(
@@ -651,19 +664,15 @@ public sealed partial class GameSim
         double gatherRatePerTick = 0.45,
         long popCost = 1)
     {
-        long id = 生成采集单位(cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost);
+        long id = 生成采集单位(
+            cellX, cellY, team, speedTilesPerTick, carryCapacity, gatherRatePerTick, popCost,
+            TechCatalog.TargetFishingShip);
         if (id >= 0)
         {
             AttachDomain(id, MovementDomain.Water);
             // 渔船采集只吃刺网等渔船专属科技，不继承村民经济科技；移速仍吃船只通用科技。
             研究位图 research = PlayerResearch(team);
             long civ = Civ(team);
-            World.SetValue(
-                id, SimComponents.Gather, SimComponents.Rate,
-                Fixed.Add(
-                    Fixed.FromFloat(gatherRatePerTick),
-                    TechCatalog.EffectiveStat(
-                        civ, research, TechCatalog.StatGatherRate, 0, TechCatalog.TargetFishingShip)));
             World.SetValue(
                 id, SimComponents.Move, SimComponents.Speed,
                 Fixed.Add(
