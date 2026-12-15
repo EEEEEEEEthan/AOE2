@@ -275,6 +275,9 @@ public sealed partial class GameSim
             case TechCatalog.StatConversionResistance:
                 ApplyMonkColumn(id, SimComponents.ConversionResistance, delta);
                 break;
+            case TechCatalog.StatConvertRange:
+                ApplyMonkColumn(id, SimComponents.ConvertRange, delta);
+                break;
             default:
                 break;
         }

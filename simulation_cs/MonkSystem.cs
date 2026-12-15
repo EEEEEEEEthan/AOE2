@@ -119,7 +119,7 @@ public static class MonkSystem
             BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, l, id, target))
+        if (!InConvertRange(world, l, id, target))
         {
             l.僧侣.组件.Set(id, l.僧侣.ConvertProgress, 0);
             Chase(world, l, id, target);
@@ -355,19 +355,23 @@ public static class MonkSystem
         return hp < maxHp;
     }
 
-    /// <summary>建筑只有完工且施法方已研究救赎才可招降；单位不受救赎限制。</summary>
+    /// <summary>建筑需完工且已研究救赎才可招降；敌方僧侣需已研究赎罪；其余单位不受限制。</summary>
     private static bool IsConvertibleTarget(SimWorld world, in MonkLayout l, long monk, long target)
     {
-        if (!l.建筑.组件.Has(target))
-        {
-            return true;
-        }
-        if (l.建筑.组件.Get(target, l.建筑.State) != 建筑系统.StateComplete)
-        {
-            return false;
-        }
         long team = l.阵营.组件.Get(monk, l.阵营.TeamId);
-        return TechCatalog.TeamResearched(world, team, TechCatalog.TechRedemption);
+        if (l.建筑.组件.Has(target))
+        {
+            if (l.建筑.组件.Get(target, l.建筑.State) != 建筑系统.StateComplete)
+            {
+                return false;
+            }
+            return TechCatalog.TeamResearched(world, team, TechCatalog.TechRedemption);
+        }
+        if (l.僧侣.组件.Has(target))
+        {
+            return TechCatalog.TeamResearched(world, team, TechCatalog.TechAtonement);
+        }
+        return true;
     }
 
     private static bool IsValidEnemy(SimWorld world, in MonkLayout l, long monk, long target)
@@ -386,9 +390,18 @@ public static class MonkSystem
             l.阵营.组件.Get(target, l.阵营.TeamId));
     }
 
-    private static bool InRange(SimWorld world, in MonkLayout l, long first, long second)
+    private static bool InRange(SimWorld world, in MonkLayout l, long first, long second) =>
+        WithinRange(world, l, first, second, l.僧侣.组件.Get(first, l.僧侣.RangeSq));
+
+    private static bool InConvertRange(SimWorld world, in MonkLayout l, long first, long second)
     {
-        long rangeSq = l.僧侣.组件.Get(first, l.僧侣.RangeSq);
+        long range = l.僧侣.组件.Get(first, l.僧侣.ConvertRange);
+        return WithinRange(world, l, first, second, Fixed.Mul(range, range));
+    }
+
+    private static bool WithinRange(
+        SimWorld world, in MonkLayout l, long first, long second, long rangeSq)
+    {
         long deltaX = Fixed.Sub(
             l.位置.组件.Get(second, l.位置.X),
             l.位置.组件.Get(first, l.位置.X));

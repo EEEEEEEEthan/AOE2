@@ -123,7 +123,7 @@ func 更新行动(selection: Array, my_team: int) -> void:
 	(_hud.get_node("%DepositRelicButton") as Button).visible = has_monk
 	(_hud.get_node("%DepositRelicButton") as Button).disabled = not monk_carrying
 	(_hud.get_node("%HealButton") as Button).tooltip_text = tr("治疗：左键选择受损友军或建筑")
-	(_hud.get_node("%ConvertButton") as Button).tooltip_text = tr("招降：左键选择敌方单位；研究救赎后可招降已完工建筑")
+	(_hud.get_node("%ConvertButton") as Button).tooltip_text = tr("招降：左键选择敌方单位；研究赎罪后可招降敌方僧侣，研究救赎后可招降已完工建筑")
 	(_hud.get_node("%PickupRelicButton") as Button).tooltip_text = tr("拾取圣物：左键选择地面圣物")
 	(_hud.get_node("%DepositRelicButton") as Button).tooltip_text = tr("存放圣物：需携带圣物，左键选择己方修道院")
 	(_hud.get_node("%DeleteButton") as Button).visible = has_deletable

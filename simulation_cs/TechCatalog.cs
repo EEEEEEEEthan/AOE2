@@ -230,7 +230,9 @@ public static class TechCatalog
     public const long StatSpeedPercent = 23;
     // 对长枪兵家族的攻击附加伤害（整数），帕提亚战术供骑射手追加克制。
     public const long StatBonusVsSpear = 24;
-    public const long StatCount = 25;
+    // 僧侣招降射程加成（定点格数），独立于治疗与圣物交互的 RangeSq。
+    public const long StatConvertRange = 25;
+    public const long StatCount = 26;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。

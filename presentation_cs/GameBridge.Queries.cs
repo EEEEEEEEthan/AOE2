@@ -41,6 +41,10 @@ public partial class GameBridge
     public bool CanConvertBuildings() =>
         _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechRedemption) ?? false;
 
+    /// <summary>本方是否已研究赎罪：决定僧侣能否把敌方僧侣作为招降目标。</summary>
+    public bool CanConvertMonks() =>
+        _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechAtonement) ?? false;
+
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
         GameQueries.TechTree(civ);
 

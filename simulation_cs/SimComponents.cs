@@ -187,6 +187,7 @@ public static class SimComponents
     public const string ConvertProgress = "convert_progress";
     public const string ConvertRate = "convert_rate";
     public const string ConvertRequired = "convert_required";
+    public const string ConvertRange = "convert_range";
     public const string HealRate = "heal_rate";
     public const string ConversionResistance = "conversion_resistance";
     public const string LastHp = "last_hp";
