@@ -28,26 +28,26 @@ func _ready() -> void:
 
 ## 加载页提示受选项“提示与教程”控制；当前无独立教程系统，本开关只覆盖这里。
 func _提示已启用() -> bool:
-	var store := get_node_or_null("/root/Settings") as SettingsStore
-	return store == null or bool(store.数值("game", "tips"))
+	var 设置存储 := get_node_or_null("/root/Settings") as SettingsStore
+	return 设置存储 == null or bool(设置存储.value("game", "tips"))
 
 
 func _填充信息() -> void:
-	var 对局配置: Dictionary = MatchSetup.对局配置
-	var 游戏模式编号 := int(对局配置.get("游戏模式", MatchSetup.GAME_MODE_STANDARD))
-	%MapNameLabel.文本 = "%s　%s：%s" % [
+	var 对局配置: Dictionary = MatchSetup.config
+	var 游戏模式编号 := int(对局配置.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
+	%MapNameLabel.text = "%s　%s：%s" % [
 		tr("地图：%s") % tr(str(对局配置.get("map_name", "阿拉伯"))),
 		tr("游戏模式"),
 		tr(MatchSetup.game_mode_name(游戏模式编号)),
 	]
 	_补充规则摘要(对局配置)
-	%TipLabel.文本 = tr(提示列表[randi() % 提示列表.size()]) if _提示已启用() else ""
+	%TipLabel.text = tr(提示列表[randi() % 提示列表.size()]) if _提示已启用() else ""
 	%ErrorLabel.hide()
 	%BackButton.hide()
 	for 子节点 in %PlayersList.get_children():
 		子节点.queue_free()
 	var 文明名称表 := _读取可选文明名称()
-	var 文明编号数组: PackedInt32Array = 对局配置.get("文明编号数组", PackedInt32Array())
+	var 文明编号数组: PackedInt32Array = 对局配置.get("civ_ids", PackedInt32Array())
 	var 玩家颜色: PackedInt32Array = 对局配置.get("玩家颜色", PackedInt32Array())
 	_文明标签.clear()
 	for 玩家编号 in int(对局配置.get("player_count", 2)):
@@ -62,7 +62,7 @@ func _填充信息() -> void:
 		var 文明名称 := tr("随机")
 		if 文明编号 != MatchSetup.随机文明:
 			文明名称 = str(文明名称表.get(文明编号, tr("通用")))
-		标签.文本 = tr("%s　文明：%s") % [
+		标签.text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名称]
 		行.add_child(色块)
 		行.add_child(标签)
@@ -72,13 +72,13 @@ func _填充信息() -> void:
 
 ## 开局后按模拟层已经解析好的实际文明刷新玩家列表，保证「随机文明」显示为真实分配结果。
 func _刷新文明标签() -> void:
-	var 玩家颜色: PackedInt32Array = MatchSetup.对局配置.get("玩家颜色", PackedInt32Array())
+	var 玩家颜色: PackedInt32Array = MatchSetup.config.get("玩家颜色", PackedInt32Array())
 	for 玩家编号 in _文明标签.size():
 		var 颜色下标 := int(玩家颜色[玩家编号]) if 玩家编号 < 玩家颜色.size() else 玩家编号
 		颜色下标 = clampi(颜色下标, 0, PlayerColors.MAX_PLAYERS - 1)
 		var 文明编号 := int(_桥接.PlayerCivilization(玩家编号))
 		var 文明名称 := _桥接.CivilizationName(文明编号) if 文明编号 >= 0 else tr("随机")
-		_文明标签[玩家编号].文本 = tr("%s　文明：%s") % [
+		_文明标签[玩家编号].text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名称]
 
 
@@ -91,35 +91,35 @@ func _读取可选文明名称() -> Dictionary:
 	return 名称表
 
 
-## 对局规则摘要：全部取自 MatchSetup/对局配置 的现成档位常量，与设置界面同一份定义。
+## 对局规则摘要：全部取自 MatchSetup/config 的现成档位常量，与设置界面同一份定义。
 func _补充规则摘要(对局配置: Dictionary) -> void:
-	var 列表 := %规则列表 as VBoxContainer
-	for 子节点 in 列表.get_children():
+	var 规则列表 := %规则列表 as VBoxContainer
+	for 子节点 in 规则列表.get_children():
 		子节点.queue_free()
-	_添加规则行(列表, tr("地图尺寸"), MatchSetup.尺寸名称(
+	_添加规则行(规则列表, tr("地图尺寸"), MatchSetup.尺寸名称(
 		int(对局配置.get("map_width", MatchSetup.DEFAULT_MAP_WIDTH)),
 		int(对局配置.get("map_height", MatchSetup.DEFAULT_MAP_HEIGHT))))
-	_添加规则行(列表, tr("起始资源"), MatchSetup.起始资源名称(对局配置))
-	_添加规则行(列表, tr("起始时代"), MatchSetup.起始时代名称(
-		int(对局配置.get("起始时代", MatchSetup.DEFAULT_STARTING_AGE))))
-	_添加规则行(列表, tr("显示地图"), MatchSetup.显示地图名称(
-		int(对局配置.get("可见性", MatchSetup.VISIBILITY_NORMAL))))
-	_添加规则行(列表, tr("胜利条件"), _胜利条件名称(
-		int(对局配置.get("胜利规则", MatchSetup.standard_victory_rules()))))
+	_添加规则行(规则列表, tr("起始资源"), MatchSetup.起始资源名称(对局配置))
+	_添加规则行(规则列表, tr("起始时代"), MatchSetup.起始时代名称(
+		int(对局配置.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
+	_添加规则行(规则列表, tr("显示地图"), MatchSetup.显示地图名称(
+		int(对局配置.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
+	_添加规则行(规则列表, tr("胜利条件"), _胜利条件名称(
+		int(对局配置.get("victory_rules", MatchSetup.standard_victory_rules()))))
 
 
-func _添加规则行(列表: VBoxContainer, 标题: String, 数值: String) -> void:
+func _添加规则行(规则列表: VBoxContainer, 标题: String, 内容: String) -> void:
 	var 标签 := Label.new()
-	标签.文本 = "%s：%s" % [标题, 数值]
-	列表.add_child(标签)
+	标签.text = "%s：%s" % [标题, 内容]
+	规则列表.add_child(标签)
 
 
-func _胜利条件名称(数值: int) -> String:
-	if 数值 == MatchSetup.standard_victory_rules():
+func _胜利条件名称(规则值: int) -> String:
+	if 规则值 == MatchSetup.standard_victory_rules():
 		return tr("标准（全部）")
 	var 名称: Array = []
 	for 项: Dictionary in MatchSetup.胜利条件顺序:
-		if (数值 & int(项["值"])) != 0:
+		if (规则值 & int(项["值"])) != 0:
 			名称.append(tr(str(项["名称"])))
 	return "、".join(名称) if not 名称.is_empty() else tr("标准（全部）")
 
@@ -129,22 +129,22 @@ func _执行加载() -> void:
 	_设置进度(0.08, tr("生成地图…"))
 	await get_tree().process_frame
 
-	var 对局配置: Dictionary = MatchSetup.对局配置
+	var 对局配置: Dictionary = MatchSetup.config
 	_桥接 = GameBridge.new()
 	add_child(_桥接)
-	var 地图路径 := String(对局配置.get("地图路径", ""))
-	var 教学编号 := String(对局配置.get("教学编号", ""))
-	var 文明编号数组: PackedInt32Array = 对局配置.get("文明编号数组", PackedInt32Array())
-	var 队伍数组: PackedInt32Array = 对局配置.get("队伍数组", PackedInt32Array())
-	var 起始时代 := int(对局配置.get("起始时代", MatchSetup.DEFAULT_STARTING_AGE))
-	var 起始木材 := int(对局配置.get("起始木材", MatchSetup.DEFAULT_STARTING_WOOD))
-	var 起始食物 := int(对局配置.get("起始食物", MatchSetup.DEFAULT_STARTING_FOOD))
-	var 起始黄金 := int(对局配置.get("起始黄金", MatchSetup.DEFAULT_STARTING_GOLD))
-	var 起始石料 := int(对局配置.get("起始石料", MatchSetup.DEFAULT_STARTING_STONE))
-	var 胜利规则 := int(对局配置.get("胜利规则", MatchSetup.standard_victory_rules()))
-	var 可见性 := int(对局配置.get("可见性", MatchSetup.VISIBILITY_NORMAL))
-	var 人口上限 := int(对局配置.get("人口上限", MatchSetup.默认人口上限))
-	var 游戏模式 := int(对局配置.get("游戏模式", MatchSetup.GAME_MODE_STANDARD))
+	var 地图路径 := String(对局配置.get("map_path", ""))
+	var 教学编号 := String(对局配置.get("tutorial_id", ""))
+	var 文明编号数组: PackedInt32Array = 对局配置.get("civ_ids", PackedInt32Array())
+	var 队伍数组: PackedInt32Array = 对局配置.get("player_teams", PackedInt32Array())
+	var 起始时代 := int(对局配置.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))
+	var 起始木材 := int(对局配置.get("starting_wood", MatchSetup.DEFAULT_STARTING_WOOD))
+	var 起始食物 := int(对局配置.get("starting_food", MatchSetup.DEFAULT_STARTING_FOOD))
+	var 起始黄金 := int(对局配置.get("starting_gold", MatchSetup.DEFAULT_STARTING_GOLD))
+	var 起始石料 := int(对局配置.get("starting_stone", MatchSetup.DEFAULT_STARTING_STONE))
+	var 胜利规则 := int(对局配置.get("victory_rules", MatchSetup.standard_victory_rules()))
+	var 可见性 := int(对局配置.get("visibility", MatchSetup.VISIBILITY_NORMAL))
+	var 人口上限 := int(对局配置.get("population_cap", MatchSetup.默认人口上限))
+	var 游戏模式 := int(对局配置.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
 	if not 教学编号.is_empty():
 		_桥接.StartTutorial(教学编号)
 	elif 地图路径.is_empty():
@@ -210,8 +210,8 @@ func _执行加载() -> void:
 	get_tree().change_scene_to_file(对局场景路径)
 
 
-func _当地形进度(数值: float) -> void:
-	_设置进度(lerpf(0.45, 0.9, clampf(数值, 0.0, 1.0)), tr("生成地形…"))
+func _当地形进度(进度值: float) -> void:
+	_设置进度(lerpf(0.45, 0.9, clampf(进度值, 0.0, 1.0)), tr("生成地形…"))
 
 
 ## 地图生成后把地形类型交给小地图控件烘焙缩略图，复用小地图同一套上色逻辑。
@@ -239,19 +239,19 @@ func _地图错误文本() -> String:
 	return 错误文本 if not 错误文本.is_empty() else tr("未能建立对局会话。")
 
 
-func _设置进度(数值: float, 文本: String) -> void:
-	%ProgressBar.数值 = 数值 * 100.0
-	%ProgressLabel.文本 = "%s　%d%%" % [文本, int(round(数值 * 100.0))]
+func _设置进度(进度值: float, 文本: String) -> void:
+	%ProgressBar.value = 进度值 * 100.0
+	%ProgressLabel.text = "%s　%d%%" % [文本, int(round(进度值 * 100.0))]
 
 
 func _失败(消息: String) -> void:
-	%ProgressLabel.文本 = tr("加载失败")
-	%ErrorLabel.文本 = 消息
+	%ProgressLabel.text = tr("加载失败")
+	%ErrorLabel.text = 消息
 	%ErrorLabel.show()
 	%BackButton.show()
 	var 占位标签 := %缩略图占位 as Label
 	if 占位标签 != null:
-		占位标签.文本 = tr("缩略图不可用")
+		占位标签.text = tr("缩略图不可用")
 	MatchSetup.clear()
 
 
