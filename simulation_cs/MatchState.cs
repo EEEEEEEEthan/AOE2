@@ -146,6 +146,17 @@ public sealed class MatchState
 
     private readonly long[] _playerEntities;
 
+    internal readonly long[] 参与者缓冲;
+    internal readonly long[] 资源缓冲;
+    internal readonly bool[] 奇观完成缓冲;
+    internal readonly bool[] 存活国王缓冲;
+    internal readonly long[] 时代缓冲;
+    internal readonly 研究位图[] 研究缓冲;
+    internal readonly long[] 圣物归属缓冲;
+    internal readonly long[] 上TICK奇观保持缓冲;
+    internal readonly long[] 上TICK圣物保持缓冲;
+    internal readonly bool[] 上TICK曾有王缓冲;
+
     private MatchState(SimWorld world, long entity, long[] playerEntities, MatchConfig config)
     {
         World = world;
@@ -160,6 +171,16 @@ public sealed class MatchState
         EconomyScore = new long[count];
         MilitaryScore = new long[count];
         TechScore = new long[count];
+        参与者缓冲 = new long[count];
+        资源缓冲 = new long[count];
+        奇观完成缓冲 = new bool[count];
+        存活国王缓冲 = new bool[count];
+        时代缓冲 = new long[count];
+        研究缓冲 = new 研究位图[count];
+        圣物归属缓冲 = new long[count];
+        上TICK奇观保持缓冲 = new long[count];
+        上TICK圣物保持缓冲 = new long[count];
+        上TICK曾有王缓冲 = new bool[count];
     }
 
     public static MatchState Create(SimWorld world, long playerCount, MatchConfig config)
@@ -463,7 +484,7 @@ public sealed class MatchState
     }
 }
 
-public sealed class PlayerState
+public readonly struct PlayerState
 {
     private readonly SimWorld _world;
 

@@ -29,15 +29,20 @@ public static class RelicSystem
         }
     }
 
+    internal static long 上次遍历实体数;
+
     public static void Step(SimWorld world, Func<long, long> inventoryProvider)
     {
+        上次遍历实体数 = 0;
         var l = new RelicLayout(world);
         ComponentStore relicStore = l.圣物.组件.Store;
         if (relicStore.Count == 0)
         {
             return;
         }
-        foreach (long id in relicStore.ActiveIds())
+        System.ReadOnlySpan<long> active = relicStore.ActiveIds();
+        上次遍历实体数 += active.Length;
+        foreach (long id in active)
         {
             if (!world.IsAlive(id))
             {
@@ -98,9 +103,11 @@ public static class RelicSystem
         {
             return -1;
         }
-        foreach (long id in world.Entities())
+        System.ReadOnlySpan<long> active = monkStore.ActiveIds();
+        上次遍历实体数 += active.Length;
+        foreach (long id in active)
         {
-            if (!monkStore.Has(id) || !world.IsAlive(id))
+            if (!world.IsAlive(id))
             {
                 continue;
             }
@@ -127,9 +134,11 @@ public static class RelicSystem
         {
             return;
         }
-        foreach (long id in world.Entities())
+        System.ReadOnlySpan<long> active = monkStore.ActiveIds();
+        上次遍历实体数 += active.Length;
+        foreach (long id in active)
         {
-            if (!monkStore.Has(id) || !world.IsAlive(id))
+            if (!world.IsAlive(id))
             {
                 continue;
             }
@@ -169,9 +178,11 @@ public static class RelicSystem
         {
             return;
         }
-        foreach (long id in world.Entities())
+        System.ReadOnlySpan<long> active = slotStore.ActiveIds();
+        上次遍历实体数 += active.Length;
+        foreach (long id in active)
         {
-            if (!slotStore.Has(id) || !world.IsAlive(id))
+            if (!world.IsAlive(id))
             {
                 continue;
             }
@@ -218,9 +229,11 @@ public static class RelicSystem
             return 0;
         }
         long count = 0;
-        foreach (long id in world.Entities())
+        System.ReadOnlySpan<long> active = relicStore.ActiveIds();
+        上次遍历实体数 += active.Length;
+        foreach (long id in active)
         {
-            if (!relicStore.Has(id) || !world.IsAlive(id))
+            if (!world.IsAlive(id))
             {
                 continue;
             }

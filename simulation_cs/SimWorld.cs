@@ -32,7 +32,9 @@ public sealed class SimWorld
     private List<string>? _sortedComponentNames;
     private int[] _sortedComponentIds = Array.Empty<int>();
     private long[] _aliveCache = Array.Empty<long>();
+    private int _aliveCacheCount;
     private bool _cacheDirty = true;
+    internal long 实体全量遍历次数 { get; private set; }
     private readonly Dictionary<string, Dictionary<long, long>> _playerEntities = new(StringComparer.Ordinal);
     private readonly Dictionary<long, (string Component, long Team)> _playerEntityOwner = new();
     private ComponentStore? _positionStore;
@@ -251,20 +253,31 @@ public sealed class SimWorld
 
     public System.ReadOnlySpan<long> Entities()
     {
+        实体全量遍历次数 += 1;
         if (_cacheDirty)
         {
-            var result = new List<long>();
+            if (_aliveCache.Length < _alive.Count)
+            {
+                int 容量 = _aliveCache.Length == 0 ? 64 : _aliveCache.Length;
+                while (容量 < _alive.Count)
+                {
+                    容量 *= 2;
+                }
+                _aliveCache = new long[容量];
+            }
+            int 写出 = 0;
             for (int id = 0; id < _alive.Count; id++)
             {
                 if (_alive[id])
                 {
-                    result.Add(id);
+                    _aliveCache[写出] = id;
+                    写出 += 1;
                 }
             }
-            _aliveCache = result.ToArray();
+            _aliveCacheCount = 写出;
             _cacheDirty = false;
         }
-        return _aliveCache;
+        return _aliveCache.AsSpan(0, _aliveCacheCount);
     }
 
     public ComponentStore Store(string name)

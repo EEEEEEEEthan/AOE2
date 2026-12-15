@@ -43,71 +43,161 @@ public static class MatchSystem
         }
 
         int playerCount = match.PlayerCount;
-        var participants = new long[playerCount];
-        var resources = new long[playerCount];
-        var wondersComplete = new bool[playerCount];
-        var kingsAlive = new bool[playerCount];
-        var ages = new long[playerCount];
-        var research = new 研究位图[playerCount];
+        long[] participants = match.参与者缓冲;
+        long[] resources = match.资源缓冲;
+        bool[] wondersComplete = match.奇观完成缓冲;
+        bool[] kingsAlive = match.存活国王缓冲;
+        long[] ages = match.时代缓冲;
+        研究位图[] research = match.研究缓冲;
+        long[] relicsHeld = match.圣物归属缓冲;
+        System.Array.Clear(participants, 0, playerCount);
+        System.Array.Clear(resources, 0, playerCount);
+        System.Array.Clear(wondersComplete, 0, playerCount);
+        System.Array.Clear(kingsAlive, 0, playerCount);
+        System.Array.Clear(ages, 0, playerCount);
+        System.Array.Clear(research, 0, playerCount);
+        System.Array.Clear(relicsHeld, 0, playerCount);
         long relicTotal = 0;
-        var relicsHeld = new long[playerCount];
 
-        foreach (long id in world.Entities())
+        // 建筑参与者：未成废墟建筑按阵营计入；后续单位类组件若同时挂有建筑组件，
+        // 沿用 IsParticipant 的建筑优先口径，避免同一实体重复计数。
+        ComponentStore buildingStore = l.建筑.组件.Store;
+        foreach (long id in buildingStore.ActiveIds())
         {
             if (!world.IsAlive(id))
             {
                 continue;
             }
             long owner = TeamOf(world, l, id);
-            bool hasTeam = owner >= 0 && owner < playerCount;
-            if (hasTeam)
+            if (owner < 0 || owner >= playerCount)
             {
-                if (IsParticipant(world, l, id))
-                {
-                    participants[owner] += 1;
-                }
-                if (l.国王.组件.Has(id))
-                {
-                    kingsAlive[owner] = true;
-                }
-                if (l.奇观.组件.Has(id)
-                    && l.奇观.组件.Get(id, l.奇观.Complete) != 0)
-                {
-                    wondersComplete[owner] = true;
-                }
-                if (l.资源.组件.Has(id))
-                {
-                    foreach (ColumnSlot column in l.资源.ResourceColumns)
-                    {
-                        resources[owner] += l.资源.组件.Get(id, column);
-                    }
-                }
-                if (l.玩家进度.组件.Has(id))
-                {
-                    ages[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Age);
-                    research[owner] = new 研究位图(
-                        l.玩家进度.组件.Get(id, l.玩家进度.Research),
-                        l.玩家进度.组件.Get(id, l.玩家进度.ResearchHigh));
-                }
+                continue;
             }
-            // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
-            if (l.圣物.组件.Has(id))
+            if (l.建筑.组件.Get(id, l.建筑.State) != 建筑系统.StateRuins)
             {
-                relicTotal += 1;
-                long holder = l.圣物.组件.Get(id, l.圣物.HolderTeam);
-                if (holder >= 0 && holder < playerCount)
-                {
-                    relicsHeld[holder] += 1;
-                }
+                participants[owner] += 1;
+            }
+        }
+        ComponentStore combatStore = l.战斗.组件.Store;
+        foreach (long id in combatStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount || l.建筑.组件.Has(id))
+            {
+                continue;
+            }
+            participants[owner] += 1;
+        }
+        ComponentStore gatherStore = l.采集.组件.Store;
+        foreach (long id in gatherStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount
+                || l.建筑.组件.Has(id) || combatStore.Has(id))
+            {
+                continue;
+            }
+            participants[owner] += 1;
+        }
+        ComponentStore kingStore = l.国王.组件.Store;
+        foreach (long id in kingStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount)
+            {
+                continue;
+            }
+            kingsAlive[owner] = true;
+            if (!l.建筑.组件.Has(id) && !combatStore.Has(id) && !gatherStore.Has(id))
+            {
+                participants[owner] += 1;
+            }
+        }
+        ComponentStore wonderStore = l.奇观.组件.Store;
+        foreach (long id in wonderStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount)
+            {
+                continue;
+            }
+            if (l.奇观.组件.Get(id, l.奇观.Complete) != 0)
+            {
+                wondersComplete[owner] = true;
+            }
+        }
+        ComponentStore resourceStore = l.资源.组件.Store;
+        foreach (long id in resourceStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount)
+            {
+                continue;
+            }
+            foreach (ColumnSlot column in l.资源.ResourceColumns)
+            {
+                resources[owner] += l.资源.组件.Get(id, column);
+            }
+        }
+        ComponentStore progressStore = l.玩家进度.组件.Store;
+        foreach (long id in progressStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            long owner = TeamOf(world, l, id);
+            if (owner < 0 || owner >= playerCount)
+            {
+                continue;
+            }
+            ages[owner] = l.玩家进度.组件.Get(id, l.玩家进度.Age);
+            research[owner] = new 研究位图(
+                l.玩家进度.组件.Get(id, l.玩家进度.Research),
+                l.玩家进度.组件.Get(id, l.玩家进度.ResearchHigh));
+        }
+        // 圣物归属按玩家记录，用于同队共享「集齐全部圣物」判定。
+        ComponentStore relicStore = l.圣物.组件.Store;
+        foreach (long id in relicStore.ActiveIds())
+        {
+            if (!world.IsAlive(id))
+            {
+                continue;
+            }
+            relicTotal += 1;
+            long holder = l.圣物.组件.Get(id, l.圣物.HolderTeam);
+            if (holder >= 0 && holder < playerCount)
+            {
+                relicsHeld[holder] += 1;
             }
         }
 
         TeamAlliance teams = match.Teams;
         // 先快照上一 tick 的计时与「曾有王」，同队统一以旧值取最大后再回写，
         // 避免后处理的队友读到本 tick 已被 +1 的值导致重复累加。
-        var previousWonderHold = new long[playerCount];
-        var previousRelicHold = new long[playerCount];
-        var previousHadKing = new bool[playerCount];
+        long[] previousWonderHold = match.上TICK奇观保持缓冲;
+        long[] previousRelicHold = match.上TICK圣物保持缓冲;
+        bool[] previousHadKing = match.上TICK曾有王缓冲;
         for (long player = 0; player < playerCount; player++)
         {
             PlayerState previous = match.Player(player);
@@ -167,7 +257,7 @@ public static class MatchSystem
             if (!playerState.Defeated)
             {
                 bool eliminated = groupParticipants == 0;
-                bool kingLost = match.Config.Rules.HasFlag(VictoryCondition.Regicide)
+                bool kingLost = ((match.Config.Rules & VictoryCondition.Regicide) != 0)
                     && groupHadKing
                     && !groupKingsAlive;
                 if (eliminated || kingLost)
@@ -177,13 +267,13 @@ public static class MatchSystem
             }
             playerState.WonderHold = !playerState.Defeated
                 && groupWonder
-                && match.Config.Rules.HasFlag(VictoryCondition.Wonder)
+                && ((match.Config.Rules & VictoryCondition.Wonder) != 0)
                     ? groupWonderHold + 1
                     : 0;
             bool holdsAllRelics = relicTotal > 0 && groupRelics == relicTotal;
             playerState.RelicHold = !playerState.Defeated
                 && holdsAllRelics
-                && match.Config.Rules.HasFlag(VictoryCondition.Relic)
+                && ((match.Config.Rules & VictoryCondition.Relic) != 0)
                     ? groupRelicHold + 1
                     : 0;
         }
@@ -203,11 +293,10 @@ public static class MatchSystem
     private static void ResolveDirectVictory(MatchState match)
     {
         // 同队玩家共享奇观/圣物计时，按队伍去重后只判一次，避免重复触发。
-        var checkedGroups = new System.Collections.Generic.HashSet<long>();
         for (long player = 0; player < match.PlayerCount; player++)
         {
             long group = match.Teams.TeamOf(player);
-            if (!checkedGroups.Add(group))
+            if (!是否首个同队玩家(match, player))
             {
                 continue;
             }
@@ -216,14 +305,14 @@ public static class MatchSystem
             {
                 continue;
             }
-            if (match.Config.Rules.HasFlag(VictoryCondition.Wonder)
+            if (((match.Config.Rules & VictoryCondition.Wonder) != 0)
                 && match.Config.WonderHoldTicks > 0
                 && playerState.WonderHold >= match.Config.WonderHoldTicks)
             {
                 match.End(group, VictoryReason.Wonder);
                 return;
             }
-            if (match.Config.Rules.HasFlag(VictoryCondition.Relic)
+            if (((match.Config.Rules & VictoryCondition.Relic) != 0)
                 && match.Config.RelicHoldTicks > 0
                 && playerState.RelicHold >= match.Config.RelicHoldTicks)
             {
@@ -235,7 +324,7 @@ public static class MatchSystem
 
     private static void ResolveScoreVictory(MatchState match)
     {
-        if (!match.Config.Rules.HasFlag(VictoryCondition.Score)
+        if (((match.Config.Rules & VictoryCondition.Score) == 0)
             || match.Config.ScoreTickLimit <= 0
             || match.World.Tick < match.Config.ScoreTickLimit)
         {
@@ -245,11 +334,10 @@ public static class MatchSystem
         long bestTeam = -1;
         long bestScore = -1;
         bool tied = false;
-        var seenGroups = new System.Collections.Generic.HashSet<long>();
         for (long player = 0; player < match.PlayerCount; player++)
         {
             long group = match.Teams.TeamOf(player);
-            if (!seenGroups.Add(group))
+            if (!是否首个同队玩家(match, player))
             {
                 continue;
             }
@@ -287,11 +375,10 @@ public static class MatchSystem
     {
         long lastTeam = -1;
         long aliveTeams = 0;
-        var seenGroups = new System.Collections.Generic.HashSet<long>();
         for (long player = 0; player < match.PlayerCount; player++)
         {
             long group = match.Teams.TeamOf(player);
-            if (!seenGroups.Add(group))
+            if (!是否首个同队玩家(match, player))
             {
                 continue;
             }
@@ -315,11 +402,11 @@ public static class MatchSystem
         {
             reason = VictoryReason.Surrender;
         }
-        else if (match.Config.Rules.HasFlag(VictoryCondition.Regicide) && match.AnyPlayerHadKing())
+        else if (((match.Config.Rules & VictoryCondition.Regicide) != 0) && match.AnyPlayerHadKing())
         {
             reason = VictoryReason.Regicide;
         }
-        else if (match.Config.Rules.HasFlag(VictoryCondition.Conquest))
+        else if (((match.Config.Rules & VictoryCondition.Conquest) != 0))
         {
             reason = VictoryReason.Conquest;
         }
@@ -329,20 +416,21 @@ public static class MatchSystem
         }
     }
 
+    private static bool 是否首个同队玩家(MatchState match, long player)
+    {
+        long group = match.Teams.TeamOf(player);
+        for (long previous = 0; previous < player; previous++)
+        {
+            if (match.Teams.TeamOf(previous) == group)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static long TeamOf(SimWorld world, in MatchLayout l, long id) =>
         l.阵营.组件.Has(id)
             ? l.阵营.组件.Get(id, l.阵营.TeamId)
             : -1;
-
-    private static bool IsParticipant(SimWorld world, in MatchLayout l, long id)
-    {
-        if (l.建筑.组件.Has(id))
-        {
-            return l.建筑.组件.Get(id, l.建筑.State)
-                != 建筑系统.StateRuins;
-        }
-        return l.战斗.组件.Has(id)
-            || l.采集.组件.Has(id)
-            || l.国王.组件.Has(id);
-    }
 }

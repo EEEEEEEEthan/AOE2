@@ -242,6 +242,91 @@ public static partial class KernelSelfTest
         }
     }
 
+    /// <summary>
+    /// 热点系统候选集回归：场上大批无生产/研究/圣物关系的单位不应进入每 tick 候选遍历。
+    /// 生产、研究、圣物三个系统只按各自组件活跃集遍历，实体访问数在单位总量扩大后保持不变。
+    /// </summary>
+    private static void CheckHotSystemCandidateScaling(List<string> failures)
+    {
+        AdvanceHotSystemScenario(120, out long smallProduction, out long smallResearch, out long smallRelic);
+        AdvanceHotSystemScenario(1200, out long largeProduction, out long largeResearch, out long largeRelic);
+        Expect(failures,
+            largeProduction == smallProduction && largeProduction <= 2,
+            $"production candidates scale with unit total: {smallProduction} -> {largeProduction}");
+        Expect(failures,
+            largeResearch == smallResearch && largeResearch <= 2,
+            $"research candidates scale with unit total: {smallResearch} -> {largeResearch}");
+        Expect(failures,
+            largeRelic == smallRelic && largeRelic <= 8,
+            $"relic candidates scale with unit total: {smallRelic} -> {largeRelic}");
+    }
+
+    private static void AdvanceHotSystemScenario(
+        int unitCount,
+        out long productionVisited,
+        out long researchVisited,
+        out long relicVisited)
+    {
+        var sim = new GameSim(new NavGrid(80, 80), 414);
+        long barracks = sim.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Barracks);
+        ProductionSystem.Ensure(sim.World, barracks);
+        long monastery = sim.SpawnCompletedBuilding(6, 2, 0, BuildingTypes.Monastery);
+        SimWorld world = sim.World;
+        world.Attach(monastery, SimComponents.ResearchSlot);
+        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchKind, ResearchSystem.KindTech);
+        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchTarget, 0);
+        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchProgress, 0);
+        world.SetValue(monastery, SimComponents.ResearchSlot, SimComponents.ResearchMaxProgress, 1_000_000);
+        sim.SpawnRelic(10, 10);
+        for (int index = 0; index < unitCount; index++)
+        {
+            int cellX = 12 + index % 50;
+            int cellY = 12 + index / 50 % 50;
+            sim.SpawnUnit(cellX, cellY, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        }
+        sim.SimulateTick();
+        productionVisited = ProductionSystem.上次遍历实体数;
+        researchVisited = ResearchSystem.上次遍历实体数;
+        relicVisited = RelicSystem.上次遍历实体数;
+    }
+
+    /// <summary>
+    /// MatchSystem 每 tick 复用玩家统计与上一 tick 快照缓冲：
+    /// 除分数曲线采样 tick 外，反复推进不应为玩家数组成数组分配托管内存。
+    /// </summary>
+    private static void CheckMatchTickPlayerBuffers(List<string> failures)
+    {
+        var sim = new GameSim(
+            new NavGrid(24, 24),
+            414,
+            playerCount: 4,
+            matchConfig: new MatchConfig { Rules = VictoryCondition.Conquest });
+        for (long team = 0; team < 4; team++)
+        {
+            sim.SpawnUnit(2 + (int)team * 3, 2, team, UnitDefs.Swordsman, CombatStance.NoAttack);
+            sim.Progress(team);
+        }
+        sim.SpawnRelic(20, 20);
+        SimWorld world = sim.World;
+        MatchState match = sim.Match!;
+        world.Tick = 1;
+        for (int tick = 0; tick < 5; tick++)
+        {
+            MatchSystem.Step(world, match);
+            world.Tick += 1;
+        }
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int tick = 0; tick < 20; tick++)
+        {
+            MatchSystem.Step(world, match);
+            world.Tick += 1;
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Expect(failures,
+            allocated == 0,
+            $"MatchSystem allocated {allocated} B over 20 ticks for player buffers");
+    }
+
     private static void CheckColumnBinding(List<string> failures)
     {
         var world = new SimWorld(1);
