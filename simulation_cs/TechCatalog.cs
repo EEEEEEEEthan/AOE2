@@ -280,10 +280,14 @@ public static class TechCatalog
     // 生产建筑训练目标：按承载训练的建筑区分速度加成，马厩与兵营各占一类。
     public const long 目标马厩训练 = 18;
     public const long 目标兵营训练 = 19;
+    // 弓兵与骑射手（含散兵）的组合目标，供锥形箭的射程效果使用，不扩散到建筑。
+    public const long 目标弓兵与骑射手 = 20;
+    // 弓兵、骑射手与防御建筑的组合目标，供箭术攻击科技（锥形箭/锥头箭/护腕）使用。
+    public const long 目标弓兵与骑射手及建筑 = 21;
     // 火药兵种附加标签：化学仅强化火枪手、火炮、炮船，兵种主归类保持不变。
-    public const long 目标火药 = 20;
-    // 目标分类全部取值个数：TargetAll..目标火药 连续编号 0..20。
-    public const long 效果目标总数 = 21;
+    public const long 目标火药 = 22;
+    // 目标分类全部取值个数：TargetAll..目标火药 连续编号 0..22。
+    public const long 效果目标总数 = 23;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -393,7 +397,7 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..目标火药 连续编号 0..20。</summary>
+    /// <summary>目标分类全部取值个数：TargetAll..目标火药 连续编号 0..22。</summary>
     private const int 目标种类数 = (int)效果目标总数;
 
     /// <summary>
@@ -701,6 +705,8 @@ public static class TechCatalog
         目标火船 => "火船",
         目标马厩训练 => "马厩训练",
         目标兵营训练 => "兵营训练",
+        目标弓兵与骑射手 => "弓兵与骑射手",
+        目标弓兵与骑射手及建筑 => "弓兵、骑射手与建筑",
         目标火药 => "火药单位",
         _ => "全体",
     };
@@ -959,6 +965,18 @@ public static class TechCatalog
             && (兵种对象 == TargetFishingShip || 兵种对象 == 目标火船))
         {
             return true;
+        }
+        if (科技对象 == 目标弓兵与骑射手)
+        {
+            return 兵种对象 == TargetArcher || 兵种对象 == TargetCavalryArcher;
+        }
+        if (科技对象 == 目标弓兵与骑射手及建筑)
+        {
+            return 兵种对象 == TargetArcher
+                || 兵种对象 == TargetCavalryArcher
+                || 兵种对象 == TargetBuilding
+                || 兵种对象 == TargetCastle
+                || 兵种对象 == 目标箭塔;
         }
         return 科技对象 == TargetMeleeInfantryCavalry
             && (兵种对象 == TargetInfantry

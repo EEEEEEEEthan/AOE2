@@ -583,9 +583,16 @@ public static partial class KernelSelfTest
             "scale mail is infantry melee armor +1");
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechFletching) == TechCatalog.StatDamage
-            && TechCatalog.EffectTargetOf(TechCatalog.TechFletching) == TechCatalog.TargetArcher
+            && TechCatalog.EffectTargetOf(TechCatalog.TechFletching)
+                == TechCatalog.目标弓兵与骑射手及建筑
             && TechCatalog.EffectCountOf(TechCatalog.TechFletching) == 2,
-            "fletching carries both damage and range effects");
+            "fletching carries damage (archers/cavalry archers/buildings) and range effects");
+        Expect(failures,
+            TechCatalog.EffectTargetOf(TechCatalog.TechBodkinArrow)
+                == TechCatalog.目标弓兵与骑射手及建筑
+            && TechCatalog.EffectTargetOf(TechCatalog.TechBracer)
+                == TechCatalog.目标弓兵与骑射手及建筑,
+            "bodkin arrow and bracer share the ranged-and-building attack target");
 
         var sim = new GameSim(new NavGrid(20, 20), 524, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeFeudal;
@@ -625,7 +632,104 @@ public static partial class KernelSelfTest
             sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
                 == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
             "basic: scale mail leaves archers unchanged");
+
+        // 箭术攻击线：锥形箭/锥头箭/护腕覆盖弓兵、散兵、骑射手与防御建筑，
+        // 射程只覆盖弓兵与骑射手，建筑不获得射程，近战单位不受影响。
+        var 箭术模拟 = new GameSim(new NavGrid(40, 40), 525, 2, 6);
+        箭术模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            箭术模拟.AddResource(0, 资源种类, 50000);
+        }
+        箭术模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.ArcheryRange);
+        箭术模拟.SpawnCompletedBuilding(4, 10, 0, BuildingTypes.Blacksmith);
+        long 弓兵 = 箭术模拟.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        long 散兵 = 箭术模拟.SpawnUnit(3, 2, 0, UnitDefs.Skirmisher);
+        long 骑射手 = 箭术模拟.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
+        long 剑士 = 箭术模拟.SpawnUnit(5, 2, 0, UnitDefs.Swordsman);
+        long 城镇中心 = 箭术模拟.SpawnCompletedBuilding(24, 4, 0, BuildingTypes.TownCenter);
+        long 箭塔 = 箭术模拟.SpawnCompletedBuilding(30, 4, 0, BuildingTypes.Tower);
+        long 城堡 = 箭术模拟.SpawnCompletedBuilding(34, 4, 0, BuildingTypes.Castle);
+        long[] 防御建筑列表 = { 城镇中心, 箭塔, 城堡 };
+        long 弓兵伤害 = 战斗值(箭术模拟, 弓兵, SimComponents.Damage);
+        long 散兵伤害 = 战斗值(箭术模拟, 散兵, SimComponents.Damage);
+        long 骑射手伤害 = 战斗值(箭术模拟, 骑射手, SimComponents.Damage);
+        long 剑士伤害 = 战斗值(箭术模拟, 剑士, SimComponents.Damage);
+        long 弓兵射程 = 战斗值(箭术模拟, 弓兵, SimComponents.RangeMax);
+        long 散兵射程 = 战斗值(箭术模拟, 散兵, SimComponents.RangeMax);
+        long 骑射手射程 = 战斗值(箭术模拟, 骑射手, SimComponents.RangeMax);
+        long[] 建筑基础伤害 = new long[防御建筑列表.Length];
+        long[] 建筑基础射程 = new long[防御建筑列表.Length];
+        for (int 编号 = 0; 编号 < 防御建筑列表.Length; 编号++)
+        {
+            建筑基础伤害[编号] = 战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.Damage);
+            建筑基础射程[编号] = 战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.RangeMax);
+        }
+
+        Expect(failures, 箭术模拟.Research(0, TechCatalog.TechFletching), "arrow line: fletching starts");
+        AdvanceTicks(箭术模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechFletching) + 5);
+        Expect(failures,
+            战斗值(箭术模拟, 弓兵, SimComponents.Damage) == 弓兵伤害 + 1
+            && 战斗值(箭术模拟, 散兵, SimComponents.Damage) == 散兵伤害 + 1
+            && 战斗值(箭术模拟, 骑射手, SimComponents.Damage) == 骑射手伤害 + 1
+            && 战斗值(箭术模拟, 弓兵, SimComponents.RangeMax) == 弓兵射程 + 1
+            && 战斗值(箭术模拟, 散兵, SimComponents.RangeMax) == 散兵射程 + 1
+            && 战斗值(箭术模拟, 骑射手, SimComponents.RangeMax) == 骑射手射程 + 1,
+            "arrow line: fletching adds damage and range to archers, skirmishers and cavalry archers");
+        Expect(failures,
+            战斗值(箭术模拟, 剑士, SimComponents.Damage) == 剑士伤害,
+            "arrow line: fletching leaves melee unchanged");
+
+        for (int 编号 = 0; 编号 < 3; 编号++)
+        {
+            Expect(failures,
+                战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.Damage)
+                    == 建筑基础伤害[编号] + 1
+                && 战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.RangeMax)
+                    == 建筑基础射程[编号],
+                $"arrow line: fletching adds building damage without range ({编号})");
+        }
+
+        int 阶数 = 1;
+        long[] 箭术攻击科技列表 = { TechCatalog.TechBodkinArrow, TechCatalog.TechBracer };
+        foreach (long 科技 in 箭术攻击科技列表)
+        {
+            Expect(failures, 箭术模拟.Research(0, 科技), $"arrow line: tech {科技} starts");
+            AdvanceTicks(箭术模拟, (int)TechCatalog.TechResearchTicksFor(科技) + 5);
+            Expect(failures,
+                战斗值(箭术模拟, 弓兵, SimComponents.Damage) == 弓兵伤害 + 1 + 阶数
+                && 战斗值(箭术模拟, 散兵, SimComponents.Damage) == 散兵伤害 + 1 + 阶数
+                && 战斗值(箭术模拟, 骑射手, SimComponents.Damage)
+                    == 骑射手伤害 + 1 + 阶数
+                && 战斗值(箭术模拟, 弓兵, SimComponents.RangeMax) == 弓兵射程 + 1
+                && 战斗值(箭术模拟, 散兵, SimComponents.RangeMax) == 散兵射程 + 1
+                && 战斗值(箭术模拟, 骑射手, SimComponents.RangeMax)
+                    == 骑射手射程 + 1,
+                $"arrow line: tech {科技} adds damage only to ranged units");
+            for (int 编号 = 0; 编号 < 3; 编号++)
+            {
+                Expect(failures,
+                    战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.Damage)
+                        == 建筑基础伤害[编号] + 1 + 阶数
+                    && 战斗值(箭术模拟, 防御建筑列表[编号], SimComponents.RangeMax)
+                        == 建筑基础射程[编号],
+                    $"arrow line: tech {科技} adds building damage without range ({编号})");
+            }
+            阶数++;
+        }
+        Expect(failures,
+            战斗值(箭术模拟, 剑士, SimComponents.Damage) == 剑士伤害
+            && TechCatalog.TechBonus(
+                箭术模拟.PlayerResearch(0), TechCatalog.StatArmorPierce,
+                TechCatalog.TargetCavalryArcher) == 0
+            && TechCatalog.TechBonus(
+                箭术模拟.PlayerResearch(0), TechCatalog.StatArmorPierce,
+                TechCatalog.TargetBuilding) == 0,
+            "arrow line: ranged attack techs do not leak into melee or armor bonuses");
     }
+
+    private static long 战斗值(GameSim 模拟, long 实体, string 列名) =>
+        模拟.World.GetValue(实体, SimComponents.Combat, 列名);
 
     /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
     private static void CheckUniversityTechs(List<string> failures)
