@@ -257,7 +257,37 @@ func _资产引用() -> void:
 			else:
 				hash_to_name[digest] = file_name
 			check_true(referenced.has(path), "%s 被 PresentationCatalog 引用" % file_name)
+			_检查无内部体素(path, file_name)
 	bridge.queue_free()
+
+
+func _检查无内部体素(path: String, file_name: String) -> void:
+	# 防回归：.vox 不得保留六邻格全被占用的不透明体素（它们不产生可见面，只会增加体积与解析耗时）。
+	var 解析: Dictionary = 体素模型._解析(path)
+	var 体素表: Dictionary = 解析["体素表"]
+	var 调色板: Array = 解析["调色板"]
+	var 内部数量 := 0
+	for 坐标: Vector3i in 体素表:
+		var 颜色索引: int = 体素表[坐标]
+		var 下标 := 颜色索引 - 1
+		if 下标 >= 0 and 下标 < 调色板.size() and (调色板[下标] as Color).a < 1.0:
+			continue
+		var 被包裹 := true
+		for 偏移: Vector3i in [
+				Vector3i(1, 0, 0), Vector3i(-1, 0, 0),
+				Vector3i(0, 1, 0), Vector3i(0, -1, 0),
+				Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+			var 邻居 := 坐标 + 偏移
+			if not 体素表.has(邻居):
+				被包裹 = false
+				break
+			var 邻居下标: int = 体素表[邻居] - 1
+			if 邻居下标 >= 0 and 邻居下标 < 调色板.size() and (调色板[邻居下标] as Color).a < 1.0:
+				被包裹 = false
+				break
+		if 被包裹:
+			内部数量 += 1
+	check_eq(内部数量, 0, "%s 不含内部不可见体素" % file_name)
 
 
 func _sha256(bytes: PackedByteArray) -> String:
