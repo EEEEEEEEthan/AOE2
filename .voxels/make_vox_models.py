@@ -1004,7 +1004,38 @@ def upscale(voxels: dict, factor: int = 2) -> dict:
     return scaled
 
 
+# 调色板全部为不透明色；若未来加入半透明/透明材质，把索引登记到这里，
+# 裁剪时会保留它们及其邻接体素，避免透过透明体素看到镂空。
+透明颜色索引: set[int] = set()
+
+_六邻偏移 = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
+
+
+def _是内部体素(体素表: dict, 坐标: tuple[int, int, int]) -> bool:
+    x, y, z = 坐标
+    if 体素表[坐标] in 透明颜色索引:
+        return False
+    for dx, dy, dz in _六邻偏移:
+        邻居 = (x + dx, y + dy, z + dz)
+        if 邻居 not in 体素表:
+            return False
+        if 体素表[邻居] in 透明颜色索引:
+            return False
+    return True
+
+
+def 裁剪内部体素(voxels: dict) -> dict:
+    """移除六邻格全被占用的不透明体素：它们不产生可见面，网格化结果不变。"""
+    return {坐标: 颜色 for 坐标, 颜色 in voxels.items() if not _是内部体素(voxels, 坐标)}
+
+
+def 内部体素数量(voxels: dict) -> int:
+    return sum(1 for 坐标 in voxels if _是内部体素(voxels, 坐标))
+
+
 def write_vox(path: Path, voxels: dict) -> None:
+    voxels = 裁剪内部体素(voxels)
+    assert 内部体素数量(voxels) == 0, f"{path.name} 仍含内部体素"
     xs = [p[0] for p in voxels]
     ys = [p[1] for p in voxels]
     zs = [p[2] for p in voxels]
