@@ -98,7 +98,7 @@ public static class MonkSystem
             BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, l, id, target))
+        if (!处于基础射程内(world, l, id, target))
         {
             Chase(world, l, id, target);
             return;
@@ -114,12 +114,12 @@ public static class MonkSystem
     {
         long target = l.僧侣.组件.Get(id, l.僧侣.TargetEntity);
         if (!IsValidEnemy(world, l, id, target)
-            || !IsConvertibleTarget(world, l, id, target))
+            || !是否为可招降目标(world, l, id, target))
         {
             BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, l, id, target))
+        if (!处于招降射程内(world, l, id, target))
         {
             l.僧侣.组件.Set(id, l.僧侣.ConvertProgress, 0);
             Chase(world, l, id, target);
@@ -174,7 +174,7 @@ public static class MonkSystem
             BecomeIdle(world, l, id);
             return;
         }
-        if (!InRange(world, l, id, relic))
+        if (!处于基础射程内(world, l, id, relic))
         {
             Chase(world, l, id, relic);
             return;
@@ -196,7 +196,7 @@ public static class MonkSystem
             l.僧侣.组件.Set(id, l.僧侣.TargetEntity, -1);
             return;
         }
-        if (!InRange(world, l, id, slot))
+        if (!处于基础射程内(world, l, id, slot))
         {
             Chase(world, l, id, slot);
             return;
@@ -241,7 +241,7 @@ public static class MonkSystem
         {
             return;
         }
-        if (!IsConvertibleTarget(world, l, monk, target))
+        if (!是否为可招降目标(world, l, monk, target))
         {
             return;
         }
@@ -355,19 +355,23 @@ public static class MonkSystem
         return hp < maxHp;
     }
 
-    /// <summary>建筑只有完工且施法方已研究救赎才可招降；单位不受救赎限制。</summary>
-    private static bool IsConvertibleTarget(SimWorld world, in MonkLayout l, long monk, long target)
+    /// <summary>建筑需完工且已研究救赎才可招降；敌方僧侣需已研究赎罪；其余单位不受限制。</summary>
+    private static bool 是否为可招降目标(SimWorld world, in MonkLayout l, long 僧侣, long 目标)
     {
-        if (!l.建筑.组件.Has(target))
+        long 施法方阵营 = l.阵营.组件.Get(僧侣, l.阵营.TeamId);
+        if (l.建筑.组件.Has(目标))
         {
-            return true;
+            if (l.建筑.组件.Get(目标, l.建筑.State) != 建筑系统.StateComplete)
+            {
+                return false;
+            }
+            return TechCatalog.TeamResearched(world, 施法方阵营, TechCatalog.TechRedemption);
         }
-        if (l.建筑.组件.Get(target, l.建筑.State) != 建筑系统.StateComplete)
+        if (l.僧侣.组件.Has(目标))
         {
-            return false;
+            return TechCatalog.TeamResearched(world, 施法方阵营, TechCatalog.TechAtonement);
         }
-        long team = l.阵营.组件.Get(monk, l.阵营.TeamId);
-        return TechCatalog.TeamResearched(world, team, TechCatalog.TechRedemption);
+        return true;
     }
 
     private static bool IsValidEnemy(SimWorld world, in MonkLayout l, long monk, long target)
@@ -386,16 +390,25 @@ public static class MonkSystem
             l.阵营.组件.Get(target, l.阵营.TeamId));
     }
 
-    private static bool InRange(SimWorld world, in MonkLayout l, long first, long second)
+    private static bool 处于基础射程内(SimWorld world, in MonkLayout l, long 施法者, long 目标) =>
+        位于射程平方内(world, l, 施法者, 目标, l.僧侣.组件.Get(施法者, l.僧侣.RangeSq));
+
+    private static bool 处于招降射程内(SimWorld world, in MonkLayout l, long 施法者, long 目标)
     {
-        long rangeSq = l.僧侣.组件.Get(first, l.僧侣.RangeSq);
-        long deltaX = Fixed.Sub(
-            l.位置.组件.Get(second, l.位置.X),
-            l.位置.组件.Get(first, l.位置.X));
-        long deltaY = Fixed.Sub(
-            l.位置.组件.Get(second, l.位置.Y),
-            l.位置.组件.Get(first, l.位置.Y));
-        return Fixed.Add(Fixed.Mul(deltaX, deltaX), Fixed.Mul(deltaY, deltaY)) <= rangeSq;
+        long 招降射程值 = l.僧侣.组件.Get(施法者, l.僧侣.招降射程);
+        return 位于射程平方内(world, l, 施法者, 目标, Fixed.Mul(招降射程值, 招降射程值));
+    }
+
+    private static bool 位于射程平方内(
+        SimWorld world, in MonkLayout l, long 施法者, long 目标, long 射程平方)
+    {
+        long 横向距离 = Fixed.Sub(
+            l.位置.组件.Get(目标, l.位置.X),
+            l.位置.组件.Get(施法者, l.位置.X));
+        long 纵向距离 = Fixed.Sub(
+            l.位置.组件.Get(目标, l.位置.Y),
+            l.位置.组件.Get(施法者, l.位置.Y));
+        return Fixed.Add(Fixed.Mul(横向距离, 横向距离), Fixed.Mul(纵向距离, 纵向距离)) <= 射程平方;
     }
 
     private static void Chase(SimWorld world, in MonkLayout l, long id, long target)

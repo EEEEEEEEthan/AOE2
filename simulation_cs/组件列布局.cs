@@ -374,6 +374,7 @@ internal readonly struct 采集列
     public readonly ColumnSlot NodeEntity;
     public readonly ColumnSlot Progress;
     public readonly ColumnSlot Rate;
+    public readonly 列组4 采集速率加成列;
 
     public 采集列(SimWorld world)
     {
@@ -386,6 +387,11 @@ internal readonly struct 采集列
         NodeEntity = 组件.Slot(SimComponents.NodeEntity);
         Progress = 组件.Slot(SimComponents.Progress);
         Rate = 组件.Slot(SimComponents.Rate);
+        采集速率加成列 = new 列组4(
+            组件.Slot(SimComponents.采集速率加成列名[0]),
+            组件.Slot(SimComponents.采集速率加成列名[1]),
+            组件.Slot(SimComponents.采集速率加成列名[2]),
+            组件.Slot(SimComponents.采集速率加成列名[3]));
     }
 }
 
@@ -582,6 +588,7 @@ internal readonly struct 僧侣列
     public readonly ComponentAccess 组件;
     public readonly ColumnSlot ConversionResistance;
     public readonly ColumnSlot ConvertProgress;
+    public readonly ColumnSlot 招降射程;
     public readonly ColumnSlot ConvertRate;
     public readonly ColumnSlot ConvertRequired;
     public readonly ColumnSlot HealRate;
@@ -595,6 +602,7 @@ internal readonly struct 僧侣列
         组件 = world.Access(SimComponents.Monk);
         ConversionResistance = 组件.Slot(SimComponents.ConversionResistance);
         ConvertProgress = 组件.Slot(SimComponents.ConvertProgress);
+        招降射程 = 组件.Slot(SimComponents.招降射程);
         ConvertRate = 组件.Slot(SimComponents.ConvertRate);
         ConvertRequired = 组件.Slot(SimComponents.ConvertRequired);
         HealRate = 组件.Slot(SimComponents.HealRate);

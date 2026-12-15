@@ -945,7 +945,9 @@ public sealed partial class SnapshotFrame
                 : ResourceSubtype.None;
             int slot = (int)(team * 4 + kind);
             村民数[slot] += 1;
-            速率[slot] += ResourceSubtype.GatherRate(layout.采集.组件.Get(id, layout.采集.Rate), subtype);
+            long 单次采集速率 = layout.采集.组件.Get(id, layout.采集.Rate)
+                + layout.采集.组件.Get(id, layout.采集.采集速率加成列[(int)kind]);
+            速率[slot] += ResourceSubtype.GatherRate(单次采集速率, subtype);
         }
     }
 

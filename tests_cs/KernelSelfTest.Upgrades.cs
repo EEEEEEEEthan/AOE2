@@ -68,9 +68,9 @@ public static partial class KernelSelfTest
 
             var sim = 新建文明升级模拟(720 + civ, civ);
             long castle = SpawnCompleteBuilding(sim, BuildingTypes.Castle, 8, 2, 0);
-            Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, baseUnit),
+            Expect(failures, UnitCatalog.是否可训练(sim, 0, BuildingTypes.Castle, baseUnit),
                 $"{name} castle trains base unique unit");
-            Expect(failures, !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Castle, eliteUnit),
+            Expect(failures, !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Castle, eliteUnit),
                 $"{name} elite unique unit is not directly trainable");
 
             long existing = sim.SpawnUnit(2, 2, 0, baseUnit);
@@ -134,10 +134,10 @@ public static partial class KernelSelfTest
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BatteringRam),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BatteringRam),
             "siege workshop trains battering ram");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.CappedRam),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.CappedRam),
             "capped ram is not directly trainable");
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.CappedRam, UnitArmorClass.Building)
@@ -207,10 +207,10 @@ public static partial class KernelSelfTest
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Mangonel),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Mangonel),
             "siege workshop trains mangonel");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Onager),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Onager),
             "onager is not directly trainable");
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.Onager, UnitArmorClass.Building)
@@ -221,8 +221,8 @@ public static partial class KernelSelfTest
                 > UnitDefs.BonusDamage(UnitDefs.Onager, UnitArmorClass.Building),
             "siege onager out-damages onager against buildings");
         Expect(failures,
-            UnitDefs.SplashRadiusCells(UnitDefs.Onager) > 0
-            && UnitDefs.SplashRadiusCells(UnitDefs.SiegeOnager) > 0,
+            UnitDefs.基础溅射半径格数(UnitDefs.Onager) > 0
+            && UnitDefs.基础溅射半径格数(UnitDefs.SiegeOnager) > 0,
             "upgraded mangonel line keeps splash damage");
 
         Expect(failures, sim.Train(siege, UnitDefs.Mangonel), "mangonel training accepted");
@@ -302,10 +302,10 @@ public static partial class KernelSelfTest
         long archery = SpawnCompleteBuilding(sim, BuildingTypes.ArcheryRange, 8, 2, 0);
 
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.CavalryArcher),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.CavalryArcher),
             "archery range trains cavalry archer");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HeavyCavalryArcher),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HeavyCavalryArcher),
             "heavy cavalry archer is not directly trainable");
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.CavalryArcher, UnitArmorClass.Infantry) > 0,
@@ -387,9 +387,9 @@ public static partial class KernelSelfTest
         var sim = 新建升级模拟(709, TechCatalog.AgeImperial);
         long siege = SpawnCompleteBuilding(sim, BuildingTypes.SiegeWorkshop, 8, 2, 0);
 
-        Expect(failures, UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Scorpion),
+        Expect(failures, UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.Scorpion),
             "siege workshop trains scorpion");
-        Expect(failures, !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.HeavyScorpion),
+        Expect(failures, !UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.HeavyScorpion),
             "heavy scorpion is not directly trainable");
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.Scorpion, UnitArmorClass.Infantry)
@@ -463,10 +463,10 @@ public static partial class KernelSelfTest
         SpawnCompleteBuilding(sim, BuildingTypes.University, 14, 2, 0);
 
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
             "hand cannoneer locked before chemistry");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
             "bombard cannon locked before chemistry");
 
         Expect(failures, sim.Research(0, TechCatalog.TechChemistry), "chemistry research starts");
@@ -474,16 +474,16 @@ public static partial class KernelSelfTest
         Expect(failures, sim.IsResearched(0, TechCatalog.TechChemistry), "chemistry completes");
 
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.HandCannoneer),
             "archery range trains hand cannoneer after chemistry");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.SiegeWorkshop, UnitDefs.BombardCannon),
             "siege workshop trains bombard cannon after chemistry");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Dock, UnitDefs.CannonGalleon),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Dock, UnitDefs.CannonGalleon),
             "dock trains cannon galleon after chemistry");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.BombardCannon),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.BombardCannon),
             "archery range cannot train bombard cannon");
         Expect(failures,
             UnitDefs.BonusDamage(UnitDefs.HandCannoneer, UnitArmorClass.Infantry)
@@ -585,7 +585,7 @@ public static partial class KernelSelfTest
             TechCatalog.RequiredBuilding(TechCatalog.TechHeavyCamel) == BuildingTypes.Stable,
             "heavy camel is researched at the stable");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.HeavyCamel),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Stable, UnitDefs.HeavyCamel),
             "heavy camel is not directly trainable");
 
         Expect(failures, sim.Research(0, TechCatalog.TechHeavyCamel), "heavy camel upgrade starts");
@@ -644,7 +644,7 @@ public static partial class KernelSelfTest
             TechCatalog.PrerequisiteTech(TechCatalog.TechHussar) == TechCatalog.TechLightCavalry,
             "hussar upgrade is gated behind light cavalry");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.Hussar),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Stable, UnitDefs.Hussar),
             "hussar is not directly trainable");
 
         Expect(failures, sim.Research(0, TechCatalog.TechLightCavalry), "light cavalry upgrade starts");
@@ -701,20 +701,20 @@ public static partial class KernelSelfTest
     {
         var sim = 新建升级模拟(704, TechCatalog.AgeCastle);
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Barracks, UnitDefs.Spearman),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Barracks, UnitDefs.Spearman),
             "barracks trains spearman");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.Skirmisher),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.Skirmisher),
             "archery range trains skirmisher");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.Knight),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.ArcheryRange, UnitDefs.Knight),
             "archery range cannot train cavalry");
         Expect(failures,
-            UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.Scout)
-            && UnitCatalog.IsProducible(sim, 0, BuildingTypes.Stable, UnitDefs.Camel),
+            UnitCatalog.是否可训练(sim, 0, BuildingTypes.Stable, UnitDefs.Scout)
+            && UnitCatalog.是否可训练(sim, 0, BuildingTypes.Stable, UnitDefs.Camel),
             "stable trains scout and camel");
         Expect(failures,
-            !UnitCatalog.IsProducible(sim, 0, BuildingTypes.Barracks, UnitDefs.ArmoredInfantry),
+            !UnitCatalog.是否可训练(sim, 0, BuildingTypes.Barracks, UnitDefs.ArmoredInfantry),
             "upgraded units are not directly trainable");
     }
 

@@ -187,7 +187,7 @@ public sealed class VisionSystem
             long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
             return baseRadius + TechCatalog.TechBonus(
                 research, TechCatalog.StatSightRange,
-                TechCatalog.TargetOfUnit(unitType, armorClass));
+                TechCatalog.兵种效果对象(unitType, armorClass));
         }
         if (isMonk)
         {

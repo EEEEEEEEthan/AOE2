@@ -306,7 +306,7 @@ public static class RamGarrisonSystem
     private static long BaseMoveSpeed(SimWorld world, long team, long unitType)
     {
         UnitDef def = UnitDefs.Get(unitType);
-        long target = TechCatalog.TargetOfUnit(unitType, def.ArmorClass);
+        long target = TechCatalog.兵种效果对象(unitType, def.ArmorClass);
         long baseSpeed = Fixed.FromFloat(def.SpeedTilesPerTick);
         long absolute = TechCatalog.TeamEffectiveStat(
             world, team, TechCatalog.StatSpeed, 0, target);

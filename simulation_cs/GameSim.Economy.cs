@@ -126,6 +126,11 @@ public sealed partial class GameSim
             }
             for (long stat = 0; stat < TechCatalog.StatCount; stat++)
             {
+                if (stat == TechCatalog.StatGatherRate)
+                {
+                    应用采集速率加成差(id, target, oldResearch, newResearch);
+                    continue;
+                }
                 long delta = TechCatalog.TechBonus(newResearch, stat, target)
                     - TechCatalog.TechBonus(oldResearch, stat, target);
                 if (delta != 0)
@@ -142,7 +147,7 @@ public sealed partial class GameSim
         bool onWater = Traversal.DomainOf(World, id) == MovementDomain.Water;
         if (World.HasComponent(id, SimComponents.Building))
         {
-            return TechCatalog.BuildingEffectTarget(
+            return TechCatalog.建筑效果对象(
                 World.GetValue(id, SimComponents.Building, SimComponents.BuildingType));
         }
         if (World.HasComponent(id, SimComponents.Monk))
@@ -155,7 +160,7 @@ public sealed partial class GameSim
         }
         if (World.HasComponent(id, SimComponents.Combat))
         {
-            return TechCatalog.TargetOfUnit(
+            return TechCatalog.兵种效果对象(
                 World.GetValue(id, SimComponents.Combat, SimComponents.UnitType),
                 World.GetValue(id, SimComponents.Combat, SimComponents.ArmorClass));
         }
@@ -220,13 +225,6 @@ public sealed partial class GameSim
                     World.SetValue(id, SimComponents.Garrison, SimComponents.BaseCooldown, System.Math.Max(1, baseCooldown));
                 }
                 break;
-            case TechCatalog.StatGatherRate:
-                if (World.HasComponent(id, SimComponents.Gather))
-                {
-                    long rate = World.GetValue(id, SimComponents.Gather, SimComponents.Rate) + delta;
-                    World.SetValue(id, SimComponents.Gather, SimComponents.Rate, System.Math.Max(0, rate));
-                }
-                break;
             case TechCatalog.StatCarryCapacity:
                 if (World.HasComponent(id, SimComponents.Gather))
                 {
@@ -267,16 +265,40 @@ public sealed partial class GameSim
                 }
                 break;
             case TechCatalog.StatConvertRate:
-                ApplyMonkColumn(id, SimComponents.ConvertRate, delta);
+                应用僧侣列(id, SimComponents.ConvertRate, delta);
                 break;
             case TechCatalog.StatHealRate:
-                ApplyMonkColumn(id, SimComponents.HealRate, delta);
+                应用僧侣列(id, SimComponents.HealRate, delta);
                 break;
             case TechCatalog.StatConversionResistance:
-                ApplyMonkColumn(id, SimComponents.ConversionResistance, delta);
+                应用僧侣列(id, SimComponents.ConversionResistance, delta);
+                break;
+            case TechCatalog.属性招降射程:
+                应用僧侣列(id, SimComponents.招降射程, delta);
                 break;
             default:
                 break;
+        }
+    }
+
+    /// <summary>按资源种类分别补差采集速度加成，使木材/黄金/石料科技互不影响。</summary>
+    private void 应用采集速率加成差(long id, long 作用对象, 研究位图 旧研究, 研究位图 新研究)
+    {
+        if (!World.HasComponent(id, SimComponents.Gather))
+        {
+            return;
+        }
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            long 差值 = TechCatalog.科技采集速率加成(新研究, 资源种类, 作用对象)
+                - TechCatalog.科技采集速率加成(旧研究, 资源种类, 作用对象);
+            if (差值 == 0)
+            {
+                continue;
+            }
+            string 列名 = SimComponents.采集速率加成列名[(int)资源种类];
+            long 数值 = World.GetValue(id, SimComponents.Gather, 列名) + 差值;
+            World.SetValue(id, SimComponents.Gather, 列名, System.Math.Max(0, 数值));
         }
     }
 
@@ -301,14 +323,14 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Combat, column, System.Math.Max(0, value));
     }
 
-    private void ApplyMonkColumn(long id, string column, long delta)
+    private void 应用僧侣列(long 实体编号, string 列名, long 增量)
     {
-        if (!World.HasComponent(id, SimComponents.Monk))
+        if (!World.HasComponent(实体编号, SimComponents.Monk))
         {
             return;
         }
-        long value = World.GetValue(id, SimComponents.Monk, column) + delta;
-        World.SetValue(id, SimComponents.Monk, column, System.Math.Max(0, value));
+        long 数值 = World.GetValue(实体编号, SimComponents.Monk, 列名) + 增量;
+        World.SetValue(实体编号, SimComponents.Monk, 列名, System.Math.Max(0, 数值));
     }
 
     /// <summary>累加某玩家的初始人口上限（房屋/城镇中心等上限来源在 AOE-5 接入时调用同一接口）。</summary>

@@ -56,6 +56,8 @@ public static partial class KernelSelfTest
         CheckMonkCommands(failures);
         CheckRedemption(failures);
         CheckHeresy(failures);
+        检查赎罪前置(failures);
+        检查印刷术射程(failures);
         CheckLockstep(failures);
         CheckVision(failures);
         CheckVisionIncremental(failures);
@@ -65,6 +67,7 @@ public static partial class KernelSelfTest
         检查升时代与科技研究(failures);
         检查多建筑并行研究(failures);
         检查科技效果(failures);
+        检查文明独特科技效果(failures);
         CheckTechBonus索引对拍(failures);
         CheckDockTechs(failures);
         CheckBasicBlacksmithTechs(failures);
