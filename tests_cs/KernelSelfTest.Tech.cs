@@ -1635,7 +1635,7 @@ public static partial class KernelSelfTest
         {
             for (long 属性 = 0; 属性 < TechCatalog.StatCount; 属性++)
             {
-                for (long 目标 = 0; 目标 <= TechCatalog.TargetCastle; 目标++)
+                for (long 目标 = 0; 目标 < TechCatalog.效果目标总数; 目标++)
                 {
                     if (TechCatalog.TechBonus(位图, 属性, 目标)
                         != TechCatalog.逐项累计科技加成(位图, 属性, 目标))
@@ -1776,6 +1776,327 @@ public static partial class KernelSelfTest
         }
         sim.生成村民(3, 3, 0, 0.09, 20, 0.5, 1);
         sim.生成村民(4, 3, 0, 0.09, 20, 0.5, 1);
+        AdvanceTicks(sim, 10);
+        return sim.World.Checksum();
+    }
+
+    /// <summary>构造指定文明的双人对局并给玩家 0 备足资源。</summary>
+    private static GameSim 创建文明对局(long civ, long seed)
+    {
+        var sim = new GameSim(
+            new NavGrid(32, 32), seed, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, new[] { civ, civ });
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 50000);
+        }
+        return sim;
+    }
+
+    private static bool 是否已生成单位类型(GameSim sim, long team, long unitType)
+    {
+        foreach (long id in sim.World.Entities())
+        {
+            if (!sim.World.IsAlive(id) || !sim.World.HasComponent(id, SimComponents.Combat))
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Team, SimComponents.TeamId) != team)
+            {
+                continue;
+            }
+            if (sim.World.GetValue(id, SimComponents.Combat, SimComponents.UnitType) == unitType)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 七项文明独特科技按原作修正：自耕农、狼牙棒、胡须斧、无政府状态、操练、铁壁、后勤学。
+    /// 逐项校验效果对象、数值与对现存/新生单位的影响，确保不误伤其它兵种与建筑。
+    /// </summary>
+    private static void 检查文明独特科技效果(List<string> failures)
+    {
+        // 自耕农：步弓射程 +1，箭塔与城堡攻击 +2，不影响骑射手与城镇中心。
+        var yeomen = 创建文明对局(CivilizationCatalog.Longbow, 9601);
+        SpawnCompleteBuilding(yeomen, BuildingTypes.Castle, 26, 26, 0);
+        long archer = yeomen.SpawnUnit(2, 2, 0, UnitDefs.Archer);
+        long longbow = yeomen.SpawnUnit(3, 2, 0, UnitDefs.Longbowman);
+        long horseArcher = yeomen.SpawnUnit(4, 2, 0, UnitDefs.CavalryArcher);
+        long tower = yeomen.SpawnCompletedBuilding(10, 20, 0, BuildingTypes.Tower);
+        long castle = yeomen.SpawnCompletedBuilding(14, 20, 0, BuildingTypes.Castle);
+        long townCenter = yeomen.SpawnCompletedBuilding(18, 20, 0, BuildingTypes.TownCenter);
+        long archerRange = yeomen.World.GetValue(archer, SimComponents.Combat, SimComponents.RangeMax);
+        long longbowRange = yeomen.World.GetValue(longbow, SimComponents.Combat, SimComponents.RangeMax);
+        long horseRange = yeomen.World.GetValue(horseArcher, SimComponents.Combat, SimComponents.RangeMax);
+        long towerDamage = yeomen.World.GetValue(tower, SimComponents.Combat, SimComponents.Damage);
+        long castleDamage = yeomen.World.GetValue(castle, SimComponents.Combat, SimComponents.Damage);
+        long townCenterDamage = yeomen.World.GetValue(townCenter, SimComponents.Combat, SimComponents.Damage);
+        long towerGarrison = yeomen.World.GetValue(tower, SimComponents.Garrison, SimComponents.BaseDamage);
+        long castleGarrison = yeomen.World.GetValue(castle, SimComponents.Garrison, SimComponents.BaseDamage);
+        ResearchTech(yeomen, TechCatalog.TechCivBritonsYeomen);
+        Expect(failures,
+            yeomen.World.GetValue(archer, SimComponents.Combat, SimComponents.RangeMax) == archerRange + 1
+            && yeomen.World.GetValue(longbow, SimComponents.Combat, SimComponents.RangeMax) == longbowRange + 1
+            && yeomen.World.GetValue(horseArcher, SimComponents.Combat, SimComponents.RangeMax) == horseRange,
+            "yeomen adds range to foot archers only");
+        Expect(failures,
+            yeomen.World.GetValue(tower, SimComponents.Combat, SimComponents.Damage) == towerDamage + 2
+            && yeomen.World.GetValue(castle, SimComponents.Combat, SimComponents.Damage) == castleDamage + 2
+            && yeomen.World.GetValue(townCenter, SimComponents.Combat, SimComponents.Damage) == townCenterDamage
+            && yeomen.World.GetValue(tower, SimComponents.Garrison, SimComponents.BaseDamage) == towerGarrison + 2
+            && yeomen.World.GetValue(castle, SimComponents.Garrison, SimComponents.BaseDamage) == castleGarrison + 2,
+            "yeomen adds tower and castle attack only");
+
+        // 狼牙棒：投石机未研究前散布偏离，研究后命中归零并获得范围伤害，不再加弓兵攻击。
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivBritonsWarwolf) == TechCatalog.StatNone
+            && TechCatalog.TechBonus(
+                TechCatalog.ResearchBit(TechCatalog.TechCivBritonsWarwolf),
+                TechCatalog.StatDamage, TechCatalog.TargetArcher) == 0,
+            "warwolf no longer grants archer attack");
+        var warwolf = 创建文明对局(CivilizationCatalog.Longbow, 9602);
+        long firstTrebuchet = warwolf.SpawnUnit(2, 5, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        long firstHall = warwolf.SpawnBuilding(12, 5, 1, 2000);
+        warwolf.IssueAttack(firstTrebuchet, firstHall);
+        AdvanceTicks(warwolf, (int)TrebuchetSystem.SetupTicks + 20);
+        Expect(failures,
+            warwolf.World.GetValue(firstHall, SimComponents.Health, SimComponents.Hp) == 2000,
+            "trebuchet scatters before warwolf research");
+        warwolf.Progress(0).Research = warwolf.Progress(0).Research
+            .置位(TechCatalog.TechCivBritonsWarwolf);
+        long secondTrebuchet = warwolf.SpawnUnit(2, 9, 0, UnitDefs.Trebuchet, CombatStance.NoAttack);
+        long secondHall = warwolf.SpawnBuilding(12, 9, 1, 2000);
+        warwolf.IssueAttack(secondTrebuchet, secondHall);
+        AdvanceTicks(warwolf, (int)TrebuchetSystem.SetupTicks + 20);
+        Expect(failures,
+            warwolf.World.GetValue(secondHall, SimComponents.Health, SimComponents.Hp) < 2000,
+            "warwolf makes trebuchet shots land on target");
+
+        // 胡须斧：只给掷斧兵与精锐掷斧兵射程 +1，不扩散到其它步兵与弓兵。
+        var axe = 创建文明对局(CivilizationCatalog.Franks, 9603);
+        SpawnCompleteBuilding(axe, BuildingTypes.Castle, 26, 26, 0);
+        long throwingAxeman = axe.SpawnUnit(2, 2, 0, UnitDefs.ThrowingAxeman);
+        long axeSwordsman = axe.SpawnUnit(4, 2, 0, UnitDefs.Swordsman);
+        long axeArcher = axe.SpawnUnit(5, 2, 0, UnitDefs.Archer);
+        long axemanRange = axe.World.GetValue(throwingAxeman, SimComponents.Combat, SimComponents.RangeMax);
+        long swordRange = axe.World.GetValue(axeSwordsman, SimComponents.Combat, SimComponents.RangeMax);
+        long axeArcherRange = axe.World.GetValue(axeArcher, SimComponents.Combat, SimComponents.RangeMax);
+        var axeElite = 创建文明对局(CivilizationCatalog.Franks, 9613);
+        SpawnCompleteBuilding(axeElite, BuildingTypes.Castle, 26, 26, 0);
+        axeElite.Progress(0).Research = axeElite.Progress(0).Research
+            .置位(TechCatalog.TechEliteThrowingAxeman);
+        long eliteAxeman = axeElite.SpawnUnit(3, 2, 0, UnitDefs.EliteThrowingAxeman);
+        long eliteAxemanRange = axeElite.World.GetValue(eliteAxeman, SimComponents.Combat, SimComponents.RangeMax);
+        ResearchTech(axe, TechCatalog.TechCivFranksBeardedAxe);
+        ResearchTech(axeElite, TechCatalog.TechCivFranksBeardedAxe);
+        Expect(failures,
+            axe.World.GetValue(throwingAxeman, SimComponents.Combat, SimComponents.RangeMax) == axemanRange + 1
+            && axeElite.World.GetValue(eliteAxeman, SimComponents.Combat, SimComponents.RangeMax) == eliteAxemanRange + 1
+            && axe.World.GetValue(axeSwordsman, SimComponents.Combat, SimComponents.RangeMax) == swordRange
+            && axe.World.GetValue(axeArcher, SimComponents.Combat, SimComponents.RangeMax) == axeArcherRange,
+            "bearded axe adds range to throwing axemen only");
+
+        // 无政府状态：哥特研究后兵营可训练近卫军，精锐沿用现有升级解析。
+        var anarchy = 创建文明对局(CivilizationCatalog.Goths, 9604);
+        SpawnCompleteBuilding(anarchy, BuildingTypes.Castle, 26, 26, 0);
+        long barracks = SpawnCompleteBuilding(anarchy, BuildingTypes.Barracks, 8, 8, 0);
+        Expect(failures,
+            !UnitCatalog.是否可训练(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
+            && System.Array.IndexOf(
+                UnitCatalog.建筑可训练单位(
+                    BuildingTypes.Barracks, CivilizationCatalog.Goths, anarchy.PlayerResearch(0)),
+                UnitDefs.Huskarl) < 0,
+            "anarchy is required to train huskarls at the barracks");
+        ResearchTech(anarchy, TechCatalog.TechCivGothsAnarchy);
+        Expect(failures,
+            UnitCatalog.是否可训练(anarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl)
+            && System.Array.IndexOf(
+                UnitCatalog.建筑可训练单位(
+                    BuildingTypes.Barracks, CivilizationCatalog.Goths, anarchy.PlayerResearch(0)),
+                UnitDefs.Huskarl) >= 0,
+            "anarchy unlocks huskarl training at the barracks");
+        Expect(failures, anarchy.Train(barracks, UnitDefs.Huskarl), "barracks accepts huskarl after anarchy");
+        AdvanceTicks(anarchy, (int)UnitCatalog.Ticks(UnitDefs.Huskarl) + 5);
+        Expect(failures,
+            是否已生成单位类型(anarchy, 0, UnitDefs.Huskarl),
+            "barracks trains huskarl after anarchy");
+        anarchy.Progress(0).Research = anarchy.Progress(0).Research
+            .置位(TechCatalog.TechEliteHuskarl);
+        Expect(failures, anarchy.Train(barracks, UnitDefs.Huskarl), "barracks accepts elite huskarl upgrade");
+        AdvanceTicks(anarchy, (int)UnitCatalog.Ticks(UnitDefs.Huskarl) + 5);
+        Expect(failures,
+            是否已生成单位类型(anarchy, 0, UnitDefs.EliteHuskarl),
+            "huskarl training resolves to elite huskarl when upgraded");
+        var genericAnarchy = 创建文明对局(CivilizationCatalog.Generic, 9605);
+        genericAnarchy.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivGothsAnarchy);
+        Expect(failures,
+            !UnitCatalog.是否可训练(genericAnarchy, 0, BuildingTypes.Barracks, UnitDefs.Huskarl),
+            "non-goths cannot train huskarls at the barracks");
+
+        // 操练：攻城武器移动速度 +50%，不作用于骑兵与步兵。
+        var drill = 创建文明对局(CivilizationCatalog.Mongols, 9606);
+        SpawnCompleteBuilding(drill, BuildingTypes.Castle, 26, 26, 0);
+        long ram = drill.SpawnUnit(2, 2, 0, UnitDefs.BatteringRam);
+        long mangonel = drill.SpawnUnit(3, 2, 0, UnitDefs.Mangonel);
+        long scorpion = drill.SpawnUnit(4, 2, 0, UnitDefs.Scorpion);
+        long drillTrebuchet = drill.SpawnUnit(5, 2, 0, UnitDefs.Trebuchet);
+        long drillKnight = drill.SpawnUnit(6, 2, 0, UnitDefs.Knight);
+        long ramSpeed = drill.World.GetValue(ram, SimComponents.Move, SimComponents.Speed);
+        long mangonelSpeed = drill.World.GetValue(mangonel, SimComponents.Move, SimComponents.Speed);
+        long scorpionSpeed = drill.World.GetValue(scorpion, SimComponents.Move, SimComponents.Speed);
+        long drillTrebuchetSpeed = drill.World.GetValue(drillTrebuchet, SimComponents.Move, SimComponents.Speed);
+        long knightSpeed = drill.World.GetValue(drillKnight, SimComponents.Move, SimComponents.Speed);
+        ResearchTech(drill, TechCatalog.TechCivMongolsDrill);
+        long ramBase = Fixed.FromFloat(UnitDefs.Get(UnitDefs.BatteringRam).SpeedTilesPerTick);
+        long mangonelBase = Fixed.FromFloat(UnitDefs.Get(UnitDefs.Mangonel).SpeedTilesPerTick);
+        long scorpionBase = Fixed.FromFloat(UnitDefs.Get(UnitDefs.Scorpion).SpeedTilesPerTick);
+        long trebuchetBase = Fixed.FromFloat(UnitDefs.Get(UnitDefs.Trebuchet).SpeedTilesPerTick);
+        long halfPercent = TechCatalog.EffectAmountOf(TechCatalog.TechCivMongolsDrill);
+        Expect(failures,
+            drill.World.GetValue(ram, SimComponents.Move, SimComponents.Speed)
+                == ramSpeed + Fixed.Mul(ramBase, halfPercent)
+            && drill.World.GetValue(mangonel, SimComponents.Move, SimComponents.Speed)
+                == mangonelSpeed + Fixed.Mul(mangonelBase, halfPercent)
+            && drill.World.GetValue(scorpion, SimComponents.Move, SimComponents.Speed)
+                == scorpionSpeed + Fixed.Mul(scorpionBase, halfPercent)
+            && drill.World.GetValue(drillTrebuchet, SimComponents.Move, SimComponents.Speed)
+                == drillTrebuchetSpeed + Fixed.Mul(trebuchetBase, halfPercent)
+            && drill.World.GetValue(drillKnight, SimComponents.Move, SimComponents.Speed) == knightSpeed,
+            "drill raises siege speed by half and leaves cavalry unchanged");
+        long freshRam = drill.SpawnUnit(2, 6, 0, UnitDefs.BatteringRam);
+        Expect(failures,
+            drill.World.GetValue(freshRam, SimComponents.Move, SimComponents.Speed)
+                == ramBase + Fixed.Mul(ramBase, halfPercent),
+            "drill applies to newly spawned siege");
+
+        // 铁壁：步兵与攻城武器近战护甲 +2，不影响骑兵与弓兵。
+        var ironclad = 创建文明对局(CivilizationCatalog.Teutons, 9607);
+        SpawnCompleteBuilding(ironclad, BuildingTypes.Castle, 26, 26, 0);
+        long ironSwordsman = ironclad.SpawnUnit(2, 2, 0, UnitDefs.Swordsman);
+        long ironKnight = ironclad.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long ironArcher = ironclad.SpawnUnit(4, 2, 0, UnitDefs.Archer);
+        long ironRam = ironclad.SpawnUnit(5, 2, 0, UnitDefs.BatteringRam);
+        long ironMangonel = ironclad.SpawnUnit(6, 2, 0, UnitDefs.Mangonel);
+        long ironTrebuchet = ironclad.SpawnUnit(7, 2, 0, UnitDefs.Trebuchet);
+        long ironSwordsmanArmor = ironclad.World.GetValue(
+            ironSwordsman, SimComponents.Combat, SimComponents.ArmorMelee);
+        long ironKnightArmor = ironclad.World.GetValue(
+            ironKnight, SimComponents.Combat, SimComponents.ArmorMelee);
+        long ironArcherArmor = ironclad.World.GetValue(
+            ironArcher, SimComponents.Combat, SimComponents.ArmorMelee);
+        long ironRamArmor = ironclad.World.GetValue(ironRam, SimComponents.Combat, SimComponents.ArmorMelee);
+        long ironMangonelArmor = ironclad.World.GetValue(
+            ironMangonel, SimComponents.Combat, SimComponents.ArmorMelee);
+        long ironTrebuchetArmor = ironclad.World.GetValue(
+            ironTrebuchet, SimComponents.Combat, SimComponents.ArmorMelee);
+        ResearchTech(ironclad, TechCatalog.TechCivTeutonsIronclad);
+        Expect(failures,
+            ironclad.World.GetValue(ironSwordsman, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironSwordsmanArmor + 2
+            && ironclad.World.GetValue(ironRam, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironRamArmor + 2
+            && ironclad.World.GetValue(ironMangonel, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironMangonelArmor + 2
+            && ironclad.World.GetValue(ironTrebuchet, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironTrebuchetArmor + 2
+            && ironclad.World.GetValue(ironKnight, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironKnightArmor
+            && ironclad.World.GetValue(ironArcher, SimComponents.Combat, SimComponents.ArmorMelee)
+                == ironArcherArmor,
+            "ironclad adds melee armor to infantry and siege only");
+
+        // 后勤学：甲胄骑兵对步兵额外伤害 +6，近战践踏只伤周围敌方地面单位。
+        var logisticaData = 创建文明对局(CivilizationCatalog.Byzantines, 9608);
+        SpawnCompleteBuilding(logisticaData, BuildingTypes.Castle, 26, 26, 0);
+        ResearchTech(logisticaData, TechCatalog.TechCivByzantinesLogistica);
+        Expect(failures,
+            TechCatalog.TechBonus(
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
+                TechCatalog.目标甲胄骑兵) == 6
+            && TechCatalog.TechBonus(
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
+                TechCatalog.TargetCavalry) == 0
+            && TechCatalog.TechBonus(
+                logisticaData.PlayerResearch(0), TechCatalog.属性对步兵额外伤害,
+                TechCatalog.TargetInfantry) == 0,
+            "logistica bonus applies to cataphracts only");
+        Expect(failures,
+            UnitDefs.是否甲胄骑兵(UnitDefs.Cataphract)
+            && UnitDefs.是否甲胄骑兵(UnitDefs.EliteCataphract)
+            && UnitDefs.是否甲胄骑兵(UnitDefs.Knight) == false,
+            "cataphract family detection is scoped");
+
+        long withoutLogistica = 后勤学单次攻击(false, out long withoutBystander, out long withoutFar,
+            out long withoutAlly, out long withoutBuilding);
+        long withLogistica = 后勤学单次攻击(true, out long withBystander, out long withFar,
+            out long withAlly, out long withBuilding);
+        Expect(failures,
+            withLogistica == withoutLogistica + 6,
+            "logistica adds bonus damage against infantry");
+        Expect(failures,
+            withBystander == UnitDefs.践踏伤害 && withoutBystander == 0
+            && withFar == 0 && withoutFar == 0
+            && withAlly == 0 && withoutAlly == 0
+            && withBuilding == 0 && withoutBuilding == 0,
+            "logistica trample damages nearby enemy ground units only");
+
+        Expect(failures,
+            文明独特科技校验和(true) == 文明独特科技校验和(true)
+            && 文明独特科技校验和(true) != 文明独特科技校验和(false),
+            "civilization unique tech effects are deterministic");
+    }
+
+    private static long 后勤学单次攻击(
+        bool withLogistica,
+        out long bystanderDrop, out long farDrop, out long allyDrop, out long buildingDrop)
+    {
+        var sim = new GameSim(new NavGrid(18, 18), 9609, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity,
+            new[] { CivilizationCatalog.Byzantines, CivilizationCatalog.Byzantines });
+        if (withLogistica)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivByzantinesLogistica);
+        }
+        long cataphract = sim.SpawnUnit(4, 5, 0, UnitDefs.Cataphract, CombatStance.NoAttack);
+        long primary = sim.SpawnUnit(5, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long bystander = sim.SpawnUnit(5, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long far = sim.SpawnUnit(7, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long ally = sim.SpawnUnit(6, 5, 0, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long building = sim.SpawnBuilding(5, 4, 1, 1000);
+        long primaryBefore = sim.World.GetValue(primary, SimComponents.Health, SimComponents.Hp);
+        long bystanderBefore = sim.World.GetValue(bystander, SimComponents.Health, SimComponents.Hp);
+        long farBefore = sim.World.GetValue(far, SimComponents.Health, SimComponents.Hp);
+        long allyBefore = sim.World.GetValue(ally, SimComponents.Health, SimComponents.Hp);
+        long buildingBefore = sim.World.GetValue(building, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(cataphract, primary);
+        sim.SimulateTick();
+        long primaryDrop = primaryBefore
+            - sim.World.GetValue(primary, SimComponents.Health, SimComponents.Hp);
+        bystanderDrop = bystanderBefore
+            - sim.World.GetValue(bystander, SimComponents.Health, SimComponents.Hp);
+        farDrop = farBefore - sim.World.GetValue(far, SimComponents.Health, SimComponents.Hp);
+        allyDrop = allyBefore - sim.World.GetValue(ally, SimComponents.Health, SimComponents.Hp);
+        buildingDrop = buildingBefore
+            - sim.World.GetValue(building, SimComponents.Health, SimComponents.Hp);
+        return primaryDrop;
+    }
+
+    private static long 文明独特科技校验和(bool withEffects)
+    {
+        var sim = new GameSim(new NavGrid(20, 20), 9610, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity,
+            new[] { CivilizationCatalog.Byzantines, CivilizationCatalog.Byzantines });
+        if (withEffects)
+        {
+            sim.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechCivByzantinesLogistica);
+        }
+        sim.SpawnUnit(4, 5, 0, UnitDefs.Cataphract, CombatStance.NoAttack);
+        sim.SpawnUnit(5, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.SpawnUnit(5, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
         AdvanceTicks(sim, 10);
         return sim.World.Checksum();
     }

@@ -230,7 +230,9 @@ public static class TechCatalog
     public const long StatSpeedPercent = 23;
     // 对长枪兵家族的攻击附加伤害（整数），帕提亚战术供骑射手追加克制。
     public const long StatBonusVsSpear = 24;
-    public const long StatCount = 25;
+    // 对步兵附加伤害（整数），后勤学供甲胄骑兵追加克制。
+    public const long 属性对步兵额外伤害 = 25;
+    public const long StatCount = 26;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -250,10 +252,18 @@ public static class TechCatalog
     public const long TargetShip = 10;
     // 渔船单独归类：采集类科技只加速渔船，不误伤陆地村民；船只通用科技（如移速）也作用到它。
     public const long TargetFishingShip = 11;
-    // 城堡单独归类：加固工事只作用于城堡，不扩散到其它建筑；建筑类科技仍经 TargetMatches 作用到城堡。
+    // 城堡单独归类：加固工事只作用于城堡，不扩散到其它建筑；建筑类科技仍经 科技目标匹配 作用到城堡。
     public const long TargetCastle = 12;
     // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
     public const long TargetInfantryCavalry = 13;
+    // 箭塔单独归类：自耕农的箭塔攻击只作用箭塔，建筑通用科技仍经科技目标匹配生效。
+    public const long 目标箭塔 = 14;
+    // 掷斧兵家族单独归类：胡须斧只给掷斧兵与精锐掷斧兵加射程，不扩散到其它步兵。
+    public const long 目标掷斧兵 = 15;
+    // 甲胄骑兵家族单独归类：后勤学只作用于甲胄骑兵与精锐甲胄骑兵。
+    public const long 目标甲胄骑兵 = 16;
+    // 目标分类全部取值个数：TargetAll..目标甲胄骑兵 连续编号 0..16。
+    public const long 效果目标总数 = 17;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -293,7 +303,7 @@ public static class TechCatalog
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果属性越界");
             }
-            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetInfantryCavalry)
+            if (条目.效果对象 < TargetAll || 条目.效果对象 > 目标甲胄骑兵)
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果对象越界");
             }
@@ -304,7 +314,7 @@ public static class TechCatalog
             foreach (科技效果记录 附加 in 条目.效果条目)
             {
                 if (附加.效果属性 < 0 || 附加.效果属性 >= StatCount
-                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetInfantryCavalry)
+                    || 附加.效果对象 < TargetAll || 附加.效果对象 > 目标甲胄骑兵)
                 {
                     throw new System.InvalidOperationException($"科技 {下标} 附加效果越界");
                 }
@@ -363,12 +373,12 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..TargetInfantryCavalry 连续编号 0..13。</summary>
-    private const int 目标种类数 = 14;
+    /// <summary>目标分类全部取值个数：TargetAll..目标甲胄骑兵 连续编号 0..16。</summary>
+    private const int 目标种类数 = (int)效果目标总数;
 
     /// <summary>
     /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
-    /// 建表时已按 <see cref="TargetMatches"/> 把每项科技展开到它实际作用的全部目标分类，
+    /// 建表时已按 <see cref="科技目标匹配"/> 把每项科技展开到它实际作用的全部目标分类，
     /// 因此运行时只需遍历这张小表并按研究位图判断是否已研究，不再扫描 106 项全表。
     /// 纯静态、确定性，不进入校验和与存档。
     /// </summary>
@@ -387,7 +397,7 @@ public static class TechCatalog
                 long 主目标 = EffectTargetOf(编号);
                 for (int 请求目标 = 0; 请求目标 < 目标种类数; 请求目标++)
                 {
-                    if (TargetMatches(主目标, 请求目标))
+                    if (科技目标匹配(主目标, 请求目标))
                     {
                         追加贡献(列表, 主属性, 请求目标, 编号, 主数值);
                     }
@@ -406,7 +416,7 @@ public static class TechCatalog
                 }
                 for (int 请求目标 = 0; 请求目标 < 目标种类数; 请求目标++)
                 {
-                    if (TargetMatches(效果.Target, 请求目标))
+                    if (科技目标匹配(效果.Target, 请求目标))
                     {
                         追加贡献(列表, 效果.Stat, 请求目标, 编号, 效果.Amount);
                     }
@@ -477,9 +487,13 @@ public static class TechCatalog
 
     public static long RequiredBuilding(long techId) => 科技记录表[(int)techId].承载建筑;
 
-    /// <summary>建筑在科技结算中的效果对象：城堡用专属对象，其余建筑用 TargetBuilding。</summary>
-    public static long BuildingEffectTarget(long buildingType) =>
-        buildingType == BuildingTypes.Castle ? TargetCastle : TargetBuilding;
+    /// <summary>建筑在科技结算中的效果对象：箭塔、城堡用专属对象，其余建筑归为通用建筑。</summary>
+    public static long 建筑效果对象(long 建筑类型) => 建筑类型 switch
+    {
+        BuildingTypes.Castle => TargetCastle,
+        BuildingTypes.Tower => 目标箭塔,
+        _ => TargetBuilding,
+    };
 
     /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技、护甲三阶与帕提亚战术必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
@@ -606,7 +620,7 @@ public static class TechCatalog
         + CivilizationCatalog.StatBonus(文明, StatGatherRate, 作用对象);
 
     /// <summary>目标分类的可读名称，供展示层列举文明定向加成。</summary>
-    public static string TargetName(long target) => target switch
+    public static string 效果对象名称(long 对象) => 对象 switch
     {
         TargetAll => "全体",
         TargetInfantry => "步兵",
@@ -621,25 +635,37 @@ public static class TechCatalog
         TargetShip => "作战船只",
         TargetFishingShip => "渔船",
         TargetCastle => "城堡",
+        目标箭塔 => "箭塔",
+        目标掷斧兵 => "掷斧兵",
+        目标甲胄骑兵 => "甲胄骑兵",
         _ => "全体",
     };
 
-    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
-    public static long TargetOfUnit(long unitType, long armorClass)
+    /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，特殊家族单独归类，其余按护甲类型。</summary>
+    public static long 兵种效果对象(long 兵种, long 护甲类型)
     {
-        if (unitType == UnitDefs.BatteringRam
-            || unitType == UnitDefs.CappedRam
-            || unitType == UnitDefs.SiegeRam
-            || unitType == UnitDefs.Mangonel
-            || unitType == UnitDefs.Onager
-            || unitType == UnitDefs.SiegeOnager
-            || unitType == UnitDefs.Trebuchet
-            || unitType == UnitDefs.Scorpion
-            || unitType == UnitDefs.HeavyScorpion)
+        if (兵种 == UnitDefs.BatteringRam
+            || 兵种 == UnitDefs.CappedRam
+            || 兵种 == UnitDefs.SiegeRam
+            || 兵种 == UnitDefs.Mangonel
+            || 兵种 == UnitDefs.Onager
+            || 兵种 == UnitDefs.SiegeOnager
+            || 兵种 == UnitDefs.Trebuchet
+            || 兵种 == UnitDefs.Scorpion
+            || 兵种 == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
         }
-        return armorClass switch
+        long 家族 = UnitFamilies.FamilyOf(兵种);
+        if (家族 == UnitFamilies.UniqueThrowingAxeman)
+        {
+            return 目标掷斧兵;
+        }
+        if (家族 == UnitFamilies.UniqueCataphract)
+        {
+            return 目标甲胄骑兵;
+        }
+        return 护甲类型 switch
         {
             UnitArmorClass.Archer => TargetArcher,
             UnitArmorClass.Cavalry => TargetCavalry,
@@ -791,7 +817,7 @@ public static class TechCatalog
             {
                 continue;
             }
-            if (EffectStatOf(techId) == stat && TargetMatches(EffectTargetOf(techId), target))
+            if (EffectStatOf(techId) == stat && 科技目标匹配(EffectTargetOf(techId), target))
             {
                 bonus += EffectAmountOf(techId);
             }
@@ -802,7 +828,7 @@ public static class TechCatalog
             }
             foreach (ExtraEffect effect in extra)
             {
-                if (effect.Stat == stat && TargetMatches(effect.Target, target))
+                if (effect.Stat == stat && 科技目标匹配(effect.Target, target))
                 {
                     bonus += effect.Amount;
                 }
@@ -812,32 +838,44 @@ public static class TechCatalog
     }
 
     /// <summary>科技/文明目标是否作用于该对象：含全局、组合目标与骑射手按骑兵护甲归类的特例。</summary>
-    public static bool TargetMatches(long techTarget, long unitTarget)
+    public static bool 科技目标匹配(long 科技对象, long 兵种对象)
     {
-        if (techTarget == TargetAll || techTarget == unitTarget)
+        if (科技对象 == TargetAll || 科技对象 == 兵种对象)
         {
             return true;
         }
-        if (techTarget == TargetCavalry && unitTarget == TargetCavalryArcher)
+        if (科技对象 == TargetCavalry
+            && (兵种对象 == TargetCavalryArcher || 兵种对象 == 目标甲胄骑兵))
         {
             return true;
         }
-        // 建筑类科技同样作用于城堡；城堡专属科技不反向扩散到其它建筑。
-        if (techTarget == TargetBuilding && unitTarget == TargetCastle)
+        // 步兵通用科技同样作用于掷斧兵；掷斧兵专属科技不反向扩散到其它步兵。
+        if (科技对象 == TargetInfantry && 兵种对象 == 目标掷斧兵)
+        {
+            return true;
+        }
+        // 建筑类科技同样作用于箭塔与城堡；箭塔/城堡专属科技不反向扩散到其它建筑。
+        if (科技对象 == TargetBuilding
+            && (兵种对象 == TargetCastle || 兵种对象 == 目标箭塔))
         {
             return true;
         }
         // 船只通用科技（护甲/移速）同样作用于渔船；渔船专属科技不反向扩散到作战舰。
-        if (techTarget == TargetShip && unitTarget == TargetFishingShip)
+        if (科技对象 == TargetShip && 兵种对象 == TargetFishingShip)
         {
             return true;
         }
-        return techTarget == TargetMeleeInfantryCavalry
-            && (unitTarget == TargetInfantry || unitTarget == TargetCavalry)
-            || techTarget == TargetInfantryCavalry
-            && (unitTarget == TargetInfantry
-                || unitTarget == TargetCavalry
-                || unitTarget == TargetCavalryArcher);
+        return 科技对象 == TargetMeleeInfantryCavalry
+            && (兵种对象 == TargetInfantry
+                || 兵种对象 == TargetCavalry
+                || 兵种对象 == 目标掷斧兵
+                || 兵种对象 == 目标甲胄骑兵)
+            || 科技对象 == TargetInfantryCavalry
+            && (兵种对象 == TargetInfantry
+                || 兵种对象 == TargetCavalry
+                || 兵种对象 == TargetCavalryArcher
+                || 兵种对象 == 目标掷斧兵
+                || 兵种对象 == 目标甲胄骑兵);
     }
 
     /// <summary>升时代不提供任何单位属性加成，属性提升只来自具体科技。</summary>

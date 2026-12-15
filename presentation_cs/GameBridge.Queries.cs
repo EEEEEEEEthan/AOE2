@@ -120,7 +120,7 @@ public partial class GameBridge
     public long ProductionQueueCapacity => AoeSim.UnitCatalog.QueueDepth;
 
     /// <summary>
-    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.UnitsForBuilding"/>
+    /// 选中某类建筑时可训练的单位列表：与模拟层 <see cref="AoeSim.UnitCatalog.建筑可训练单位"/>
     /// 同源，附带名称与造价，供表现层动态生成训练按钮。联机时按本地席位的文明过滤独特单位。
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType) =>
