@@ -257,7 +257,76 @@ func _资产引用() -> void:
 			else:
 				hash_to_name[digest] = file_name
 			check_true(referenced.has(path), "%s 被 PresentationCatalog 引用" % file_name)
+			_检查无内部体素(path, file_name)
+			_检查网格规模不增(path, file_name)
 	bridge.queue_free()
+
+
+# 裁剪内部体素前（main 版模型）的 greedy_mesh 顶点数基线，即 6 × 合并后四边形数。
+# 裁剪后外壳内部会形成封闭空腔，网格器必须剔除不可见腔体面，顶点数不得超过该基线。
+const 网格顶点基线 := {
+	"伐木场.vox": 258, "侦察骑兵.vox": 474, "修道院.vox": 486, "僧侣.vox": 282,
+	"兵营.vox": 366, "农田.vox": 1230, "冠军剑士.vox": 252, "冲车.vox": 252,
+	"剑士.vox": 252, "加固墙.vox": 288, "双手剑士.vox": 246, "喷火船.vox": 360,
+	"圣骑士.vox": 498, "城堡.vox": 1422, "城镇中心.vox": 22752, "城镇中心投放.vox": 270,
+	"城门.vox": 264, "城门开启.vox": 168, "士兵.vox": 282, "大学.vox": 390,
+	"奇观.vox": 1080, "市场.vox": 444, "弓兵.vox": 306, "弩兵.vox": 258,
+	"弩炮.vox": 282, "强弩兵.vox": 258, "战舰.vox": 396, "戟兵.vox": 306,
+	"房屋.vox": 294, "投石机.vox": 354, "投石车.vox": 246, "攻城武器工厂.vox": 378,
+	"散兵.vox": 264, "木栅栏.vox": 84, "木栅栏城门开启.vox": 168, "村民.vox": 174,
+	"树.vox": 180, "武装步兵.vox": 252, "渔船.vox": 348, "火枪手.vox": 258,
+	"火炮.vox": 228, "炮船.vox": 348, "爆破船.vox": 372, "狼.vox": 504,
+	"石墙.vox": 264, "码头.vox": 834, "磨坊.vox": 480, "箭塔.vox": 444,
+	"精锐散兵.vox": 264, "羊.vox": 330, "贸易船.vox": 348, "贸易车.vox": 372,
+	"轻骑兵.vox": 504, "运输船.vox": 216, "采矿营.vox": 300, "重装骑射手.vox": 576,
+	"野猪.vox": 468, "铁匠铺.vox": 366, "长剑士.vox": 252, "长弓兵.vox": 306,
+	"长枪兵.vox": 282, "长矛兵.vox": 276, "靶场.vox": 480, "马厩.vox": 480,
+	"骆驼兵.vox": 384, "骑兵.vox": 486, "骑士.vox": 486, "骑射手.vox": 558,
+	"鹿.vox": 510,
+}
+
+
+func _检查网格规模不增(path: String, file_name: String) -> void:
+	check_true(网格顶点基线.has(file_name), "%s 有网格顶点基线" % file_name)
+	if not 网格顶点基线.has(file_name):
+		return
+	var model: Dictionary = 体素模型.加载模型(path, Color(0.82, 0.22, 0.2), 0.125)
+	var mesh := model["网格"] as ArrayMesh
+	check(mesh != null, "%s 可网格化" % file_name)
+	if mesh == null:
+		return
+	var 顶点数: int = (mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+	check(顶点数 <= int(网格顶点基线[file_name]),
+		"%s 顶点数 %d 不超过旧基线 %d" % [file_name, 顶点数, int(网格顶点基线[file_name])])
+
+
+func _检查无内部体素(path: String, file_name: String) -> void:
+	# 防回归：.vox 不得保留六邻格全被占用的不透明体素（它们不产生可见面，只会增加体积与解析耗时）。
+	var 解析: Dictionary = 体素模型._解析(path)
+	var 体素表: Dictionary = 解析["体素表"]
+	var 调色板: Array = 解析["调色板"]
+	var 内部数量 := 0
+	for 坐标: Vector3i in 体素表:
+		var 颜色索引: int = 体素表[坐标]
+		var 下标 := 颜色索引 - 1
+		if 下标 >= 0 and 下标 < 调色板.size() and (调色板[下标] as Color).a < 1.0:
+			continue
+		var 被包裹 := true
+		for 偏移: Vector3i in [
+				Vector3i(1, 0, 0), Vector3i(-1, 0, 0),
+				Vector3i(0, 1, 0), Vector3i(0, -1, 0),
+				Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+			var 邻居 := 坐标 + 偏移
+			if not 体素表.has(邻居):
+				被包裹 = false
+				break
+			var 邻居下标: int = 体素表[邻居] - 1
+			if 邻居下标 >= 0 and 邻居下标 < 调色板.size() and (调色板[邻居下标] as Color).a < 1.0:
+				被包裹 = false
+				break
+		if 被包裹:
+			内部数量 += 1
+	check_eq(内部数量, 0, "%s 不含内部不可见体素" % file_name)
 
 
 func _sha256(bytes: PackedByteArray) -> String:
