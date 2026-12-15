@@ -579,8 +579,19 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechScaleMail) == TechCatalog.StatArmorMelee
             && TechCatalog.EffectTargetOf(TechCatalog.TechScaleMail) == TechCatalog.TargetInfantry
-            && TechCatalog.EffectAmountOf(TechCatalog.TechScaleMail) == 1,
-            "scale mail is infantry melee armor +1");
+            && TechCatalog.EffectAmountOf(TechCatalog.TechScaleMail) == 1
+            && TechCatalog.EffectCountOf(TechCatalog.TechScaleMail) == 2,
+            "scale mail is infantry melee and pierce armor +1");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechIronCasting) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechIronCasting)
+                == TechCatalog.TargetMeleeInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechIronCasting) == 1
+            && TechCatalog.EffectStatOf(TechCatalog.TechBlastFurnace) == TechCatalog.StatDamage
+            && TechCatalog.EffectTargetOf(TechCatalog.TechBlastFurnace)
+                == TechCatalog.TargetMeleeInfantryCavalry
+            && TechCatalog.EffectAmountOf(TechCatalog.TechBlastFurnace) == 2,
+            "iron casting and blast furnace buff melee infantry and cavalry");
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechFletching) == TechCatalog.StatDamage
             && TechCatalog.EffectTargetOf(TechCatalog.TechFletching) == TechCatalog.TargetArcher
@@ -603,6 +614,7 @@ public static partial class KernelSelfTest
         long archerBase = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage);
         long siegeBase = sim.World.GetValue(siege, SimComponents.Combat, SimComponents.Damage);
         long infantryArmorBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee);
+        long infantryPierceBase = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorPierce);
 
         Expect(failures, sim.Research(0, TechCatalog.TechForging), "basic: forging starts");
         AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechForging) + 5);
@@ -619,12 +631,40 @@ public static partial class KernelSelfTest
         Expect(failures, sim.Research(0, TechCatalog.TechScaleMail), "basic: scale mail starts");
         AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechScaleMail) + 5);
         Expect(failures,
-            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee) == infantryArmorBase + 1,
-            "basic: scale mail buffs infantry melee armor");
+            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee) == infantryArmorBase + 1
+            && sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorPierce)
+                == infantryPierceBase + 1,
+            "basic: scale mail buffs infantry melee and pierce armor");
         Expect(failures,
             sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee)
-                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee,
+                == UnitDefs.Get(UnitDefs.Archer).ArmorMelee
+            && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce)
+                == UnitDefs.Get(UnitDefs.Archer).ArmorPierce,
             "basic: scale mail leaves archers unchanged");
+
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        long infantryDamageAfterForging = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage);
+        long cavalryDamageAfterForging = sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage);
+        Expect(failures, sim.Research(0, TechCatalog.TechIronCasting), "basic: iron casting starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechIronCasting) + 5);
+        Expect(failures,
+            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage)
+                == infantryDamageAfterForging + 1
+            && sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage)
+                == cavalryDamageAfterForging + 1
+            && sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage) == cavalryArcherBase
+            && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage) == archerBase,
+            "basic: iron casting buffs melee infantry and cavalry only");
+        Expect(failures, sim.Research(0, TechCatalog.TechBlastFurnace), "basic: blast furnace starts");
+        AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBlastFurnace) + 5);
+        Expect(failures,
+            sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.Damage)
+                == infantryDamageAfterForging + 3
+            && sim.World.GetValue(cavalry, SimComponents.Combat, SimComponents.Damage)
+                == cavalryDamageAfterForging + 3
+            && sim.World.GetValue(cavalryArcher, SimComponents.Combat, SimComponents.Damage) == cavalryArcherBase
+            && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.Damage) == archerBase,
+            "basic: blast furnace adds +2 to melee infantry and cavalry only");
     }
 
     /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
@@ -1166,9 +1206,12 @@ public static partial class KernelSelfTest
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechRingArcherArmor) == TechCatalog.StatArmorPierce
             && TechCatalog.EffectTargetOf(TechCatalog.TechRingArcherArmor) == TechCatalog.TargetArcher
+            && TechCatalog.EffectAmountOf(TechCatalog.TechRingArcherArmor) == 2
             && TechCatalog.EffectStatOf(TechCatalog.TechChainBardingArmor) == TechCatalog.StatArmorMelee
-            && TechCatalog.EffectTargetOf(TechCatalog.TechChainBardingArmor) == TechCatalog.TargetCavalry,
-            "armor: new tiers feed the existing archer/cavalry armor columns");
+            && TechCatalog.EffectTargetOf(TechCatalog.TechChainBardingArmor) == TechCatalog.TargetCavalry
+            && TechCatalog.EffectCountOf(TechCatalog.TechRingArcherArmor) == 2
+            && TechCatalog.EffectCountOf(TechCatalog.TechChainBardingArmor) == 2,
+            "armor: new tiers feed both armor columns");
 
         var sim = new GameSim(new NavGrid(16, 16), 641, 2, 6);
         sim.Progress(0).Age = TechCatalog.AgeImperial;
@@ -1177,8 +1220,13 @@ public static partial class KernelSelfTest
         SpawnCompleteBuilding(sim, BuildingTypes.Blacksmith, 8, 8, 0);
         long archer = sim.SpawnUnit(2, 2, 0, UnitDefs.Archer);
         long knight = sim.SpawnUnit(3, 2, 0, UnitDefs.Knight);
+        long infantry = sim.SpawnUnit(4, 2, 0, UnitDefs.Swordsman);
+        long archerMelee = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee);
         long archerPierce = sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce);
         long knightMelee = sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee);
+        long knightPierce = sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorPierce);
+        long infantryMelee = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee);
+        long infantryPierce = sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorPierce);
 
         Expect(failures, !sim.Research(0, TechCatalog.TechRingArcherArmor),
             "armor: ring archer armor needs leather first");
@@ -1194,10 +1242,12 @@ public static partial class KernelSelfTest
         {
             Expect(failures, sim.Research(0, tech), $"armor: archer tier {tech} starts");
             AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
-            archerPierce += 1;
+            archerMelee += 1;
+            archerPierce += tech == TechCatalog.TechRingArcherArmor ? 2 : 1;
             Expect(failures,
-                sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce) == archerPierce,
-                $"armor: archer pierce armor reaches {archerPierce}");
+                sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorMelee) == archerMelee
+                && sim.World.GetValue(archer, SimComponents.Combat, SimComponents.ArmorPierce) == archerPierce,
+                $"armor: archer armor reaches {archerMelee}/{archerPierce}");
         }
         foreach (long tech in new[]
         {
@@ -1209,18 +1259,46 @@ public static partial class KernelSelfTest
             Expect(failures, sim.Research(0, tech), $"armor: cavalry tier {tech} starts");
             AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
             knightMelee += 1;
+            knightPierce += tech == TechCatalog.TechPlateBardingArmor ? 2 : 1;
             Expect(failures,
-                sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee) == knightMelee,
-                $"armor: cavalry melee armor reaches {knightMelee}");
+                sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorMelee) == knightMelee
+                && sim.World.GetValue(knight, SimComponents.Combat, SimComponents.ArmorPierce) == knightPierce,
+                $"armor: cavalry armor reaches {knightMelee}/{knightPierce}");
+        }
+        foreach (long tech in new[]
+        {
+            TechCatalog.TechScaleMail,
+            TechCatalog.TechMailArmor,
+            TechCatalog.TechPlateArmor,
+        })
+        {
+            Expect(failures, sim.Research(0, tech), $"armor: infantry tier {tech} starts");
+            AdvanceTicks(sim, (int)TechCatalog.TechResearchTicksFor(tech) + 5);
+            infantryMelee += 1;
+            infantryPierce += tech == TechCatalog.TechPlateArmor ? 2 : 1;
+            Expect(failures,
+                sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorMelee) == infantryMelee
+                && sim.World.GetValue(infantry, SimComponents.Combat, SimComponents.ArmorPierce) == infantryPierce,
+                $"armor: infantry armor reaches {infantryMelee}/{infantryPierce}");
         }
         Expect(failures,
             TechCatalog.EffectiveStatFor(
-                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetArcher) == 3,
-            "armor: three archer tiers total +3 pierce");
+                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetArcher) == 3
+            && TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetArcher) == 4,
+            "armor: three archer tiers total +3 melee and +4 pierce");
         Expect(failures,
             TechCatalog.EffectiveStatFor(
-                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetCavalry) == 3,
-            "armor: three cavalry tiers total +3 melee");
+                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetCavalry) == 3
+            && TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetCavalry) == 4,
+            "armor: three cavalry tiers total +3 melee and +4 pierce");
+        Expect(failures,
+            TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorMelee, 0, TechCatalog.TargetInfantry) == 3
+            && TechCatalog.EffectiveStatFor(
+                sim.PlayerResearch(0), TechCatalog.StatArmorPierce, 0, TechCatalog.TargetInfantry) == 4,
+            "armor: three infantry tiers total +3 melee and +4 pierce");
         Expect(failures, ArmorLineChecksum() == ArmorLineChecksum(),
             "armor: three-tier research deterministic and checksum-stable");
     }
