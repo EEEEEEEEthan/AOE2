@@ -265,6 +265,8 @@ public partial class GameBridge
                     building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdTicksTotal) },
             });
         }
+        long buildingType = world.GetValue(
+            building, AoeSim.SimComponents.Building, AoeSim.SimComponents.BuildingType);
         long count = world.GetValue(
             building, AoeSim.SimComponents.Production, AoeSim.SimComponents.ProdQueueCount);
         for (long index = 0; index < count; index++)
@@ -272,7 +274,10 @@ public partial class GameBridge
             string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
             long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
             long ticks = AoeSim.ProductionSystem.EffectiveTicks(
-                _session.Server.Sim.Civ(MyTeam), _session.Server.Sim.PlayerResearch(MyTeam), unitType);
+                _session.Server.Sim.Civ(MyTeam),
+                _session.Server.Sim.PlayerResearch(MyTeam),
+                unitType,
+                buildingType);
             result.Add(new Godot.Collections.Dictionary
             {
                 { "slot", index + 1 },

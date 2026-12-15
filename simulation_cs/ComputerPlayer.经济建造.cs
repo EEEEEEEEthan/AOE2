@@ -60,7 +60,8 @@ public sealed partial class ComputerPlayer
         {
             return;
         }
-        bool needsHouse = scan.房屋地基数 == 0
+        bool needsHouse = !Sim.IsResearched(Team, TechCatalog.TechCivMongolsNomads)
+            && scan.房屋地基数 == 0
             && scan.房屋数 < 最大房屋数
             && Sim.PopulationCap(Team) - Sim.PopulationUsed(Team) <= _档案.房屋余量;
         if (needsHouse

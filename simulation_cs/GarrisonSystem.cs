@@ -95,20 +95,21 @@ public static class GarrisonSystem
         long baseCapacity = type == BuildingTypes.Tower
             ? BuildingTypes.TowerGarrisonCapacity(towerLevel)
             : BuildingTypes.GarrisonCapacity(type);
+        long effectTarget = TechCatalog.BuildingEffectTarget(type);
         long damage = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatDamage,
-            baseDamage, TechCatalog.TargetBuilding);
+            baseDamage, effectTarget);
         long rangeMax = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatRangeMax,
-            baseRange, TechCatalog.TargetBuilding);
+            baseRange, effectTarget);
         long cooldown = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatCooldown,
-            baseCooldown, TechCatalog.TargetBuilding);
+            baseCooldown, effectTarget);
         // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
         // 射击孔把最小射程降 1 格，从而能攻击贴边单位。距离口径见 CombatSystem.FootprintDistance。
         long rangeMin = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatMinRange,
-            2, TechCatalog.TargetBuilding);
+            2, effectTarget);
         rangeMin = System.Math.Max(0, rangeMin);
         if (!l.战斗.组件.Has(building))
         {

@@ -1409,8 +1409,8 @@ public static partial class KernelSelfTest
     /// </summary>
     private static void CheckCoreMilitaryTechs(List<string> failures)
     {
-        Expect(failures, TechCatalog.TechCount == 109,
-            "core military techs, heavy camel, cartography, heresy and loom extend catalog to 109");
+        Expect(failures, TechCatalog.TechCount == 114,
+            "second castle unique techs extend catalog to 114");
         Expect(failures,
             TechCatalog.RequiredBuilding(TechCatalog.TechBloodlines) == BuildingTypes.Stable
             && TechCatalog.RequiredBuilding(TechCatalog.TechHusbandry) == BuildingTypes.Stable
@@ -1623,7 +1623,7 @@ public static partial class KernelSelfTest
         {
             for (long 属性 = 0; 属性 < TechCatalog.StatCount; 属性++)
             {
-                for (long 目标 = 0; 目标 <= TechCatalog.TargetCastle; 目标++)
+                for (long 目标 = 0; 目标 < TechCatalog.TargetCount; 目标++)
                 {
                     if (TechCatalog.TechBonus(位图, 属性, 目标)
                         != TechCatalog.逐项累计科技加成(位图, 属性, 目标))
@@ -1766,5 +1766,277 @@ public static partial class KernelSelfTest
         sim.生成村民(4, 3, 0, 0.09, 20, 0.5, 1);
         AdvanceTicks(sim, 10);
         return sim.World.Checksum();
+    }
+
+    /// <summary>
+    /// 五文明第二门城堡独特科技（AOE-408）：归属/时代/承载建筑/效果数值与实战效果。
+    /// 骑士精神按马厩区分、灌注按兵营区分；游牧让房屋不再影响人口上限；城垛与希腊火只强化对应目标。
+    /// </summary>
+    private static void 检查五文明第二城堡独特科技(List<string> failures)
+    {
+        (long Civ, long Tech, long Age)[] 表 =
+        {
+            (CivilizationCatalog.Franks, TechCatalog.TechCivFranksChivalry, TechCatalog.AgeImperial),
+            (CivilizationCatalog.Goths, TechCatalog.TechCivGothsPerfusion, TechCatalog.AgeImperial),
+            (CivilizationCatalog.Mongols, TechCatalog.TechCivMongolsNomads, TechCatalog.AgeImperial),
+            (CivilizationCatalog.Teutons, TechCatalog.TechCivTeutonsCrenellations, TechCatalog.AgeImperial),
+            (CivilizationCatalog.Byzantines, TechCatalog.TechCivByzantinesGreekFire, TechCatalog.AgeCastle),
+        };
+        foreach ((long civ, long tech, long age) in 表)
+        {
+            Expect(failures,
+                TechCatalog.IsCivUnique(tech)
+                && TechCatalog.RequiredCiv(tech) == civ
+                && TechCatalog.RequiredBuilding(tech) == BuildingTypes.Castle
+                && TechCatalog.RequiredAge(tech) == age,
+                $"{TechCatalog.TechName(tech)} belongs to its civ, castle and age");
+            for (long other = 0; other < CivilizationCatalog.Count; other++)
+            {
+                if (other != civ)
+                {
+                    Expect(failures,
+                        !TechCatalog.IsAvailable(other, tech),
+                        $"{CivilizationCatalog.Name(other)} cannot research {TechCatalog.TechName(tech)}");
+                }
+            }
+        }
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivFranksChivalry)
+                == TechCatalog.StatTrainingSpeedPercent
+            && TechCatalog.EffectTargetOf(TechCatalog.TechCivFranksChivalry)
+                == TechCatalog.TargetStableTraining
+            && TechCatalog.EffectAmountOf(TechCatalog.TechCivFranksChivalry) == 26214,
+            "chivalry adds 40 percent stable training speed");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivGothsPerfusion)
+                == TechCatalog.StatTrainingSpeedPercent
+            && TechCatalog.EffectTargetOf(TechCatalog.TechCivGothsPerfusion)
+                == TechCatalog.TargetBarracksTraining
+            && TechCatalog.EffectAmountOf(TechCatalog.TechCivGothsPerfusion) == Fixed.Scale,
+            "perfusion doubles barracks training speed");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivMongolsNomads) == TechCatalog.StatNone,
+            "nomads is a marker tech handled by population system");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivTeutonsCrenellations)
+                == TechCatalog.StatRangeMax
+            && TechCatalog.EffectTargetOf(TechCatalog.TechCivTeutonsCrenellations)
+                == TechCatalog.TargetCastle
+            && TechCatalog.EffectAmountOf(TechCatalog.TechCivTeutonsCrenellations) == 3,
+            "crenellations adds 3 castle range");
+        Expect(failures,
+            TechCatalog.EffectStatOf(TechCatalog.TechCivByzantinesGreekFire)
+                == TechCatalog.StatRangeMax
+            && TechCatalog.EffectTargetOf(TechCatalog.TechCivByzantinesGreekFire)
+                == TechCatalog.TargetFireShip
+            && TechCatalog.EffectAmountOf(TechCatalog.TechCivByzantinesGreekFire) == 1,
+            "greek fire adds 1 fire ship range");
+        Expect(failures,
+            TechCatalog.TargetOfUnit(UnitDefs.FireShip, UnitArmorClass.Ship)
+                == TechCatalog.TargetFireShip
+            && TechCatalog.TargetOfUnit(UnitDefs.FastFireShip, UnitArmorClass.Ship)
+                == TechCatalog.TargetFireShip
+            && TechCatalog.TargetOfUnit(UnitDefs.Warship, UnitArmorClass.Ship)
+                == TechCatalog.TargetShip
+            && TechCatalog.TargetMatches(TechCatalog.TargetShip, TechCatalog.TargetFireShip)
+            && !TechCatalog.TargetMatches(TechCatalog.TargetFireShip, TechCatalog.TargetShip),
+            "fire ships get their own target while keeping generic ship bonuses");
+
+        // 骑士精神：法兰克马厩训练 +40%，兵营与靶场不受影响。
+        var chivalry = 新建文明对局(941, CivilizationCatalog.Franks);
+        chivalry.Progress(0).Age = TechCatalog.AgeImperial;
+        补足资源(chivalry);
+        long stable = chivalry.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Stable);
+        long barracks = chivalry.SpawnCompletedBuilding(8, 2, 0, BuildingTypes.Barracks);
+        long archery = chivalry.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.ArcheryRange);
+        Expect(failures, chivalry.SpawnCompletedBuilding(2, 10, 0, BuildingTypes.Castle) >= 0,
+            "chivalry research castle placed");
+        long baseKnight = UnitCatalog.Ticks(UnitDefs.Knight);
+        long baseSword = UnitCatalog.Ticks(UnitDefs.Swordsman);
+        long baseArcher = UnitCatalog.Ticks(UnitDefs.Archer);
+        Expect(failures,
+            ProductionSystem.EffectiveTicks(
+                CivilizationCatalog.Franks, 研究位图.空, UnitDefs.Knight, BuildingTypes.Stable)
+                == baseKnight,
+            "franks knight starts at base training ticks");
+        ResearchTech(chivalry, TechCatalog.TechCivFranksChivalry);
+        long expectedKnight = System.Math.Max(
+            1, baseKnight * Fixed.Scale / (Fixed.Scale + 26214));
+        Expect(failures,
+            ProductionSystem.EffectiveTicks(
+                CivilizationCatalog.Franks, chivalry.PlayerResearch(0),
+                UnitDefs.Knight, BuildingTypes.Stable) == expectedKnight,
+            "chivalry speeds up stable training by forty percent");
+        Expect(failures,
+            ProductionSystem.EffectiveTicks(
+                CivilizationCatalog.Franks, chivalry.PlayerResearch(0),
+                UnitDefs.Swordsman, BuildingTypes.Barracks) == baseSword
+            && ProductionSystem.EffectiveTicks(
+                CivilizationCatalog.Franks, chivalry.PlayerResearch(0),
+                UnitDefs.Archer, BuildingTypes.ArcheryRange) == baseArcher,
+            "chivalry leaves barracks and archery range training unchanged");
+        Expect(failures, chivalry.Train(stable, UnitDefs.Knight), "chivalry knight training starts");
+        Expect(failures,
+            chivalry.World.GetValue(stable, SimComponents.Production, SimComponents.ProdTicksTotal)
+                == expectedKnight,
+            "chivalry shortens the stable production queue total ticks");
+
+        // 灌注：哥特兵营训练速度 +100% 使耗时减半，马厩不受影响。
+        var perfusion = 新建文明对局(942, CivilizationCatalog.Goths);
+        perfusion.Progress(0).Age = TechCatalog.AgeImperial;
+        补足资源(perfusion);
+        long gothCastle = perfusion.SpawnCompletedBuilding(14, 2, 0, BuildingTypes.Castle);
+        long gothBarracks = perfusion.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Barracks);
+        long gothStable = perfusion.SpawnCompletedBuilding(8, 2, 0, BuildingTypes.Stable);
+        long beforeBarracks = ProductionSystem.EffectiveTicks(
+            CivilizationCatalog.Goths, 研究位图.空, UnitDefs.Swordsman, BuildingTypes.Barracks);
+        long beforeStable = ProductionSystem.EffectiveTicks(
+            CivilizationCatalog.Goths, 研究位图.空, UnitDefs.Knight, BuildingTypes.Stable);
+        ResearchTech(perfusion, TechCatalog.TechCivGothsPerfusion);
+        long afterBarracks = ProductionSystem.EffectiveTicks(
+            CivilizationCatalog.Goths, perfusion.PlayerResearch(0),
+            UnitDefs.Swordsman, BuildingTypes.Barracks);
+        long afterStable = ProductionSystem.EffectiveTicks(
+            CivilizationCatalog.Goths, perfusion.PlayerResearch(0),
+            UnitDefs.Knight, BuildingTypes.Stable);
+        Expect(failures,
+            afterBarracks == System.Math.Max(1, beforeBarracks / 2)
+            && afterBarracks < beforeBarracks,
+            "perfusion halves barracks training ticks");
+        Expect(failures, afterStable == beforeStable, "perfusion leaves stable training unchanged");
+        Expect(failures, perfusion.Train(gothBarracks, UnitDefs.Swordsman), "perfusion training starts");
+        Expect(failures,
+            perfusion.World.GetValue(gothBarracks, SimComponents.Production, SimComponents.ProdTicksTotal)
+                == afterBarracks,
+            "perfusion shortens the barracks production queue total ticks");
+
+        // 游牧：研究后人口上限直接达到对局上限，毁房/新建房/易主都不再改变研究方上限。
+        var nomads = 新建文明对局(943, CivilizationCatalog.Mongols);
+        nomads.Progress(0).Age = TechCatalog.AgeImperial;
+        补足资源(nomads);
+        long house = nomads.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.House);
+        long nomadCastle = nomads.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Castle);
+        Expect(failures, nomads.PopulationCap(0) == 5, "house caps mongols before nomads");
+        ResearchTech(nomads, TechCatalog.TechCivMongolsNomads);
+        long capMax = PopulationSystem.CapMax(nomads.World, 0);
+        Expect(failures,
+            nomads.PopulationCap(0) == capMax
+            && nomads.CanSpawnPopulation(0, capMax),
+            "nomads raises population cap to the match limit");
+        建筑系统.Ruin(nomads.World, nomads.Grid, house);
+        Expect(failures, nomads.PopulationCap(0) == capMax, "ruining a house never lowers nomads cap");
+        long newHouse = nomads.SpawnCompletedBuilding(2, 10, 0, BuildingTypes.House);
+        Expect(failures, nomads.PopulationCap(0) == capMax, "new houses do not change nomads cap");
+        Expect(failures, 建筑易主结算.Transfer(nomads, newHouse, 1), "house transfers away after nomads");
+        Expect(failures,
+            nomads.PopulationCap(0) == capMax && nomads.PopulationCap(1) == 5,
+            "nomads keeps its cap while the new owner gets the house cap");
+        MatchState snapshotMatch = MatchState.Create(nomads.World, 2, MatchConfig.Standard);
+        SnapshotFrame nomadFrame = SnapshotFrame.Build(
+            nomads.World, nomads.Lockstep.Turn, snapshotMatch);
+        Expect(failures,
+            nomadFrame.Players[0].PopulationCap == capMax,
+            "nomads population cap survives snapshot projection");
+
+        // 城垛：条顿城堡射程 +3，现存与新建城堡都生效，其它建筑不变。
+        var crenellations = 新建文明对局(944, CivilizationCatalog.Teutons);
+        crenellations.Progress(0).Age = TechCatalog.AgeImperial;
+        补足资源(crenellations);
+        long castle = crenellations.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Castle);
+        long tower = crenellations.SpawnCompletedBuilding(12, 2, 0, BuildingTypes.Tower);
+        long baseCastleRange = BuildingTypes.AttackRange(BuildingTypes.Castle);
+        long baseTowerRange = BuildingTypes.AttackRange(BuildingTypes.Tower);
+        Expect(failures,
+            crenellations.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMax)
+                == baseCastleRange,
+            "castle starts at base range");
+        ResearchTech(crenellations, TechCatalog.TechCivTeutonsCrenellations);
+        Expect(failures,
+            crenellations.World.GetValue(castle, SimComponents.Combat, SimComponents.RangeMax)
+                == baseCastleRange + 3,
+            "crenellations adds three range to existing castles");
+        long freshCastle = crenellations.SpawnCompletedBuilding(10, 10, 0, BuildingTypes.Castle);
+        Expect(failures,
+            crenellations.World.GetValue(freshCastle, SimComponents.Combat, SimComponents.RangeMax)
+                == baseCastleRange + 3,
+            "crenellations applies to newly built castles");
+        Expect(failures,
+            crenellations.World.GetValue(tower, SimComponents.Combat, SimComponents.RangeMax)
+                == baseTowerRange,
+            "crenellations leaves tower range unchanged");
+
+        // 希腊火：拜占庭火船与快速火船射程 +1，其它作战舰不变。
+        var greekFire = 新建文明对局(945, CivilizationCatalog.Byzantines);
+        greekFire.Progress(0).Age = TechCatalog.AgeCastle;
+        补足资源(greekFire);
+        greekFire.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Castle);
+        long fireShip = greekFire.SpawnFireShip(12, 12, 0);
+        long warship = greekFire.SpawnWarship(14, 12, 0);
+        long baseFireRange = greekFire.World.GetValue(
+            fireShip, SimComponents.Combat, SimComponents.RangeMax);
+        long baseWarshipRange = greekFire.World.GetValue(
+            warship, SimComponents.Combat, SimComponents.RangeMax);
+        ResearchTech(greekFire, TechCatalog.TechCivByzantinesGreekFire);
+        Expect(failures,
+            greekFire.World.GetValue(fireShip, SimComponents.Combat, SimComponents.RangeMax)
+                == baseFireRange + 1,
+            "greek fire adds one range to existing fire ships");
+        long freshFire = greekFire.SpawnFireShip(16, 12, 0);
+        Expect(failures,
+            greekFire.World.GetValue(freshFire, SimComponents.Combat, SimComponents.RangeMax)
+                == baseFireRange + 1,
+            "greek fire applies to newly spawned fire ships");
+        Expect(failures,
+            greekFire.World.GetValue(warship, SimComponents.Combat, SimComponents.RangeMax)
+                == baseWarshipRange,
+            "greek fire leaves warship range unchanged");
+
+        var fastFire = 新建文明对局(946, CivilizationCatalog.Byzantines);
+        fastFire.Progress(0).Age = TechCatalog.AgeCastle;
+        fastFire.Progress(0).Research = TechCatalog.ResearchBit(TechCatalog.TechNavalHullUpgrade1);
+        补足资源(fastFire);
+        fastFire.SpawnCompletedBuilding(2, 2, 0, BuildingTypes.Castle);
+        long fastShip = fastFire.SpawnFireShip(12, 12, 0);
+        Expect(failures,
+            fastFire.World.GetValue(fastShip, SimComponents.Combat, SimComponents.UnitType)
+                == UnitDefs.FastFireShip,
+            "hull upgrade resolves fire ship to fast fire ship");
+        long baseFastRange = fastFire.World.GetValue(
+            fastShip, SimComponents.Combat, SimComponents.RangeMax);
+        ResearchTech(fastFire, TechCatalog.TechCivByzantinesGreekFire);
+        Expect(failures,
+            fastFire.World.GetValue(fastShip, SimComponents.Combat, SimComponents.RangeMax)
+                == baseFastRange + 1,
+            "greek fire adds one range to fast fire ships");
+
+        // 五项新科技位图随快照往返一致。
+        研究位图 新科技位图 = TechCatalog.ResearchBit(TechCatalog.TechCivFranksChivalry)
+            | TechCatalog.ResearchBit(TechCatalog.TechCivGothsPerfusion)
+            | TechCatalog.ResearchBit(TechCatalog.TechCivMongolsNomads)
+            | TechCatalog.ResearchBit(TechCatalog.TechCivTeutonsCrenellations)
+            | TechCatalog.ResearchBit(TechCatalog.TechCivByzantinesGreekFire);
+        var snapshotSim = new GameSim(new NavGrid(12, 12), 947, 2, 6, MatchConfig.Standard);
+        snapshotSim.Progress(0).Research = 新科技位图;
+        SnapshotFrame frame = SnapshotFrame.Build(
+            snapshotSim.World, snapshotSim.Lockstep.Turn, snapshotSim.Match);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        Expect(failures,
+            decoded.Players[0].Research == 新科技位图.低段
+            && decoded.Players[0].ResearchHigh == 新科技位图.高段,
+            "second unique castle techs survive snapshot roundtrip");
+    }
+
+    private static GameSim 新建文明对局(long seed, long civ) =>
+        new(
+            new NavGrid(24, 24), seed, 2, 6, null, null,
+            GameSim.DefaultFieldCacheCapacity, new[] { civ, civ });
+
+    private static void 补足资源(GameSim sim)
+    {
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 50000);
+            sim.AddResource(1, kind, 50000);
+        }
     }
 }

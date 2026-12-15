@@ -332,11 +332,16 @@ public static class ProductionSystem
     public static long EffectiveTicks(研究位图 research, long unitType) =>
         EffectiveTicks(CivilizationCatalog.Generic, research, unitType);
 
+    /// <summary>不带承载建筑上下文时只结算全局与按兵种的目标加成，保持既有调用兼容。</summary>
+    public static long EffectiveTicks(long civ, 研究位图 research, long unitType) =>
+        EffectiveTicks(civ, research, unitType, -1);
+
     /// <summary>
-    /// 该兵种在当前研究位图与文明加成下的实际生产耗时：征兵按比例缩短军事单位耗时，
-    /// 文明训练速度加成只作用于匹配的兵种。生产队列与界面读同一个口径。
+    /// 该兵种在当前研究位图、文明加成与承载建筑下的实际生产耗时：征兵等按比例缩短军事单位耗时；
+    /// 训练速度百分比加成按承载建筑（马厩/兵营）区分，+100% 使耗时减半。
+    /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
     /// </summary>
-    public static long EffectiveTicks(long civ, 研究位图 research, long unitType)
+    public static long EffectiveTicks(long civ, 研究位图 research, long unitType, long buildingType)
     {
         long ticks = UnitCatalog.Ticks(unitType);
         if (!UnitDefs.IsMilitaryUnit(unitType))
@@ -345,25 +350,42 @@ public static class ProductionSystem
         }
         long target = TechCatalog.TargetOfUnit(unitType, UnitDefs.Get(unitType).ArmorClass);
         long speedBonus = TechCatalog.TechBonus(
-            research, TechCatalog.StatTrainingSpeed, TechCatalog.TargetAll)
+            research, TechCatalog.StatTrainingSpeed, target)
             + CivilizationCatalog.StatBonus(civ, TechCatalog.StatTrainingSpeed, target);
-        if (speedBonus <= 0)
+        if (speedBonus > 0)
         {
-            return ticks;
+            long remaining = Fixed.Scale - speedBonus;
+            if (remaining < 0)
+            {
+                remaining = 0;
+            }
+            ticks = System.Math.Max(1, ticks * remaining / Fixed.Scale);
         }
-        long remaining = Fixed.Scale - speedBonus;
-        if (remaining < 0)
+        long buildingTarget = TechCatalog.TrainingBuildingTarget(buildingType);
+        if (buildingTarget >= 0)
         {
-            remaining = 0;
+            long speedPercent = TechCatalog.TechBonus(
+                research, TechCatalog.StatTrainingSpeedPercent, buildingTarget)
+                + CivilizationCatalog.StatBonus(
+                    civ, TechCatalog.StatTrainingSpeedPercent, buildingTarget);
+            if (speedPercent > 0)
+            {
+                long denominator = Fixed.Scale + speedPercent;
+                long scaled = ticks * Fixed.Scale;
+                ticks = System.Math.Max(1, scaled / denominator);
+            }
         }
-        return System.Math.Max(1, ticks * remaining / Fixed.Scale);
+        return ticks;
     }
 
     private static void Start(
         SimWorld world, in ProductionLayout l, long building, long unitType,
         long civ, 研究位图 research)
     {
-        long ticks = EffectiveTicks(civ, research, unitType);
+        long buildingType = l.建筑.组件.Has(building)
+            ? l.建筑.组件.Get(building, l.建筑.BuildingType)
+            : -1;
+        long ticks = EffectiveTicks(civ, research, unitType, buildingType);
         l.生产.组件.Set(building, l.生产.ProdCurrent, unitType);
         l.生产.组件.Set(building, l.生产.ProdTicksLeft, ticks);
         l.生产.组件.Set(building, l.生产.ProdTicksTotal, ticks);

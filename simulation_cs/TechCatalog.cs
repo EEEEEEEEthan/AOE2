@@ -190,7 +190,16 @@ public static class TechCatalog
     // +1 近战护甲、+1 远程护甲；主效果承载生命，两条护甲走附加效果。追加在末尾、不改旧 id。
     public const long 科技织布机 = 108;
 
-    public const long TechCount = 109;
+    // 五文明第二门城堡独特科技（AOE-408）：法兰克/哥特/蒙古/条顿/拜占庭各补一门原作科技，
+    // 承载建筑为城堡，RequiredCiv 指向所属文明。希腊火为城堡时代，其余为帝王时代。
+    // 追加在末尾，不改旧 id。
+    public const long TechCivFranksChivalry = 109;
+    public const long TechCivGothsPerfusion = 110;
+    public const long TechCivMongolsNomads = 111;
+    public const long TechCivTeutonsCrenellations = 112;
+    public const long TechCivByzantinesGreekFire = 113;
+
+    public const long TechCount = 114;
 
     // 科技效果属性：同一属性可只作用于特定对象，见 Target* 常量。
     public const long StatMaxHp = 0;
@@ -230,7 +239,9 @@ public static class TechCatalog
     public const long StatSpeedPercent = 23;
     // 对长枪兵家族的攻击附加伤害（整数），帕提亚战术供骑射手追加克制。
     public const long StatBonusVsSpear = 24;
-    public const long StatCount = 25;
+    // 训练速度百分比加成（定点比例，+100% 即耗时减半），按生产建筑分类作用于训练耗时。
+    public const long StatTrainingSpeedPercent = 25;
+    public const long StatCount = 26;
     public const long StatNone = -1;
 
     // 效果作用对象：All 为全局，其余按兵种家族、功能或建筑分类。
@@ -254,6 +265,13 @@ public static class TechCatalog
     public const long TargetCastle = 12;
     // 步兵与骑兵（含骑射手）的组合目标，供追踪这类不加弓兵/攻城/建筑的视野科技使用。
     public const long TargetInfantryCavalry = 13;
+    // 火船家族单独归类：希腊火只强化火船与快速火船，不扩散到其它作战舰。
+    public const long TargetFireShip = 14;
+    // 生产建筑训练目标：按承载训练的建筑区分速度加成，马厩与兵营各占一类。
+    public const long TargetStableTraining = 15;
+    public const long TargetBarracksTraining = 16;
+    /// <summary>目标分类全部取值个数：TargetAll..TargetBarracksTraining 连续编号 0..16。</summary>
+    public const long TargetCount = 17;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -293,7 +311,7 @@ public static class TechCatalog
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果属性越界");
             }
-            if (条目.效果对象 < TargetAll || 条目.效果对象 > TargetInfantryCavalry)
+            if (条目.效果对象 < TargetAll || 条目.效果对象 >= TargetCount)
             {
                 throw new System.InvalidOperationException($"科技 {下标} 效果对象越界");
             }
@@ -304,7 +322,7 @@ public static class TechCatalog
             foreach (科技效果记录 附加 in 条目.效果条目)
             {
                 if (附加.效果属性 < 0 || 附加.效果属性 >= StatCount
-                    || 附加.效果对象 < TargetAll || 附加.效果对象 > TargetInfantryCavalry)
+                    || 附加.效果对象 < TargetAll || 附加.效果对象 >= TargetCount)
                 {
                     throw new System.InvalidOperationException($"科技 {下标} 附加效果越界");
                 }
@@ -363,8 +381,8 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..TargetInfantryCavalry 连续编号 0..13。</summary>
-    private const int 目标种类数 = 14;
+    /// <summary>目标分类全部取值个数：TargetAll..TargetBarracksTraining 连续编号 0..16。</summary>
+    private const int 目标种类数 = (int)TargetCount;
 
     /// <summary>
     /// 预计算表：下标 = stat * 目标种类数 + target，值 = 命中该 (stat,target) 的 (科技编号,数值) 列表。
@@ -556,7 +574,18 @@ public static class TechCatalog
         TargetShip => "作战船只",
         TargetFishingShip => "渔船",
         TargetCastle => "城堡",
+        TargetFireShip => "火船",
+        TargetStableTraining => "马厩训练",
+        TargetBarracksTraining => "兵营训练",
         _ => "全体",
+    };
+
+    /// <summary>生产建筑对应的训练速度目标分类；非军事生产建筑返回 -1。</summary>
+    public static long TrainingBuildingTarget(long buildingType) => buildingType switch
+    {
+        BuildingTypes.Stable => TargetStableTraining,
+        BuildingTypes.Barracks => TargetBarracksTraining,
+        _ => -1,
     };
 
     /// <summary>兵种对应的效果作用对象：攻城武器按兵种判定，其余按护甲类型。</summary>
@@ -573,6 +602,10 @@ public static class TechCatalog
             || unitType == UnitDefs.HeavyScorpion)
         {
             return TargetSiege;
+        }
+        if (unitType == UnitDefs.FireShip || unitType == UnitDefs.FastFireShip)
+        {
+            return TargetFireShip;
         }
         return armorClass switch
         {
@@ -762,8 +795,9 @@ public static class TechCatalog
         {
             return true;
         }
-        // 船只通用科技（护甲/移速）同样作用于渔船；渔船专属科技不反向扩散到作战舰。
-        if (techTarget == TargetShip && unitTarget == TargetFishingShip)
+        // 船只通用科技（护甲/移速）同样作用于渔船与火船；专属科技不反向扩散到其它舰船。
+        if (techTarget == TargetShip
+            && (unitTarget == TargetFishingShip || unitTarget == TargetFireShip))
         {
             return true;
         }
