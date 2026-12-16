@@ -166,8 +166,14 @@ func run() -> void:
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,
 					"match setup dialog exposes a seed field")
 			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
-			check_true(victory != null and victory.item_count == 4,
-					"victory options only keep reachable conditions")
+			check_true(victory != null and victory.item_count == 5,
+					"victory options keep standard plus every reachable condition")
+			if victory != null:
+				var 含弑君 := false
+				for item_index in victory.item_count:
+					if victory.get_item_text(item_index) == "弑君":
+						含弑君 = true
+				check_true(含弑君, "victory options include regicide")
 			var civ_rows := content.get_node_or_null("CivRows")
 			check(civ_rows != null and civ_rows.get_child_count() >= 2,
 					"match setup dialog lists every player slot")

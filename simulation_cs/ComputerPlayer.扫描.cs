@@ -68,6 +68,10 @@ public sealed partial class ComputerPlayer
                 }
                 continue;
             }
+            if (world.HasComponent(id, SimComponents.King))
+            {
+                continue;
+            }
             if (world.HasComponent(id, SimComponents.Combat))
             {
                 scan.军事.Add(id);

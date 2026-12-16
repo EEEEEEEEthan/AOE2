@@ -18,6 +18,12 @@ public static class MapSetup
     public const double VillagerSpeed = 0.09;
     public const long VillagerCarryCapacity = 20;
     public const double VillagerGatherRate = 0.5;
+    /// <summary>弑君模式开局国王属性常量：独立战斗身份，不吃训练与科技加成。</summary>
+    public const long KingMaxHp = 75;
+    public const long KingDamage = 4;
+    public const double KingRangeMinTiles = 1.0;
+    public const double KingRangeMaxTiles = 1.0;
+    public const double KingSpeed = 0.09;
 
     public static GameSim BuildGeneratedMatch(
         MapType type, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
@@ -131,7 +137,25 @@ public static class MapSetup
         {
             SpawnScouts(sim, start);
             SpawnVillagers(sim, map, start);
+            if (((sim.Match?.Config.Rules ?? VictoryCondition.None) & VictoryCondition.Regicide) != 0)
+            {
+                生成国王(sim, start);
+            }
         }
+    }
+
+    /// <summary>在城镇中心旁为指定玩家生成一名开局国王。</summary>
+    private static void 生成国王(GameSim sim, PlayerStart start)
+    {
+        int centerX = start.X + BuildingTypes.SizeWidth(BuildingTypes.TownCenter) / 2;
+        int centerY = start.Y + BuildingTypes.SizeHeight(BuildingTypes.TownCenter) / 2;
+        if (!TryFindSpawnCell(sim, centerX, centerY, 3, out int spawnX, out int spawnY))
+        {
+            return;
+        }
+        sim.SpawnKing(
+            spawnX, spawnY, start.Team,
+            KingMaxHp, KingDamage, KingRangeMinTiles, KingRangeMaxTiles, KingSpeed);
     }
 
     /// <summary>

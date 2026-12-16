@@ -134,7 +134,8 @@ public sealed partial class GameSim
         long stance,
         long popCost,
         long target,
-        long 兵种)
+        long 兵种,
+        bool 叠加科技 = true)
     {
         if (!PopulationSystem.CanSpawn(World, team, popCost))
         {
@@ -158,40 +159,44 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Move, SimComponents.Active, 0);
         研究位图 research = PlayerResearch(team);
         long civ = Civ(team);
-        long effectiveMaxHp = TechCatalog.兵种属性ForTarget(
-            civ, research, TechCatalog.StatMaxHp, maxHp, target, 兵种);
-        long effectiveDamage = TechCatalog.兵种属性ForTarget(
-            civ, research, TechCatalog.StatDamage, damage, target, 兵种);
         long rangeMin = ToRangeCells(rangeMinTiles);
-        long rangeMax = TechCatalog.兵种属性ForTarget(
-            civ, research, TechCatalog.StatRangeMax, ToRangeCells(rangeMaxTiles), target, 兵种);
+        long effectiveMaxHp = maxHp;
+        long effectiveDamage = damage;
+        long rangeMax = ToRangeCells(rangeMaxTiles);
+        long cooldown = 6;
+        long armorMelee = 0;
+        long armorPierce = 0;
+        long armorSiege = 0;
+        if (叠加科技)
+        {
+            effectiveMaxHp = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatMaxHp, maxHp, target, 兵种);
+            effectiveDamage = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatDamage, damage, target, 兵种);
+            rangeMax = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatRangeMax, rangeMax, target, 兵种);
+            cooldown = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatCooldown, 6, target, 兵种);
+            armorMelee = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatArmorMelee, 0, target, 兵种);
+            armorPierce = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatArmorPierce, 0, target, 兵种);
+            armorSiege = TechCatalog.兵种属性ForTarget(
+                civ, research, TechCatalog.StatArmorSiege, 0, target, 兵种);
+        }
         if (rangeMax < rangeMin)
         {
             rangeMax = rangeMin;
         }
-        long cooldown = TechCatalog.兵种属性ForTarget(
-            civ, research, TechCatalog.StatCooldown, 6, target, 兵种);
         World.SetValue(id, SimComponents.Health, SimComponents.Hp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Health, SimComponents.MaxHp, effectiveMaxHp);
         World.SetValue(id, SimComponents.Combat, SimComponents.Damage, effectiveDamage);
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, rangeMin);
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, rangeMax);
         World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, cooldown);
-        World.SetValue(
-            id,
-            SimComponents.Combat,
-            SimComponents.ArmorMelee,
-            TechCatalog.兵种属性ForTarget(civ, research, TechCatalog.StatArmorMelee, 0, target, 兵种));
-        World.SetValue(
-            id,
-            SimComponents.Combat,
-            SimComponents.ArmorPierce,
-            TechCatalog.兵种属性ForTarget(civ, research, TechCatalog.StatArmorPierce, 0, target, 兵种));
-        World.SetValue(
-            id,
-            SimComponents.Combat,
-            SimComponents.ArmorSiege,
-            TechCatalog.兵种属性ForTarget(civ, research, TechCatalog.StatArmorSiege, 0, target, 兵种));
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, armorMelee);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, armorPierce);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, armorSiege);
         World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
         World.SetValue(id, SimComponents.Combat, SimComponents.Stance, stance);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
@@ -884,6 +889,7 @@ public sealed partial class GameSim
         return id;
     }
 
+    /// <summary>生成国王：独立战斗身份，不进入训练入口，也不吃文明与科技加成。</summary>
     public long SpawnKing(
         int cellX,
         int cellY,
@@ -895,11 +901,33 @@ public sealed partial class GameSim
         double speedTilesPerTick,
         long popCost = 0)
     {
-        long id = SpawnUnit(cellX, cellY, team, maxHp, damage, rangeMinTiles, rangeMaxTiles, speedTilesPerTick, CombatStance.Aggressive, popCost);
+        long id = SpawnUnitCore(
+            cellX,
+            cellY,
+            team,
+            maxHp,
+            damage,
+            rangeMinTiles,
+            rangeMaxTiles,
+            speedTilesPerTick,
+            CombatStance.Aggressive,
+            popCost,
+            TechCatalog.TargetAll,
+            -1,
+            叠加科技: false);
         if (id < 0)
         {
             return -1;
         }
+        bool ranged = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax) > 1;
+        World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
+        World.SetValue(
+            id,
+            SimComponents.Combat,
+            SimComponents.AttackClass,
+            ranged ? UnitAttackClass.Pierce : UnitAttackClass.Melee);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
+        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, ranged ? 1 : 0);
         World.Attach(id, SimComponents.King);
         if (Match != null && team >= 0 && team < Match.PlayerCount)
         {

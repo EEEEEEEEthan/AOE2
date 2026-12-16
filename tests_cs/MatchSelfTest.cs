@@ -44,6 +44,13 @@ public static class MatchSelfTest
                 && standard.Rules.HasFlag(VictoryCondition.Wonder)
                 && standard.Rules.HasFlag(VictoryCondition.Score),
             "standard rules keep reachable victory conditions");
+        Expect(failures,
+            MatchConfig.可达胜利条件.HasFlag(VictoryCondition.Regicide)
+                && !MatchConfig.可达胜利条件.HasFlag(VictoryCondition.Relic),
+            "available rules include regicide but still exclude relic");
+        Expect(failures,
+            !MatchConfig.默认胜利条件.HasFlag(VictoryCondition.Regicide),
+            "default rules exclude regicide");
     }
 
     private static void CheckPhases(List<string> failures)

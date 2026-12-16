@@ -150,6 +150,7 @@ func _draw() -> void:
 		var 被选中 := _selected.has(entity_id)
 		var 有编队 := _groups.has(entity_id)
 		var 已受伤 := _实体列.生命值(下标) < _实体列.生命上限(下标)
+		var 是国王 := _实体列.是国王(下标)
 		var 需画集结 := (
 			被选中
 			and _实体列.类别(下标) == _kind_building
@@ -162,11 +163,13 @@ func _draw() -> void:
 				显示血条 = 被选中 or 已受伤
 			_:
 				显示血条 = false
-		if not (显示血条 or 有编队 or 需画集结):
+		if not (显示血条 or 有编队 or 需画集结 or 是国王):
 			continue
 		var screen := _entity_screen_position(下标)
 		if not bounds.has_point(screen):
 			continue
+		if 是国王:
+			_draw_king_marker(screen)
 		if 显示血条:
 			_draw_health_bar(screen, 下标)
 		if 有编队:
@@ -201,6 +204,20 @@ func _entity_screen_position(下标: int) -> Vector2:
 		center_y = center_y - 0.5 + float(_实体列.占地高(下标)) * 0.5
 	var ground := _world_view.ground_level_at(center_x, center_y)
 	return _camera.unproject_position(Vector3(center_x, ground + HEALTH_BAR_RAISE, center_y))
+
+
+## 国王标记：头顶金色皇冠菱形，便于在战场上快速识别。
+func _draw_king_marker(screen: Vector2) -> void:
+	var center := screen + Vector2(0.0, -24.0)
+	var points := PackedVector2Array([
+		center + Vector2(0.0, -8.0),
+		center + Vector2(7.0, 0.0),
+		center + Vector2(0.0, 8.0),
+		center + Vector2(-7.0, 0.0),
+	])
+	draw_colored_polygon(points, Color(1.0, 0.82, 0.2, 0.95))
+	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]),
+		Color(0.45, 0.3, 0.0, 0.95), 1.5)
 
 
 func _draw_health_bar(screen: Vector2, 下标: int) -> void:

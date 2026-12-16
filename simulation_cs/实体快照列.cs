@@ -8,7 +8,7 @@ namespace AoeSim;
 /// </summary>
 internal static class 实体快照列
 {
-    internal const int 字段数 = 54;
+    internal const int 字段数 = 55;
 
     internal delegate long 读取器(in EntitySnapshot 快照);
 
@@ -214,6 +214,9 @@ internal static class 实体快照列
         new(掩码位: 52, 构造序: 53, 投影键: "stance", 投影类型: 投影类型.整数, 参与投影: true,
             读取: static (in EntitySnapshot 快照) => 快照.Stance,
             写入: static (ref 实体快照构建器 构建器, long 值) => 构建器.Stance = 值),
+        new(掩码位: 54, 构造序: 54, 投影键: "is_king", 投影类型: 投影类型.整数, 参与投影: true,
+            读取: static (in EntitySnapshot 快照) => 快照.IsKing,
+            写入: static (ref 实体快照构建器 构建器, long 值) => 构建器.IsKing = 值),
     };
 
     /// <summary>线上序列按掩码位升序派生，保证编码/解码读取顺序与原手写顺序一致，不再维护第二份清单。</summary>
