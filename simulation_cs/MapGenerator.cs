@@ -209,14 +209,14 @@ public sealed class ArabiaMapGenerator : IMapGenerator
             AddWolfPacks(animals, occupied, terrain, nav, seed, starts);
         }
         bool[] 可达 = 圣物落点布置.计算陆地可达(terrain, nav, starts);
-        var relics = 圣物落点布置.生成(
+        var 圣物 = 圣物落点布置.生成(
             _width, _height, new SimRng(MixSeed(seed) ^ 圣物落点布置.圣物种子盐),
             圣物落点布置.标准数量,
-            (x, y) => 可达[y * _width + x] && IsFreeSpot(occupied, terrain, nav, x, y),
+            (格X, 格Y) => 可达[格Y * _width + 格X] && IsFreeSpot(occupied, terrain, nav, 格X, 格Y),
             starts, playerCount > 1);
         return new MapData(
             "arabia", seed, terrain, nav, resources: resources, starts: starts, animals: animals,
-            relics: relics);
+            圣物落点列表: 圣物);
     }
 
     /// <summary>
@@ -690,14 +690,15 @@ public sealed class IslandsMapGenerator : IMapGenerator
         SyncNavWithTerrain(terrain, nav);
         ResourceBlocking.Mark(nav, terrain, resources);
         bool[] 可达 = 圣物落点布置.计算区域可达(terrain, nav, 属于中性岛);
-        var relics = 圣物落点布置.生成(
+        var 圣物 = 圣物落点布置.生成(
             _width, _height, new SimRng(MixSeed(seed) ^ 圣物落点布置.圣物种子盐),
             圣物落点布置.标准数量,
-            (x, y) => 属于中性岛(x, y) && 可达[y * _width + x]
-                && IsFreeSpot(occupied, terrain, nav, x, y, false),
+            (格X, 格Y) => 属于中性岛(格X, 格Y) && 可达[格Y * _width + 格X]
+                && IsFreeSpot(occupied, terrain, nav, 格X, 格Y, false),
             Array.Empty<PlayerStart>(), playerCount > 1);
         return new MapData(
-            "islands", seed, terrain, nav, resources: resources, starts: starts, relics: relics);
+            "islands", seed, terrain, nav, resources: resources, starts: starts,
+            圣物落点列表: 圣物);
     }
 
     private static long MixSeed(long seed) => seed ^ 0x2545F4914F6CDD1DL;

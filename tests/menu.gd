@@ -168,11 +168,11 @@ func run() -> void:
 			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
 			check_true(victory != null and victory.item_count == 5,
 					"victory options only keep reachable conditions")
-			var victory_names := []
+			var 胜利条件名称 := []
 			if victory != null:
-				for index in victory.item_count:
-					victory_names.append(victory.get_item_text(index))
-			check_true(victory_names.has("圣物") and not victory_names.has("弑君"),
+				for 序号 in victory.item_count:
+					胜利条件名称.append(victory.get_item_text(序号))
+			check_true(胜利条件名称.has("圣物") and not 胜利条件名称.has("弑君"),
 					"victory options expose relic and still hide regicide")
 			var civ_rows := content.get_node_or_null("CivRows")
 			check(civ_rows != null and civ_rows.get_child_count() >= 2,

@@ -80,10 +80,11 @@ public abstract class 镜像陆地地图生成基类 : IMapGenerator
         var 圣物 = 圣物落点布置.生成(
             宽, 高, new SimRng(混合种子(seed) ^ 圣物落点布置.圣物种子盐),
             圣物落点布置.标准数量,
-            (x, y) => 可达[y * 宽 + x] && 可放置(占用, 地形, 通行, x, y),
+            (格X, 格Y) => 可达[格Y * 宽 + 格X] && 可放置(占用, 地形, 通行, 格X, 格Y),
             出生点, playerCount > 1);
         return new MapData(
-            地图名, seed, 地形, 通行, resources: 资源, starts: 出生点, animals: 动物, relics: 圣物);
+            地图名, seed, 地形, 通行, resources: 资源, starts: 出生点, animals: 动物,
+            圣物落点列表: 圣物);
     }
 
     protected abstract long 混合种子(long seed);

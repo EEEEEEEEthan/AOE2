@@ -25,7 +25,7 @@ internal static class 圣物落点布置
     /// 选取圣物落点。<paramref name="镜像"/> 为真时按左右中轴 (宽 - 1 - x, y) 成对投放；
     /// <paramref name="可用"/> 必须保证落点合法（地形、占位、玩家可达）且不含已占格。
     /// </summary>
-    public static List<RelicSpawn> 生成(
+    public static List<圣物落点> 生成(
         int 宽,
         int 高,
         SimRng 随机,
@@ -34,7 +34,7 @@ internal static class 圣物落点布置
         IReadOnlyList<PlayerStart> 出生点,
         bool 镜像)
     {
-        var 结果 = new List<RelicSpawn>(数量);
+        var 结果 = new List<圣物落点>(数量);
         var 已占 = new HashSet<long>();
         int 中心X = 宽 / 2;
         int 中心Y = 高 / 2;
@@ -42,7 +42,7 @@ internal static class 圣物落点布置
         if (数量 % 2 == 1
             && 尝试中央落点(宽, 高, 中心X, 中心Y, 可用, 出生点, out int 中央X, out int 中央Y))
         {
-            结果.Add(new RelicSpawn(中央X, 中央Y));
+            结果.Add(new 圣物落点(中央X, 中央Y));
             已占.Add(单元格键(中央X, 中央Y));
         }
 
@@ -68,8 +68,8 @@ internal static class 圣物落点布置
                     }
                     已占.Add(单元格键(x, y));
                     已占.Add(单元格键(镜像X, y));
-                    结果.Add(new RelicSpawn(x, y));
-                    结果.Add(new RelicSpawn(镜像X, y));
+                    结果.Add(new 圣物落点(x, y));
+                    结果.Add(new 圣物落点(镜像X, y));
                     成功 = true;
                 }
                 if (!成功)
@@ -89,7 +89,7 @@ internal static class 圣物落点布置
                 continue;
             }
             已占.Add(单元格键(x, y));
-            结果.Add(new RelicSpawn(x, y));
+            结果.Add(new 圣物落点(x, y));
         }
         return 结果;
     }
@@ -235,7 +235,7 @@ internal static class 圣物落点布置
         Func<int, int, bool> 可用,
         IReadOnlyList<PlayerStart> 出生点,
         HashSet<long> 已占,
-        List<RelicSpawn> 已放,
+        List<圣物落点> 已放,
         int x,
         int y)
     {
@@ -243,9 +243,9 @@ internal static class 圣物落点布置
         {
             return false;
         }
-        foreach (RelicSpawn 圣物 in 已放)
+        foreach (圣物落点 圣物 in 已放)
         {
-            if (Math.Max(Math.Abs(圣物.X - x), Math.Abs(圣物.Y - y)) < 圣物最小间距)
+            if (Math.Max(Math.Abs(圣物.横坐标 - x), Math.Abs(圣物.纵坐标 - y)) < 圣物最小间距)
             {
                 return false;
             }
