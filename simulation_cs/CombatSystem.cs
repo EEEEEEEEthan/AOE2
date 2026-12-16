@@ -218,6 +218,11 @@ public static partial class CombatSystem
             引爆破坏者(世界, 布局, 地形, 空间哈希, 攻击者, 死亡列表, 死亡集合, 击杀事件);
             return;
         }
+        // 攻城塔无主动攻击：只负责运载步兵翻越城墙，不参与常规伤害结算。
+        if (UnitDefs.IsSiegeTower(布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType)))
+        {
+            return;
+        }
         long 伤害 = 结算伤害(世界, 布局, 地形, 攻击者, 目标);
         long 冷却 = 布局.战斗.组件.Get(攻击者, 布局.战斗.Cooldown);
         布局.战斗.组件.Set(攻击者, 布局.战斗.CooldownLeft, Math.Max(1, 冷却));

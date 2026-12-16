@@ -755,7 +755,8 @@ public static class TechCatalog
             || 兵种 == UnitDefs.SiegeOnager
             || 兵种 == UnitDefs.Trebuchet
             || 兵种 == UnitDefs.Scorpion
-            || 兵种 == UnitDefs.HeavyScorpion)
+            || 兵种 == UnitDefs.HeavyScorpion
+            || 兵种 == UnitDefs.SiegeTower)
         {
             return TargetSiege;
         }
