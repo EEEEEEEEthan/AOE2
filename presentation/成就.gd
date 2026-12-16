@@ -164,7 +164,7 @@ func _构建成就卡(成就: Dictionary) -> Control:
 
 	var 描述 := Label.new()
 	描述.name = "描述标签"
-	描述.text = str(成就["描述"])
+	描述.text = tr(str(成就["描述"]))
 	描述.add_theme_color_override("font_color", Color(0.72, 0.75, 0.8))
 	信息.add_child(描述)
 
@@ -187,8 +187,8 @@ func _构建成就卡(成就: Dictionary) -> Control:
 	return 卡片
 
 
-func _卡片名称文本(名称: String, 已完成: bool) -> String:
-	return 名称 + (tr("成就已完成后缀") if 已完成 else "")
+func _卡片名称文本(名称键: String, 已完成: bool) -> String:
+	return tr(名称键) + (tr("成就已完成后缀") if 已完成 else "")
 
 
 func _刷新() -> void:

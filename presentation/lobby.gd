@@ -107,6 +107,9 @@ func _本地化静态界面() -> void:
 		var control = get_node_or_null(path)
 		if control != null:
 			_绑定文本(control, bindings[path])
+	var settings = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.bind_static_texts(self)
 	%RoomInfo.text = tr("地图：阿拉伯")
 	%聊天记录.text = tr("[系统] 进入房间，可在此交流。")
 	%聊天输入.placeholder_text = tr("输入消息…")

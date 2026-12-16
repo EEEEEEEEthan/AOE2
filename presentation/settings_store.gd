@@ -13,6 +13,9 @@ const LOCALIZED_GROUP := "_localized_ui"
 const LOCALIZATION_TEXT_KEY := "localization_text_key"
 const LOCALIZATION_ITEM_KEYS := "localization_item_keys"
 const LOCALIZATION_TAB_KEYS := "localization_tab_keys"
+const LOCALIZATION_PROPERTY_KEYS := "localization_property_keys"
+
+var _known_translation_keys: Dictionary = {}
 
 const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
@@ -261,6 +264,79 @@ func bind_tab_titles(tabs: TabContainer, keys: Array) -> void:
 	_apply_tab_titles(tabs, keys)
 
 
+func bind_property(node: Node, property: String, key: String) -> void:
+	var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS, {})
+	entries[property] = {"key": key, "auto": false}
+	node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
+	node.add_to_group(LOCALIZED_GROUP)
+	node.set(property, TranslationServer.translate(key))
+
+
+func bind_static_texts(root: Node) -> void:
+	if _known_translation_keys.is_empty():
+		var file := FileAccess.open("res://presentation/localization.csv", FileAccess.READ)
+		if file == null:
+			return
+		file.get_csv_line()
+		while not file.eof_reached():
+			var columns := file.get_csv_line()
+			if columns.size() >= 3 and not columns[0].strip_edges().is_empty():
+				_known_translation_keys[columns[0]] = true
+		file.close()
+	_bind_static_node(root)
+
+
+func _bind_static_node(node: Node) -> void:
+	if node is Control:
+		var control := node as Control
+		_auto_bind_property(node, "tooltip_text", control.tooltip_text)
+		if (node is Label or node is Button) and not node is OptionButton:
+			_auto_bind_property(node, "text", control.text)
+		if node is LineEdit:
+			_auto_bind_property(node, "placeholder_text", (node as LineEdit).placeholder_text)
+		if node is RichTextLabel:
+			_auto_bind_property(node, "text", (node as RichTextLabel).text)
+		if node is OptionButton:
+			var option := node as OptionButton
+			var keys: Array = []
+			for index in option.item_count:
+				keys.append(option.get_item_text(index))
+			if not keys.is_empty() and keys.all(func(key: String) -> bool: return _known_translation_keys.has(key)):
+				bind_option_items(option, keys)
+		if node is TabContainer:
+			var tabs := node as TabContainer
+			var keys: Array = []
+			for index in tabs.get_tab_count():
+				keys.append(tabs.get_tab_title(index))
+			if not keys.is_empty() and keys.all(func(key: String) -> bool: return _known_translation_keys.has(key)):
+				bind_tab_titles(tabs, keys)
+	if node is Window:
+		var window := node as Window
+		_auto_bind_property(node, "title", window.title)
+		if node is AcceptDialog:
+			var dialog := node as AcceptDialog
+			_auto_bind_property(node, "dialog_text", dialog.dialog_text)
+			_auto_bind_property(node, "ok_button_text", dialog.ok_button_text)
+		if node is ConfirmationDialog:
+			_auto_bind_property(node, "cancel_button_text", (node as ConfirmationDialog).cancel_button_text)
+	for child in node.get_children():
+		_bind_static_node(child)
+
+
+func _auto_bind_property(node: Node, property: String, value: String) -> void:
+	var key := value
+	if key.strip_edges().is_empty() or not _known_translation_keys.has(key):
+		return
+	var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS, {})
+	if entries.has(property):
+		return
+	var translated := TranslationServer.translate(key)
+	entries[property] = {"key": key, "auto": true, "applied": translated}
+	node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
+	node.add_to_group(LOCALIZED_GROUP)
+	node.set(property, translated)
+
+
 func _refresh_localized_ui() -> void:
 	if not is_inside_tree():
 		return
@@ -271,6 +347,21 @@ func _refresh_localized_ui() -> void:
 			_apply_option_items(node as OptionButton, node.get_meta(LOCALIZATION_ITEM_KEYS))
 		elif node.has_meta(LOCALIZATION_TAB_KEYS):
 			_apply_tab_titles(node as TabContainer, node.get_meta(LOCALIZATION_TAB_KEYS))
+		if node.has_meta(LOCALIZATION_PROPERTY_KEYS):
+			var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS)
+			var changed := false
+			for property in entries:
+				var entry: Dictionary = entries[property]
+				if bool(entry.get("auto", false)):
+					if str(node.get(property)) != str(entry.get("applied", "")):
+						continue
+				var translated := TranslationServer.translate(str(entry["key"]))
+				node.set(property, translated)
+				if entry.has("applied"):
+					entry["applied"] = translated
+					changed = true
+			if changed:
+				node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
 
 
 func _apply_option_items(option: OptionButton, keys: Array) -> void:

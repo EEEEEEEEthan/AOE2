@@ -17,6 +17,9 @@ func 配置为内嵌模式() -> void:
 
 
 func _ready() -> void:
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 != null:
+		设置.bind_static_texts(self)
 	bridge = GameBridge.new()
 	add_child(bridge)
 	if _内嵌于对局:
@@ -38,7 +41,7 @@ func _refresh_list() -> void:
 			%ItemList.add_item(tr("%s  ·  %s  ·  %s  ·  %s") % [
 				entry.get("name", tr("存档")),
 				entry.get("map", tr("未知地图")),
-				entry.get("civs", "通用"),
+				tr(str(entry.get("civs", "通用"))),
 				_format_time(tick),
 			])
 		else:
@@ -64,7 +67,7 @@ func _on_item_selected(index: int) -> void:
 	%LoadButton.disabled = false
 	%StatusLabel.text = tr("地图：%s　文明：%s　游戏时间：%s") % [
 		entry.get("map", tr("未知")),
-		entry.get("civs", "通用"),
+		tr(str(entry.get("civs", "通用"))),
 		_format_time(int(entry.get("tick", 0))),
 	]
 

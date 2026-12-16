@@ -459,7 +459,7 @@ func _show_building_placeholder(building: Node3D, entity: Dictionary) -> void:
 		label.modulate = Color(1.0, 0.95, 0.75)
 		building.add_child(label)
 	var 建筑名: String = _bridge.BuildingName(type)
-	label.text = 建筑名 if not 建筑名.is_empty() else "建筑 %d" % type
+	label.text = tr(建筑名) if not 建筑名.is_empty() else tr("建筑 %d") % type
 	var size_w: int = maxi(1, int(entity["width"]))
 	var size_h: int = maxi(1, int(entity["height"]))
 	label.position = Vector3(size_w * 0.5, 2.2, size_h * 0.5)
@@ -544,11 +544,11 @@ func _update_production_label(
 	if current > PROD_NONE:
 		var ticks_left: int = entity.get("prod_ticks_left", 0)
 		var ticks_total: int = maxi(1, int(entity.get("prod_ticks_total", 1)))
-		lines.append("训练中 %s %d/%d" % [_bridge.UnitName(current), ticks_left, ticks_total])
+		lines.append(tr("训练中 %s %d/%d") % [tr(_bridge.UnitName(current)), ticks_left, ticks_total])
 	if queue > 0:
-		lines.append("队列 %d" % queue)
+		lines.append(tr("队列 %d") % queue)
 	if repeat != 0:
-		lines.append("连续生产")
+		lines.append(tr("连续生产"))
 	label.text = "\n".join(lines)
 	label.position = Vector3(center.x, 1.9, center.z)
 

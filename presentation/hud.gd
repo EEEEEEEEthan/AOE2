@@ -150,6 +150,7 @@ func _绑定小地图静态按钮() -> void:
 
 
 func _on_locale_changed(locale_code: String) -> void:
+	_命令卡.刷新热键标签()
 	_通知.本地化改变(locale_code)
 
 

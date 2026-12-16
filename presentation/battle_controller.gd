@@ -495,7 +495,7 @@ func 跳转镜头(world_position: Vector2) -> void:
 
 ## 受袭历史更新时把可定位条目送进通知流；同类单位按 id 合并，避免刷屏。
 func _记录受袭通知(world_x: float, world_y: float, _event_time: int, entity_id: int) -> void:
-	hud.推送事件通知("我方单位受到攻击", 事件日志.分类.军事, Vector2(world_x, world_y), "受袭_%d" % entity_id)
+	hud.推送事件通知(tr("我方单位受到攻击"), 事件日志.分类.军事, Vector2(world_x, world_y), "受袭_%d" % entity_id)
 
 
 # —— 纯判定静态入口（供测试与外部复用，实现见 战斗判定.gd） ——

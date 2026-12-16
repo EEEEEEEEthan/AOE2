@@ -8,6 +8,10 @@ const 个人资料场景 := "res://presentation/个人资料.tscn"
 const 文明百科场景 := "res://presentation/文明百科.tscn"
 const 科技树场景 := "res://presentation/科技树.tscn"
 const 战役场景 := "res://presentation/战役.tscn"
+const 主菜单场景 := "res://presentation/main_menu.tscn"
+const 选项场景 := "res://presentation/options.tscn"
+const 主场景 := "res://presentation/main.tscn"
+const 分数图脚本 := "res://presentation/score_chart.gd"
 
 
 func run() -> void:
@@ -26,12 +30,108 @@ func 检查场外界面本地化() -> void:
 		return
 	var 原语言 := 设置.locale()
 	设置.set_locale("en")
+	_检查主菜单界面()
+	_检查选项界面()
 	_检查成就界面()
 	_检查个人资料界面()
 	_检查文明百科界面()
 	_检查科技树界面()
 	_检查战役界面()
+	_检查对局界面()
+	_检查分数图()
 	设置.set_locale(原语言)
+
+
+func _检查主菜单界面() -> void:
+	var 场景 := load(主菜单场景) as PackedScene
+	check_true(场景 != null, "main menu scene loads for locale check")
+	if 场景 == null:
+		return
+	var 界面 := 场景.instantiate()
+	add_child(界面)
+	_检查控件树无中文(界面, "main menu")
+	界面.queue_free()
+
+
+func _检查选项界面() -> void:
+	var 场景 := load(选项场景) as PackedScene
+	check_true(场景 != null, "options scene loads for locale check")
+	if 场景 == null:
+		return
+	var 界面 := 场景.instantiate()
+	add_child(界面)
+	_检查控件树无中文(界面, "options")
+	var 页签 := 界面.find_child("TabContainer", true, false) as TabContainer
+	check_true(页签 != null and 页签.get_tab_count() == 4, "options has four tabs")
+	if 页签 != null:
+		页签.current_tab = 3
+		var 键盘页 := 页签.get_child(3)
+		_检查控件树无中文(键盘页, "hotkey settings")
+		for 页面 in 页签.get_children():
+			var 说明 := "options tab"
+			if 页面 is Control:
+				_检查控件树无中文(页面, 说明)
+	界面.queue_free()
+
+
+func _检查对局界面() -> void:
+	var 场景 := load(主场景) as PackedScene
+	check_true(场景 != null, "main scene loads for locale check")
+	if 场景 == null:
+		return
+	var 界面 := 场景.instantiate()
+	add_child(界面)
+	var 顶栏 := 界面.get_node_or_null("Hud")
+	check_true(顶栏 != null, "main HUD exists for locale check")
+	if 顶栏 != null:
+		_检查控件树无中文(顶栏, "main HUD")
+	var 暂停 := 界面.get_node_or_null("%PauseMenu") as Control
+	check_true(暂停 != null, "pause menu exists for locale check")
+	if 暂停 != null:
+		_检查控件树无中文(暂停, "pause menu")
+		for 节点名 in ["RestartButton", "读取存档按钮"]:
+			var 按钮 := 暂停.find_child(节点名, true, false) as Button
+			if 按钮 != null:
+				check_true(not _contains_cjk(按钮.tooltip_text),
+						"pause %s tooltip localized: [%s]" % [节点名, 按钮.tooltip_text])
+	var 脚本: Script = 界面.get_script()
+	if 脚本 != null:
+		var 常量 := 脚本.get_script_constant_map()
+		if 常量.has("SCORE_TABLE_HEADERS"):
+			for 表头 in 常量["SCORE_TABLE_HEADERS"]:
+				var 译文 := TranslationServer.translate(str(表头))
+				check_true(not _contains_cjk(译文),
+						"score table header localized: [%s]" % 译文)
+	界面.call("_build_score_table")
+	界面.call("_build_score_chart")
+	var 分数表 := 界面.get_node_or_null("%ScoreTable") as Control
+	if 分数表 != null:
+		_检查控件树无中文(分数表, "score table")
+	var 分类行 := 界面.get_node_or_null("%ScoreCategoryRow") as Control
+	if 分类行 != null:
+		_检查控件树无中文(分类行, "score category row")
+	界面.queue_free()
+
+
+func _检查分数图() -> void:
+	var 脚本 := load(分数图脚本) as Script
+	check_true(脚本 != null, "score chart script loads for locale check")
+	if 脚本 == null:
+		return
+	var 常量 := 脚本.get_script_constant_map()
+	check_true(常量.has("分类字段") and 常量.has("分类翻译键"),
+			"score chart exposes stable category keys")
+	if 常量.has("分类字段"):
+		for 内部键 in (常量["分类字段"] as Dictionary):
+			check_true(not _contains_cjk(str(内部键)),
+					"score chart category key is stable: %s" % str(内部键))
+	if 常量.has("分类翻译键"):
+		for 内部键 in (常量["分类翻译键"] as Dictionary):
+			var 译文 := TranslationServer.translate(str(常量["分类翻译键"][内部键]))
+			check_true(not _contains_cjk(译文),
+					"score chart category localized: [%s]" % 译文)
+	var 空文本 := TranslationServer.translate("暂无分数样本")
+	check_true(not _contains_cjk(空文本), "score chart empty text localized: [%s]" % 空文本)
 
 
 func _检查成就界面() -> void:
@@ -52,6 +152,7 @@ func _检查成就界面() -> void:
 		for 序号 in 页签.get_tab_count():
 			check_true(not _contains_cjk(页签.get_tab_title(序号)),
 					"achievement tab %d localized: [%s]" % [序号, 页签.get_tab_title(序号)])
+	_检查控件树无中文(界面, "achievement panel")
 	界面.queue_free()
 
 
@@ -118,6 +219,46 @@ func _检查战役界面() -> void:
 func _检查控件树无中文(节点: Node, 说明: String) -> void:
 	if 节点 is Label or 节点 is Button:
 		_检查文案无中文(节点 as Control, 说明)
+	if 节点 is Control:
+		var 控件 := 节点 as Control
+		if 控件.tooltip_text.strip_edges() != "":
+			check_true(not _contains_cjk(控件.tooltip_text),
+					"%s tooltip localized: [%s]" % [说明, 控件.tooltip_text])
+	if 节点 is LineEdit:
+		var 输入 := 节点 as LineEdit
+		check_true(not _contains_cjk(输入.placeholder_text),
+				"%s placeholder localized: [%s]" % [说明, 输入.placeholder_text])
+		check_true(not _contains_cjk(输入.text),
+				"%s input text localized: [%s]" % [说明, 输入.text])
+	if 节点 is RichTextLabel:
+		var 富文本 := 节点 as RichTextLabel
+		check_true(not _contains_cjk(富文本.text),
+				"%s rich text localized: [%s]" % [说明, 富文本.text])
+	if 节点 is OptionButton:
+		var 选项 := 节点 as OptionButton
+		for 序号 in 选项.item_count:
+			var 项文本 := 选项.get_item_text(序号)
+			check_true(not _contains_cjk(项文本),
+					"%s option %d localized: [%s]" % [说明, 序号, 项文本])
+	if 节点 is TabContainer:
+		var 页签 := 节点 as TabContainer
+		for 序号 in 页签.get_tab_count():
+			var 标题 := 页签.get_tab_title(序号)
+			check_true(not _contains_cjk(标题),
+					"%s tab %d localized: [%s]" % [说明, 序号, 标题])
+	if 节点 is Window:
+		var 窗口 := 节点 as Window
+		check_true(not _contains_cjk(窗口.title), "%s window title localized: [%s]" % [说明, 窗口.title])
+	if 节点 is AcceptDialog:
+		var 确认框 := 节点 as AcceptDialog
+		check_true(not _contains_cjk(确认框.dialog_text),
+				"%s dialog text localized: [%s]" % [说明, 确认框.dialog_text])
+		check_true(not _contains_cjk(确认框.ok_button_text),
+				"%s dialog ok localized: [%s]" % [说明, 确认框.ok_button_text])
+	if 节点 is ConfirmationDialog:
+		var 确认框 := 节点 as ConfirmationDialog
+		check_true(not _contains_cjk(确认框.cancel_button_text),
+				"%s dialog cancel localized: [%s]" % [说明, 确认框.cancel_button_text])
 	for 子节点 in 节点.get_children():
 		_检查控件树无中文(子节点, 说明)
 

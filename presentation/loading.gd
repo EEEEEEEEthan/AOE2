@@ -22,6 +22,9 @@ var _文明标签: Array[Label] = []
 
 
 func _ready() -> void:
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 != null:
+		设置.bind_static_texts(self)
 	_填充信息()
 	_执行加载.call_deferred()
 
@@ -61,7 +64,7 @@ func _填充信息() -> void:
 		var 文明编号 := int(文明编号数组[玩家编号]) if 玩家编号 < 文明编号数组.size() else MatchSetup.随机文明
 		var 文明名称 := tr("随机")
 		if 文明编号 != MatchSetup.随机文明:
-			文明名称 = str(文明名称表.get(文明编号, tr("通用")))
+			文明名称 = tr(str(文明名称表.get(文明编号, tr("通用"))))
 		标签.text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名称]
 		行.add_child(色块)
@@ -77,7 +80,7 @@ func _刷新文明标签() -> void:
 		var 颜色下标 := int(玩家颜色[玩家编号]) if 玩家编号 < 玩家颜色.size() else 玩家编号
 		颜色下标 = clampi(颜色下标, 0, PlayerColors.MAX_PLAYERS - 1)
 		var 文明编号 := int(_桥接.PlayerCivilization(玩家编号))
-		var 文明名称 := _桥接.CivilizationName(文明编号) if 文明编号 >= 0 else tr("随机")
+		var 文明名称 := tr(_桥接.CivilizationName(文明编号)) if 文明编号 >= 0 else tr("随机")
 		_文明标签[玩家编号].text = tr("%s　文明：%s") % [
 			tr(str(PlayerColors.DEFAULT_TEAMS[颜色下标]["name"])), 文明名称]
 

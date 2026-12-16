@@ -55,10 +55,10 @@ func 确认放置() -> void:
 			"villagers": villagers,
 			"deadline": Time.get_ticks_msec() + 5000,
 		})
-		控制器.hud.set_notice("已下达建造指令")
+		控制器.hud.set_notice(控制器.tr("已下达建造指令"))
 		控制器.闪烁标记(cell, Color(0.5, 0.8, 1.0))
 	else:
-		控制器.hud.set_notice("该位置无法建造")
+		控制器.hud.set_notice(控制器.tr("该位置无法建造"))
 	取消放置()
 
 
@@ -97,7 +97,7 @@ func 结算待建造() -> void:
 		for id in villagers:
 			claimed[id] = true
 		控制器.bridge.建造单位(PackedInt64Array(villagers), int(entry["id"]), false)
-		控制器.hud.set_notice("村民前往施工")
+		控制器.hud.set_notice(控制器.tr("村民前往施工"))
 	_pending_constructions = remaining
 
 

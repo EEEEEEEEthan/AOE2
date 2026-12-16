@@ -145,8 +145,8 @@ func 切换城镇钟(enabled: bool) -> void:
 
 func 发送聊天(channel: int, text: String) -> void:
 	控制器.bridge.SendChat(channel, text)
-	var 频道 := "队伍" if channel == 1 else "全体"
-	控制器.hud.push_chat_line("[你][%s] %s" % [频道, text], channel)
+	var 频道 := tr("队伍") if channel == 1 else tr("全体")
+	控制器.hud.push_chat_line(tr("[你][%s] %s") % [频道, text], channel)
 
 
 func 发送地图信号() -> void:
@@ -161,7 +161,7 @@ func 发送地图信号() -> void:
 
 func 同步社交消息() -> void:
 	for 消息 in 控制器.bridge.DrainChat():
-		var 频道 := "队伍" if int(消息["channel"]) == 1 else "全体"
+		var 频道 := tr("队伍") if int(消息["channel"]) == 1 else tr("全体")
 		控制器.hud.push_chat_line("[%s][%s] %s" % [消息["sender_name"], 频道, 消息["text"]], int(消息["channel"]))
 	for 信号 in 控制器.bridge.DrainMapSignals():
 		显示地图信号(float(信号["x"]) + 0.5, float(信号["y"]) + 0.5, PlayerColors.color_of(int(信号["sender"])))
