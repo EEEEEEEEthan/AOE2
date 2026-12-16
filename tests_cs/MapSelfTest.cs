@@ -22,6 +22,8 @@ public static class MapSelfTest
         CheckStartsAndResources(failures);
         CheckJsonRoundtrip(failures);
         CheckSpawnedMatch(failures);
+        CheckRelics(failures);
+        CheckRelicVictoryOnGeneratedMap(failures);
         CheckStartingScouts(failures);
         CheckPlayerSettings(failures);
         检查玩家外交队伍(failures);
@@ -375,6 +377,249 @@ public static class MapSelfTest
                     && sim.Resource(team, GameSim.ResourceStone) == 200,
                 "standard match starts with 200/200/100/200 resources");
         }
+    }
+
+    /// <summary>四张随机地图都按原作规则生成固定数量、合法、可达且确定性的圣物，并纳入存读与校验和。</summary>
+    private static void CheckRelics(List<string> failures)
+    {
+        foreach (MapType 类型 in new[] { MapType.Arabia, MapType.Islands, MapType.黑森林, MapType.竞技场 })
+        {
+            int 边长 = 类型 == MapType.Islands ? 64 : Size;
+            MapData 第一份 = MapGenerator.For(类型, 边长, 边长).Generate(Seed, 2);
+            MapData 第二份 = MapGenerator.For(类型, 边长, 边长).Generate(Seed, 2);
+            Expect(failures, 第一份.Relics.Count == 圣物落点布置.标准数量,
+                $"{类型} 生成固定数量圣物");
+            Expect(failures,
+                第一份.Checksum() == 第二份.Checksum() && 第一份.ToJson() == 第二份.ToJson(),
+                $"{类型} 圣物同种子确定性一致");
+            MapData 异种 = MapGenerator.For(类型, 边长, 边长).Generate(Seed + 1, 2);
+            Expect(failures, !圣物位置相同(第一份, 异种), $"{类型} 不同种子圣物位置不同");
+
+            var 位置集合 = new HashSet<(int, int)>();
+            bool 落点合法 = true;
+            foreach (RelicSpawn 圣物 in 第一份.Relics)
+            {
+                位置集合.Add((圣物.X, 圣物.Y));
+                byte 地形 = 第一份.Terrain.TypeAt(圣物.X, 圣物.Y);
+                落点合法 &= 地形 != TerrainGrid.TypeWater && 地形 != TerrainGrid.TypeCliff;
+                落点合法 &= !第一份.Nav.IsTerrainBlocked(圣物.X, 圣物.Y);
+                落点合法 &= !第一份.Nav.IsBuildingBlocked(圣物.X, 圣物.Y);
+                落点合法 &= !InsideTownCenter(第一份, new ResourcePoint(0, 圣物.X, 圣物.Y, 0));
+            }
+            Expect(failures, 落点合法 && 位置集合.Count == 第一份.Relics.Count,
+                $"{类型} 圣物落点合法且互不重叠");
+
+            int 无镜像数 = 0;
+            bool 中央合法 = true;
+            foreach (RelicSpawn 圣物 in 第一份.Relics)
+            {
+                if (位置集合.Contains((第一份.Width - 1 - 圣物.X, 圣物.Y)))
+                {
+                    continue;
+                }
+                无镜像数++;
+                int 到中心 = Math.Max(
+                    Math.Abs(圣物.X - 第一份.Width / 2), Math.Abs(圣物.Y - 第一份.Height / 2));
+                中央合法 &= 到中心 <= 8;
+            }
+            Expect(failures, 无镜像数 <= 1 && 中央合法, $"{类型} 圣物沿中轴成对镜像、奇数时中央单点");
+
+            if (类型 == MapType.Islands)
+            {
+                Expect(failures, 圣物彼此陆地连通(第一份), "群岛圣物落在同一座可通行陆块上");
+            }
+            else
+            {
+                bool[] 陆地可达 = 圣物落点布置.计算陆地可达(
+                    第一份.Terrain, 第一份.Nav, 第一份.Starts);
+                bool 可达 = true;
+                foreach (RelicSpawn 圣物 in 第一份.Relics)
+                {
+                    可达 &= 陆地可达[圣物.Y * 第一份.Width + 圣物.X];
+                }
+                Expect(failures, 可达, $"{类型} 圣物从玩家出生点可达");
+            }
+
+            MapData 还原 = MapData.FromJson(第一份.ToJson());
+            Expect(failures, 还原.Relics.Count == 第一份.Relics.Count
+                && 还原.Checksum() == 第一份.Checksum(), $"{类型} 圣物 JSON 往返与校验和不变");
+
+            GameSim 对局 = MapSetup.BuildGeneratedMatch(第一份, Seed, 2);
+            int 圣物实体 = 0;
+            foreach (long id in 对局.World.Entities())
+            {
+                if (对局.World.IsAlive(id) && 对局.World.HasComponent(id, SimComponents.Relic))
+                {
+                    圣物实体++;
+                }
+            }
+            Expect(failures, 圣物实体 == 第一份.Relics.Count, $"{类型} 开局生成地图上的全部圣物");
+        }
+
+        MapData 单人 = new ArabiaMapGenerator(Size, Size).Generate(Seed, 1);
+        Expect(failures, 单人.Relics.Count == 圣物落点布置.标准数量, "单人对局同样生成固定数量圣物");
+    }
+
+    private static bool 圣物彼此陆地连通(MapData 地图)
+    {
+        if (地图.Relics.Count == 0)
+        {
+            return false;
+        }
+        var 已访 = new bool[地图.Width * 地图.Height];
+        var 队列 = new Queue<int>();
+        int 起点 = 地图.Relics[0].Y * 地图.Width + 地图.Relics[0].X;
+        已访[起点] = true;
+        队列.Enqueue(起点);
+        int[] 横向 = { 1, -1, 0, 0 };
+        int[] 纵向 = { 0, 0, 1, -1 };
+        while (队列.Count > 0)
+        {
+            int 当前 = 队列.Dequeue();
+            int 当前X = 当前 % 地图.Width;
+            int 当前Y = 当前 / 地图.Width;
+            for (int 方向 = 0; 方向 < 4; 方向++)
+            {
+                int 邻X = 当前X + 横向[方向];
+                int 邻Y = 当前Y + 纵向[方向];
+                if (!地图.Terrain.InBounds(邻X, 邻Y))
+                {
+                    continue;
+                }
+                byte 地形 = 地图.Terrain.TypeAt(邻X, 邻Y);
+                if (地形 == TerrainGrid.TypeWater || 地形 == TerrainGrid.TypeCliff)
+                {
+                    continue;
+                }
+                if (地图.Nav.IsBlocked(邻X, 邻Y))
+                {
+                    continue;
+                }
+                int 邻索引 = 邻Y * 地图.Width + 邻X;
+                if (已访[邻索引])
+                {
+                    continue;
+                }
+                已访[邻索引] = true;
+                队列.Enqueue(邻索引);
+            }
+        }
+        foreach (RelicSpawn 圣物 in 地图.Relics)
+        {
+            if (!已访[圣物.Y * 地图.Width + 圣物.X])
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool 圣物位置相同(MapData 甲, MapData 乙)
+    {
+        if (甲.Relics.Count != 乙.Relics.Count)
+        {
+            return false;
+        }
+        for (int 索引 = 0; 索引 < 甲.Relics.Count; 索引++)
+        {
+            if (甲.Relics[索引].X != 乙.Relics[索引].X
+                || 甲.Relics[索引].Y != 乙.Relics[索引].Y)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// <summary>标准对局生成的圣物可被僧侣拾取、送进修道院，集齐后按守时触发圣物胜利。</summary>
+    private static void CheckRelicVictoryOnGeneratedMap(List<string> failures)
+    {
+        MapData 地图 = new ArabiaMapGenerator(48, 48).Generate(Seed, 2);
+        var 配置 = new MatchConfig
+        {
+            Rules = VictoryCondition.Relic,
+            RelicHoldTicks = 8,
+        };
+        GameSim 对局 = MapSetup.BuildGeneratedMatch(地图, Seed, 2, 6, 配置);
+        var 圣物列表 = new List<long>();
+        foreach (long id in 对局.World.Entities())
+        {
+            if (对局.World.IsAlive(id) && 对局.World.HasComponent(id, SimComponents.Relic))
+            {
+                圣物列表.Add(id);
+            }
+        }
+        Expect(failures, 圣物列表.Count == 圣物落点布置.标准数量, "圣物胜利对局开局生成圣物");
+        if (圣物列表.Count == 0)
+        {
+            return;
+        }
+        long 目标圣物 = 圣物列表[0];
+        int 圣物X = (int)Fixed.ToInt(
+            对局.World.GetValue(目标圣物, SimComponents.Position, SimComponents.X));
+        int 圣物Y = (int)Fixed.ToInt(
+            对局.World.GetValue(目标圣物, SimComponents.Position, SimComponents.Y));
+        long 僧侣 = 对局.SpawnMonk(圣物X, 圣物Y, 0, 60, 0.2, 0, 0, 0, 4.0, 0);
+        对局.IssuePickupRelic(僧侣, 目标圣物);
+        for (int tick = 0; tick < 10; tick++)
+        {
+            对局.SimulateTick();
+        }
+        Expect(failures,
+            对局.World.GetValue(目标圣物, SimComponents.Relic, SimComponents.Carrier) == 僧侣,
+            "标准对局圣物可被僧侣拾取");
+
+        long 修道院 = -1;
+        for (int 半径 = 1; 半径 <= 8 && 修道院 < 0; 半径++)
+        {
+            for (int dy = -半径; dy <= 半径 && 修道院 < 0; dy++)
+            {
+                for (int dx = -半径; dx <= 半径 && 修道院 < 0; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != 半径)
+                    {
+                        continue;
+                    }
+                    long 建筑 = 对局.SpawnCompletedBuilding(
+                        圣物X + dx, 圣物Y + dy, 0, BuildingTypes.Monastery);
+                    if (建筑 >= 0)
+                    {
+                        修道院 = 建筑;
+                    }
+                }
+            }
+        }
+        Expect(failures, 修道院 >= 0, "圣物附近可落成修道院作为存放点");
+        if (修道院 < 0)
+        {
+            return;
+        }
+        对局.IssueDepositRelic(僧侣, 修道院);
+        for (int tick = 0; tick < 30; tick++)
+        {
+            对局.SimulateTick();
+            if (对局.World.GetValue(目标圣物, SimComponents.Relic, SimComponents.StoredIn) == 修道院)
+            {
+                break;
+            }
+        }
+        Expect(failures,
+            对局.World.GetValue(目标圣物, SimComponents.Relic, SimComponents.StoredIn) == 修道院,
+            "标准对局圣物可存入修道院");
+
+        foreach (long 圣物 in 圣物列表)
+        {
+            对局.SetRelicHolder(圣物, 0);
+        }
+        for (int tick = 0; tick < 配置.RelicHoldTicks + 3 && 对局.Match != null && !对局.Match.Ended; tick++)
+        {
+            对局.SimulateTick();
+        }
+        Expect(failures,
+            对局.Match != null && 对局.Match.Ended
+                && 对局.Match.WinnerTeam == 0
+                && 对局.Match.Reason == VictoryReason.Relic,
+            "标准对局集齐全部圣物触发圣物胜利");
     }
 
     /// <summary>标准开局每名玩家 3 村民 + 1 侦察骑兵，出生点相对城镇中心偏移一致，可移动并进入快照。</summary>

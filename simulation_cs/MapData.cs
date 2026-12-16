@@ -40,6 +40,19 @@ public sealed class AnimalSpawn
     public int Y { get; }
 }
 
+/// <summary>地图上的一处圣物落点：坐标为圣物所在格中心。</summary>
+public sealed class RelicSpawn
+{
+    public RelicSpawn(int x, int y)
+    {
+        X = x;
+        Y = y;
+    }
+
+    public int X { get; }
+    public int Y { get; }
+}
+
 /// <summary>一个玩家的起始位置：X/Y 是城镇中心 4×4 占地的左上角格。</summary>
 public sealed class PlayerStart
 {
@@ -106,6 +119,7 @@ public sealed class MapData
     public IReadOnlyList<MapPlacement> Placements => _placements;
     public IReadOnlyList<ResourcePoint> Resources { get; private set; }
     public IReadOnlyList<AnimalSpawn> Animals { get; private set; }
+    public IReadOnlyList<RelicSpawn> Relics { get; private set; }
     public IReadOnlyList<PlayerStart> Starts { get; private set; }
     public IReadOnlyList<PlayerSetting> Players { get; private set; }
 
@@ -126,7 +140,8 @@ public sealed class MapData
         IReadOnlyList<ResourcePoint>? resources = null,
         IReadOnlyList<PlayerStart>? starts = null,
         IReadOnlyList<AnimalSpawn>? animals = null,
-        IReadOnlyList<PlayerSetting>? players = null)
+        IReadOnlyList<PlayerSetting>? players = null,
+        IReadOnlyList<RelicSpawn>? relics = null)
     {
         if (terrain.Width != nav.Width || terrain.Height != nav.Height)
         {
@@ -141,6 +156,7 @@ public sealed class MapData
             : new List<MapPlacement>(placements);
         Resources = resources ?? Array.Empty<ResourcePoint>();
         Animals = animals ?? Array.Empty<AnimalSpawn>();
+        Relics = relics ?? Array.Empty<RelicSpawn>();
         Starts = starts ?? Array.Empty<PlayerStart>();
         HasPlayerSettings = players != null;
         Players = NormalizePlayers(players, Starts);
@@ -254,6 +270,12 @@ public sealed class MapData
                 Y = animal.Y,
             };
         }
+        var relics = new RelicDto[Relics.Count];
+        for (int index = 0; index < Relics.Count; index++)
+        {
+            RelicSpawn relic = Relics[index];
+            relics[index] = new RelicDto { X = relic.X, Y = relic.Y };
+        }
         var starts = new StartDto[Starts.Count];
         for (int index = 0; index < Starts.Count; index++)
         {
@@ -293,6 +315,7 @@ public sealed class MapData
             Placements = _placements.ConvertAll(placement => placement.Clone()).ToArray(),
             Resources = resources,
             Animals = animals,
+            Relics = relics,
             Starts = starts,
             Players = players,
         };
@@ -362,6 +385,14 @@ public sealed class MapData
                 animals.Add(new AnimalSpawn(animal.Species, animal.X, animal.Y));
             }
         }
+        var relics = new List<RelicSpawn>();
+        if (dto.Relics != null)
+        {
+            foreach (RelicDto relic in dto.Relics)
+            {
+                relics.Add(new RelicSpawn(relic.X, relic.Y));
+            }
+        }
         var starts = new List<PlayerStart>();
         if (dto.Starts != null)
         {
@@ -389,7 +420,7 @@ public sealed class MapData
             }
         }
         return new MapData(
-            dto.Name, dto.Seed, terrain, nav, placements, resources, starts, animals, players);
+            dto.Name, dto.Seed, terrain, nav, placements, resources, starts, animals, players, relics);
     }
 
     /// <summary>种子与最终布局的确定性摘要：同种子同地图必须逐项一致。</summary>
@@ -435,6 +466,11 @@ public sealed class MapData
             hash = SimWorld.HashInt(hash, animal.X);
             hash = SimWorld.HashInt(hash, animal.Y);
         }
+        foreach (RelicSpawn relic in Relics)
+        {
+            hash = SimWorld.HashInt(hash, relic.X);
+            hash = SimWorld.HashInt(hash, relic.Y);
+        }
         foreach (PlayerStart start in Starts)
         {
             hash = SimWorld.HashInt(hash, start.Team);
@@ -479,6 +515,7 @@ public sealed class MapData
         public MapPlacement[]? Placements { get; set; } = Array.Empty<MapPlacement>();
         public ResourceDto[]? Resources { get; set; }
         public AnimalDto[]? Animals { get; set; }
+        public RelicDto[]? Relics { get; set; }
         public StartDto[]? Starts { get; set; }
         public PlayerDto[]? Players { get; set; }
     }
@@ -495,6 +532,12 @@ public sealed class MapData
     private sealed class AnimalDto
     {
         public long Species { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+    }
+
+    private sealed class RelicDto
+    {
         public int X { get; set; }
         public int Y { get; set; }
     }

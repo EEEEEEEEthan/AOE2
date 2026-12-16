@@ -118,6 +118,11 @@ public static class MapSetup
             sim.SpawnHuntingAnimal(animal.X, animal.Y, animal.Species);
         }
 
+        foreach (RelicSpawn relic in map.Relics)
+        {
+            sim.SpawnRelic(relic.X, relic.Y);
+        }
+
         foreach (MapPlacement placement in map.Placements)
         {
             if (placement.Kind != MapPlacement.KindUnit)
