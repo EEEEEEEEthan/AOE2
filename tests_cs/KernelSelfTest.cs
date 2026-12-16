@@ -28,6 +28,7 @@ public static partial class KernelSelfTest
         CheckFlowFieldStaleDirections(failures);
         CheckFlowFieldCache(failures);
         CheckFlowFieldPassabilityCache(failures);
+        检查多观察者通行性缓存(failures);
         CheckFlowFieldMemoryBounds(failures);
         CheckFormationMove(failures);
         CheckCombat(failures);
