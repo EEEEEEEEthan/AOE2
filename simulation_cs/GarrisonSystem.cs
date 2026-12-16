@@ -64,87 +64,87 @@ public static class GarrisonSystem
     public static void RecalculateBuildingCombat(SimWorld world, long building) =>
         应用建筑战斗属性(world, building, true);
 
-    private static void 应用建筑战斗属性(SimWorld world, long building, bool overwriteExisting)
+    private static void 应用建筑战斗属性(SimWorld 世界, long 建筑, bool 覆盖现有)
     {
-        var l = new GarrisonLayout(world);
-        if (!world.IsAlive(building) || !l.建筑.组件.Has(building))
+        var 布局 = new GarrisonLayout(世界);
+        if (!世界.IsAlive(建筑) || !布局.建筑.组件.Has(建筑))
         {
             return;
         }
-        long type = l.建筑.组件.Get(building, l.建筑.BuildingType);
-        if (!BuildingTypes.IsGarrisonable(type))
+        long 建筑类型 = 布局.建筑.组件.Get(建筑, 布局.建筑.BuildingType);
+        if (!BuildingTypes.IsGarrisonable(建筑类型))
         {
             return;
         }
-        long team = l.阵营.组件.Has(building)
-            ? l.阵营.组件.Get(building, l.阵营.TeamId)
+        long 队伍 = 布局.阵营.组件.Has(建筑)
+            ? 布局.阵营.组件.Get(建筑, 布局.阵营.TeamId)
             : -1;
         // 箭塔攻击与驻军容量随塔等级提升，其余可驻军建筑沿用固定值。
-        long towerLevel = type == BuildingTypes.Tower
-            ? l.建筑.组件.Get(building, l.建筑.TowerLevel)
+        long 塔等级 = 建筑类型 == BuildingTypes.Tower
+            ? 布局.建筑.组件.Get(建筑, 布局.建筑.TowerLevel)
             : 0;
-        long baseDamage = type == BuildingTypes.Tower
-            ? BuildingTypes.TowerAttackDamage(towerLevel)
-            : BuildingTypes.AttackDamage(type);
-        long baseRange = type == BuildingTypes.Tower
-            ? BuildingTypes.TowerAttackRange(towerLevel)
-            : BuildingTypes.AttackRange(type);
-        long baseCooldown = type == BuildingTypes.Tower
-            ? BuildingTypes.TowerAttackCooldown(towerLevel)
-            : BuildingTypes.AttackCooldown(type);
-        long baseCapacity = type == BuildingTypes.Tower
-            ? BuildingTypes.TowerGarrisonCapacity(towerLevel)
-            : BuildingTypes.GarrisonCapacity(type);
-        long 目标 = TechCatalog.建筑效果对象(type);
-        long damage = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatDamage,
-            baseDamage, 目标);
-        long rangeMax = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatRangeMax,
-            baseRange, 目标);
-        long cooldown = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatCooldown,
-            baseCooldown, 目标);
+        long 基础攻击 = 建筑类型 == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackDamage(塔等级)
+            : BuildingTypes.AttackDamage(建筑类型);
+        long 基础射程 = 建筑类型 == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackRange(塔等级)
+            : BuildingTypes.AttackRange(建筑类型);
+        long 基础冷却 = 建筑类型 == BuildingTypes.Tower
+            ? BuildingTypes.TowerAttackCooldown(塔等级)
+            : BuildingTypes.AttackCooldown(建筑类型);
+        long 基础容量 = 建筑类型 == BuildingTypes.Tower
+            ? BuildingTypes.TowerGarrisonCapacity(塔等级)
+            : BuildingTypes.GarrisonCapacity(建筑类型);
+        long 目标 = TechCatalog.建筑效果对象(建筑类型);
+        long 攻击 = TechCatalog.TeamTechStat(
+            世界, 队伍, TechCatalog.StatDamage,
+            基础攻击, 目标);
+        long 最大射程 = TechCatalog.TeamTechStat(
+            世界, 队伍, TechCatalog.StatRangeMax,
+            基础射程, 目标);
+        long 冷却 = TechCatalog.TeamTechStat(
+            世界, 队伍, TechCatalog.StatCooldown,
+            基础冷却, 目标);
         // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
         // 射击孔把最小射程降 1 格，从而能攻击贴边单位。火炮塔无贴身盲区。
-        long 基础最小射程 = type == BuildingTypes.BombardTower ? 0 : 2;
-        long rangeMin = TechCatalog.TeamTechStat(
-            world, team, TechCatalog.StatMinRange,
+        long 基础最小射程 = 建筑类型 == BuildingTypes.BombardTower ? 0 : 2;
+        long 最小射程 = TechCatalog.TeamTechStat(
+            世界, 队伍, TechCatalog.StatMinRange,
             基础最小射程, 目标);
-        rangeMin = System.Math.Max(0, rangeMin);
-        if (!l.战斗.组件.Has(building))
+        最小射程 = System.Math.Max(0, 最小射程);
+        if (!布局.战斗.组件.Has(建筑))
         {
-            l.战斗.组件.Attach(building);
-            l.战斗.组件.Set(building, l.战斗.CooldownLeft, 0);
-            l.战斗.组件.Set(building, l.战斗.Stance, CombatStance.StandGround);
+            布局.战斗.组件.Attach(建筑);
+            布局.战斗.组件.Set(建筑, 布局.战斗.CooldownLeft, 0);
+            布局.战斗.组件.Set(建筑, 布局.战斗.Stance, CombatStance.StandGround);
             // 火炮塔按火炮口径结算：攻城攻击类型、兵种借用火炮以吃对建筑加成。
-            bool 火炮塔 = type == BuildingTypes.BombardTower;
-            l.战斗.组件.Set(
-                building, l.战斗.UnitType,
+            bool 火炮塔 = 建筑类型 == BuildingTypes.BombardTower;
+            布局.战斗.组件.Set(
+                建筑, 布局.战斗.UnitType,
                 火炮塔 ? UnitDefs.BombardCannon : UnitDefs.Swordsman);
-            l.战斗.组件.Set(
-                building, l.战斗.AttackClass,
+            布局.战斗.组件.Set(
+                建筑, 布局.战斗.AttackClass,
                 火炮塔 ? UnitAttackClass.Siege : UnitAttackClass.Pierce);
-            l.战斗.组件.Set(building, l.战斗.ArmorClass, UnitArmorClass.Building);
-            l.战斗.组件.Set(building, l.战斗.IsRanged, 1);
+            布局.战斗.组件.Set(建筑, 布局.战斗.ArmorClass, UnitArmorClass.Building);
+            布局.战斗.组件.Set(建筑, 布局.战斗.IsRanged, 1);
         }
-        else if (!overwriteExisting)
+        else if (!覆盖现有)
         {
             return;
         }
-        l.战斗.组件.Set(building, l.战斗.Damage, damage);
-        l.战斗.组件.Set(building, l.战斗.RangeMin, rangeMin);
-        l.战斗.组件.Set(building, l.战斗.RangeMax, rangeMax);
-        l.战斗.组件.Set(building, l.战斗.Cooldown, cooldown);
-        if (!l.驻军.组件.Has(building))
+        布局.战斗.组件.Set(建筑, 布局.战斗.Damage, 攻击);
+        布局.战斗.组件.Set(建筑, 布局.战斗.RangeMin, 最小射程);
+        布局.战斗.组件.Set(建筑, 布局.战斗.RangeMax, 最大射程);
+        布局.战斗.组件.Set(建筑, 布局.战斗.Cooldown, 冷却);
+        if (!布局.驻军.组件.Has(建筑))
         {
-            l.驻军.组件.Attach(building);
-            l.驻军.组件.Set(building, l.驻军.Count, 0);
-            l.驻军.组件.Set(building, l.驻军.BonusDamage, 0);
+            布局.驻军.组件.Attach(建筑);
+            布局.驻军.组件.Set(建筑, 布局.驻军.Count, 0);
+            布局.驻军.组件.Set(建筑, 布局.驻军.BonusDamage, 0);
         }
-        l.驻军.组件.Set(building, l.驻军.Capacity, baseCapacity);
-        l.驻军.组件.Set(building, l.驻军.BaseDamage, damage);
-        l.驻军.组件.Set(building, l.驻军.BaseCooldown, cooldown);
+        布局.驻军.组件.Set(建筑, 布局.驻军.Capacity, 基础容量);
+        布局.驻军.组件.Set(建筑, 布局.驻军.BaseDamage, 攻击);
+        布局.驻军.组件.Set(建筑, 布局.驻军.BaseCooldown, 冷却);
     }
 
     public static long GarrisonCount(SimWorld world, long building)

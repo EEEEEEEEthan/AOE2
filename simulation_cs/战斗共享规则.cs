@@ -53,7 +53,7 @@ internal static class 伤害结算
         if (攻击者建筑类型 == BuildingTypes.BombardTower
             && 目标护甲 == UnitArmorClass.Ship)
         {
-            伤害 += BuildingTypes.BombardTowerBonusVsShip;
+            伤害 += BuildingTypes.火炮塔对船加成;
         }
         return Math.Max(伤害, 1);
     }

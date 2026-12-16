@@ -450,28 +450,28 @@ public static class ProjectileSystem
 
     private static long ResolveDamage(
         SimWorld world, in ProjectileLayout l,
-        long source,
-        long killerTeam,
+        long 发射者,
+        long 击杀队伍,
         long victim,
         long rawDamage,
         long attackClass,
         long unitType)
     {
-        long 攻击者建筑类型 = world.IsAlive(source) && l.建筑.组件.Has(source)
-            ? l.建筑.组件.Get(source, l.建筑.BuildingType)
+        long 攻击者建筑类型 = world.IsAlive(发射者) && l.建筑.组件.Has(发射者)
+            ? l.建筑.组件.Get(发射者, l.建筑.BuildingType)
             : BuildingTypes.None;
         // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
-        long damage = 伤害结算.基础伤害(
+        long 伤害 = 伤害结算.基础伤害(
             l.战斗, l.建筑, victim, attackClass, rawDamage, unitType, 攻击者建筑类型);
         // 溅射不走外层结算伤害，这里补上火炮塔对船只的加热射击加成。
         if (攻击者建筑类型 == BuildingTypes.BombardTower
-            && killerTeam >= 0
+            && 击杀队伍 >= 0
             && Traversal.DomainOf(world, victim) == MovementDomain.Water)
         {
-            damage += TechCatalog.TeamTechStat(
-                world, killerTeam, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding);
+            伤害 += TechCatalog.TeamTechStat(
+                world, 击杀队伍, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding);
         }
-        return damage;
+        return 伤害;
     }
 
     /// <summary>火炮塔炮弹的落点溅射半径（格）。</summary>

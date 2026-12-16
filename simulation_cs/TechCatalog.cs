@@ -287,8 +287,10 @@ public static class TechCatalog
     public const long 目标弓兵与骑射手及建筑 = 21;
     // 火药兵种附加标签：化学仅强化火枪手、火炮、炮船，兵种主归类保持不变。
     public const long 目标火药 = 22;
-    // 目标分类全部取值个数：TargetAll..目标火药 连续编号 0..22。
-    public const long 效果目标总数 = 23;
+    // 靶场训练目标：不列颠团队加成按靶场工作速度作用于靶场训练。
+    public const long 目标靶场训练 = 23;
+    // 目标分类全部取值个数：TargetAll..目标靶场训练 连续编号 0..23。
+    public const long 效果目标总数 = 24;
 
     /// <summary>内嵌科技表，按科技 id 索引；数据在 数据/科技表.json，代码只保留规则方法。</summary>
     private static readonly 科技记录[] 科技记录表 = 载入科技记录();
@@ -398,7 +400,7 @@ public static class TechCatalog
         }
     }
 
-    /// <summary>目标分类全部取值个数：TargetAll..目标火药 连续编号 0..22。</summary>
+    /// <summary>目标分类全部取值个数：TargetAll..目标靶场训练 连续编号 0..23。</summary>
     private const int 目标种类数 = (int)效果目标总数;
 
     /// <summary>
@@ -707,6 +709,7 @@ public static class TechCatalog
         目标火船 => "火船",
         目标马厩训练 => "马厩训练",
         目标兵营训练 => "兵营训练",
+        目标靶场训练 => "靶场训练",
         目标弓兵与骑射手 => "弓兵与骑射手",
         目标弓兵与骑射手及建筑 => "弓兵、骑射手与建筑",
         目标火药 => "火药单位",
@@ -718,6 +721,7 @@ public static class TechCatalog
     {
         BuildingTypes.Stable => 目标马厩训练,
         BuildingTypes.Barracks => 目标兵营训练,
+        BuildingTypes.ArcheryRange => 目标靶场训练,
         _ => -1,
     };
 

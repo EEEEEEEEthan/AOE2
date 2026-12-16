@@ -197,23 +197,23 @@ public static class BuildingTypes
         type == TownCenter || type == Tower || type == BombardTower || type == Castle;
 
     /// <summary>火炮塔对船只的额外伤害（整数），在护甲与兵种克制之外单独叠加。</summary>
-    public const long BombardTowerBonusVsShip = 40;
+    public const long 火炮塔对船加成 = 40;
 
     /// <summary>
     /// 建筑解锁所需科技：火炮塔需先研究大学科技「炮塔」，其余建筑无科技门槛（返回 -1）。
     /// </summary>
-    public static long RequiresTech(long type) =>
-        type == BombardTower ? TechCatalog.TechBombardTower : -1;
+    public static long 所需科技(long 建筑类型) =>
+        建筑类型 == BombardTower ? TechCatalog.TechBombardTower : -1;
 
     /// <summary>该队是否已满足建筑的科技解锁条件；无科技门槛直接放行。</summary>
-    public static bool TechUnlocked(SimWorld world, long team, long type)
+    public static bool 科技已解锁(SimWorld 世界, long 队伍, long 建筑类型)
     {
-        long requiredTech = RequiresTech(type);
-        return requiredTech < 0 || TechCatalog.TeamResearched(world, team, requiredTech);
+        long 所需科技编号 = 所需科技(建筑类型);
+        return 所需科技编号 < 0 || TechCatalog.TeamResearched(世界, 队伍, 所需科技编号);
     }
 
     /// <summary>驻军是否按人数追加齐射箭矢：火炮塔按原作只提供驻军庇护，不追加箭矢。</summary>
-    public static bool 驻军追加箭矢(long type) => type != BombardTower;
+    public static bool 驻军追加箭矢(long 建筑类型) => 建筑类型 != BombardTower;
 
     /// <summary>驻军容量：城镇中心 15、塔楼 5、城堡 20，与占地的规模一致。</summary>
     public static long GarrisonCapacity(long type) => 查询(type)?.驻军容量 ?? 0;

@@ -309,7 +309,7 @@ internal static class GameQueries
         for (long type = AoeSim.BuildingTypes.TownCenter; type <= AoeSim.BuildingTypes.MaxKnown; type++)
         {
             AoeSim.ResourceCost cost = AoeSim.BuildingTypes.Cost(type);
-            long requiresTech = AoeSim.BuildingTypes.RequiresTech(type);
+            long 所需科技 = AoeSim.BuildingTypes.所需科技(type);
             result.Add(new Godot.Collections.Dictionary
             {
                 { "id", type },
@@ -317,8 +317,8 @@ internal static class GameQueries
                 { "width", AoeSim.BuildingTypes.SizeWidth(type) },
                 { "height", AoeSim.BuildingTypes.SizeHeight(type) },
                 { "age", AoeSim.BuildingTypes.AgeOf(type) },
-                { "requires_tech", requiresTech },
-                { "requires_tech_name", requiresTech >= 0 ? AoeSim.TechCatalog.TechName(requiresTech) : "" },
+                { "requires_tech", 所需科技 },
+                { "requires_tech_name", 所需科技 >= 0 ? AoeSim.TechCatalog.TechName(所需科技) : "" },
                 { "wood", cost.Wood },
                 { "food", cost.Food },
                 { "gold", cost.Gold },

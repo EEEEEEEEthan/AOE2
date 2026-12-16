@@ -164,7 +164,7 @@ public static partial class 建筑系统
         {
             return -1;
         }
-        if (!BuildingTypes.TechUnlocked(world, player, type))
+        if (!BuildingTypes.科技已解锁(world, player, type))
         {
             return -1;
         }

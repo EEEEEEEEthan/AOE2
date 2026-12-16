@@ -18,7 +18,7 @@ public static class MatchSaveSelfTest
         CheckSaveRoundTrip(failures);
         CheckServerRoundTrip(failures);
         CheckMarketRoundTrip(failures);
-        CheckBombardTowerRoundTrip(failures);
+        检查火炮塔存档往返(failures);
         CheckPopulationCapRoundTrip(failures);
         CheckTamperedBodyChecksumRejected(failures);
         CheckCorruptedSaveRejected(failures);
@@ -234,84 +234,87 @@ public static class MatchSaveSelfTest
     }
 
     /// <summary>火炮塔（编号 26）随存档往返：建筑类型、驻军与攻击状态完整恢复并继续同校验和推演。</summary>
-    private static void CheckBombardTowerRoundTrip(List<string> failures)
+    private static void 检查火炮塔存档往返(List<string> failures)
     {
-        MapData map = MapGenerator.Generate(MapType.Arabia, Seed, PlayerCount);
-        GameSim original = MapSetup.BuildGeneratedMatch(map, Seed, PlayerCount);
-        original.Progress(0).Age = TechCatalog.AgeImperial;
-        original.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechChemistry);
-        original.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
-        original.AddResource(0, GameSim.ResourceWood, 5000);
-        original.AddResource(0, GameSim.ResourceStone, 5000);
+        MapData 地图 = MapGenerator.Generate(MapType.Arabia, Seed, PlayerCount);
+        GameSim 原始对局 = MapSetup.BuildGeneratedMatch(地图, Seed, PlayerCount);
+        原始对局.Progress(0).Age = TechCatalog.AgeImperial;
+        原始对局.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechChemistry);
+        原始对局.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        原始对局.AddResource(0, GameSim.ResourceWood, 5000);
+        原始对局.AddResource(0, GameSim.ResourceStone, 5000);
 
-        long tower = -1;
-        int towerX = -1;
-        int towerY = -1;
-        int sizeWidth = BuildingTypes.SizeWidth(BuildingTypes.BombardTower);
-        int sizeHeight = BuildingTypes.SizeHeight(BuildingTypes.BombardTower);
-        for (int y = 0; y + sizeHeight <= map.Height && tower < 0; y++)
+        long 火炮塔 = -1;
+        int 火炮塔格X = -1;
+        int 火炮塔格Y = -1;
+        int 占地宽 = BuildingTypes.SizeWidth(BuildingTypes.BombardTower);
+        int 占地高 = BuildingTypes.SizeHeight(BuildingTypes.BombardTower);
+        for (int 格Y = 0; 格Y + 占地高 <= 地图.Height && 火炮塔 < 0; 格Y++)
         {
-            for (int x = 0; x + sizeWidth <= map.Width && tower < 0; x++)
+            for (int 格X = 0; 格X + 占地宽 <= 地图.Width && 火炮塔 < 0; 格X++)
             {
-                if (IsAreaFree(map.Nav, x, y, sizeWidth, sizeHeight))
+                if (IsAreaFree(地图.Nav, 格X, 格Y, 占地宽, 占地高))
                 {
-                    long placed = original.IssuePlaceBuilding(BuildingTypes.BombardTower, x, y, 0);
-                    if (placed >= 0)
+                    long 已放置 = 原始对局.IssuePlaceBuilding(
+                        BuildingTypes.BombardTower, 格X, 格Y, 0);
+                    if (已放置 >= 0)
                     {
-                        tower = placed;
-                        towerX = x;
-                        towerY = y;
+                        火炮塔 = 已放置;
+                        火炮塔格X = 格X;
+                        火炮塔格Y = 格Y;
                     }
                 }
             }
         }
-        Expect(failures, tower >= 0, "save test places a bombard tower");
-        if (tower < 0)
+        Expect(failures, 火炮塔 >= 0, "save test places a bombard tower");
+        if (火炮塔 < 0)
         {
             return;
         }
-        建筑系统.Complete(original.World, tower);
-        AdvanceTicks(original, 6);
+        建筑系统.Complete(原始对局.World, 火炮塔);
+        AdvanceTicks(原始对局, 6);
 
-        long savedChecksum = original.World.Checksum();
-        MatchSaveData data = MatchSaveData.Build(original, map, "火炮塔存档", 1);
-        GameSim restored = data.Restore();
-        Expect(failures, restored.World.Checksum() == savedChecksum,
+        long 存档校验和 = 原始对局.World.Checksum();
+        MatchSaveData 存档数据 = MatchSaveData.Build(原始对局, 地图, "火炮塔存档", 1);
+        GameSim 恢复对局 = 存档数据.Restore();
+        Expect(failures, 恢复对局.World.Checksum() == 存档校验和,
             "bombard tower save restores the same checksum");
         Expect(failures,
-            restored.World.HasComponent(tower, SimComponents.Building)
-                && restored.World.GetValue(tower, SimComponents.Building, SimComponents.BuildingType)
+            恢复对局.World.HasComponent(火炮塔, SimComponents.Building)
+                && 恢复对局.World.GetValue(
+                    火炮塔, SimComponents.Building, SimComponents.BuildingType)
                     == BuildingTypes.BombardTower,
             "restored save keeps the bombard tower building type");
         // 读档后双方从同一时点继续推进并下达同样的攻击指令，战斗与校验和保持一致。
-        int targetX = towerX + 5 < map.Width - 1 ? towerX + 5 : towerX - 5;
-        int targetY = towerY + 1 < map.Height ? towerY + 1 : towerY;
-        long originalTarget = original.SpawnUnit(
-            targetX, targetY, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
-        long restoredTarget = restored.SpawnUnit(
-            targetX, targetY, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
-        long targetFullHp = original.World.GetValue(originalTarget, SimComponents.Health, SimComponents.Hp);
-        original.IssueAttack(tower, originalTarget);
-        restored.IssueAttack(tower, restoredTarget);
-        for (int tick = 0; tick < 40; tick++)
+        int 目标格X = 火炮塔格X + 5 < 地图.Width - 1 ? 火炮塔格X + 5 : 火炮塔格X - 5;
+        int 目标格Y = 火炮塔格Y + 1 < 地图.Height ? 火炮塔格Y + 1 : 火炮塔格Y;
+        long 原始目标 = 原始对局.SpawnUnit(
+            目标格X, 目标格Y, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long 恢复目标 = 恢复对局.SpawnUnit(
+            目标格X, 目标格Y, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long 目标满血 = 原始对局.World.GetValue(
+            原始目标, SimComponents.Health, SimComponents.Hp);
+        原始对局.IssueAttack(火炮塔, 原始目标);
+        恢复对局.IssueAttack(火炮塔, 恢复目标);
+        for (int 刻 = 0; 刻 < 40; 刻++)
         {
-            original.SimulateTick();
-            restored.SimulateTick();
-            if (original.World.Checksum() != restored.World.Checksum())
+            原始对局.SimulateTick();
+            恢复对局.SimulateTick();
+            if (原始对局.World.Checksum() != 恢复对局.World.Checksum())
             {
-                failures.Add($"bombard tower save diverged at continued tick {tick}: "
-                    + FirstDifference(original, restored));
+                failures.Add($"bombard tower save diverged at continued tick {刻}: "
+                    + FirstDifference(原始对局, 恢复对局));
                 break;
             }
         }
-        long originalHp = original.World.IsAlive(originalTarget)
-            ? original.World.GetValue(originalTarget, SimComponents.Health, SimComponents.Hp)
+        long 原始血量 = 原始对局.World.IsAlive(原始目标)
+            ? 原始对局.World.GetValue(原始目标, SimComponents.Health, SimComponents.Hp)
             : 0;
-        long restoredHp = restored.World.IsAlive(restoredTarget)
-            ? restored.World.GetValue(restoredTarget, SimComponents.Health, SimComponents.Hp)
+        long 恢复血量 = 恢复对局.World.IsAlive(恢复目标)
+            ? 恢复对局.World.GetValue(恢复目标, SimComponents.Health, SimComponents.Hp)
             : 0;
-        Expect(failures, originalHp == restoredHp && originalHp < targetFullHp,
-            $"bombard tower continues attacking identically after load (hp={originalHp}/{restoredHp})");
+        Expect(failures, 原始血量 == 恢复血量 && 原始血量 < 目标满血,
+            $"bombard tower continues attacking identically after load (hp={原始血量}/{恢复血量})");
     }
 
     private static bool IsAreaFree(NavGrid nav, int x, int y, int width, int height)

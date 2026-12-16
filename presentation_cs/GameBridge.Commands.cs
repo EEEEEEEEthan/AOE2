@@ -273,9 +273,12 @@ public partial class GameBridge
         {
             string column = AoeSim.SimComponents.ProdQueueColumns[(int)index];
             long unitType = world.GetValue(building, AoeSim.SimComponents.Production, column);
+            long 建筑所属玩家 = world.GetValue(
+                building, AoeSim.SimComponents.Team, AoeSim.SimComponents.TeamId);
             long ticks = AoeSim.ProductionSystem.有效训练耗时(
-                _session.Server.Sim.Civ(MyTeam),
-                _session.Server.Sim.PlayerResearch(MyTeam),
+                world,
+                建筑所属玩家,
+                _session.Server.Sim.PlayerResearch(建筑所属玩家),
                 unitType,
                 建筑类型);
             result.Add(new Godot.Collections.Dictionary
