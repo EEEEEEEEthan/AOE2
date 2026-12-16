@@ -167,7 +167,8 @@ func _start_session() -> void:
 		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
 		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
 		int(config.get("population_cap", MatchSetup.默认人口上限)),
-		int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD)))
+		int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
+		bool(config.get("all_techs", false)))
 
 
 func _process(delta: float) -> void:
@@ -520,6 +521,7 @@ func _写入重开配置() -> void:
 		"population_cap": int(restart.get("population_cap", MatchSetup.默认人口上限)),
 		"game_mode": int(restart.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
 		"game_speed": MatchSetup.游戏速度下标(),
+		"all_techs": bool(restart.get("all_techs", false)),
 	}
 
 

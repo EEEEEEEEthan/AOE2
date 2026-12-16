@@ -55,7 +55,7 @@ public sealed partial class ComputerPlayer
         foreach (long techId in 研究计划)
         {
             if (Sim.IsResearched(Team, techId)
-                || !TechCatalog.IsAvailable(civ, techId)
+                || !TechCatalog.IsAvailable(civ, techId, Sim.AllTechs)
                 || age < TechCatalog.RequiredAge(techId))
             {
                 continue;

@@ -33,6 +33,7 @@ var _可见性选项: OptionButton
 var _人口上限选项: OptionButton
 var _速度选项: OptionButton
 var _锁定队伍勾选: CheckButton
+var _全科技勾选: CheckButton
 var _起始资源选项: OptionButton
 var _起始时代选项: OptionButton
 var _种子输入: LineEdit
@@ -234,6 +235,10 @@ func _构建房主设置() -> void:
 	_绑定文本(_锁定队伍勾选, "锁定队伍")
 	_锁定队伍勾选.set_pressed_no_signal(false)
 	pace_row.add_child(_锁定队伍勾选)
+	_全科技勾选 = CheckButton.new()
+	_绑定文本(_全科技勾选, "全科技")
+	_全科技勾选.set_pressed_no_signal(false)
+	pace_row.add_child(_全科技勾选)
 
 	var rule_row := HBoxContainer.new()
 	rule_row.add_theme_constant_override("separation", 12)
@@ -258,6 +263,7 @@ func _构建房主设置() -> void:
 	_人口上限选项.item_selected.connect(_当设置变更)
 	_速度选项.item_selected.connect(_当设置变更)
 	_锁定队伍勾选.toggled.connect(_当设置变更)
+	_全科技勾选.toggled.connect(_当设置变更)
 	_起始资源选项.item_selected.connect(_当设置变更)
 	_起始时代选项.item_selected.connect(_当设置变更)
 	_种子输入.text_submitted.connect(_当种子提交)
@@ -386,6 +392,8 @@ func _刷新房主设置(room: Dictionary) -> void:
 	_速度选项.disabled = not host
 	_锁定队伍勾选.set_pressed_no_signal(int(room.get("lock_teams", 0)) != 0)
 	_锁定队伍勾选.disabled = not host
+	_全科技勾选.set_pressed_no_signal(int(room.get("all_techs", 0)) != 0)
+	_全科技勾选.disabled = not host
 	_起始资源选项.select(maxi(MatchSetup.起始资源下标值(
 		int(room.get("starting_wood", -1)), int(room.get("starting_food", -1)),
 		int(room.get("starting_gold", -1)), int(room.get("starting_stone", -1))), 0))
@@ -648,10 +656,11 @@ func _推送规则() -> void:
 	var game_speed := _速度选项.selected
 	var lock_teams := 1 if _锁定队伍勾选.button_pressed else 0
 	var game_mode: int = MatchSetup.GAME_MODES[_游戏模式选项.selected]
+	var all_techs := 1 if _全科技勾选.button_pressed else 0
 	_联机会话.SetRules(
 		map_type, mask, size.x, size.y, _读取种子值(),
 		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
-		population_cap, game_speed, lock_teams, game_mode)
+		population_cap, game_speed, lock_teams, game_mode, all_techs)
 
 
 func _当准备切换(pressed: bool) -> void:

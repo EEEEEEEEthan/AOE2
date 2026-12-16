@@ -154,6 +154,7 @@ public sealed class SnapshotDelta
             WonderHoldTicks = current.WonderHoldTicks,
             RelicHoldTicks = current.RelicHoldTicks,
             ScoreTickLimit = current.ScoreTickLimit,
+            AllTechs = current.AllTechs,
             Players = 玩家已变化 ? current.Players : System.Array.Empty<PlayerSnapshot>(),
             PlayerTeams = 队伍已变化 ? current.PlayerTeams : System.Array.Empty<long>(),
             PlayerRelations = 关系已变化 ? current.PlayerRelations : System.Array.Empty<long>(),

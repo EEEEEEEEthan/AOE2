@@ -176,14 +176,15 @@ public static class CivilizationCatalog
 
     /// <summary>
     /// 本文明是否可研究该科技：全局合法、不在全局/本文明禁用位图内、且通过文明独特科技归属校验。
+    /// 全科技开启时忽略本文明禁用位图，但全局禁用与独特科技归属仍保留。
     /// 未知文明与 <see cref="Get"/> 一致回落到通用文明，避免非法 civ 误放开他文明独特科技。
     /// </summary>
-    public static bool IsTechEnabled(long civ, long techId)
+    public static bool IsTechEnabled(long civ, long techId, bool allTechs = false)
     {
         long effectiveCiv = IsValid(civ) ? civ : Generic;
         return TechCatalog.IsValidTech(techId)
             && !TechCatalog.GloballyDisabledTechMask.含(techId)
-            && !Get(effectiveCiv).DisabledTechMask.含(techId)
+            && (allTechs || !Get(effectiveCiv).DisabledTechMask.含(techId))
             && (TechCatalog.RequiredCiv(techId) < 0
                 || TechCatalog.RequiredCiv(techId) == effectiveCiv);
     }

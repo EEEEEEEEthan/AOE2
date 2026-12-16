@@ -93,6 +93,7 @@ public static class LobbySelfTest
                 Visibility = (long)VisionMode.Full,
                 PopulationCapMax = 125,
                 游戏速度档位 = 3,
+                AllTechs = 1,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -100,7 +101,8 @@ public static class LobbySelfTest
                     && SlotCiv(host.Room, 1) == 1
                     && host.Room?.MapType == (long)MapType.Islands
                     && host.Room?.RuleMask == (long)chosenRules
-                    && host.Room?.PopulationCapMax == 125,
+                    && host.Room?.PopulationCapMax == 125
+                    && host.Room?.AllTechs == 1,
                 3000), "guest seat, host map and victory conditions reach the room state");
             Expect(failures, host.Room?.MapName == "岛屿",
                 "host-selected map name is carried in room state");

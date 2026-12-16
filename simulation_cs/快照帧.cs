@@ -17,6 +17,10 @@ public sealed partial class SnapshotFrame
     public long WonderHoldTicks;
     public long RelicHoldTicks;
     public long ScoreTickLimit;
+
+    /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
+    public bool AllTechs;
+
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
@@ -99,6 +103,7 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
+        internal bool AllTechs;
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
@@ -383,6 +388,7 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
+            frame.AllTechs = shared.AllTechs;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
@@ -693,6 +699,7 @@ public sealed partial class SnapshotFrame
         frame.WonderHoldTicks = 数据.WonderHoldTicks;
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
+        frame.AllTechs = 数据.AllTechs;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
         frame.HistoryTicks = 数据.HistoryTicks;
@@ -720,6 +727,7 @@ public sealed partial class SnapshotFrame
         shared.WonderHoldTicks = 数据.WonderHoldTicks;
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
+        shared.AllTechs = 数据.AllTechs;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;
         shared.HistoryTicks = 数据.HistoryTicks;
@@ -740,6 +748,7 @@ public sealed partial class SnapshotFrame
         public readonly long WonderHoldTicks;
         public readonly long RelicHoldTicks;
         public readonly long ScoreTickLimit;
+        public readonly bool AllTechs;
         public readonly PlayerSnapshot[] Players;
         public readonly bool HasHistory;
         public readonly long[] HistoryTicks;
@@ -757,6 +766,7 @@ public sealed partial class SnapshotFrame
             long wonderHoldTicks,
             long relicHoldTicks,
             long scoreTickLimit,
+            bool allTechs,
             PlayerSnapshot[] players,
             bool hasHistory,
             long[] historyTicks,
@@ -773,6 +783,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = wonderHoldTicks;
             RelicHoldTicks = relicHoldTicks;
             ScoreTickLimit = scoreTickLimit;
+            AllTechs = allTechs;
             Players = players;
             HasHistory = hasHistory;
             HistoryTicks = historyTicks;
@@ -798,6 +809,7 @@ public sealed partial class SnapshotFrame
             wonderHoldTicks: match.Config.WonderHoldTicks,
             relicHoldTicks: match.Config.RelicHoldTicks,
             scoreTickLimit: match.Config.ScoreTickLimit,
+            allTechs: match.Config.AllTechs,
             players: BuildPlayers(world, match, layout, inventories, kingsAlive),
             hasHistory: match.HistoryTicks.Count > 0,
             historyTicks: match.HistoryTicks.ToArray(),

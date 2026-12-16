@@ -81,6 +81,7 @@ var config: Dictionary = {
 	"population_cap": 默认人口上限,
 	"game_mode": GAME_MODE_STANDARD,
 	"game_speed": 1,
+	"all_techs": false,
 }
 var _standard_victory_rules := -1
 
@@ -121,6 +122,7 @@ func reset_config() -> void:
 		"population_cap": 默认人口上限,
 		"game_mode": GAME_MODE_STANDARD,
 		"game_speed": _默认游戏速度下标(),
+		"all_techs": false,
 	}
 
 

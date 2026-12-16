@@ -10,7 +10,7 @@ internal static class GameQueries
     /// 只读科技树数据：按科技 id 顺序给出名称、时代、前置建筑、造价、研发 tick
     /// 与本文明是否可用，供表现层渲染，不触及对局状态。
     /// </summary>
-    public static Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ)
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ, bool allTechs = false)
     {
         var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
@@ -36,7 +36,7 @@ internal static class GameQueries
                 { "food", AoeSim.TechCatalog.TechFoodCostOf(techId) },
                 { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
-                { "available", AoeSim.TechCatalog.IsAvailable(civ, techId) },
+                { "available", AoeSim.TechCatalog.IsAvailable(civ, techId, allTechs) },
                 { "civ_unique", AoeSim.TechCatalog.IsCivUnique(techId) },
                 { "required_civ", AoeSim.TechCatalog.RequiredCiv(techId) },
                 { "required_civ_name", AoeSim.TechCatalog.RequiredCivName(techId) },
@@ -392,13 +392,13 @@ internal static class GameQueries
     /// 供表现层随所选建筑动态生成研究按钮。联机时按本地席位文明过滤。
     /// </summary>
     public static Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(
-        long buildingType, long civ)
+        long buildingType, long civ, bool allTechs = false)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
             if (AoeSim.TechCatalog.RequiredBuilding(techId) != buildingType
-                || !AoeSim.TechCatalog.IsAvailable(civ, techId))
+                || !AoeSim.TechCatalog.IsAvailable(civ, techId, allTechs))
             {
                 continue;
             }

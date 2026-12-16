@@ -38,6 +38,9 @@ public sealed class LobbyRules
     /// <summary>本局游戏模式；具体预设由大厅选中时套用到各规则字段，这里只记录模式身份。</summary>
     public GameMode Mode = GameMode.Standard;
 
+    /// <summary>全科技开关：开启后本局所有玩家忽略本文明禁用科技位图。</summary>
+    public bool AllTechs;
+
     /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
     public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
 
@@ -183,6 +186,9 @@ public sealed class LobbyMessage
     /// <summary>KindRules 的游戏模式（AoeSim.GameMode 整数值）；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
     public long GameMode = -1;
 
+    /// <summary>KindRules 的全科技开关；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long AllTechs = -1;
+
     /// <summary>KindSeatType 的目标座位类型（AoeSim.大厅座位类型 整数值）。</summary>
     public long 座位类型;
     /// <summary>KindSeatType 的目标电脑难度（AoeSim.AiDifficulty 整数值）。</summary>
@@ -245,6 +251,7 @@ public sealed class LobbyMessage
             writer.Write(电脑难度);
             writer.Write(密码);
             writer.Write(有密码);
+            writer.Write(AllTechs);
         }
         return stream.ToArray();
     }
@@ -319,6 +326,10 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.有密码 = reader.ReadBoolean();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.AllTechs = reader.ReadInt64();
         }
         return message;
     }

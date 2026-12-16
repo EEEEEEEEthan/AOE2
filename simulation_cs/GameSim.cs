@@ -34,6 +34,10 @@ public sealed partial class GameSim
     public OccupancyMap Occupancy { get; }
     public Lockstep Lockstep { get; }
     public MatchState? Match { get; internal set; }
+
+    /// <summary>本局是否开启全科技；无对局配置时按关闭处理。</summary>
+    public bool AllTechs => Match?.Config.AllTechs ?? false;
+
     public TutorialScenario? Tutorial { get; set; }
     public List<VisionGrid> Vision { get; } = new();
 

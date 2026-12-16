@@ -534,7 +534,8 @@ public static class TechCatalog
     /// <summary>
     /// 本文明是否可研究该科技：全局合法、不在该文明禁用清单内，且属于该文明（通用科技无归属限制）。
     /// </summary>
-    public static bool IsAvailable(long civ, long techId) => CivilizationCatalog.IsTechEnabled(civ, techId);
+    public static bool IsAvailable(long civ, long techId, bool allTechs = false) =>
+        CivilizationCatalog.IsTechEnabled(civ, techId, allTechs);
 
     /// <summary>该科技所属文明：-1 表示通用科技，否则仅该文明可研究。</summary>
     public static long RequiredCiv(long techId) =>
