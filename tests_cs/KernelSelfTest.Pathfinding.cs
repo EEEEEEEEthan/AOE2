@@ -493,7 +493,7 @@ public static partial class KernelSelfTest
                 spawnX, spawnY, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack));
         }
         long createdBefore = sim.FieldsCreatedTotal;
-        sim.IssueFormationMove(ids.ToArray(), 40, 40, FormationLayout.Box);
+        sim.下达编队移动(ids.ToArray(), 40, 40, FormationLayout.Box);
         sim.SimulateTick();
         Expect(failures, sim.FieldsCreatedThisTick <= 1,
             $"formation move builds one anchor flow field, got {sim.FieldsCreatedThisTick}");
@@ -513,7 +513,7 @@ public static partial class KernelSelfTest
             squad.Add(settledLayout.SpawnUnit(
                 3 + index % 12, 3 + index / 12, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack));
         }
-        settledLayout.IssueFormationMove(squad.ToArray(), 30, 30, FormationLayout.Box);
+        settledLayout.下达编队移动(squad.ToArray(), 30, 30, FormationLayout.Box);
         for (int tick = 0; tick < 300; tick++)
         {
             settledLayout.SimulateTick();

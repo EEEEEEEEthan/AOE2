@@ -58,10 +58,15 @@ public sealed class LockstepCommand
     public long CellY { get; set; }
     public long TargetEntity { get; set; }
     public long DropEntity { get; set; }
+    /// <summary>
+    /// 战斗姿态指令承载姿态值；编队移动指令复用该字段承载单位在阵型内的序号，
+    /// 与 <see cref="Queue"/> 的排队标记分离（-1 表示旧版编队指令，序号仍留在 Queue）。
+    /// </summary>
     public long Stance { get; set; }
     public long Cell2X { get; set; }
     public long Cell2Y { get; set; }
     public long Aux { get; set; }
+    /// <summary>所有可排队指令统一的排队标记：非 0 表示追加到当前任务之后。</summary>
     public long Queue { get; set; }
 
     public LockstepCommand(

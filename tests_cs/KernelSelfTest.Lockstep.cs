@@ -103,66 +103,76 @@ public static partial class KernelSelfTest
             && decodedPatrol.Aux == 0 && decodedPatrol.Queue == 1,
             "command frame encodes patrol endpoints and queue flag");
 
-        CheckFormationCommands(failures);
+        检查编队指令(failures);
     }
 
     /// <summary>
-    /// 编队指令（KindFormationMove）的锁步往返与边界：Aux=阵型、DropEntity=人数、Queue=序号保真；
-    /// 实体归属校验；异常 count/index 与越界槽位不崩溃、不越界。
+    /// 编队指令（KindFormationMove）的锁步往返与边界：Aux=阵型、DropEntity=人数、
+    /// Stance=阵型序号、Queue=排队标记，两者分开保真；实体归属校验；异常人数/序号
+    /// 与越界槽位不崩溃、不越界；旧版指令（Stance=-1、序号在 Queue）仍按旧语义兼容。
     /// </summary>
-    private static void CheckFormationCommands(List<string> failures)
+    private static void 检查编队指令(List<string> 失败列表)
     {
-        var formation = new LockstepCommand(
+        var 编队指令 = new LockstepCommand(
+            1, LockstepCommand.KindFormationMove, 20, 10, 11,
+            targetEntity: -1, dropEntity: 4, stance: 3, cell2X: 0, cell2Y: 0,
+            aux: FormationLayout.Box, queue: 1);
+        LockstepCommand 恢复指令 = LockstepCommand.FromArray(编队指令.ToArray());
+        Expect(失败列表,
+            恢复指令.Kind == LockstepCommand.KindFormationMove && 恢复指令.Entity == 20
+            && 恢复指令.CellX == 10 && 恢复指令.CellY == 11
+            && 恢复指令.DropEntity == 4 && 恢复指令.Aux == FormationLayout.Box
+            && 恢复指令.Stance == 3 && 恢复指令.Queue == 1,
+            "formation move command roundtrip keeps formation, count, index and queue flag");
+
+        var 旧版编队指令 = new LockstepCommand(
             1, LockstepCommand.KindFormationMove, 20, 10, 11,
             targetEntity: -1, dropEntity: 4, stance: -1, cell2X: 0, cell2Y: 0,
-            aux: FormationLayout.Box, queue: 3);
-        LockstepCommand restored = LockstepCommand.FromArray(formation.ToArray());
-        Expect(failures,
-            restored.Kind == LockstepCommand.KindFormationMove && restored.Entity == 20
-            && restored.CellX == 10 && restored.CellY == 11
-            && restored.DropEntity == 4 && restored.Aux == FormationLayout.Box
-            && restored.Queue == 3,
-            "formation move command roundtrip keeps formation, count and index");
+            aux: FormationLayout.Box, queue: 2);
+        LockstepCommand 恢复旧版指令 = LockstepCommand.FromArray(旧版编队指令.ToArray());
+        Expect(失败列表,
+            恢复旧版指令.Stance == -1 && 恢复旧版指令.Queue == 2,
+            "legacy formation command keeps index in Queue field");
 
-        var sim = new GameSim(new NavGrid(16, 16), 900, 2, 6);
-        long own = sim.SpawnUnit(4, 4, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
-        long enemy = sim.SpawnUnit(10, 10, 1, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+        var 模拟 = new GameSim(new NavGrid(16, 16), 900, 2, 6);
+        long 我方 = 模拟.SpawnUnit(4, 4, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+        long 敌方 = 模拟.SpawnUnit(10, 10, 1, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
 
-        Expect(failures,
-            sim.IsCommandAllowed(new LockstepCommand(
-                0, LockstepCommand.KindFormationMove, own, 6, 6, -1, 1, -1, 0, 0,
+        Expect(失败列表,
+            模拟.IsCommandAllowed(new LockstepCommand(
+                0, LockstepCommand.KindFormationMove, 我方, 6, 6, -1, 1, -1, 0, 0,
                 FormationLayout.Line, 0)),
             "formation command is allowed for the owning player");
-        Expect(failures,
-            !sim.IsCommandAllowed(new LockstepCommand(
-                0, LockstepCommand.KindFormationMove, enemy, 6, 6, -1, 1, -1, 0, 0,
+        Expect(失败列表,
+            !模拟.IsCommandAllowed(new LockstepCommand(
+                0, LockstepCommand.KindFormationMove, 敌方, 6, 6, -1, 1, -1, 0, 0,
                 FormationLayout.Line, 0)),
             "formation command rejects another player's unit");
-        Expect(failures,
-            !sim.IsCommandAllowed(new LockstepCommand(
+        Expect(失败列表,
+            !模拟.IsCommandAllowed(new LockstepCommand(
                 0, LockstepCommand.KindFormationMove, 99999, 6, 6, -1, 1, -1, 0, 0,
                 FormationLayout.Line, 0)),
             "formation command rejects a missing entity");
 
-        foreach (var (count, index) in new[] { (-5, 0), (0, 0), (3, -1), (3, 5), (1, 0) })
+        foreach (var (人数, 序号) in new[] { (-5, 0), (0, 0), (3, -1), (3, 5), (1, 0) })
         {
-            FormationLayout.Offset(FormationLayout.Box, count, index, out int offsetX, out int offsetY);
-            Expect(failures,
-                count <= 0 || index < 0 || index >= count
-                    ? offsetX == 0 && offsetY == 0
+            FormationLayout.Offset(FormationLayout.Box, 人数, 序号, out int 偏移X, out int 偏移Y);
+            Expect(失败列表,
+                人数 <= 0 || 序号 < 0 || 序号 >= 人数
+                    ? 偏移X == 0 && 偏移Y == 0
                     : true,
-                $"formation offset ignores abnormal count/index ({count},{index})");
+                $"formation offset ignores abnormal count/index ({人数},{序号})");
         }
 
-        long clampUnit = sim.SpawnUnit(1, 1, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
-        bool accepted = sim.ApplyCommand(new LockstepCommand(
-            0, LockstepCommand.KindFormationMove, clampUnit, 0, 0, -1, 4, -1, 0, 0,
+        long 越界单位 = 模拟.SpawnUnit(1, 1, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
+        bool 已接受 = 模拟.ApplyCommand(new LockstepCommand(
+            0, LockstepCommand.KindFormationMove, 越界单位, 0, 0, -1, 4, -1, 0, 0,
             FormationLayout.Flank, 0));
-        long slotX = sim.World.GetValue(clampUnit, SimComponents.Move, SimComponents.FormationSlotX);
-        long slotY = sim.World.GetValue(clampUnit, SimComponents.Move, SimComponents.FormationSlotY);
-        Expect(failures, accepted, "formation command with an out-of-bounds slot is still accepted");
-        Expect(failures,
-            slotX >= 0 && slotY >= 0 && slotX < sim.Grid.Width && slotY < sim.Grid.Height,
+        long 槽位X = 模拟.World.GetValue(越界单位, SimComponents.Move, SimComponents.FormationSlotX);
+        long 槽位Y = 模拟.World.GetValue(越界单位, SimComponents.Move, SimComponents.FormationSlotY);
+        Expect(失败列表, 已接受, "formation command with an out-of-bounds slot is still accepted");
+        Expect(失败列表,
+            槽位X >= 0 && 槽位Y >= 0 && 槽位X < 模拟.Grid.Width && 槽位Y < 模拟.Grid.Height,
             "out-of-bounds formation slot clamps back inside the map");
     }
 }

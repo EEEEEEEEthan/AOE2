@@ -66,6 +66,8 @@ public static class OrderSystem
     public const long TypeConstruct = 9;
     /// <summary>排队版修理：修理组件结束后推进队列。</summary>
     public const long TypeRepair = 10;
+    /// <summary>排队版编队移动：到达阵型槽位后推进队列，队列列里保存槽位与锚点。</summary>
+    public const long 编队移动指令类型 = 11;
 
     public const long StateIdle = 0;
     public const long StateMoving = 1;
@@ -261,25 +263,41 @@ public static class OrderSystem
     /// <summary>
     /// 编队移动：槽位已由模拟层按锚点展开，这里只登记「槽位 = 停靠点、锚点 = 共享流场目标」。
     /// 整队共享锚点流场，MovementSystem 在接近锚点时切换到局部槽位微调。
+    /// 带排队标记时复用普通移动的追加语义：固化进行中的任务为队首，再把本段编队移动入队，
+    /// 队列列里的 AuxX/AuxY 保存锚点、TargetX/TargetY 保存槽位，推进时按段重新展开。
     /// </summary>
-    public static void IssueFormationMove(
-        SimWorld world, long id, long slotX, long slotY, long anchorX, long anchorY)
+    public static void 下达编队移动(
+        SimWorld 世界, long 编号, long 槽位X, long 槽位Y, long 锚点X, long 锚点Y, bool 排队 = false)
     {
-        var l = new OrderLayout(world);
-        if (!world.IsAlive(id) || !l.移动.组件.Has(id))
+        var 布局 = new OrderLayout(世界);
+        if (!世界.IsAlive(编号) || !布局.移动.组件.Has(编号))
         {
             return;
         }
-        ClearOrders(id, l);
-        InterruptMonkConversion(id, l);
-        l.移动.组件.Set(id, l.移动.TargetX, slotX);
-        l.移动.组件.Set(id, l.移动.TargetY, slotY);
-        l.移动.组件.Set(id, l.移动.Active, 1);
-        l.移动.组件.Set(id, l.移动.FormationActive, 1);
-        l.移动.组件.Set(id, l.移动.FormationAnchorX, anchorX);
-        l.移动.组件.Set(id, l.移动.FormationAnchorY, anchorY);
-        l.移动.组件.Set(id, l.移动.FormationSlotX, slotX);
-        l.移动.组件.Set(id, l.移动.FormationSlotY, slotY);
+        if (排队 && TryQueueAction(世界, 布局, 编号, 编队移动指令类型, -1, 槽位X, 槽位Y, 锚点X, 锚点Y, 0))
+        {
+            return;
+        }
+        ClearOrders(编号, 布局);
+        InterruptMonkConversion(编号, 布局);
+        Begin(世界, 布局, 编号, 编队移动指令类型, -1, 槽位X, 槽位Y, 锚点X, 锚点Y, 0, false);
+        布局.指令.组件.Set(编号, 布局.指令.OrderState, StateMoving);
+        应用编队移动字段(布局, 编号, 槽位X, 槽位Y, 锚点X, 锚点Y);
+    }
+
+    /// <summary>把当前段编队移动的槽位与锚点写入移动组件，供 MovementSystem 走向锚点流场。</summary>
+    private static void 应用编队移动字段(
+        in OrderLayout 布局, long 编号, long 槽位X, long 槽位Y, long 锚点X, long 锚点Y)
+    {
+        布局.移动.组件.Set(编号, 布局.移动.TargetX, 槽位X);
+        布局.移动.组件.Set(编号, 布局.移动.TargetY, 槽位Y);
+        布局.移动.组件.Set(编号, 布局.移动.Active, 1);
+        布局.移动.组件.Set(编号, 布局.移动.FormationActive, 1);
+        布局.移动.组件.Set(编号, 布局.移动.FormationAnchorX, 锚点X);
+        布局.移动.组件.Set(编号, 布局.移动.FormationAnchorY, 锚点Y);
+        布局.移动.组件.Set(编号, 布局.移动.FormationSlotX, 槽位X);
+        布局.移动.组件.Set(编号, 布局.移动.FormationSlotY, 槽位Y);
+        ClearChase(编号, 布局);
     }
 
     private static void ClearOrders(long id, OrderLayout l)
@@ -569,7 +587,7 @@ public static class OrderSystem
             Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
             return true;
         }
-        if (TryMaterializeCurrent(world, l, id))
+        if (尝试固化当前任务(world, l, id))
         {
             Enqueue(world, l, id, type, target, cellX, cellY, auxX, auxY, aux);
             return true;
@@ -581,7 +599,7 @@ public static class OrderSystem
     /// 把单位当前正在做的事固化为一条等价指令（队首），供队列在其完成后继续推进。
     /// 优先级按「更具体的持续任务优先于底层移动」，避免把施工/采集误记成一次移动。
     /// </summary>
-    private static bool TryMaterializeCurrent(SimWorld world, in OrderLayout l, long id)
+    private static bool 尝试固化当前任务(SimWorld world, in OrderLayout l, long id)
     {
         if (l.施工.组件.Has(id))
         {
@@ -612,6 +630,13 @@ public static class OrderSystem
         }
         if (l.移动.组件.Has(id) && l.移动.组件.Get(id, l.移动.Active) != 0)
         {
+            if (l.移动.组件.Get(id, l.移动.FormationActive) != 0)
+            {
+                Materialize(world, l, id, 编队移动指令类型, -1,
+                    l.移动.组件.Get(id, l.移动.FormationSlotX), l.移动.组件.Get(id, l.移动.FormationSlotY),
+                    l.移动.组件.Get(id, l.移动.FormationAnchorX), l.移动.组件.Get(id, l.移动.FormationAnchorY), 0);
+                return true;
+            }
             Materialize(world, l, id, TypeMove, -1,
                 l.移动.组件.Get(id, l.移动.TargetX), l.移动.组件.Get(id, l.移动.TargetY), 0, 0, 0);
             return true;
@@ -702,6 +727,31 @@ public static class OrderSystem
             case TypeRepair:
                 StepRepair(world, l, id);
                 break;
+            case 编队移动指令类型:
+                步进编队移动(world, l, id);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 编队移动的一步：新一段开始时把槽位与锚点写回移动组件，到达槽位后推进队列。
+    /// 队列中每一段都各自携带锚点与槽位，推进时重新展开，不共享上一段的锚点。
+    /// </summary>
+    private static void 步进编队移动(SimWorld 世界, in OrderLayout 布局, long 编号)
+    {
+        long 目标X = 布局.指令.组件.Get(编号, 布局.指令.TargetX);
+        long 目标Y = 布局.指令.组件.Get(编号, 布局.指令.TargetY);
+        long 锚点X = 布局.指令.组件.Get(编号, 布局.指令.AuxX);
+        long 锚点Y = 布局.指令.组件.Get(编号, 布局.指令.AuxY);
+        if (布局.指令.组件.Get(编号, 布局.指令.OrderState) == StateIdle)
+        {
+            布局.指令.组件.Set(编号, 布局.指令.OrderState, StateMoving);
+            应用编队移动字段(布局, 编号, 目标X, 目标Y, 锚点X, 锚点Y);
+        }
+        CellOf(世界, 布局, 编号, out int 格X, out int 格Y);
+        if (格X == 目标X && 格Y == 目标Y)
+        {
+            Complete(世界, 布局, 编号);
         }
     }
 
@@ -715,7 +765,7 @@ public static class OrderSystem
             Complete(world, l, id);
             return;
         }
-        MoveTowards(world, l, id, targetX, targetY);
+        向目标移动(world, l, id, targetX, targetY);
     }
 
     private static void StepAttack(SimWorld world, in OrderLayout l, long id)
@@ -833,7 +883,7 @@ public static class OrderSystem
                 return;
             }
         }
-        MoveTowards(world, l, id, targetX, targetY);
+        向目标移动(world, l, id, targetX, targetY);
     }
 
     private static void StepPatrol(SimWorld world, in OrderLayout l, long id)
@@ -857,7 +907,7 @@ public static class OrderSystem
             targetX = otherX;
             targetY = otherY;
         }
-        MoveTowards(world, l, id, targetX, targetY);
+        向目标移动(world, l, id, targetX, targetY);
     }
 
     private static void StepGuard(SimWorld world, in OrderLayout l, long id)
@@ -881,7 +931,7 @@ public static class OrderSystem
         if (distance > leash)
         {
             l.指令.组件.Set(id, l.指令.OrderState, StateReturning);
-            MoveTowards(world, l, id, anchorX, anchorY);
+            向目标移动(world, l, id, anchorX, anchorY);
             return;
         }
         long state = l.指令.组件.Get(id, l.指令.OrderState);
@@ -905,7 +955,7 @@ public static class OrderSystem
         long distance = Math.Max(Math.Abs(cellX - anchorX), Math.Abs(cellY - anchorY));
         if (distance > gap)
         {
-            MoveTowards(world, l, id, anchorX, anchorY);
+            向目标移动(world, l, id, anchorX, anchorY);
             l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
             return;
         }
@@ -920,7 +970,7 @@ public static class OrderSystem
         l.指令.组件.Set(id, l.指令.OrderState, StateIdle);
     }
 
-    private static void MoveTowards(SimWorld world, in OrderLayout l, long id, long cellX, long cellY)
+    private static void 向目标移动(SimWorld world, in OrderLayout l, long id, long cellX, long cellY)
     {
         if (!l.移动.组件.Has(id))
         {
@@ -930,6 +980,7 @@ public static class OrderSystem
         l.移动.组件.Set(id, l.移动.TargetY, cellY);
         l.移动.组件.Set(id, l.移动.Active, 1);
         ClearChase(id, l);
+        ClearFormation(id, l);
     }
 
     private static void StopMoving(SimWorld world, in OrderLayout l, long id)
