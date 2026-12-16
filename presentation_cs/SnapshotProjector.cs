@@ -63,6 +63,7 @@ internal sealed class SnapshotProjector
     private long[] _集结Y = System.Array.Empty<long>();
     private long[] _集结目标 = System.Array.Empty<long>();
     private int[] _姿态 = System.Array.Empty<int>();
+    private int[] _国王 = System.Array.Empty<int>();
 
     // 整批列都要重新转换（首次、Reset 或容量重建后）。
     private bool _全部转换 = true;
@@ -182,6 +183,7 @@ internal sealed class SnapshotProjector
             _集结Y = new long[容量];
             _集结目标 = new long[容量];
             _姿态 = new int[容量];
+            _国王 = new int[容量];
             分配次数++;
             _全部转换 = true;
         }
@@ -239,6 +241,7 @@ internal sealed class SnapshotProjector
         bool 集结Y脏 = _全部转换;
         bool 集结目标脏 = _全部转换;
         bool 姿态脏 = _全部转换;
+        bool 国王脏 = _全部转换;
         // 原地写入列值，同时按「与上一 tick 的值是否相同」标记脏列。
         for (int 下标 = 0; 下标 < 数量; 下标++)
         {
@@ -459,6 +462,10 @@ internal sealed class SnapshotProjector
             int 姿态 = (int)项.Stance;
             姿态脏 |= _姿态[下标] != 姿态;
             _姿态[下标] = 姿态;
+
+            int 国王 = (int)项.IsKing;
+            国王脏 |= _国王[下标] != 国王;
+            _国王[下标] = 国王;
         }
         _batch["tick"] = frame.Tick;
         _batch["count"] = 数量;
@@ -517,6 +524,7 @@ internal sealed class SnapshotProjector
         if (集结Y脏) { _batch["rally_y"] = _集结Y; 列转换次数++; }
         if (集结目标脏) { _batch["rally_target"] = _集结目标; 列转换次数++; }
         if (姿态脏) { _batch["stance"] = _姿态; 列转换次数++; }
+        if (国王脏) { _batch["is_king"] = _国王; 列转换次数++; }
         _全部转换 = false;
         _batchTick = frame.Tick;
         快照次数++;

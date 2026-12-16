@@ -107,7 +107,7 @@ public static class ProductionSystem
         Pay(sim, team, unitType);
         if (l.生产.组件.Get(building, l.生产.ProdCurrent) == None)
         {
-            开始生产(world, l, building, unitType, sim.Civ(team), sim.PlayerResearch(team));
+            开始生产(world, l, building, unitType, sim, team);
         }
         else
         {
@@ -134,7 +134,7 @@ public static class ProductionSystem
                 return false;
             }
             Refund(sim, team, current);
-            PullFront(world, l, building, sim.Civ(team), sim.PlayerResearch(team));
+            PullFront(world, l, building, sim, team);
             return true;
         }
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
@@ -204,7 +204,7 @@ public static class ProductionSystem
         {
             if (l.生产.组件.Get(id, l.生产.ProdQueueCount) > 0)
             {
-                PullFront(world, l, id, sim.Civ(team), sim.PlayerResearch(team));
+                PullFront(world, l, id, sim, team);
                 return;
             }
             TryRepeat(world, l, sim, id, team);
@@ -310,7 +310,7 @@ public static class ProductionSystem
             return;
         }
         Pay(sim, team, repeatType);
-        开始生产(world, l, id, repeatType, sim.Civ(team), sim.PlayerResearch(team));
+        开始生产(world, l, id, repeatType, sim, team);
     }
 
     private static bool IsReadyBuilding(SimWorld world, in ProductionLayout l, long building)
@@ -343,10 +343,26 @@ public static class ProductionSystem
 
     /// <summary>
     /// 该兵种在当前研究位图、文明加成与承载建筑下的实际生产耗时：征兵等按比例缩短军事单位耗时；
-    /// 训练速度百分比加成按承载建筑（马厩/兵营）区分，+100% 使耗时减半。
+    /// 训练速度百分比加成按承载建筑（马厩/兵营/靶场）区分，+100% 使耗时减半。
     /// 村民与贸易/运输等非军事单位保持基础值。生产队列与界面读同一个口径。
     /// </summary>
-    public static long 有效训练耗时(long 文明, 研究位图 研究, long 单位类型, long 建筑类型)
+    public static long 有效训练耗时(long 文明, 研究位图 研究, long 单位类型, long 建筑类型) =>
+        有效训练耗时(文明, 研究, 单位类型, 建筑类型, 0);
+
+    /// <summary>带队伍上下文的训练耗时：在文明/科技之上叠加团队训练速度，供生产与界面同源读取。</summary>
+    public static long 有效训练耗时(
+        SimWorld 世界, long 玩家, 研究位图 研究, long 单位类型, long 建筑类型)
+    {
+        long 文明 = 团队加成.读取玩家文明(世界, 玩家);
+        long 建筑训练目标 = TechCatalog.训练建筑目标(建筑类型);
+        long 团队训练速度 = 建筑训练目标 >= 0
+            ? 团队加成.训练速度百分比(世界, 玩家, 建筑训练目标)
+            : 0;
+        return 有效训练耗时(文明, 研究, 单位类型, 建筑类型, 团队训练速度);
+    }
+
+    private static long 有效训练耗时(
+        long 文明, 研究位图 研究, long 单位类型, long 建筑类型, long 团队训练速度)
     {
         long 耗时 = UnitCatalog.Ticks(单位类型);
         if (!UnitDefs.IsMilitaryUnit(单位类型))
@@ -373,7 +389,8 @@ public static class ProductionSystem
             long 训练速度百分比 = TechCatalog.TechBonus(
                 研究, TechCatalog.属性训练速度百分比, 建筑训练目标)
                 + CivilizationCatalog.StatBonus(
-                    文明, TechCatalog.属性训练速度百分比, 建筑训练目标);
+                    文明, TechCatalog.属性训练速度百分比, 建筑训练目标)
+                + 团队训练速度;
             if (训练速度百分比 > 0)
             {
                 long 分母 = Fixed.Scale + 训练速度百分比;
@@ -386,19 +403,19 @@ public static class ProductionSystem
 
     private static void 开始生产(
         SimWorld 世界, in ProductionLayout 布局, long 建筑, long 单位类型,
-        long 文明, 研究位图 研究)
+        GameSim 模拟, long 玩家)
     {
         long 建筑类型 = 布局.建筑.组件.Has(建筑)
             ? 布局.建筑.组件.Get(建筑, 布局.建筑.BuildingType)
             : -1;
-        long 耗时 = 有效训练耗时(文明, 研究, 单位类型, 建筑类型);
+        long 耗时 = 有效训练耗时(世界, 玩家, 模拟.PlayerResearch(玩家), 单位类型, 建筑类型);
         布局.生产.组件.Set(建筑, 布局.生产.ProdCurrent, 单位类型);
         布局.生产.组件.Set(建筑, 布局.生产.ProdTicksLeft, 耗时);
         布局.生产.组件.Set(建筑, 布局.生产.ProdTicksTotal, 耗时);
     }
 
     private static void PullFront(
-        SimWorld world, in ProductionLayout l, long building, long civ, 研究位图 research)
+        SimWorld world, in ProductionLayout l, long building, GameSim sim, long 玩家)
     {
         long count = l.生产.组件.Get(building, l.生产.ProdQueueCount);
         if (count <= 0)
@@ -415,7 +432,7 @@ public static class ProductionSystem
         }
         l.生产.组件.Set(building, l.生产.ProdQueueColumns[(int)count - 1], None);
         l.生产.组件.Set(building, l.生产.ProdQueueCount, count - 1);
-        开始生产(world, l, building, front, civ, research);
+        开始生产(world, l, building, front, sim, 玩家);
     }
 
     private static void Enqueue(SimWorld world, in ProductionLayout l, long building, long unitType)

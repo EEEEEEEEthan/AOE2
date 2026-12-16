@@ -122,31 +122,31 @@ public static class UnitCatalog
     /// <summary>按当前研究位图给出可训练列表：哥特研究无政府状态后兵营追加近卫军。</summary>
     public static long[] 建筑可训练单位(long buildingType, long civ, 研究位图 研究状态) =>
         buildingType switch
-    {
-        BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
-        BuildingTypes.Barracks => 兵营可训练单位(civ, 研究状态),
-        BuildingTypes.ArcheryRange => new[]
         {
+            BuildingTypes.TownCenter => new[] { UnitDefs.Villager },
+            BuildingTypes.Barracks => 兵营可训练单位(civ, 研究状态),
+            BuildingTypes.ArcheryRange => new[]
+            {
             UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
             UnitDefs.HandCannoneer,
         },
-        BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
-        BuildingTypes.SiegeWorkshop => new[]
-        {
+            BuildingTypes.Stable => new[] { UnitDefs.Scout, UnitDefs.Knight, UnitDefs.Camel },
+            BuildingTypes.SiegeWorkshop => new[]
+            {
             UnitDefs.BatteringRam, UnitDefs.Mangonel,
             UnitDefs.Scorpion, UnitDefs.BombardCannon,
         },
-        BuildingTypes.Monastery => new[] { UnitDefs.Monk },
-        BuildingTypes.Market => new[] { UnitDefs.TradeCart },
-        BuildingTypes.Dock => new[]
-        {
+            BuildingTypes.Monastery => new[] { UnitDefs.Monk },
+            BuildingTypes.Market => new[] { UnitDefs.TradeCart },
+            BuildingTypes.Dock => new[]
+            {
             UnitDefs.FishingShip, UnitDefs.Warship, UnitDefs.FireShip,
             UnitDefs.DemolitionShip, UnitDefs.TransportShip, UnitDefs.TradeShip,
             UnitDefs.CannonGalleon,
         },
-        BuildingTypes.Castle => CastleUnitList(civ),
-        _ => System.Array.Empty<long>(),
-    };
+            BuildingTypes.Castle => CastleUnitList(civ),
+            _ => System.Array.Empty<long>(),
+        };
 
     /// <summary>兵营列表：哥特研究无政府状态后追加近卫军，与 是否可训练 同源。</summary>
     private static long[] 兵营可训练单位(long civ, 研究位图 研究状态) =>

@@ -67,6 +67,7 @@ var _settings: SettingsStore
 var 实体 := 实体列.new()
 var _player: Dictionary = {}
 var _my_team := 0
+var _国王存活: Dictionary = {}
 
 # —— 对外公开只读查询：协作脚本只依赖以下接口，不直接访问私有成员 ——
 var 本方队伍: int:
@@ -176,6 +177,7 @@ func setup(value: GameBridge) -> void:
 	overlay = %UnitOverlay
 	overlay.configure(camera, world_view, bridge)
 	_my_team = bridge.MyTeam
+	_国王存活.clear()
 	实体.设置桥接(bridge)
 	hud.setup(bridge)
 	_创建协作脚本()
@@ -257,6 +259,7 @@ func refresh() -> void:
 	指令.恢复待恢复选择()
 	world_view.set_selection(selection.ids)
 	_player = _find_player()
+	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
 	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
@@ -456,8 +459,29 @@ func 选中村民编号() -> Array:
 
 func 刷新界面() -> void:
 	_player = _find_player()
+	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
+
+
+## 国王由存活转为阵亡时推送事件通知；首帧只记录基线，不补推历史阵亡。
+func _同步国王阵亡通知() -> void:
+	if bridge == null:
+		return
+	for 玩家状态: Dictionary in bridge.PlayerStates():
+		var 队伍 := int(玩家状态.get("team", -1))
+		if 队伍 < 0:
+			continue
+		var 存活 := int(玩家状态.get("king_alive", 0)) != 0
+		if not _国王存活.has(队伍):
+			_国王存活[队伍] = 存活
+			continue
+		var 之前存活: bool = _国王存活[队伍]
+		_国王存活[队伍] = 存活
+		if 之前存活 and not 存活 and int(玩家状态.get("had_king", 0)) != 0:
+			hud.推送事件通知(
+				tr("%s的国王阵亡") % PlayerColors.name_of(队伍),
+				事件日志.分类.军事, Vector2(-1.0, -1.0), "国王阵亡_%d" % 队伍)
 
 
 func 闪烁标记(cell: Vector2i, color: Color) -> void:

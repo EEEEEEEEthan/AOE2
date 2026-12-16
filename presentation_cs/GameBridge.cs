@@ -101,6 +101,9 @@ public partial class GameBridge : Node, 对局服务上下文
     /// <summary>后端「标准」胜利条件位掩码，供表现层显示默认选项，避免两端默认值漂移。</summary>
     public int StandardVictoryRules => (int)AoeSim.MatchConfig.Standard.Rules;
 
+    /// <summary>后端可达胜利条件位掩码，供单人设置与大厅渲染可选项，含已补齐链路的弑君。</summary>
+    public int 可达胜利条件 => (int)AoeSim.MatchConfig.可达胜利条件;
+
     public bool IsReplay => _录像服务.是否回放;
 
     public bool IsRemote => _联机会话.已连接;

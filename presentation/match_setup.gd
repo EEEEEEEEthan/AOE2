@@ -39,13 +39,15 @@ const 随机文明 := -1
 const GAME_MODE_STANDARD := 0
 const GAME_MODE_DEATH_MATCH := 1
 const GAME_MODE_WONDER_RACE := 2
-const GAME_MODES := [GAME_MODE_STANDARD, GAME_MODE_DEATH_MATCH, GAME_MODE_WONDER_RACE]
-const GAME_MODE_NAMES := ["标准（随机地图）", "死亡竞赛", "奇观竞赛"]
+const 游戏模式弑君 := 3
+const GAME_MODES := [GAME_MODE_STANDARD, GAME_MODE_DEATH_MATCH, GAME_MODE_WONDER_RACE, 游戏模式弑君]
+const GAME_MODE_NAMES := ["标准（随机地图）", "死亡竞赛", "奇观竞赛", "弑君"]
 ## 每个模式套用的预设：资源档位取 STARTING_RESOURCE_PRESETS 下标，胜利条件 -1 表示后端「标准」掩码。
 const GAME_MODE_PRESETS := {
 	GAME_MODE_STANDARD: {"资源档位": 0, "起始时代": 0, "胜利条件": -1},
 	GAME_MODE_DEATH_MATCH: {"资源档位": 3, "起始时代": 0, "胜利条件": -1},
 	GAME_MODE_WONDER_RACE: {"资源档位": 2, "起始时代": 0, "胜利条件": 4},
+	游戏模式弑君: {"资源档位": 0, "起始时代": 0, "胜利条件": 2},
 }
 ## 「显示地图」档位：普通战争迷雾 / 已探索 / 全部可见，取值与后端 VisionMode 一一对应。
 const VISIBILITY_NORMAL := 0
@@ -83,6 +85,7 @@ var config: Dictionary = {
 	"game_speed": 1,
 }
 var _standard_victory_rules := -1
+var _可达胜利条件位掩码 := -1
 
 var _prepared_bridge: Node = null
 var _prepared_world: Node = null
@@ -133,8 +136,17 @@ func standard_victory_rules() -> int:
 	return _standard_victory_rules
 
 
+## 后端可达胜利条件的位掩码（含弑君），与「标准」默认掩码区分。
+func 可达胜利条件位掩码() -> int:
+	if _可达胜利条件位掩码 < 0:
+		var bridge := GameBridge.new()
+		_可达胜利条件位掩码 = bridge.可达胜利条件
+		bridge.free()
+	return _可达胜利条件位掩码
+
+
 ## 全部胜利条件的位值与显示名，按界面展示顺序排列。
-## 实际可选集合由后端「标准」掩码过滤得出，大厅与单人设置共用，避免两处各写一套常量。
+## 实际可选集合由后端可达掩码过滤得出，大厅与单人设置共用，避免两处各写一套常量。
 const 胜利条件顺序 := [
 	{"值": 1, "名称": "征服"},
 	{"值": 4, "名称": "奇观"},
@@ -146,7 +158,7 @@ const 胜利条件顺序 := [
 
 ## 当前可实际达成的胜利条件位值，按展示顺序返回。
 func 可达胜利条件() -> Array:
-	var mask := standard_victory_rules()
+	var mask := 可达胜利条件位掩码()
 	var 结果: Array = []
 	for 项: Dictionary in 胜利条件顺序:
 		if (mask & int(项["值"])) != 0:
@@ -156,7 +168,7 @@ func 可达胜利条件() -> Array:
 
 ## 与「可达胜利条件」一一对应的显示名，按同样顺序返回。
 func 可达胜利条件名称() -> Array:
-	var mask := standard_victory_rules()
+	var mask := 可达胜利条件位掩码()
 	var 结果: Array = []
 	for 项: Dictionary in 胜利条件顺序:
 		if (mask & int(项["值"])) != 0:
