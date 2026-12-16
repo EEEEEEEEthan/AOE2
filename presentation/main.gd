@@ -214,7 +214,7 @@ func _refresh_result() -> void:
 ## 结算期间隐藏会误操作的建造/生产 HUD；对局仍在进行时恢复。
 func _set_play_hud_visible(visible_state: bool) -> void:
 	get_node("Hud/CommandPanel").visible = visible_state and not %MarketPanel.visible and not %DiplomacyPanel.visible
-	get_node("Hud/MenuBar").visible = visible_state
+	get_node("Hud/菜单栏").visible = visible_state
 	if not visible_state:
 		%MarketPanel.hide()
 		%DiplomacyPanel.hide()
@@ -246,7 +246,7 @@ func _build_result() -> void:
 	_build_score_chart()
 	_report_achievements()
 	get_node("Hud/CommandPanel").hide()
-	get_node("Hud/MenuBar").hide()
+	get_node("Hud/菜单栏").hide()
 	%MarketPanel.hide()
 	%DiplomacyPanel.hide()
 
