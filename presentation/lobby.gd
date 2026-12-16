@@ -47,7 +47,10 @@ var _密码对话框: ConfirmationDialog
 var _密码输入框: LineEdit
 var _待加入地址 := ""
 var _待加入端口 := 0
+var _待加入为观战 := false
 var _正在提示密码 := false
+var _观战按钮: Button
+var _观战列表: VBoxContainer
 
 
 func _ready() -> void:
@@ -65,9 +68,28 @@ func _ready() -> void:
 	_绑定选项文本(%ColorOption, 颜色名称)
 	_可选文明名称 = _读取可选文明()
 	_构建房主设置()
+	_构建观战界面()
 	_构建密码对话框()
 	_设置状态(tr("输入名称后创建房间，或填写房主地址加入。"))
 	%NameEdit.text = tr("玩家")
+
+
+## 观战入口与观战者列表：观战者不占玩家位，满员后仍可加入。
+func _构建观战界面() -> void:
+	var 动作行 := %JoinButton.get_parent() as HBoxContainer
+	_观战按钮 = Button.new()
+	_观战按钮.name = "SpectateButton"
+	_观战按钮.custom_minimum_size = Vector2(160, 40)
+	_绑定文本(_观战按钮, "以观战者加入")
+	_观战按钮.pressed.connect(_当观战加入按下)
+	动作行.add_child(_观战按钮)
+	动作行.move_child(_观战按钮, %JoinButton.get_index() + 1)
+	_观战列表 = VBoxContainer.new()
+	_观战列表.name = "观战者列表"
+	_观战列表.add_theme_constant_override("separation", 4)
+	var 内容 := %SlotsList.get_parent()
+	内容.add_child(_观战列表)
+	内容.move_child(_观战列表, %SlotsList.get_index() + 1)
 
 
 ## 加入加密房间时弹出的密码输入框；确认后用新密码重试连接。
@@ -298,7 +320,12 @@ func _确认密码() -> void:
 	%房间密码输入.text = _密码输入框.text.strip_edges()
 	if _待加入地址.is_empty():
 		return
-	if _联机会话.JoinRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
+	var 已连接 := false
+	if _待加入为观战:
+		已连接 = _联机会话.SpectateRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
+	else:
+		已连接 = _联机会话.JoinRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
+	if 已连接:
 		_显示房间()
 	else:
 		_显示房间错误(tr("连接失败：%s") % _联机会话.LastError)
@@ -355,7 +382,44 @@ func _刷新房间(room: Dictionary) -> void:
 	%StartButton.visible = _联机会话.IsHost
 	%StartButton.disabled = not all_ready
 	_刷新己方控件(slots, int(room.get("my_seat", -1)))
-	_设置状态(tr("已连接到房间，等待房主开始。") if not _联机会话.IsHost else tr("房间已创建，等待其他玩家准备。"))
+	_刷新观战者列表(room)
+	if _联机会话.是否观战者:
+		%ReadyCheck.hide()
+		%ColorOption.hide()
+		_设置状态(tr("已以观战者身份加入，等待房主开始或直接观看对局。"))
+	elif _联机会话.IsHost:
+		_设置状态(tr("房间已创建，等待其他玩家准备。"))
+	else:
+		_设置状态(tr("已连接到房间，等待房主开始。"))
+
+
+## 重建观战者名单与人数上限；房主可在此踢出指定观战者。
+func _刷新观战者列表(room: Dictionary) -> void:
+	for child in _观战列表.get_children():
+		child.queue_free()
+	var 名单: Array = room.get("spectators", [])
+	_观战列表.add_child(_生成观战标签(
+		tr("观战者（%d/%d）") % [名单.size(), int(room.get("spectator_max", 0))]))
+	for 项: Dictionary in 名单:
+		var 行 := HBoxContainer.new()
+		行.add_theme_constant_override("separation", 8)
+		var 名字标签 := Label.new()
+		名字标签.text = str(项.get("name", tr("观战者")))
+		名字标签.custom_minimum_size = Vector2(160, 0)
+		行.add_child(名字标签)
+		if _联机会话.IsHost:
+			var 按钮 := Button.new()
+			按钮.text = tr("踢出")
+			按钮.custom_minimum_size = Vector2(70, 0)
+			按钮.pressed.connect(_联机会话.踢出观战者.bind(int(项.get("index", 0))))
+			行.add_child(按钮)
+		_观战列表.add_child(行)
+
+
+func _生成观战标签(text: String) -> Label:
+	var 标签 := Label.new()
+	标签.text = text
+	return 标签
 
 
 func _刷新房主设置(room: Dictionary) -> void:
@@ -549,6 +613,8 @@ func _显示房间() -> void:
 	%RoomPanel.show()
 	%HostButton.disabled = true
 	%JoinButton.disabled = true
+	if _观战按钮 != null:
+		_观战按钮.disabled = true
 
 
 func _创建房间() -> void:
@@ -562,9 +628,23 @@ func _创建房间() -> void:
 func _加入房间() -> void:
 	_待加入地址 = %AddressEdit.text.strip_edges()
 	_待加入端口 = int(%PortSpin.value)
+	_待加入为观战 = false
 	_正在提示密码 = false
 	if _联机会话.JoinRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
 		_设置状态(tr("连接成功，等待房主开始。"))
+		_显示房间()
+	else:
+		_显示房间错误(tr("连接失败：%s") % _联机会话.LastError)
+
+
+## 以观战者身份加入同一房间：不占玩家位，满员时同样允许。
+func _当观战加入按下() -> void:
+	_待加入地址 = %AddressEdit.text.strip_edges()
+	_待加入端口 = int(%PortSpin.value)
+	_待加入为观战 = true
+	_正在提示密码 = false
+	if _联机会话.SpectateRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
+		_设置状态(tr("正在以观战者身份连接房间。"))
 		_显示房间()
 	else:
 		_显示房间错误(tr("连接失败：%s") % _联机会话.LastError)

@@ -8,12 +8,14 @@ public sealed partial class 专用服务器
     private bool 处于大厅 => _lobbyRules != null && !_matchRunning;
 
     /// <summary>握手帧带上本局节奏，客户端把 RTT 换算提前量时不再硬编码单一对局配置。</summary>
-    private WelcomeFrame 生成欢迎帧(long team) => new()
+    private WelcomeFrame 生成欢迎帧(long team, bool 观战者 = false, long 观战视角 = -1) => new()
     {
         ViewerTeam = team,
         TicksPerTurn = _server?.Sim.Lockstep.TicksPerTurn ?? 6,
         TicksPerSecond = _ticksPerSecond,
         PlayerTeams = _server?.Sim.Teams.Snapshot() ?? System.Array.Empty<long>(),
+        观战者 = 观战者,
+        观战视角 = 观战视角,
     };
 
     /// <summary>为连接分配一个空闲玩家位；满员时返回 false。</summary>
@@ -46,29 +48,43 @@ public sealed partial class 专用服务器
         }
     }
 
-    /// <summary>大厅里有人离开后把座位压密：空位不留在中间，剩余玩家依次前移并领到新的观察方编号。</summary>
+    /// <summary>
+    /// 大厅里有人离开后把座位压密：空位不留在中间，剩余玩家依次前移并领到新的观察方编号。
+    /// 观战者与待定连接不占座位，不参与压密也不改动其身份。
+    /// </summary>
     private void 压密大厅座位()
     {
-        _clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-        _assignedTeams.Clear();
-        for (int index = 0; index < _clients.Count; index++)
+        lock (_clientsGate)
         {
-            客户端通道 channel = _clients[index];
-            _assignedTeams.Add(index);
-            if (channel.Team == index)
+            var players = new List<客户端通道>();
+            foreach (客户端通道 channel in _clients)
             {
-                continue;
+                if (!channel.观战者 && !channel.待定角色 && channel.Team >= 0)
+                {
+                    players.Add(channel);
+                }
             }
-            // 未主动改过队伍的玩家默认跟随座位，前移后仍保持「每人一队」的自由混战。
-            bool followsSeat = channel.AllianceTeam == channel.Team;
-            channel.Team = index;
-            if (followsSeat)
+            players.Sort((left, right) => left.Team.CompareTo(right.Team));
+            _assignedTeams.Clear();
+            for (int index = 0; index < players.Count; index++)
             {
-                channel.AllianceTeam = index;
+                客户端通道 channel = players[index];
+                _assignedTeams.Add(index);
+                if (channel.Team == index)
+                {
+                    continue;
+                }
+                // 未主动改过队伍的玩家默认跟随座位，前移后仍保持「每人一队」的自由混战。
+                bool followsSeat = channel.AllianceTeam == channel.Team;
+                channel.Team = index;
+                if (followsSeat)
+                {
+                    channel.AllianceTeam = index;
+                }
+                channel.Enqueue(
+                    网络帧类型.欢迎,
+                    生成欢迎帧(index).Encode());
             }
-            channel.Enqueue(
-                网络帧类型.欢迎,
-                生成欢迎帧(index).Encode());
         }
     }
 
@@ -91,7 +107,7 @@ public sealed partial class 专用服务器
         }
         foreach (客户端通道 目标 in 接收者)
         {
-            if (!目标.Alive || 目标 == 发送方)
+            if (!目标.Alive || 目标 == 发送方 || 目标.待定角色)
             {
                 continue;
             }
@@ -119,7 +135,7 @@ public sealed partial class 专用服务器
         }
         foreach (客户端通道 目标 in 接收者)
         {
-            if (!目标.Alive || 目标 == 发送方 || !双方同队(发送方, 目标))
+            if (!目标.Alive || 目标 == 发送方 || 目标.观战者 || !双方同队(发送方, 目标))
             {
                 continue;
             }
@@ -138,17 +154,161 @@ public sealed partial class 专用服务器
             ? _server.Sim.Teams.IsFriendly(左.Team, 右.Team)
             : 左.AllianceTeam == 右.AllianceTeam;
 
+    private const int 默认观战者上限 = 4;
+
+    /// <summary>观战者只读：把已有座位连接或满员待定连接转为观战者，不占玩家位并下发观战握手。</summary>
+    private bool 处理观战加入(
+        客户端通道 channel, LobbyMessage message, out string error, out bool 释放席位)
+    {
+        释放席位 = false;
+        if (_lobbyRules == null && _server == null)
+        {
+            error = "观战不可用";
+            return false;
+        }
+        bool 处于密码校验 = _lobbyRules != null && !_matchRunning && !channel.已入场;
+        if (处于密码校验)
+        {
+            string 房间密码要求 = _lobbyRules!.房间密码 ?? "";
+            if (!string.Equals(message.密码 ?? "", 房间密码要求, System.StringComparison.Ordinal))
+            {
+                error = string.IsNullOrEmpty(message.密码) ? "需要密码" : "密码错误";
+                return false;
+            }
+        }
+        int 观战上限 = _lobbyRules?.MaxSpectators ?? 默认观战者上限;
+        int 当前观战数 = 0;
+        foreach (客户端通道 其他连接 in _clients)
+        {
+            if (其他连接 != channel && 其他连接.Alive && 其他连接.已入场 && 其他连接.观战者)
+            {
+                当前观战数 += 1;
+            }
+        }
+        if (!channel.观战者 && 当前观战数 >= 观战上限)
+        {
+            error = "观战人数已满";
+            return false;
+        }
+        string name = (message.Name ?? "").Trim();
+        if (name.Length > 0)
+        {
+            channel.Name = name.Length > 20 ? name.Substring(0, 20) : name;
+        }
+        else if (channel.待定角色 || channel.Team < 0 || channel.观战者)
+        {
+            channel.Name = "观战者";
+        }
+        channel.Color = System.Math.Clamp(message.Color, 0, 7);
+        if (channel.Team >= 0)
+        {
+            _assignedTeams.Remove(channel.Team);
+            释放席位 = true;
+        }
+        channel.观战者 = true;
+        channel.待定角色 = false;
+        channel.Team = -1;
+        channel.观战视角 = -1;
+        channel.视角已变 = true;
+        channel.已入场 = true;
+        channel.Ready = false;
+        channel.Enqueue(网络帧类型.欢迎, 生成欢迎帧(-1, 观战者: true, 观战视角: -1).Encode());
+        if (_server != null)
+        {
+            if (_staticMapPayload != null)
+            {
+                channel.Enqueue(网络帧类型.静态地图, _staticMapPayload);
+            }
+            if (_lobbyRules != null)
+            {
+                channel.Enqueue(网络帧类型.大厅, 构建开始对局消息().Encode());
+            }
+        }
+        error = "";
+        return true;
+    }
+
+    /// <summary>观战者切换视角：只改本连接快照裁剪的观察方，不触碰模拟或其他连接。</summary>
+    private void 处理观战视角(客户端通道 channel, 观战视角帧 frame)
+    {
+        if (!channel.观战者 || _server == null)
+        {
+            return;
+        }
+        int 玩家数 = _server.Sim.Lockstep.PlayerCount;
+        long 目标 = frame.观察方;
+        if (目标 < -1 || 目标 >= 玩家数)
+        {
+            目标 = channel.观战视角;
+        }
+        channel.观战视角 = (int)目标;
+        channel.视角已变 = true;
+        channel.Enqueue(网络帧类型.观战视角, new 观战视角帧
+        {
+            观察方 = channel.观战视角,
+            玩家数 = 玩家数,
+        }.Encode());
+    }
+
     private void 处理大厅消息(客户端通道 channel, LobbyMessage message)
     {
         bool 座位需要压实 = false;
+        bool 已断开 = false;
+        bool 已处理 = false;
         lock (_clientsGate)
         {
-            if (_matchRunning || 处于大厅 == false)
+            if (channel.待定角色 && message.Kind != LobbyMessage.KindJoinSpectator)
+            {
+                已处理 = true;
+                if (message.Kind == LobbyMessage.KindJoin)
+                {
+                    直接发送大厅错误并断开(channel, "房间已满");
+                    _clients.Remove(channel);
+                    已断开 = true;
+                }
+                else
+                {
+                    发送大厅错误(channel, "房间已满");
+                }
+            }
+            else if (message.Kind == LobbyMessage.KindJoinSpectator)
+            {
+                已处理 = true;
+                bool 转为观战成功 = 处理观战加入(channel, message, out string 观战错误, out bool 释放席位);
+                if (!转为观战成功)
+                {
+                    直接发送大厅错误并断开(channel, 观战错误);
+                    _clients.Remove(channel);
+                    if (channel.Team >= 0)
+                    {
+                        _assignedTeams.Remove(channel.Team);
+                        channel.Team = -1;
+                        座位需要压实 = true;
+                    }
+                    已断开 = true;
+                }
+                else if (释放席位)
+                {
+                    座位需要压实 = true;
+                }
+            }
+            else if (_matchRunning || 处于大厅 == false)
             {
                 发送大厅错误(channel, "对局已经开始");
                 return;
             }
-            if (message.Kind == LobbyMessage.KindJoin && !channel.已入场)
+            else if (!channel.已入场 && message.Kind != LobbyMessage.KindJoin)
+            {
+                return;
+            }
+            else if (channel.观战者
+                && message.Kind != LobbyMessage.KindProfile
+                && message.Kind != LobbyMessage.KindJoin)
+            {
+                发送大厅错误(channel, "观战者不能进行该操作");
+                return;
+            }
+            else if (message.Kind == LobbyMessage.KindJoin && !channel.已入场)
             {
                 string 房间密码要求 = _lobbyRules?.房间密码 ?? "";
                 if (!string.Equals(message.密码 ?? "", 房间密码要求, System.StringComparison.Ordinal))
@@ -164,101 +324,140 @@ public sealed partial class 专用服务器
                 }
                 channel.已入场 = true;
             }
-            if (!channel.已入场 && message.Kind != LobbyMessage.KindJoin)
+            if (!已断开 && !已处理)
             {
-                return;
-            }
-            if (message.Kind == LobbyMessage.KindJoin || message.Kind == LobbyMessage.KindProfile)
-            {
-                string name = message.Name.Trim();
-                if (name.Length > 0)
+                if (message.Kind == LobbyMessage.KindJoin || message.Kind == LobbyMessage.KindProfile)
                 {
-                    channel.Name = name.Length > 20 ? name.Substring(0, 20) : name;
-                }
-                channel.Color = System.Math.Clamp(message.Color, 0, 7);
-            }
-            else if (message.Kind == LobbyMessage.KindReady)
-            {
-                channel.Ready = message.Ready;
-            }
-            else if (message.Kind == LobbyMessage.KindStart)
-            {
-                if (channel.Team != 0)
-                {
-                    发送大厅错误(channel, "只有房主可以开始对局");
-                    return;
-                }
-                if (!尝试开始对局(out string error))
-                {
-                    发送大厅错误(channel, error);
-                    return;
-                }
-            }
-            else if (message.Kind == LobbyMessage.KindKick)
-            {
-                if (channel.Team != 0)
-                {
-                    发送大厅错误(channel, "只有房主可以踢出玩家");
-                    return;
-                }
-                客户端通道? 目标连接 = null;
-                foreach (客户端通道 其他连接 in _clients)
-                {
-                    if (其他连接 != channel && 其他连接.已入场 && 其他连接.Team == message.Seat)
+                    string name = message.Name.Trim();
+                    if (name.Length > 0)
                     {
-                        目标连接 = 其他连接;
-                        break;
+                        channel.Name = name.Length > 20 ? name.Substring(0, 20) : name;
+                    }
+                    channel.Color = System.Math.Clamp(message.Color, 0, 7);
+                }
+                else if (message.Kind == LobbyMessage.KindReady)
+                {
+                    channel.Ready = message.Ready;
+                }
+                else if (message.Kind == LobbyMessage.KindStart)
+                {
+                    if (channel.Team != 0)
+                    {
+                        发送大厅错误(channel, "只有房主可以开始对局");
+                        return;
+                    }
+                    if (!尝试开始对局(out string error))
+                    {
+                        发送大厅错误(channel, error);
+                        return;
                     }
                 }
-                if (目标连接 == null)
+                else if (message.Kind == LobbyMessage.KindKick)
                 {
-                    发送大厅错误(channel, "目标座位没有玩家");
+                    if (channel.Team != 0)
+                    {
+                        发送大厅错误(channel, "只有房主可以踢出玩家");
+                        return;
+                    }
+                    客户端通道? 目标连接 = null;
+                    foreach (客户端通道 其他连接 in _clients)
+                    {
+                        if (其他连接 != channel && 其他连接.已入场 && !其他连接.观战者
+                            && 其他连接.Team == message.Seat)
+                        {
+                            目标连接 = 其他连接;
+                            break;
+                        }
+                    }
+                    if (目标连接 == null)
+                    {
+                        发送大厅错误(channel, "目标座位没有玩家");
+                        return;
+                    }
+                    直接发送大厅错误并断开(目标连接, "你已被房主移出房间");
+                    _clients.Remove(目标连接);
+                    _assignedTeams.Remove(目标连接.Team);
+                    座位需要压实 = true;
+                }
+                else if (message.Kind == LobbyMessage.KindKickSpectator)
+                {
+                    if (channel.Team != 0)
+                    {
+                        发送大厅错误(channel, "只有房主可以踢出观战者");
+                        return;
+                    }
+                    客户端通道? 目标连接 = null;
+                    long 观战序号 = 0;
+                    foreach (客户端通道 其他连接 in _clients)
+                    {
+                        if (其他连接 == channel || !其他连接.已入场 || !其他连接.观战者 || !其他连接.Alive)
+                        {
+                            continue;
+                        }
+                        if (观战序号 == message.Seat)
+                        {
+                            目标连接 = 其他连接;
+                            break;
+                        }
+                        观战序号 += 1;
+                    }
+                    if (目标连接 == null)
+                    {
+                        发送大厅错误(channel, "目标观战者不存在");
+                        return;
+                    }
+                    直接发送大厅错误并断开(目标连接, "你已被房主移出房间");
+                    _clients.Remove(目标连接);
+                }
+                else if (message.Kind == LobbyMessage.KindSeat)
+                {
+                    if (!应用座位设置(channel, message, out string error))
+                    {
+                        发送大厅错误(channel, error);
+                        return;
+                    }
+                }
+                else if (message.Kind == LobbyMessage.KindSeatType)
+                {
+                    if (channel.Team != 0)
+                    {
+                        发送大厅错误(channel, "只有房主可以设置座位类型");
+                        return;
+                    }
+                    if (!应用座位类型(message, out string error))
+                    {
+                        发送大厅错误(channel, error);
+                        return;
+                    }
+                }
+                else if (message.Kind == LobbyMessage.KindRules)
+                {
+                    if (channel.Team != 0)
+                    {
+                        发送大厅错误(channel, "只有房主可以设置地图与胜利条件");
+                        return;
+                    }
+                    if (!应用规则(message, out string error))
+                    {
+                        发送大厅错误(channel, error);
+                        return;
+                    }
+                }
+                else
+                {
+                    发送大厅错误(channel, "未知的大厅请求");
                     return;
                 }
-                直接发送大厅错误并断开(目标连接, "你已被房主移出房间");
-                _clients.Remove(目标连接);
-                _assignedTeams.Remove(目标连接.Team);
-                座位需要压实 = true;
             }
-            else if (message.Kind == LobbyMessage.KindSeat)
+        }
+        if (已断开)
+        {
+            if (座位需要压实)
             {
-                if (!应用座位设置(channel, message, out string error))
-                {
-                    发送大厅错误(channel, error);
-                    return;
-                }
+                压密大厅座位();
             }
-            else if (message.Kind == LobbyMessage.KindSeatType)
-            {
-                if (channel.Team != 0)
-                {
-                    发送大厅错误(channel, "只有房主可以设置座位类型");
-                    return;
-                }
-                if (!应用座位类型(message, out string error))
-                {
-                    发送大厅错误(channel, error);
-                    return;
-                }
-            }
-            else if (message.Kind == LobbyMessage.KindRules)
-            {
-                if (channel.Team != 0)
-                {
-                    发送大厅错误(channel, "只有房主可以设置地图与胜利条件");
-                    return;
-                }
-                if (!应用规则(message, out string error))
-                {
-                    发送大厅错误(channel, error);
-                    return;
-                }
-            }
-            else
-            {
-                发送大厅错误(channel, "未知的大厅请求");
-                return;
-            }
+            广播房间状态();
+            return;
         }
         if (座位需要压实)
         {
@@ -429,14 +628,15 @@ public sealed partial class 专用服务器
     private bool 尝试开始对局(out string error)
     {
         List<客户端通道> clients = new(_clients);
-        clients.RemoveAll(连接 => !连接.已入场 || !连接.Alive);
-        if (clients.Count == 0)
+        clients.RemoveAll(连接 => !连接.已入场 || !连接.Alive || 连接.待定角色);
+        List<客户端通道> players = clients.FindAll(连接 => !连接.观战者);
+        if (players.Count == 0)
         {
             error = "房间里还没有玩家";
             return false;
         }
-        clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-        foreach (客户端通道 channel in clients)
+        players.Sort((left, right) => left.Team.CompareTo(right.Team));
+        foreach (客户端通道 channel in players)
         {
             if (channel.Team != 0 && !channel.Ready)
             {
@@ -444,9 +644,9 @@ public sealed partial class 专用服务器
                 return false;
             }
         }
-        // 参战座位 = 真人座位 ∪ 电脑座位；关闭与空置的开放座位都不参战。
+        // 参战座位 = 真人座位 ∪ 电脑座位；关闭与空置的开放座位都不参战；观战者不占座位。
         var humansBySeat = new SortedDictionary<long, 客户端通道>();
-        foreach (客户端通道 channel in clients)
+        foreach (客户端通道 channel in players)
         {
             humansBySeat[channel.Team] = channel;
         }
@@ -584,9 +784,20 @@ public sealed partial class 专用服务器
         clients.Sort((left, right) => left.Team.CompareTo(right.Team));
         foreach (客户端通道 channel in clients)
         {
-            channel.Enqueue(
-                网络帧类型.欢迎,
-                生成欢迎帧(channel.Team).Encode());
+            if (channel.观战者)
+            {
+                channel.观战视角 = -1;
+                channel.视角已变 = true;
+                channel.Enqueue(
+                    网络帧类型.欢迎,
+                    生成欢迎帧(-1, 观战者: true, 观战视角: -1).Encode());
+            }
+            else
+            {
+                channel.Enqueue(
+                    网络帧类型.欢迎,
+                    生成欢迎帧(channel.Team).Encode());
+            }
             channel.Enqueue(网络帧类型.静态地图, _staticMapPayload!);
             channel.Enqueue(网络帧类型.大厅, started.Encode());
         }
@@ -613,9 +824,22 @@ public sealed partial class 专用服务器
                 return;
             }
             List<客户端通道> clients = new(_clients);
-            clients.Sort((left, right) => left.Team.CompareTo(right.Team));
-            var humansBySeat = new Dictionary<long, 客户端通道>();
+            var players = new List<客户端通道>();
+            var 观战者名单 = new List<string>();
             foreach (客户端通道 channel in clients)
+            {
+                if (channel.已入场 && channel.Alive && channel.观战者)
+                {
+                    观战者名单.Add(channel.Name);
+                }
+                else if (!channel.观战者 && !channel.待定角色 && channel.Team >= 0)
+                {
+                    players.Add(channel);
+                }
+            }
+            players.Sort((left, right) => left.Team.CompareTo(right.Team));
+            var humansBySeat = new Dictionary<long, 客户端通道>();
+            foreach (客户端通道 channel in players)
             {
                 if (!channel.Alive || !channel.已入场)
                 {
@@ -671,15 +895,21 @@ public sealed partial class 专用服务器
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                 GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
-                HostSeat = clients.Count > 0 ? clients[0].Team : -1,
+                HostSeat = players.Count > 0 ? players[0].Team : -1,
                 Started = _matchRunning,
                 参与玩家数 = playerCount,
                 Slots = slots,
                 有密码 = !string.IsNullOrEmpty(_lobbyRules?.房间密码),
+                观战者列表 = 观战者名单.ToArray(),
+                观战者人数 = 观战者名单.Count,
+                观战者上限 = _lobbyRules?.MaxSpectators ?? 默认观战者上限,
             }.Encode();
             foreach (客户端通道 channel in clients)
             {
-                channel.Enqueue(网络帧类型.大厅, payload);
+                if (!channel.待定角色)
+                {
+                    channel.Enqueue(网络帧类型.大厅, payload);
+                }
             }
         }
     }

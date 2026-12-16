@@ -15,6 +15,14 @@ internal sealed class 联机会话
 
     public long 座位 => _联机对局?.MySeat ?? -1;
 
+    public bool 观战者 => _联机对局?.是否观战者 ?? false;
+
+    public long 观战视角 => _联机对局?.观战视角 ?? -1;
+
+    public int 玩家数 => _联机对局?.玩家数 ?? 0;
+
+    public void 设置观战视角(long 观察方) => _联机对局?.设置观战视角(观察方);
+
     public AoeSim.远程客户端? 客户端 => _联机对局?.Client;
 
     public void 发送聊天(long channel, string text) => _联机对局?.SendChat(channel, text);

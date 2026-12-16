@@ -32,11 +32,20 @@ public partial class MultiplayerSession : Node
 
     public 远程客户端? Client => _client;
 
-    public bool Connected => _client != null && _client.ViewerTeam >= 0;
+    public bool Connected => _client != null && (_client.ViewerTeam >= 0 || _client.观战者);
 
     public bool MatchStarted => _client != null && _client.MatchStarted;
 
     public long MySeat => _client?.ViewerTeam ?? -1;
+
+    /// <summary>本机是否以只读观战者身份接入；观战者不占玩家位且不能下发指令。</summary>
+    public bool 是否观战者 => _client != null && _client.观战者;
+
+    /// <summary>观战者当前观察方：-1 全图，>=0 指定玩家视角。</summary>
+    public long 观战视角 => _client?.观战视角 ?? -1;
+
+    /// <summary>本局参战玩家数（来自服务器握手下发的玩家映射）。</summary>
+    public int 玩家数 => _client?.PlayerTeams.Length ?? 0;
 
     public long LobbyVersion => _client?.LobbyVersion ?? 0;
 
@@ -119,6 +128,18 @@ public partial class MultiplayerSession : Node
 
     public bool JoinRoom(string address, int port, string playerName, string 房间密码 = "")
     {
+        return 连接并发送加入(address, port, playerName, 房间密码, 观战: false);
+    }
+
+    /// <summary>以只读观战者身份加入房间：不占玩家位，满员后仍可加入。</summary>
+    public bool SpectateRoom(string address, int port, string playerName, string 房间密码 = "")
+    {
+        return 连接并发送加入(address, port, playerName, 房间密码, 观战: true);
+    }
+
+    private bool 连接并发送加入(
+        string address, int port, string playerName, string 房间密码, bool 观战)
+    {
         Teardown();
         try
         {
@@ -126,7 +147,7 @@ public partial class MultiplayerSession : Node
             _client.ConnectLobby(address, port);
             _client.SendLobby(new AoeSim.LobbyMessage
             {
-                Kind = AoeSim.LobbyMessage.KindJoin,
+                Kind = 观战 ? AoeSim.LobbyMessage.KindJoinSpectator : AoeSim.LobbyMessage.KindJoin,
                 Name = playerName,
                 密码 = 房间密码 ?? "",
             });
@@ -140,6 +161,17 @@ public partial class MultiplayerSession : Node
             return false;
         }
     }
+
+    /// <summary>观战者切换观察方（-1 全图或玩家下标）；服务器按新视角重发裁剪快照。</summary>
+    public void 设置观战视角(long 观察方) => _client?.设置观战视角(观察方);
+
+    /// <summary>房主踢出观战者名单中指定序号的观战者。</summary>
+    public void 踢出观战者(long index) =>
+        _client?.SendLobby(new AoeSim.LobbyMessage
+        {
+            Kind = AoeSim.LobbyMessage.KindKickSpectator,
+            Seat = index,
+        });
 
     public void SetProfile(string name, long color) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
@@ -366,6 +398,18 @@ public partial class MultiplayerSession : Node
                 });
             }
         }
+        var spectators = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        if (room != null)
+        {
+            for (int index = 0; index < room.观战者列表.Length; index++)
+            {
+                spectators.Add(new Godot.Collections.Dictionary
+                {
+                    { "index", index },
+                    { "name", room.观战者列表[index] },
+                });
+            }
+        }
         string error = room != null && room.Kind == AoeSim.LobbyMessage.KindError
             ? room.Error
             : "";
@@ -396,6 +440,10 @@ public partial class MultiplayerSession : Node
             { "my_seat", MySeat },
             { "version", LobbyVersion },
             { "slots", slots },
+            { "is_spectator", 是否观战者 },
+            { "spectators", spectators },
+            { "spectator_count", room?.观战者人数 ?? 0 },
+            { "spectator_max", room?.观战者上限 ?? 0 },
         };
     }
 }

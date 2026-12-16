@@ -60,6 +60,18 @@ public sealed partial class 专用服务器
         public volatile bool Alive = true;
         /// <summary>是否已通过房间密码校验；未入场时不计入房间人数、不参与开局。</summary>
         public bool 已入场 = true;
+        /// <summary>是否为只读观战者：不占玩家位、不参与准备/开局，指令一律被拒绝。</summary>
+        public bool 观战者;
+        /// <summary>满员大厅里尚未决定身份的新连接；收到以玩家加入时才报满员，收到观战加入则转为观战者。</summary>
+        public bool 待定角色;
+        /// <summary>观战者当前观察方：-1 全图，>=0 按指定玩家视角裁剪；非观战者不使用。</summary>
+        public volatile int 观战视角 = -1;
+        /// <summary>观战视角已变更，模拟线程在下一帧快照前重置增量状态并改发关键帧。</summary>
+        public volatile bool 视角已变;
+
+        /// <summary>该连接当前用于快照裁剪的观察方。</summary>
+        public long 观察方 => 观战者 ? 观战视角 : Team;
+
         public Thread? Reader { get; set; }
         public Thread? Writer { get; set; }
 
@@ -225,6 +237,12 @@ public sealed partial class 专用服务器
     /// <summary>大厅开局后的权威模拟；尚未开局时为 null，测试可据此校验房主设置已生效。</summary>
     public GameSim? MatchSim => _server?.Sim;
 
+    /// <summary>被服务器拒绝的指令数（含观战者下发的所有指令），供自测验证只读权限。</summary>
+    public long RejectedCommands => _server?.RejectedCommands ?? 0;
+
+    /// <summary>已通过归属校验进入回合队列的指令数，供自测验证观战者指令未入队。</summary>
+    public long AcceptedCommands => _server?.AcceptedCommands ?? 0;
+
     public void Start()
     {
         _running = true;
@@ -298,9 +316,10 @@ public sealed partial class 专用服务器
     private void 注册连接(TcpClient client)
     {
         client.NoDelay = true;
-        if (!尝试预留队伍(out long team))
+        bool reserved = 尝试预留队伍(out long team);
+        if (!reserved && _lobbyRules == null)
         {
-            // 已满员：先回一条明确错误再断开，避免客户端只看到无声掉线。
+            // 无大厅协议的专用服务器没有观战加入入口：保留满员即拒绝的旧行为。
             try
             {
                 网络分帧.写入帧(
@@ -315,9 +334,18 @@ public sealed partial class 专用服务器
             client.Close();
             return;
         }
-        var channel = new 客户端通道(client, team);
-        // 有密码的房间先挂起：等首条 KindJoin 带对密码再入场，未入场不占房间人数。
-        channel.已入场 = _lobbyRules == null || string.IsNullOrEmpty(_lobbyRules.房间密码);
+        var channel = new 客户端通道(client, reserved ? team : -1);
+        if (!reserved)
+        {
+            // 大厅满员时仍允许新连接先握手成待定角色：若它以观战者加入则放行，以玩家加入才报满员。
+            channel.待定角色 = true;
+            channel.已入场 = false;
+        }
+        else
+        {
+            // 有密码的房间先挂起：等首条 KindJoin 带对密码再入场，未入场不占房间人数。
+            channel.已入场 = _lobbyRules == null || string.IsNullOrEmpty(_lobbyRules.房间密码);
+        }
         bool sentMap = false;
         // 先入册再握手：客户端一旦读到 Welcome / StaticMap 就必然已被广播覆盖，
         // 否则并发接入时对方可能先发聊天/快照，连接尚未入册而漏收。
@@ -328,8 +356,8 @@ public sealed partial class 专用服务器
         }
         try
         {
-            网络分帧.写入帧(channel.Stream, 网络帧类型.欢迎, 生成欢迎帧(team).Encode());
-            if (!处于大厅)
+            网络分帧.写入帧(channel.Stream, 网络帧类型.欢迎, 生成欢迎帧(channel.Team).Encode());
+            if (reserved && !处于大厅)
             {
                 网络分帧.写入帧(channel.Stream, 网络帧类型.静态地图, _staticMapPayload!);
                 sentMap = true;
@@ -342,47 +370,56 @@ public sealed partial class 专用服务器
                 _clients.Remove(channel);
             }
             channel.Close();
-            释放队伍(team);
+            if (reserved)
+            {
+                释放队伍(team);
+            }
             return;
         }
         channel.Reader = new Thread(() => 读取循环(channel)) { IsBackground = true };
         channel.Writer = new Thread(() => 写入循环(channel)) { IsBackground = true };
         channel.Reader.Start();
         channel.Writer.Start();
-        lock (_clientsGate)
+        if (reserved)
         {
-            if (!sentMap && _server != null && _staticMapPayload != null)
+            lock (_clientsGate)
             {
-                // 与开局并发接入的客户端：开局循环还没把它算进去，这里补发地图与开始通知。
-                channel.Enqueue(
-                    网络帧类型.静态地图,
-                    _staticMapPayload);
-                channel.Enqueue(网络帧类型.大厅, new LobbyMessage
+                if (!sentMap && _server != null && _staticMapPayload != null)
                 {
-                    Kind = LobbyMessage.KindStartMatch,
-                    MapName = _lobbyRules?.MapName ?? "",
-                    MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
-                    RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
-                    MapWidth = _lobbyRules?.MapWidth ?? ArabiaMapGenerator.DefaultWidth,
-                    MapHeight = _lobbyRules?.MapHeight ?? ArabiaMapGenerator.DefaultHeight,
-                    Seed = _lobbyRules?.Seed ?? 0,
-                    StartingWood = _lobbyRules?.StartingWood ?? MapSetup.StartingWood,
-                    StartingFood = _lobbyRules?.StartingFood ?? MapSetup.StartingFood,
-                    StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
-                    StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
-                    StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
-                    Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
-                    游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
-                    锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
-                    PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
-                    GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
-                    Started = true,
-                    HostSeat = 0,
-                }.Encode());
+                    // 与开局并发接入的客户端：开局循环还没把它算进去，这里补发地图与开始通知。
+                    channel.Enqueue(
+                        网络帧类型.静态地图,
+                        _staticMapPayload);
+                    channel.Enqueue(网络帧类型.大厅, 构建开始对局消息().Encode());
+                }
             }
+            广播房间状态();
         }
-        广播房间状态();
     }
+
+    /// <summary>按当前房主规则构建开始对局通知：开局与对局中接入的观战者都复用它。</summary>
+    private LobbyMessage 构建开始对局消息() => new()
+    {
+        Kind = LobbyMessage.KindStartMatch,
+        MapName = _lobbyRules?.MapName ?? "",
+        MapType = (long)(_lobbyRules?.Map ?? MapType.Arabia),
+        RuleMask = (long)(_lobbyRules?.Rules ?? MatchConfig.Standard.Rules),
+        MapWidth = _lobbyRules?.MapWidth ?? ArabiaMapGenerator.DefaultWidth,
+        MapHeight = _lobbyRules?.MapHeight ?? ArabiaMapGenerator.DefaultHeight,
+        Seed = _lobbyRules?.Seed ?? 0,
+        StartingWood = _lobbyRules?.StartingWood ?? MapSetup.StartingWood,
+        StartingFood = _lobbyRules?.StartingFood ?? MapSetup.StartingFood,
+        StartingGold = _lobbyRules?.StartingGold ?? MapSetup.StartingGold,
+        StartingStone = _lobbyRules?.StartingStone ?? MapSetup.StartingStone,
+        StartingAge = _lobbyRules?.StartingAge ?? (int)TechCatalog.AgeDark,
+        Visibility = (long)(_lobbyRules?.Visibility ?? VisionMode.Normal),
+        游戏速度档位 = _lobbyRules?.游戏速度档位 ?? LobbyRules.默认游戏速度档位,
+        锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
+        PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
+        GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
+        Started = true,
+        HostSeat = 0,
+    };
 
     private void 读取循环(客户端通道 channel)
     {
@@ -397,9 +434,10 @@ public sealed partial class 专用服务器
                 if (frameType == 网络帧类型.指令)
                 {
                     // 指令来源以连接分配的 team 为准，客户端自报的 Player 不可信。
+                    // 观战者按 -1 来源直接拒绝：计入拒绝统计，绝不进入锁步队列。
                     if (_server != null)
                     {
-                        _server.Enqueue(CommandFrame.Decode(payload), channel.Team);
+                        _server.Enqueue(CommandFrame.Decode(payload), channel.观战者 ? -1 : channel.Team);
                     }
                 }
                 else if (frameType == 网络帧类型.心跳)
@@ -414,11 +452,22 @@ public sealed partial class 专用服务器
                 }
                 else if (frameType == 网络帧类型.聊天)
                 {
-                    转发聊天(channel, 聊天帧.Decode(payload));
+                    var 聊天 = 聊天帧.Decode(payload);
+                    if (!(channel.观战者 && 聊天.频道 == 社交频道.队伍))
+                    {
+                        转发聊天(channel, 聊天);
+                    }
                 }
                 else if (frameType == 网络帧类型.地图信号)
                 {
-                    转发地图信号(channel, 地图信号帧.Decode(payload));
+                    if (!channel.观战者)
+                    {
+                        转发地图信号(channel, 地图信号帧.Decode(payload));
+                    }
+                }
+                else if (frameType == 网络帧类型.观战视角)
+                {
+                    处理观战视角(channel, 观战视角帧.Decode(payload));
                 }
                 else if (frameType == 网络帧类型.大厅)
                 {
@@ -527,12 +576,12 @@ public sealed partial class 专用服务器
                 List<long> teams = new(channels.Count);
                 foreach (客户端通道 channel in channels)
                 {
-                    if (!channel.Alive)
+                    if (!channel.Alive || !channel.已入场 || channel.待定角色)
                     {
                         continue;
                     }
                     alive.Add(channel);
-                    teams.Add(channel.Team);
+                    teams.Add(channel.观察方);
                 }
                 if (alive.Count > 0)
                 {
@@ -540,6 +589,12 @@ public sealed partial class 专用服务器
                     for (int index = 0; index < alive.Count; index++)
                     {
                         客户端通道 channel = alive[index];
+                        if (channel.视角已变)
+                        {
+                            // 观战视角切换后实体集合改变：重置增量状态，下一帧必发关键帧。
+                            channel.视角已变 = false;
+                            channel.Delta.Reset();
+                        }
                         SnapshotFrame outgoing = channel.Delta.Build(frames[index]);
                         byte[] encoded = outgoing.EncodeToBuffer(out int encodedLength);
                         if (!channel.入队快照(encoded, encodedLength))
@@ -584,6 +639,10 @@ public sealed partial class 专用服务器
         var 延迟条目 = new List<延迟帧.条目>(连接列表.Count + 电脑座位列表.Count);
         foreach (客户端通道 通道 in 连接列表)
         {
+            if (通道.观战者 || 通道.待定角色 || 通道.Team < 0)
+            {
+                continue;
+            }
             bool 在线 = 通道.Alive
                 && 当前时刻 - 通道.最近心跳时刻 <= RttTracker.SampleTimeoutMilliseconds;
             延迟条目.Add(new 延迟帧.条目(通道.Team, 通道.上报往返毫秒, 在线));
@@ -629,7 +688,10 @@ public sealed partial class 专用服务器
             {
                 foreach (客户端通道 channel in dead)
                 {
-                    _assignedTeams.Remove(channel.Team);
+                    if (!channel.观战者 && !channel.待定角色 && channel.Team >= 0)
+                    {
+                        _assignedTeams.Remove(channel.Team);
+                    }
                 }
             }
             if (removed && 处于大厅)

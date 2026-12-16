@@ -9,6 +9,10 @@ namespace AoeSim;
 public sealed class LobbyRules
 {
     public int MaxPlayers = 8;
+
+    /// <summary>房间允许的观战者上限；观战者不占玩家位，满员后仍可加入观战。</summary>
+    public int MaxSpectators = 4;
+
     public MapType Map = MapType.Arabia;
     public string MapName = "阿拉伯";
     public long Seed = 20261127;
@@ -137,6 +141,10 @@ public sealed class LobbyMessage
     public const byte KindSeatType = 9;
     /// <summary>房主踢出目标座位上的玩家。</summary>
     public const byte KindKick = 10;
+    /// <summary>以只读观战者身份加入房间；不占玩家位，满员后仍可加入。</summary>
+    public const byte KindJoinSpectator = 11;
+    /// <summary>房主踢出观战者列表中的指定观战者（Seat 为观战者序号）。</summary>
+    public const byte KindKickSpectator = 12;
 
     public byte Kind;
     public string Name = "";
@@ -197,6 +205,13 @@ public sealed class LobbyMessage
     /// <summary>KindRoom 回显房间是否设置了密码，供客户端提示输入，不泄露明文。</summary>
     public bool 有密码;
 
+    /// <summary>KindRoom 的观战者名单（按加入顺序），供大厅展示与房主管理。</summary>
+    public string[] 观战者列表 = System.Array.Empty<string>();
+    /// <summary>KindRoom 的当前观战者人数。</summary>
+    public long 观战者人数;
+    /// <summary>KindRoom 的观战者人数上限。</summary>
+    public long 观战者上限;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -245,6 +260,13 @@ public sealed class LobbyMessage
             writer.Write(电脑难度);
             writer.Write(密码);
             writer.Write(有密码);
+            writer.Write(观战者列表.Length);
+            foreach (string 观战者名 in 观战者列表)
+            {
+                writer.Write(观战者名);
+            }
+            writer.Write(观战者人数);
+            writer.Write(观战者上限);
         }
         return stream.ToArray();
     }
@@ -319,6 +341,28 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.有密码 = reader.ReadBoolean();
+        }
+        if (stream.Position < stream.Length)
+        {
+            int 观战者数量 = reader.ReadInt32();
+            if (观战者数量 < 0)
+            {
+                throw new InvalidDataException("观战者列表长度非法");
+            }
+            var 观战者列表 = new string[观战者数量];
+            for (int index = 0; index < 观战者数量; index++)
+            {
+                观战者列表[index] = reader.ReadString();
+            }
+            message.观战者列表 = 观战者列表;
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.观战者人数 = reader.ReadInt64();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.观战者上限 = reader.ReadInt64();
         }
         return message;
     }

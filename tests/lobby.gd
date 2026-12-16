@@ -10,6 +10,8 @@ func run() -> void:
 	add_child(lobby)
 	check(lobby.get_node("%HostButton") is Button, "lobby offers hosting")
 	check(lobby.get_node("%JoinButton") is Button, "lobby offers joining")
+	check(lobby.find_child("SpectateButton", true, false) is Button, "lobby offers joining as spectator")
+	check(lobby.find_child("观战者列表", true, false) is VBoxContainer, "lobby shows the spectator list")
 	check(lobby.get_node("%AddressEdit") is LineEdit, "lobby takes a host address")
 	check(lobby.get_node("%PortSpin") is SpinBox, "lobby takes a port")
 	check(lobby.get_node("%房间密码输入") is LineEdit, "lobby takes an optional room password")

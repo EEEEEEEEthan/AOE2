@@ -23,6 +23,9 @@ var _result_built_tick := -1
 var _result_hidden := false
 var _profile_recorded := false
 var _分数分类按钮组 := ButtonGroup.new()
+var _观战面板: PanelContainer
+var _观战视角选项: OptionButton
+var _观战迷雾开关: CheckButton
 
 
 func _ready() -> void:
@@ -100,8 +103,53 @@ func _finish_setup() -> void:
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
 	_last_tick = bridge.ClientTick()
+	if bridge.IsSpectator:
+		_构建观战视角面板()
 	if bridge.HasTutorial:
 		(get_node("Hud") as GameHud).open_objectives()
+
+
+## 联机观战者的视角切换面板：全图或指定玩家视角，配合迷雾开关向服务器请求裁剪快照。
+func _构建观战视角面板() -> void:
+	if _观战面板 != null:
+		return
+	_观战面板 = PanelContainer.new()
+	_观战面板.name = "观战视角面板"
+	_观战面板.position = Vector2(16, 92)
+	var 行 := HBoxContainer.new()
+	行.add_theme_constant_override("separation", 10)
+	_观战面板.add_child(行)
+	var 标题 := Label.new()
+	标题.text = tr("观战视角")
+	行.add_child(标题)
+	_观战视角选项 = OptionButton.new()
+	_观战视角选项.add_item(tr("观战全图"))
+	for 序号 in range(maxi(1, bridge.SpectatorPlayerCount)):
+		_观战视角选项.add_item(tr("玩家 %d") % (序号 + 1))
+	_观战视角选项.select(0)
+	行.add_child(_观战视角选项)
+	_观战迷雾开关 = CheckButton.new()
+	_观战迷雾开关.text = tr("显示战争迷雾")
+	_观战迷雾开关.set_pressed_no_signal(false)
+	行.add_child(_观战迷雾开关)
+	get_node("Hud").add_child(_观战面板)
+	_观战视角选项.item_selected.connect(_当观战视角选择)
+	_观战迷雾开关.toggled.connect(_当观战迷雾切换)
+
+
+func _当观战视角选择(_index: int) -> void:
+	_应用观战视角()
+
+
+func _当观战迷雾切换(_开启: bool) -> void:
+	_应用观战视角()
+
+
+func _应用观战视角() -> void:
+	if not bridge.IsSpectator or _观战视角选项 == null:
+		return
+	var 玩家 := int(_观战视角选项.selected) - 1
+	bridge.SetSpectatorViewer(玩家, _观战迷雾开关.button_pressed)
 
 
 ## 单人对局按设置里的「玩家颜色」写入每位玩家的配色；玩家编号即座位下标，
@@ -207,7 +255,7 @@ func _refresh_result() -> void:
 
 ## 结算期间隐藏会误操作的建造/生产 HUD；对局仍在进行时恢复。
 func _set_play_hud_visible(visible_state: bool) -> void:
-	get_node("Hud/CommandPanel").visible = visible_state and not %MarketPanel.visible and not %DiplomacyPanel.visible
+	get_node("Hud/CommandPanel").visible = visible_state and not bridge.IsSpectator and not %MarketPanel.visible and not %DiplomacyPanel.visible
 	get_node("Hud/MenuBar").visible = visible_state
 	if not visible_state:
 		%MarketPanel.hide()

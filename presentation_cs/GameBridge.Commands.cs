@@ -13,6 +13,10 @@ public partial class GameBridge
         }
         if (_联机会话.已连接)
         {
+            if (_联机会话.观战者)
+            {
+                return;
+            }
             _联机会话.客户端?.SubmitCommands(commands);
             return;
         }
