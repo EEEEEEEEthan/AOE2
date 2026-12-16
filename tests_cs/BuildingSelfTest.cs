@@ -43,6 +43,7 @@ public static class BuildingSelfTest
         CheckMilitaryTechBuildings(failures);
         CheckOutpostAndPetard(failures);
         检查建筑视野(failures);
+        CheckBombardTower(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -1281,6 +1282,205 @@ public static class BuildingSelfTest
             TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Wall)
                 && TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Tower),
             "dark age cannot build stone walls or towers");
+    }
+
+    /// <summary>火炮塔（编号 26）：帝王时代 + 已研究「炮塔」科技门槛、独立建筑数值、攻城攻击与驻军不追加箭矢。</summary>
+    private static void CheckBombardTower(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.BombardTower), "bombard tower is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.BombardTower) == "火炮塔",
+            "bombard tower has its Chinese name");
+        Expect(failures, BuildingTypes.AgeOf(BuildingTypes.BombardTower) == TechCatalog.AgeImperial,
+            "bombard tower belongs to the imperial age");
+        Expect(failures,
+            BuildingTypes.SizeWidth(BuildingTypes.BombardTower) == 2
+                && BuildingTypes.SizeHeight(BuildingTypes.BombardTower) == 2,
+            "bombard tower uses a 2x2 footprint");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.BombardTower).Wood == 800
+                && BuildingTypes.Cost(BuildingTypes.BombardTower).Stone == 400,
+            "bombard tower costs 800 wood and 400 stone");
+        Expect(failures,
+            BuildingTypes.RequiresTech(BuildingTypes.BombardTower) == TechCatalog.TechBombardTower
+                && BuildingTypes.RequiresTech(BuildingTypes.Tower) < 0,
+            "only bombard tower requires the bombard tower tech");
+        Expect(failures,
+            BuildingTypes.IsGarrisonable(BuildingTypes.BombardTower)
+                && BuildingTypes.GarrisonCapacity(BuildingTypes.BombardTower) == 5
+                && !BuildingTypes.驻军追加箭矢(BuildingTypes.BombardTower)
+                && BuildingTypes.驻军追加箭矢(BuildingTypes.Tower),
+            "bombard tower garrisons without extra volley arrows");
+        Expect(failures, BuildingTypes.IsMilitary(BuildingTypes.BombardTower),
+            "bombard tower counts as a military building");
+
+        var sim = new GameSim(new NavGrid(24, 24), 781, 2, 6);
+        for (long kind = 0; kind < 4; kind++)
+        {
+            sim.AddResource(0, kind, 5000);
+        }
+        sim.Progress(0).Age = TechCatalog.AgeCastle;
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0) == -1,
+            "bombard tower rejected before the imperial age");
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.Progress(0).Research = 研究位图.空;
+        Expect(failures,
+            sim.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0) == -1,
+            "bombard tower rejected before researching the bombard tower tech");
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long woodBefore = sim.Resource(0, GameSim.ResourceWood);
+        long stoneBefore = sim.Resource(0, GameSim.ResourceStone);
+        long tower = sim.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0);
+        Expect(failures, tower >= 0, "bombard tower placeable in the imperial age with the tech");
+        Expect(failures,
+            sim.Resource(0, GameSim.ResourceWood) == woodBefore - 800
+                && sim.Resource(0, GameSim.ResourceStone) == stoneBefore - 400,
+            "bombard tower placement deducts wood and stone");
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Building, SimComponents.SizeWidth) == 2
+                && sim.World.GetValue(tower, SimComponents.Building, SimComponents.SizeHeight) == 2
+                && sim.Grid.IsBuildingBlocked(7, 7)
+                && !sim.Grid.IsBuildingBlocked(8, 6),
+            "bombard tower records and blocks its 2x2 footprint");
+        建筑系统.Complete(sim.World, tower);
+        Expect(failures,
+            sim.World.GetValue(tower, SimComponents.Combat, SimComponents.AttackClass)
+                    == UnitAttackClass.Siege
+                && sim.World.GetValue(tower, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.BombardCannon,
+            "bombard tower fights with siege attack class");
+        long enemy = sim.SpawnUnit(12, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        Expect(failures, sim.IssueGarrison(
+                sim.SpawnUnit(8, 8, 0, UnitDefs.Archer, CombatStance.NoAttack), tower),
+            "unit can garrison inside bombard tower");
+        SnapshotFrame frame = SnapshotFrame.Build(sim.World, sim.Lockstep.Turn);
+        SnapshotFrame decoded = SnapshotFrame.Decode(frame.Encode());
+        EntitySnapshot restored = FindEntity(decoded, tower);
+        Expect(failures, restored.Id == tower && restored.BuildingType == BuildingTypes.BombardTower,
+            "bombard tower type survives snapshot roundtrip");
+        Expect(failures, 检查火炮塔循环() == 检查火炮塔循环(),
+            "bombard tower combat is deterministic");
+
+        long 对地单发 = 火炮塔首击伤害(false, false);
+        long 对船单发 = 火炮塔首击伤害(true, false);
+        long 对船加热 = 火炮塔首击伤害(true, true);
+        long 对地步兵护甲 = UnitDefs.Get(UnitDefs.Knight).ArmorSiege;
+        Expect(failures,
+            对地单发 == System.Math.Max(
+                BuildingTypes.AttackDamage(BuildingTypes.BombardTower) - 对地步兵护甲, 1),
+            $"bombard tower cannon shot uses siege class damage (actual={对地单发})");
+        Expect(failures, 对船单发 - 对地单发 == BuildingTypes.BombardTowerBonusVsShip,
+            $"bombard tower deals bonus damage against ships ({对地单发} vs {对船单发})");
+        Expect(failures, 对船加热 - 对船单发 == 2,
+            $"heated shot adds ship damage to bombard tower ({对船单发} vs {对船加热})");
+        long 对建筑单发 = 火炮塔首击对建筑伤害();
+        long 建筑护甲 = BuildingTypes.Armor(BuildingTypes.House, UnitAttackClass.Siege);
+        Expect(failures,
+            对建筑单发 == System.Math.Max(
+                BuildingTypes.AttackDamage(BuildingTypes.BombardTower) - 建筑护甲, 1)
+                + UnitDefs.BonusDamage(UnitDefs.BombardCannon, UnitArmorClass.Building),
+            $"bombard tower cannon shot gets the bombard cannon building bonus (actual={对建筑单发})");
+        // 远程炮弹对主目标之外的邻近单位造成溅射伤害。
+        Expect(failures, 检查火炮塔溅射(),
+            "bombard tower cannonball splashes nearby enemies");
+
+        // 研究流程：帝王时代 + 大学，缺化学不能研究，补齐化学后研究完成。
+        var researchSim = new GameSim(new NavGrid(20, 20), 782, 2, 6);
+        researchSim.Progress(0).Age = TechCatalog.AgeImperial;
+        researchSim.AddResource(0, GameSim.ResourceFood, 2000);
+        researchSim.AddResource(0, GameSim.ResourceGold, 2000);
+        researchSim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.University);
+        Expect(failures, !researchSim.Research(0, TechCatalog.TechBombardTower),
+            "bombard tower tech requires chemistry prerequisite");
+        researchSim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechChemistry);
+        Expect(failures, researchSim.Research(0, TechCatalog.TechBombardTower),
+            "bombard tower tech accepted with chemistry and university");
+        AdvanceTicks(researchSim, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBombardTower) + 2);
+        Expect(failures, researchSim.IsResearched(0, TechCatalog.TechBombardTower),
+            "bombard tower tech completes research");
+        researchSim.AddResource(0, GameSim.ResourceWood, 2000);
+        researchSim.AddResource(0, GameSim.ResourceStone, 2000);
+        Expect(failures, researchSim.IssuePlaceBuilding(BuildingTypes.BombardTower, 10, 10, 0) >= 0,
+            "researched bombard tower tech unlocks placement");
+    }
+
+    private static long 火炮塔首击伤害(bool shipTarget, bool heatedShot)
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 784, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        if (heatedShot)
+        {
+            sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechHeatedShot);
+        }
+        long tower = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long target = shipTarget
+            ? sim.SpawnWarship(10, 5, 1, popCost: 0)
+            : sim.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long fullHp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(tower, target);
+        long after = fullHp;
+        for (int tick = 0; tick < 120 && after == fullHp; tick++)
+        {
+            sim.SimulateTick();
+            if (sim.World.IsAlive(target))
+            {
+                after = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+            }
+        }
+        return fullHp - after;
+    }
+
+    private static long 火炮塔首击对建筑伤害()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 785, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long tower = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long target = sim.SpawnCompletedBuilding(10, 4, 1, BuildingTypes.House);
+        long fullHp = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(tower, target);
+        long after = fullHp;
+        for (int tick = 0; tick < 120 && after == fullHp; tick++)
+        {
+            sim.SimulateTick();
+            after = sim.World.GetValue(target, SimComponents.Health, SimComponents.Hp);
+        }
+        return fullHp - after;
+    }
+
+    private static bool 检查火炮塔溅射()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 786, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long tower = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long primary = sim.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long neighbor = sim.SpawnUnit(11, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long neighborHp = sim.World.GetValue(neighbor, SimComponents.Health, SimComponents.Hp);
+        sim.IssueAttack(tower, primary);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return !sim.World.IsAlive(neighbor)
+            || sim.World.GetValue(neighbor, SimComponents.Health, SimComponents.Hp) < neighborHp;
+    }
+
+    private static long 检查火炮塔循环()
+    {
+        var sim = new GameSim(new NavGrid(24, 24), 783, 2, 6);
+        sim.Progress(0).Age = TechCatalog.AgeImperial;
+        sim.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long tower = sim.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long target = sim.SpawnUnit(10, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        sim.IssueAttack(tower, target);
+        for (int tick = 0; tick < 60; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static void CheckWonderBuild(List<string> failures)

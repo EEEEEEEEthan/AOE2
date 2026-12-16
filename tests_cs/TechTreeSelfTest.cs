@@ -116,9 +116,12 @@ public static class TechTreeSelfTest
             !TechCatalog.IsCivUnique(TechCatalog.TechForging),
             "common tech has no civ owner");
         Expect(failures,
-            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
-            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
-            "bombard tower is disabled for every civ");
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower)
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechBombardTower) == TechCatalog.TechChemistry
+            && TechCatalog.RequiredAge(TechCatalog.TechBombardTower) == TechCatalog.AgeImperial
+            && TechCatalog.RequiredBuilding(TechCatalog.TechBombardTower) == BuildingTypes.University,
+            "bombard tower tech is available with chemistry, imperial age and university prerequisites");
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechSiegeRam)
             && TechCatalog.PrerequisiteTech(TechCatalog.TechSiegeRam) == TechCatalog.TechCappedRam

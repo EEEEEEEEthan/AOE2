@@ -35,6 +35,8 @@ func _建命令页(名称: String, 按钮: Array) -> Dictionary:
 func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 	var has_own_villager = bool(_辅助.选择上下文(selection, my_team)["has_own_villager"])
 	var age: int = int(player["age"])
+	var research: int = int(player.get("research", 0))
+	var research_high: int = int(player.get("research_high", 0))
 	var has_fishing_ship = false
 	for entry: Dictionary in selection:
 		if int(entry.get("kind", -1)) == _hud._kind_villager \
@@ -47,7 +49,10 @@ func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 		# 捕鱼陷阱只能由渔船建造，只在选中渔船时露出按钮。
 		button.visible = has_own_villager and (building_type != _hud._building_fish_trap or has_fishing_ship)
 		var age_ready = age >= int(_hud._building_ages.get(building_type, 0))
-		button.disabled = not age_ready or not _辅助.可负担(_hud._building_costs.get(building_type, {}), player)
+		var required_tech = int(_hud._building_techs.get(building_type, -1))
+		var tech_ready = required_tech < 0 or _辅助.科技已研发(research, research_high, required_tech)
+		button.disabled = not age_ready or not tech_ready \
+			or not _辅助.可负担(_hud._building_costs.get(building_type, {}), player)
 		button.tooltip_text = _辅助.建造提示(building_type)
 
 

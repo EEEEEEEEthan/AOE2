@@ -18,6 +18,7 @@ public static class MatchSaveSelfTest
         CheckSaveRoundTrip(failures);
         CheckServerRoundTrip(failures);
         CheckMarketRoundTrip(failures);
+        CheckBombardTowerRoundTrip(failures);
         CheckPopulationCapRoundTrip(failures);
         CheckTamperedBodyChecksumRejected(failures);
         CheckCorruptedSaveRejected(failures);
@@ -230,6 +231,87 @@ public static class MatchSaveSelfTest
                 break;
             }
         }
+    }
+
+    /// <summary>火炮塔（编号 26）随存档往返：建筑类型、驻军与攻击状态完整恢复并继续同校验和推演。</summary>
+    private static void CheckBombardTowerRoundTrip(List<string> failures)
+    {
+        MapData map = MapGenerator.Generate(MapType.Arabia, Seed, PlayerCount);
+        GameSim original = MapSetup.BuildGeneratedMatch(map, Seed, PlayerCount);
+        original.Progress(0).Age = TechCatalog.AgeImperial;
+        original.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechChemistry);
+        original.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        original.AddResource(0, GameSim.ResourceWood, 5000);
+        original.AddResource(0, GameSim.ResourceStone, 5000);
+
+        long tower = -1;
+        int towerX = -1;
+        int towerY = -1;
+        int sizeWidth = BuildingTypes.SizeWidth(BuildingTypes.BombardTower);
+        int sizeHeight = BuildingTypes.SizeHeight(BuildingTypes.BombardTower);
+        for (int y = 0; y + sizeHeight <= map.Height && tower < 0; y++)
+        {
+            for (int x = 0; x + sizeWidth <= map.Width && tower < 0; x++)
+            {
+                if (IsAreaFree(map.Nav, x, y, sizeWidth, sizeHeight))
+                {
+                    long placed = original.IssuePlaceBuilding(BuildingTypes.BombardTower, x, y, 0);
+                    if (placed >= 0)
+                    {
+                        tower = placed;
+                        towerX = x;
+                        towerY = y;
+                    }
+                }
+            }
+        }
+        Expect(failures, tower >= 0, "save test places a bombard tower");
+        if (tower < 0)
+        {
+            return;
+        }
+        建筑系统.Complete(original.World, tower);
+        AdvanceTicks(original, 6);
+
+        long savedChecksum = original.World.Checksum();
+        MatchSaveData data = MatchSaveData.Build(original, map, "火炮塔存档", 1);
+        GameSim restored = data.Restore();
+        Expect(failures, restored.World.Checksum() == savedChecksum,
+            "bombard tower save restores the same checksum");
+        Expect(failures,
+            restored.World.HasComponent(tower, SimComponents.Building)
+                && restored.World.GetValue(tower, SimComponents.Building, SimComponents.BuildingType)
+                    == BuildingTypes.BombardTower,
+            "restored save keeps the bombard tower building type");
+        // 读档后双方从同一时点继续推进并下达同样的攻击指令，战斗与校验和保持一致。
+        int targetX = towerX + 5 < map.Width - 1 ? towerX + 5 : towerX - 5;
+        int targetY = towerY + 1 < map.Height ? towerY + 1 : towerY;
+        long originalTarget = original.SpawnUnit(
+            targetX, targetY, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long restoredTarget = restored.SpawnUnit(
+            targetX, targetY, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        long targetFullHp = original.World.GetValue(originalTarget, SimComponents.Health, SimComponents.Hp);
+        original.IssueAttack(tower, originalTarget);
+        restored.IssueAttack(tower, restoredTarget);
+        for (int tick = 0; tick < 40; tick++)
+        {
+            original.SimulateTick();
+            restored.SimulateTick();
+            if (original.World.Checksum() != restored.World.Checksum())
+            {
+                failures.Add($"bombard tower save diverged at continued tick {tick}: "
+                    + FirstDifference(original, restored));
+                break;
+            }
+        }
+        long originalHp = original.World.IsAlive(originalTarget)
+            ? original.World.GetValue(originalTarget, SimComponents.Health, SimComponents.Hp)
+            : 0;
+        long restoredHp = restored.World.IsAlive(restoredTarget)
+            ? restored.World.GetValue(restoredTarget, SimComponents.Health, SimComponents.Hp)
+            : 0;
+        Expect(failures, originalHp == restoredHp && originalHp < targetFullHp,
+            $"bombard tower continues attacking identically after load (hp={originalHp}/{restoredHp})");
     }
 
     private static bool IsAreaFree(NavGrid nav, int x, int y, int width, int height)

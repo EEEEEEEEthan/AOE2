@@ -259,7 +259,8 @@ public static class ProjectileSystem
             {
                 continue;
             }
-            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
+            long damage = ResolveDamage(
+                world, l, source, killerTeam, victim, rawDamage, attackClass, unitType);
             long scaled = damage * (splashRadius + 1 - distance) / (splashRadius + 1);
             if (scaled < 1)
             {
@@ -360,7 +361,8 @@ public static class ProjectileSystem
         for (int 序号 = 0; 序号 < 保留数; 序号++)
         {
             long victim = candidates[序号];
-            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
+            long damage = ResolveDamage(
+                world, l, source, killerTeam, victim, rawDamage, attackClass, unitType);
             long hp = l.生命.组件.Get(victim, l.生命.Hp) - damage;
             l.生命.组件.Set(victim, l.生命.Hp, hp);
             if (hp <= 0 && deathSet.Add(victim))
@@ -448,15 +450,41 @@ public static class ProjectileSystem
 
     private static long ResolveDamage(
         SimWorld world, in ProjectileLayout l,
+        long source,
+        long killerTeam,
         long victim,
         long rawDamage,
         long attackClass,
-        long unitType) =>
+        long unitType)
+    {
+        long 攻击者建筑类型 = world.IsAlive(source) && l.建筑.组件.Has(source)
+            ? l.建筑.组件.Get(source, l.建筑.BuildingType)
+            : BuildingTypes.None;
         // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
-        伤害结算.基础伤害(l.战斗, l.建筑, victim, attackClass, rawDamage, unitType);
+        long damage = 伤害结算.基础伤害(
+            l.战斗, l.建筑, victim, attackClass, rawDamage, unitType, 攻击者建筑类型);
+        // 溅射不走外层结算伤害，这里补上火炮塔对船只的加热射击加成。
+        if (攻击者建筑类型 == BuildingTypes.BombardTower
+            && killerTeam >= 0
+            && Traversal.DomainOf(world, victim) == MovementDomain.Water)
+        {
+            damage += TechCatalog.TeamTechStat(
+                world, killerTeam, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding);
+        }
+        return damage;
+    }
+
+    /// <summary>火炮塔炮弹的落点溅射半径（格）。</summary>
+    private const long 火炮塔溅射半径格数 = 1;
 
     private static long 计算溅射半径(SimWorld world, in ProjectileLayout l, long attacker)
     {
+        if (l.战斗.组件.Has(attacker)
+            && l.建筑.组件.Has(attacker)
+            && l.建筑.组件.Get(attacker, l.建筑.BuildingType) == BuildingTypes.BombardTower)
+        {
+            return 火炮塔溅射半径格数;
+        }
         if (!l.战斗.组件.Has(attacker))
         {
             return 0;

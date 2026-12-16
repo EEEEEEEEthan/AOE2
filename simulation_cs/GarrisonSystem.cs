@@ -106,18 +106,25 @@ public static class GarrisonSystem
             world, team, TechCatalog.StatCooldown,
             baseCooldown, 目标);
         // 可驻军建筑默认最小射程 2 格：贴边（切比雪夫距离 1）的攻城单位处于盲区；
-        // 射击孔把最小射程降 1 格，从而能攻击贴边单位。距离口径见 CombatSystem.FootprintDistance。
+        // 射击孔把最小射程降 1 格，从而能攻击贴边单位。火炮塔无贴身盲区。
+        long 基础最小射程 = type == BuildingTypes.BombardTower ? 0 : 2;
         long rangeMin = TechCatalog.TeamTechStat(
             world, team, TechCatalog.StatMinRange,
-            2, 目标);
+            基础最小射程, 目标);
         rangeMin = System.Math.Max(0, rangeMin);
         if (!l.战斗.组件.Has(building))
         {
             l.战斗.组件.Attach(building);
             l.战斗.组件.Set(building, l.战斗.CooldownLeft, 0);
             l.战斗.组件.Set(building, l.战斗.Stance, CombatStance.StandGround);
-            l.战斗.组件.Set(building, l.战斗.UnitType, UnitDefs.Swordsman);
-            l.战斗.组件.Set(building, l.战斗.AttackClass, UnitAttackClass.Pierce);
+            // 火炮塔按火炮口径结算：攻城攻击类型、兵种借用火炮以吃对建筑加成。
+            bool 火炮塔 = type == BuildingTypes.BombardTower;
+            l.战斗.组件.Set(
+                building, l.战斗.UnitType,
+                火炮塔 ? UnitDefs.BombardCannon : UnitDefs.Swordsman);
+            l.战斗.组件.Set(
+                building, l.战斗.AttackClass,
+                火炮塔 ? UnitAttackClass.Siege : UnitAttackClass.Pierce);
             l.战斗.组件.Set(building, l.战斗.ArmorClass, UnitArmorClass.Building);
             l.战斗.组件.Set(building, l.战斗.IsRanged, 1);
         }

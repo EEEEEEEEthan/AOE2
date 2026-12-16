@@ -157,9 +157,14 @@ public static partial class 建筑系统
         {
             return -1;
         }
-        // 奇观按原作要求限帝王时代起建，其余建筑的时代限制仍由 HUD 按钮控制。
-        if (type == BuildingTypes.Wonder
+        // 奇观按原作要求限帝王时代起建；火炮塔需帝王时代且已研究「炮塔」科技，
+        // 并在模拟层校验以免大厅/录像绕过界面门槛造成分歧。其余建筑的时代限制仍由 HUD 按钮控制。
+        if ((type == BuildingTypes.Wonder || type == BuildingTypes.BombardTower)
             && sim.PlayerAge(player) < BuildingTypes.AgeOf(type))
+        {
+            return -1;
+        }
+        if (!BuildingTypes.TechUnlocked(world, player, type))
         {
             return -1;
         }

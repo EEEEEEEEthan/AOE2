@@ -70,6 +70,7 @@ var _gate_state_locked := 0
 
 var _building_costs: Dictionary = {}
 var _building_ages: Dictionary = {}
+var _building_techs: Dictionary = {}
 var _unit_costs: Dictionary = {}
 var _town_bell_enabled := false
 var _bridge: GameBridge
@@ -176,10 +177,12 @@ func setup(bridge: GameBridge) -> void:
 	_gate_state_locked = bridge.GateStateLocked
 	_building_costs.clear()
 	_building_ages.clear()
+	_building_techs.clear()
 	for option: Dictionary in bridge.BuildingOptions():
 		var type := int(option["id"])
 		_building_costs[type] = option
 		_building_ages[type] = int(option.get("age", 0))
+		_building_techs[type] = int(option.get("requires_tech", -1))
 	_unit_costs.clear()
 	for option: Dictionary in bridge.UnitOptions():
 		_unit_costs[int(option["id"])] = option
