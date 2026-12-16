@@ -315,27 +315,27 @@ public partial class GameBridge
 
     public int GridHeight => _grid?.Height ?? 0;
 
-    public int VisionWidth => (int)(ClientState?.Latest?.VisionWidth ?? 0);
+    public int 视野宽度 => (int)(ClientState?.Latest?.视野宽度 ?? 0);
 
-    public int VisionHeight => (int)(ClientState?.Latest?.VisionHeight ?? 0);
+    public int 视野高度 => (int)(ClientState?.Latest?.视野高度 ?? 0);
 
-    public byte[] VisionStates()
+    public byte[] 视野状态()
     {
         AoeSim.SnapshotFrame? frame = ClientState?.Latest;
         if (frame == null)
         {
             return System.Array.Empty<byte>();
         }
-        return frame.VisionStates;
+        return frame.视野状态;
     }
 
     /// <summary>当前视野版本标识：视野未变化时保持不变，表现层据此跳过位图拷贝与全图扫描。</summary>
-    public long VisionVersion
+    public long 视野版本
     {
         get
         {
             AoeSim.SnapshotFrame? frame = ClientState?.Latest;
-            return frame != null && frame.HasVision ? frame.VisionVersion : -1;
+            return frame != null && frame.包含视野 ? frame.视野版本 : -1;
         }
     }
 

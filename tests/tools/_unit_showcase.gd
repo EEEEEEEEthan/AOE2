@@ -58,10 +58,10 @@ func _reset_world(scene: Node, bridge: Variant) -> void:
 	world.set("_units", {})
 	world.set("_单位批次表", {})
 	world.build_terrain(bridge)
-	world.refresh(bridge)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	world.刷新(bridge)
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 
 
 func _save(file_name: String) -> void:

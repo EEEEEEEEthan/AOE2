@@ -197,7 +197,7 @@ func _world_batches_units_and_caches_fog() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 
 	var batch := bridge.SnapshotBatch()
 	var kinds: PackedInt32Array = batch["kind"]
@@ -220,10 +220,10 @@ func _world_batches_units_and_caches_fog() -> void:
 	check_true(bucket_count > 0, "units are grouped into MultiMesh buckets")
 	check_eq(world.get("_units").size(), expected_buildings, "buildings stay individual nodes")
 
-	var fog_states: PackedByteArray = world.get("_fog_states")
-	check_eq(fog_states.size(), bridge.VisionStates().size(), "fog caches one state per cell")
-	world.refresh(bridge)
-	check_eq(int(world.get("_fog_states").size()), fog_states.size(), "fog refresh keeps its cache")
+	var fog_states: PackedByteArray = world.get("_迷雾状态")
+	check_eq(fog_states.size(), bridge.视野状态().size(), "fog caches one state per cell")
+	world.刷新(bridge)
+	check_eq(int(world.get("_迷雾状态").size()), fog_states.size(), "fog refresh keeps its cache")
 	bridge.queue_free()
 	world.queue_free()
 
@@ -236,7 +236,7 @@ func _units_interpolate_between_snapshots() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var unit := _first_villager(bridge)
 	check_true(not unit.is_empty(), "a movable unit exists for interpolation")
 	if unit.is_empty():
@@ -246,11 +246,11 @@ func _units_interpolate_between_snapshots() -> void:
 	var id := int(unit["id"])
 	bridge.移动单位(PackedInt64Array([id]), int(unit["x"]) + 6, int(unit["y"]), false)
 	bridge.FastForward(30)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var positions: Dictionary = world.get("_render_positions")
 	var before: Vector3 = positions.get(id, Vector3.ZERO)
 	bridge.FastForward(12)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var latest := _entity_by_id(bridge, id)
 	var target := Vector3(
 		latest["x"], world.ground_level_at(latest["x"], latest["y"]), latest["y"])
@@ -276,19 +276,19 @@ func _static_units_skip_transform_upload() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var 首帧写入 := int(world.get("_初始变换写入次数"))
 	check_true(首帧写入 > 0, "首帧为每个实例写初始变换")
-	world.refresh(bridge)
+	world.刷新(bridge)
 	check_eq(int(world.get("_初始变换写入次数")), 首帧写入, "相同快照不再重写静止单位")
 
 	var 单位 := _first_villager(bridge)
 	if not 单位.is_empty():
 		bridge.移动单位(PackedInt64Array([int(单位["id"])]), int(单位["x"]) + 6, int(单位["y"]), false)
 		bridge.FastForward(30)
-		world.refresh(bridge)
+		world.刷新(bridge)
 		var 移动后写入 := int(world.get("_初始变换写入次数"))
-		world.refresh(bridge)
+		world.刷新(bridge)
 		check_eq(int(world.get("_初始变换写入次数")), 移动后写入, "移动单位不触发全量重写")
 	world.queue_free()
 	bridge.queue_free()
@@ -528,7 +528,7 @@ func _push_minimap(
 		"width": PackedInt32Array(widths),
 		"height": PackedInt32Array(heights),
 	}
-	minimap.update_snapshot(batch, fog, 0)
+	minimap.更新快照(batch, fog, 0)
 
 
 func _first_villager(bridge: GameBridge) -> Dictionary:

@@ -246,40 +246,40 @@ public sealed class VisionGrid
         版本 += 1;
     }
 
-    public byte[] States()
+    public byte[] 导出状态位图()
     {
-        var states = new byte[Width * Height];
-        填充状态(states);
-        return states;
+        var 状态 = new byte[Width * Height];
+        填充状态(状态);
+        return 状态;
     }
 
     /// <summary>
     /// 按当前版本缓存的视野位图：版本未变时直接返回同一缓冲，不再逐格重建；
     /// 版本变化时新建数组，避免覆盖旧快照仍引用着的位图。调用方不得修改返回数组。
     /// </summary>
-    public byte[] CachedStates()
+    public byte[] 缓存状态位图()
     {
         if (_缓存状态 == null || _缓存版本 != 版本)
         {
-            var states = new byte[Width * Height];
-            填充状态(states);
-            _缓存状态 = states;
+            var 状态 = new byte[Width * Height];
+            填充状态(状态);
+            _缓存状态 = 状态;
             _缓存版本 = 版本;
         }
         return _缓存状态;
     }
 
-    private void 填充状态(byte[] states)
+    private void 填充状态(byte[] 状态)
     {
-        for (int cell = 0; cell < states.Length; cell++)
+        for (int 格 = 0; 格 < 状态.Length; 格++)
         {
-            if (_visible[cell] == 1)
+            if (_visible[格] == 1)
             {
-                states[cell] = StateVisible;
+                状态[格] = StateVisible;
             }
-            else if (_explored[cell] == 1)
+            else if (_explored[格] == 1)
             {
-                states[cell] = StateExplored;
+                状态[格] = StateExplored;
             }
         }
     }

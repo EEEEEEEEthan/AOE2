@@ -33,9 +33,9 @@ func _capture() -> void:
 	world.set("_单位批次表", {})
 	world.call("build_terrain", bridge)
 	world.call("refresh", bridge)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 	camera.set("grid_width", 40.0)
 	camera.set("grid_height", 24.0)
 	camera.set("focus", Vector3(14.0, 0.0, 9.0))

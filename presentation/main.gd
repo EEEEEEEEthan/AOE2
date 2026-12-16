@@ -96,7 +96,7 @@ func _finish_setup() -> void:
 		_应用玩家颜色()
 	_apply_player_profiles()
 	_应用默认游戏速度()
-	%WorldView.refresh(bridge)
+	%WorldView.刷新(bridge)
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
 	_last_tick = bridge.ClientTick()
@@ -180,8 +180,8 @@ func _process(delta: float) -> void:
 	var tick := bridge.ClientTick()
 	if tick != _last_tick:
 		_last_tick = tick
-		%WorldView.refresh(bridge)
-		%BattleController.refresh()
+		%WorldView.刷新(bridge)
+		%BattleController.刷新()
 	_refresh_result()
 
 

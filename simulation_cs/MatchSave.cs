@@ -62,7 +62,7 @@ public sealed class MatchSaveData
     public byte[] NavResourceBlocked = System.Array.Empty<byte>();
     public SimulationServerState? ServerState;
     public MatchRuntimeState? MatchRuntime;
-    public List<byte[]> VisionStates = new();
+    public List<byte[]> 视野状态列表 = new();
     public List<long> AliveIds = new();
     public List<ComponentRecord> Components = new();
 
@@ -100,11 +100,11 @@ public sealed class MatchSaveData
         WriteBytes(writer, NavResourceBlocked);
         WriteServerState(writer, ServerState);
         WriteMatchRuntime(writer, MatchRuntime);
-        writer.Write(VisionStates.Count);
-        foreach (byte[] states in VisionStates)
+        writer.Write(视野状态列表.Count);
+        foreach (byte[] 状态 in 视野状态列表)
         {
-            writer.Write(states.Length);
-            writer.Write(states);
+            writer.Write(状态.Length);
+            writer.Write(状态);
         }
         writer.Write(AliveIds.Count);
         foreach (long id in AliveIds)
@@ -172,7 +172,7 @@ public sealed class MatchSaveData
             {
                 throw new InvalidDataException("存档视野数据非法");
             }
-            data.VisionStates.Add(reader.ReadBytes(length));
+            data.视野状态列表.Add(reader.ReadBytes(length));
         }
         int aliveCount = reader.ReadInt32();
         if (aliveCount < 0)
@@ -602,7 +602,7 @@ public sealed class MatchSaveData
         data.NavResourceBlocked = (byte[])nav.ResourceBlocked.Clone();
         for (int player = 0; player < sim.Vision.Count; player++)
         {
-            data.VisionStates.Add(sim.Vision[player].States());
+            data.视野状态列表.Add(sim.Vision[player].导出状态位图());
         }
         foreach (long id in world.Entities())
         {
@@ -708,9 +708,9 @@ public sealed class MatchSaveData
                 sim.Match.RestoreRuntime(MatchRuntime);
             }
         }
-        for (int player = 0; player < sim.Vision.Count && player < VisionStates.Count; player++)
+        for (int player = 0; player < sim.Vision.Count && player < 视野状态列表.Count; player++)
         {
-            sim.Vision[player].LoadStates(VisionStates[player]);
+            sim.Vision[player].LoadStates(视野状态列表[player]);
         }
         sim.RestoreDerivedIndexes();
         long restoredChecksum = world.Checksum();

@@ -105,11 +105,11 @@ public sealed partial class SnapshotFrame
             removed[index] = reader.ReadInt64();
         }
         frame.RemovedEntities = removed;
-        frame.VisionWidth = reader.ReadInt64();
-        frame.VisionHeight = reader.ReadInt64();
-        frame.HasVision = reader.ReadBoolean();
-        frame.视野版本 = reader.ReadInt64();
-        frame.VisionStates = frame.HasVision ? ReadVisionStates(reader) : System.Array.Empty<byte>();
+        frame.视野宽度 = reader.ReadInt64();
+        frame.视野高度 = reader.ReadInt64();
+        frame.包含视野 = reader.ReadBoolean();
+        frame.当前视野版本 = reader.ReadInt64();
+        frame.视野状态 = frame.包含视野 ? 读取视野状态(reader) : System.Array.Empty<byte>();
         frame.HasHistory = reader.ReadBoolean();
         if (frame.HasHistory)
         {
@@ -178,7 +178,7 @@ public sealed partial class SnapshotFrame
             merged[count++] = entity;
         }
         System.Array.Resize(ref merged, count);
-        bool 视野已下发 = HasVision;
+        bool 视野已下发 = 包含视野;
         return new SnapshotFrame
         {
             Tick = Tick,
@@ -202,11 +202,11 @@ public sealed partial class SnapshotFrame
             经济分数历史 = HasHistory ? 经济分数历史 : previous.经济分数历史,
             科技分数历史 = HasHistory ? 科技分数历史 : previous.科技分数历史,
             Entities = merged,
-            VisionWidth = 视野已下发 ? VisionWidth : previous.VisionWidth,
-            VisionHeight = 视野已下发 ? VisionHeight : previous.VisionHeight,
-            HasVision = 视野已下发 || previous.HasVision,
-            VisionStates = 视野已下发 ? VisionStates : previous.VisionStates,
-            视野版本 = 视野已下发 ? 视野版本 : previous.视野版本,
+            视野宽度 = 视野已下发 ? 视野宽度 : previous.视野宽度,
+            视野高度 = 视野已下发 ? 视野高度 : previous.视野高度,
+            包含视野 = 视野已下发 || previous.包含视野,
+            视野状态 = 视野已下发 ? 视野状态 : previous.视野状态,
+            当前视野版本 = 视野已下发 ? 当前视野版本 : previous.当前视野版本,
         };
     }
 }

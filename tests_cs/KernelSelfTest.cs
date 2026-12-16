@@ -62,7 +62,7 @@ public static partial class KernelSelfTest
         检查印刷术射程(failures);
         CheckLockstep(failures);
         CheckVision(failures);
-        CheckSnapshotVisionLazyReuse(failures);
+        检查快照视野懒物化复用(failures);
         CheckVisionIncremental(failures);
         检查视野脏集完整性(failures);
         CheckSnapshotSight(failures);
