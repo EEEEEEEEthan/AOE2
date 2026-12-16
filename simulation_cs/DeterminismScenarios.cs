@@ -1,4 +1,4 @@
-﻿namespace AoeSim;
+namespace AoeSim;
 
 /// <summary>与旧 GDScript 演示一致的确定性场景，供本地局、dedicated server 与黄金校验和共用。</summary>
 public static class DeterminismScenarios
