@@ -30,6 +30,7 @@ public static class Program
             ("Water", AoeSim.SelfTests.WaterSelfTest.Run),
             ("Hunting", AoeSim.SelfTests.HuntingSelfTest.Run),
             ("Civilization", AoeSim.SelfTests.CivilizationSelfTest.Run),
+            ("TeamBonus", AoeSim.SelfTests.TeamBonusSelfTest.Run),
             ("TechTree", AoeSim.SelfTests.TechTreeSelfTest.Run),
             ("CatalogData", AoeSim.SelfTests.CatalogDataSelfTest.Run),
             ("Replay", AoeSim.SelfTests.ReplaySelfTest.Run),

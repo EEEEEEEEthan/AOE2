@@ -78,7 +78,7 @@ public sealed class VisionSystem
         bool isMonk)
     {
         return 按研究计算视距(
-            读取队伍研究位图(world, entityTeam),
+            world, entityTeam, 读取队伍研究位图(world, entityTeam),
             isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
     }
 
@@ -161,8 +161,13 @@ public sealed class VisionSystem
         player >= 0 && player < _cartographySnapshot.Length
         && _cartographySnapshot[(int)player];
 
-    /// <summary>按已读出的研究位图计算最终视野半径，供 <see cref="Step"/> 用队伍快照复用。</summary>
+    /// <summary>
+    /// 按已读出的研究位图计算最终视野半径，供 <see cref="Step"/> 用队伍快照复用；
+    /// 单位视野由科技、文明与团队加成同源结算，建筑与僧侣/村民保持各自口径。
+    /// </summary>
     private static long 按研究计算视距(
+        SimWorld world,
+        long 玩家,
         研究位图 research,
         bool isBuilding,
         long buildingType,
@@ -174,8 +179,11 @@ public sealed class VisionSystem
         if (isBuilding)
         {
             long baseRadius = Fixed.FromFloat(BuildingTypes.SightTiles(buildingType));
+            long 文明 = 团队加成.读取玩家文明(world, 玩家);
             return baseRadius + TechCatalog.TechBonus(
-                research, TechCatalog.StatSightRange, TechCatalog.TargetBuilding);
+                research, TechCatalog.StatSightRange, TechCatalog.TargetBuilding)
+                + CivilizationCatalog.StatBonus(
+                    文明, TechCatalog.StatSightRange, TechCatalog.TargetBuilding);
         }
         if (isCombat)
         {
@@ -185,8 +193,12 @@ public sealed class VisionSystem
                 return Fixed.FromFloat(UnitDefs.VillagerSightTiles);
             }
             long baseRadius = Fixed.FromFloat(UnitDefs.Get(unitType).SightTiles);
+            long 文明 = 团队加成.读取玩家文明(world, 玩家);
+            long 目标 = TechCatalog.兵种效果对象(unitType, armorClass);
             return baseRadius + TechCatalog.兵种科技加成(
-                research, TechCatalog.StatSightRange, unitType, armorClass);
+                research, TechCatalog.StatSightRange, unitType, armorClass)
+                + CivilizationCatalog.StatBonus(文明, TechCatalog.StatSightRange, 目标)
+                + 团队加成.视野加成(world, 玩家, unitType);
         }
         if (isMonk)
         {
@@ -306,7 +318,7 @@ public sealed class VisionSystem
                 ? combatAccess.Get(id, armorClassColumn)
                 : UnitArmorClass.Infantry;
             long entityRadius = 按研究计算视距(
-                队伍研究快照(world, entityTeam),
+                world, ownerPlayer, 队伍研究快照(world, entityTeam),
                 isBuilding, buildingType, isCombat, unitType, armorClass, isMonk);
 
             long spyMask = EntitySpyMask(world, spyTeamMask, entityTeam);
