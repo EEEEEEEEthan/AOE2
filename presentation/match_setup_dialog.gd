@@ -44,6 +44,7 @@ var _起始时代选项: OptionButton
 var _可见性选项: OptionButton
 var _人口上限选项: OptionButton
 var _游戏速度: OptionButton
+var _全科技勾选: CheckButton
 var _文明行容器: VBoxContainer
 
 
@@ -144,6 +145,15 @@ func _构建界面() -> void:
 	_人口上限选项.select(_匹配下标(MatchSetup.人口上限档位, int(MatchSetup.config.get("population_cap", MatchSetup.默认人口上限))))
 	_游戏速度 = _选项行(content, "游戏速度", "游戏速度行", "游戏速度选项", SettingsStore.GAME_SPEED_LABELS)
 	_游戏速度.select(MatchSetup.游戏速度下标())
+	var 全科技行 := HBoxContainer.new()
+	全科技行.name = "全科技行"
+	全科技行.add_theme_constant_override("separation", 8)
+	content.add_child(全科技行)
+	_全科技勾选 = CheckButton.new()
+	_全科技勾选.name = "全科技勾选"
+	_设置存储().bind_text(_全科技勾选, "全科技")
+	_全科技勾选.set_pressed_no_signal(bool(MatchSetup.config.get("all_techs", false)))
+	全科技行.add_child(_全科技勾选)
 
 	var count_row := HBoxContainer.new()
 	count_row.name = "PlayerCountRow"
@@ -337,6 +347,7 @@ func _当确认按下() -> void:
 	MatchSetup.config["population_cap"] = MatchSetup.人口上限档位[_人口上限选项.selected]
 	MatchSetup.config["game_speed"] = _游戏速度.selected
 	MatchSetup.config["game_mode"] = MatchSetup.GAME_MODES[_游戏模式选项.selected]
+	MatchSetup.config["all_techs"] = _全科技勾选.button_pressed
 	if String(MatchSetup.config.get("map_path", "")).is_empty():
 		MatchSetup.config["map_type"] = 地图类型编号表[_地图类型选项.selected]
 		MatchSetup.config["map_name"] = 地图类型名称表[_地图类型选项.selected]

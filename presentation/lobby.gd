@@ -33,6 +33,7 @@ var _可见性选项: OptionButton
 var _人口上限选项: OptionButton
 var _速度选项: OptionButton
 var _锁定队伍勾选: CheckButton
+var _全科技勾选: CheckButton
 var _起始资源选项: OptionButton
 var _起始时代选项: OptionButton
 var _种子输入: LineEdit
@@ -51,6 +52,7 @@ var _待加入为观战 := false
 var _正在提示密码 := false
 var _观战按钮: Button
 var _观战列表: VBoxContainer
+var _发现版本 := -1
 
 
 func _ready() -> void:
@@ -72,13 +74,15 @@ func _ready() -> void:
 	_构建密码对话框()
 	_设置状态(tr("输入名称后创建房间，或填写房主地址加入。"))
 	%NameEdit.text = tr("玩家")
+	%空房间提示.show()
+	_当刷新房间按下()
 
 
 ## 观战入口与观战者列表：观战者不占玩家位，满员后仍可加入。
 func _构建观战界面() -> void:
 	var 动作行 := %JoinButton.get_parent() as HBoxContainer
 	_观战按钮 = Button.new()
-	_观战按钮.name = "SpectateButton"
+	_观战按钮.name = "以观战者加入按钮"
 	_观战按钮.custom_minimum_size = Vector2(160, 40)
 	_绑定文本(_观战按钮, "以观战者加入")
 	_观战按钮.pressed.connect(_当观战加入按下)
@@ -96,6 +100,7 @@ func _构建观战界面() -> void:
 func _构建密码对话框() -> void:
 	_密码对话框 = ConfirmationDialog.new()
 	_密码对话框.dialog_hide_on_ok = true
+	_密码对话框.title = tr("输入房间密码")
 	_密码输入框 = LineEdit.new()
 	_密码输入框.secret = true
 	_密码输入框.custom_minimum_size = Vector2(240, 0)
@@ -103,6 +108,67 @@ func _构建密码对话框() -> void:
 	_密码对话框.add_child(_密码输入框)
 	_密码对话框.confirmed.connect(_确认密码)
 	add_child(_密码对话框)
+
+
+## 轮询会话层的异步发现结果，版本变化时重建房间列表；搜索中显示进度提示。
+func _刷新房间发现界面() -> void:
+	var 版本 := int(_联机会话.发现版本)
+	if 版本 != _发现版本:
+		_发现版本 = 版本
+		_重建房间列表(_联机会话.房间列表())
+	if _联机会话.正在发现:
+		%发现状态标签.text = tr("正在搜索房间…")
+	elif %房间列表容器.get_child_count() > 0:
+		%发现状态标签.text = tr("发现 %d 个房间") % %房间列表容器.get_child_count()
+	else:
+		%发现状态标签.text = ""
+
+
+## 刷新按钮：让会话层重新广播查询，结束后由 _process 轮询结果更新列表。
+func _当刷新房间按下() -> void:
+	if _联机会话 == null:
+		return
+	if _联机会话.刷新房间列表():
+		%发现状态标签.text = tr("正在搜索房间…")
+
+
+## 每个房间一行按钮，展示房主、地图、人数与密码标记；点击即尝试加入。
+func _重建房间列表(房间表: Array) -> void:
+	for child in %房间列表容器.get_children():
+		%房间列表容器.remove_child(child)
+		child.queue_free()
+	%空房间提示.visible = 房间表.is_empty()
+	for 项: Dictionary in 房间表:
+		var 按钮 := Button.new()
+		按钮.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		按钮.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		按钮.custom_minimum_size = Vector2(0, 42)
+		var 密码标记 := tr("已加密") if bool(项.get("has_password", false)) else tr("公开")
+		按钮.text = tr("房主：%s　地图：%s　人数：%d/%d　%s") % [
+			str(项.get("host_name", "")),
+			tr(str(项.get("map_name", "阿拉伯"))),
+			int(项.get("player_count", 0)),
+			int(项.get("max_players", 0)),
+			密码标记,
+		]
+		按钮.pressed.connect(_当房间项按下.bind(项))
+		%房间列表容器.add_child(按钮)
+
+
+## 点击发现的房间项：复用地址/端口直连流程，加密房间先弹密码对话框再重试。
+func _当房间项按下(房间: Dictionary) -> void:
+	_待加入地址 = str(房间.get("address", ""))
+	_待加入端口 = int(房间.get("port", 0))
+	if _待加入地址.is_empty() or _待加入端口 <= 0:
+		_显示房间错误(tr("房间信息无效，请刷新后重试。"))
+		return
+	%AddressEdit.text = _待加入地址
+	%PortSpin.value = _待加入端口
+	if bool(房间.get("has_password", false)) and %房间密码输入.text.strip_edges().is_empty():
+		_正在提示密码 = false
+		_弹出密码对话框()
+		return
+	_加入房间()
 
 
 ## 把场景内静态控件绑定到翻译键，语言变化时由 Settings 统一刷新。
@@ -117,6 +183,9 @@ func _本地化静态界面() -> void:
 		"Margin/Content/ActionRow/HostButton": "创建房间",
 		"Margin/Content/ActionRow/JoinButton": "加入房间",
 		"Margin/Content/ActionRow/BackButton": "返回主菜单",
+		"Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行/房间列表标题": "房间列表",
+		"Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行/刷新房间按钮": "刷新",
+		"Margin/Content/房间列表区/房间列表边距/房间列表内容/空房间提示": "暂未发现房间，点击刷新重试。",
 		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomTitle": "房间",
 		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ColorCaption": "颜色",
 		"Margin/Content/RoomPanel/RoomMargin/RoomContent/RoomControls/ReadyCheck": "准备",
@@ -256,6 +325,10 @@ func _构建房主设置() -> void:
 	_绑定文本(_锁定队伍勾选, "锁定队伍")
 	_锁定队伍勾选.set_pressed_no_signal(false)
 	pace_row.add_child(_锁定队伍勾选)
+	_全科技勾选 = CheckButton.new()
+	_绑定文本(_全科技勾选, "全科技")
+	_全科技勾选.set_pressed_no_signal(false)
+	pace_row.add_child(_全科技勾选)
 
 	var rule_row := HBoxContainer.new()
 	rule_row.add_theme_constant_override("separation", 12)
@@ -266,10 +339,11 @@ func _构建房主设置() -> void:
 	rule_row.add_child(rule_caption)
 	_规则编号表 = MatchSetup.可达胜利条件()
 	var rule_names: Array = MatchSetup.可达胜利条件名称()
+	var 默认规则 := MatchSetup.standard_victory_rules()
 	for index in _规则编号表.size():
 		var check := CheckButton.new()
 		_绑定文本(check, str(rule_names[index]))
-		check.set_pressed_no_signal(true)
+		check.set_pressed_no_signal((默认规则 & int(_规则编号表[index])) != 0)
 		rule_row.add_child(check)
 		_规则勾选.append(check)
 
@@ -280,6 +354,7 @@ func _构建房主设置() -> void:
 	_人口上限选项.item_selected.connect(_当设置变更)
 	_速度选项.item_selected.connect(_当设置变更)
 	_锁定队伍勾选.toggled.connect(_当设置变更)
+	_全科技勾选.toggled.connect(_当设置变更)
 	_起始资源选项.item_selected.connect(_当设置变更)
 	_起始时代选项.item_selected.connect(_当设置变更)
 	_种子输入.text_submitted.connect(_当种子提交)
@@ -292,6 +367,7 @@ func _process(_delta: float) -> void:
 	if _联机会话 == null or _正在交接:
 		return
 	_排空聊天()
+	_刷新房间发现界面()
 	var room: Dictionary = _联机会话.Snapshot()
 	if int(room.get("version", -1)) != _房间版本:
 		_房间版本 = int(room.get("version", -1))
@@ -322,9 +398,9 @@ func _确认密码() -> void:
 		return
 	var 已连接 := false
 	if _待加入为观战:
-		已连接 = _联机会话.SpectateRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
+		已连接 = _联机会话.以观战者加入房间(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
 	else:
-		已连接 = _联机会话.JoinRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
+		已连接 = _联机会话.加入房间(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges())
 	if 已连接:
 		_显示房间()
 	else:
@@ -450,6 +526,8 @@ func _刷新房主设置(room: Dictionary) -> void:
 	_速度选项.disabled = not host
 	_锁定队伍勾选.set_pressed_no_signal(int(room.get("lock_teams", 0)) != 0)
 	_锁定队伍勾选.disabled = not host
+	_全科技勾选.set_pressed_no_signal(int(room.get("all_techs", 0)) != 0)
+	_全科技勾选.disabled = not host
 	_起始资源选项.select(maxi(MatchSetup.起始资源下标值(
 		int(room.get("starting_wood", -1)), int(room.get("starting_food", -1)),
 		int(room.get("starting_gold", -1)), int(room.get("starting_stone", -1))), 0))
@@ -610,6 +688,7 @@ func _刷新己方控件(slots: Array, my_seat: int) -> void:
 
 
 func _显示房间() -> void:
+	%房间列表区.hide()
 	%RoomPanel.show()
 	%HostButton.disabled = true
 	%JoinButton.disabled = true
@@ -630,7 +709,7 @@ func _加入房间() -> void:
 	_待加入端口 = int(%PortSpin.value)
 	_待加入为观战 = false
 	_正在提示密码 = false
-	if _联机会话.JoinRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
+	if _联机会话.加入房间(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
 		_设置状态(tr("连接成功，等待房主开始。"))
 		_显示房间()
 	else:
@@ -643,7 +722,7 @@ func _当观战加入按下() -> void:
 	_待加入端口 = int(%PortSpin.value)
 	_待加入为观战 = true
 	_正在提示密码 = false
-	if _联机会话.SpectateRoom(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
+	if _联机会话.以观战者加入房间(_待加入地址, _待加入端口, _玩家名称(), %房间密码输入.text.strip_edges()):
 		_设置状态(tr("正在以观战者身份连接房间。"))
 		_显示房间()
 	else:
@@ -685,9 +764,10 @@ func _当游戏模式选择(index: int) -> void:
 	_起始资源选项.select(int(preset["资源档位"]))
 	_起始时代选项.select(maxi(0, MatchSetup.STARTING_AGES.find(int(preset["起始时代"]))))
 	var victory_value := int(preset["胜利条件"])
+	var 目标规则 := MatchSetup.standard_victory_rules() if victory_value < 0 else victory_value
 	for check_index in _规则勾选.size():
 		var check: CheckButton = _规则勾选[check_index]
-		check.set_pressed_no_signal(victory_value < 0 or (victory_value & int(_规则编号表[check_index])) != 0)
+		check.set_pressed_no_signal((目标规则 & int(_规则编号表[check_index])) != 0)
 	_推送规则()
 
 
@@ -728,10 +808,11 @@ func _推送规则() -> void:
 	var game_speed := _速度选项.selected
 	var lock_teams := 1 if _锁定队伍勾选.button_pressed else 0
 	var game_mode: int = MatchSetup.GAME_MODES[_游戏模式选项.selected]
+	var 全科技 := 1 if _全科技勾选.button_pressed else 0
 	_联机会话.SetRules(
 		map_type, mask, size.x, size.y, _读取种子值(),
 		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
-		population_cap, game_speed, lock_teams, game_mode)
+		population_cap, game_speed, lock_teams, game_mode, 全科技)
 
 
 func _当准备切换(pressed: bool) -> void:

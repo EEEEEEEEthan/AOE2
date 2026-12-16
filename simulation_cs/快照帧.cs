@@ -17,9 +17,13 @@ public sealed partial class SnapshotFrame
     public long WonderHoldTicks;
     public long RelicHoldTicks;
     public long ScoreTickLimit;
-    public long VisionWidth;
-    public long VisionHeight;
-    public bool HasVision;
+
+    /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
+    public bool 全科技;
+
+    public long 视野宽度;
+    public long 视野高度;
+    public bool 包含视野;
 
     private byte[] _视野状态 = System.Array.Empty<byte>();
 
@@ -27,21 +31,27 @@ public sealed partial class SnapshotFrame
     /// 视野位图按需生成：构建时只记下来源与版本，真正需要编码或读取时才逐格物化，
     /// 避免每个观察者每帧无差别分配整张位图。
     /// </summary>
-    public byte[] VisionStates
+    public byte[] 视野状态
     {
         get
         {
-            if (_视野状态.Length == 0 && HasVision && 视野来源 != null)
+            if (_视野状态.Length == 0 && 包含视野 && 视野来源 != null)
             {
-                _视野状态 = 视野来源.States();
+                _视野状态 = 视野来源.缓存状态位图();
             }
             return _视野状态;
         }
         set => _视野状态 = value;
     }
 
+    /// <summary>视野版本标识：随观察者视野变化递增且跨观察者唯一，表现层据此跳过未变化位图的拷贝与扫描。</summary>
+    public long 视野版本 => 当前视野版本;
+
+    /// <summary>快照是否已经物化过视野位图，供自测断言构建阶段保持懒加载。</summary>
+    internal bool 视野位图已物化 => _视野状态.Length != 0;
+
     internal VisionGrid? 视野来源;
-    internal long 视野版本;
+    internal long 当前视野版本;
 
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
 
@@ -99,6 +109,7 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
+        internal bool 全科技;
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
@@ -253,10 +264,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (match != null)
         {
@@ -367,11 +375,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.视野来源 = vision;
-            frame.视野版本 = vision.版本;
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (shared.HasMatch)
         {
@@ -383,6 +387,7 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
+            frame.全科技 = shared.全科技;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
@@ -392,6 +397,16 @@ public sealed partial class SnapshotFrame
             frame.科技分数历史 = shared.科技分数历史;
         }
         return frame;
+    }
+
+    /// <summary>快照只记录视野来源与版本，位图留到真正读取/编码时按版本懒物化。</summary>
+    private static void 附加视野(SnapshotFrame frame, VisionGrid vision)
+    {
+        frame.视野宽度 = vision.Width;
+        frame.视野高度 = vision.Height;
+        frame.视野来源 = vision;
+        frame.当前视野版本 = vision.快照版本;
+        frame.包含视野 = true;
     }
 
     private static T[] 复制到复用数组<T>(List<T> 来源, ref T[]? 缓存)
@@ -617,6 +632,7 @@ public sealed partial class SnapshotFrame
         long stance = layout.战斗.组件.Has(id)
             ? layout.战斗.组件.Get(id, layout.战斗.Stance)
             : CombatStance.Aggressive;
+        long isKing = layout.国王.组件.Has(id) ? 1 : 0;
         return new 实体快照构建器
         {
             X = layout.位置.组件.Get(id, layout.位置.X),
@@ -673,6 +689,7 @@ public sealed partial class SnapshotFrame
             Idle = idle,
             Sight = sight,
             Stance = stance,
+            IsKing = isKing,
         }.构建(id);
     }
 
@@ -693,6 +710,7 @@ public sealed partial class SnapshotFrame
         frame.WonderHoldTicks = 数据.WonderHoldTicks;
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
+        frame.全科技 = 数据.全科技;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
         frame.HistoryTicks = 数据.HistoryTicks;
@@ -720,6 +738,7 @@ public sealed partial class SnapshotFrame
         shared.WonderHoldTicks = 数据.WonderHoldTicks;
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
+        shared.全科技 = 数据.全科技;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;
         shared.HistoryTicks = 数据.HistoryTicks;
@@ -740,6 +759,7 @@ public sealed partial class SnapshotFrame
         public readonly long WonderHoldTicks;
         public readonly long RelicHoldTicks;
         public readonly long ScoreTickLimit;
+        public readonly bool 全科技;
         public readonly PlayerSnapshot[] Players;
         public readonly bool HasHistory;
         public readonly long[] HistoryTicks;
@@ -757,6 +777,7 @@ public sealed partial class SnapshotFrame
             long wonderHoldTicks,
             long relicHoldTicks,
             long scoreTickLimit,
+            bool 全科技,
             PlayerSnapshot[] players,
             bool hasHistory,
             long[] historyTicks,
@@ -773,6 +794,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = wonderHoldTicks;
             RelicHoldTicks = relicHoldTicks;
             ScoreTickLimit = scoreTickLimit;
+            this.全科技 = 全科技;
             Players = players;
             HasHistory = hasHistory;
             HistoryTicks = historyTicks;
@@ -798,6 +820,7 @@ public sealed partial class SnapshotFrame
             wonderHoldTicks: match.Config.WonderHoldTicks,
             relicHoldTicks: match.Config.RelicHoldTicks,
             scoreTickLimit: match.Config.ScoreTickLimit,
+            全科技: match.Config.全科技,
             players: BuildPlayers(world, match, layout, inventories, kingsAlive),
             hasHistory: match.HistoryTicks.Count > 0,
             historyTicks: match.HistoryTicks.ToArray(),

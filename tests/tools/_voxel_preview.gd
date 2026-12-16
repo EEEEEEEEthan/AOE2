@@ -22,9 +22,9 @@ func _capture() -> void:
 		waited += 1
 	bridge.call("StartLocalDemo")
 	var world: Node3D = scene.find_child("WorldView", true, false)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	await _save("voxel_overview.png")

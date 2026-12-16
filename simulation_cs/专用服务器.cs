@@ -182,6 +182,9 @@ public sealed partial class 专用服务器
     private SimulationServer? _server = null;
     private byte[]? _staticMapPayload;
     private readonly LobbyRules? _lobbyRules = null;
+    private readonly int _配置发现端口 = -1;
+    private readonly string _发现房间标识 = Guid.NewGuid().ToString("N");
+    private 房间发现应答器? _发现应答器;
     private readonly int _baseTicksPerSecond;
     private int _ticksPerSecond;
     private readonly int _snapshotIntervalTicks;
@@ -213,10 +216,16 @@ public sealed partial class 专用服务器
     }
 
     /// <summary>带大厅的模式：先收人、准备、修好房间配置，房主开始后才构建对局。</summary>
-    public 专用服务器(int port, LobbyRules lobbyRules, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
+    public 专用服务器(
+        int port,
+        LobbyRules lobbyRules,
+        int ticksPerSecond = 30,
+        int snapshotIntervalTicks = 2,
+        int 发现端口 = 房间发现.默认发现端口)
     {
         _listener = new TcpListener(IPAddress.Any, port);
         _lobbyRules = lobbyRules;
+        _配置发现端口 = 发现端口;
         _baseTicksPerSecond = Math.Max(1, ticksPerSecond);
         _ticksPerSecond = _baseTicksPerSecond;
         _snapshotIntervalTicks = Math.Max(1, snapshotIntervalTicks);
@@ -224,6 +233,9 @@ public sealed partial class 专用服务器
 
     /// <summary>实际监听端口：构造时传 0 由系统分配，测试据此连接。</summary>
     public int Port { get; private set; }
+
+    /// <summary>实际绑定的 UDP 房间发现端口；未启动或绑定失败时为 -1。</summary>
+    public int 发现端口 { get; private set; } = -1;
 
     /// <summary>每隔多少个模拟 tick 下发一次快照；模拟仍按 <see cref="TicksPerSimulationSecond"/> 推进。</summary>
     public int SnapshotIntervalTicks => _snapshotIntervalTicks;
@@ -238,10 +250,10 @@ public sealed partial class 专用服务器
     public GameSim? MatchSim => _server?.Sim;
 
     /// <summary>被服务器拒绝的指令数（含观战者下发的所有指令），供自测验证只读权限。</summary>
-    public long RejectedCommands => _server?.RejectedCommands ?? 0;
+    public long 已拒绝指令数 => _server?.RejectedCommands ?? 0;
 
     /// <summary>已通过归属校验进入回合队列的指令数，供自测验证观战者指令未入队。</summary>
-    public long AcceptedCommands => _server?.AcceptedCommands ?? 0;
+    public long 已接受指令数 => _server?.AcceptedCommands ?? 0;
 
     public void Start()
     {
@@ -252,6 +264,22 @@ public sealed partial class 专用服务器
         _acceptThread.Start();
         _延迟广播线程 = new Thread(延迟广播循环) { IsBackground = true };
         _延迟广播线程.Start();
+        // 只有大厅模式需要响应局域网房间查询；独立 TCP 模式不广播。
+        if (_lobbyRules != null && _配置发现端口 >= 0)
+        {
+            try
+            {
+                _发现应答器 = new 房间发现应答器(_配置发现端口, 生成房间发现应答);
+                _发现应答器.Start();
+                发现端口 = _发现应答器.Port;
+            }
+            catch (Exception)
+            {
+                // 发现端口被占用或 UDP 不可用时不阻断建房，只是无法被局域网列表发现。
+                _发现应答器 = null;
+                发现端口 = -1;
+            }
+        }
         if (_server != null)
         {
             启动模拟循环();
@@ -267,6 +295,9 @@ public sealed partial class 专用服务器
     public void Stop()
     {
         _running = false;
+        _发现应答器?.Stop();
+        _发现应答器 = null;
+        发现端口 = -1;
         try
         {
             _listener.Stop();
@@ -316,8 +347,8 @@ public sealed partial class 专用服务器
     private void 注册连接(TcpClient client)
     {
         client.NoDelay = true;
-        bool reserved = 尝试预留队伍(out long team);
-        if (!reserved && _lobbyRules == null)
+        bool 已预留座位 = 尝试预留队伍(out long team);
+        if (!已预留座位 && _lobbyRules == null)
         {
             // 无大厅协议的专用服务器没有观战加入入口：保留满员即拒绝的旧行为。
             try
@@ -334,8 +365,8 @@ public sealed partial class 专用服务器
             client.Close();
             return;
         }
-        var channel = new 客户端通道(client, reserved ? team : -1);
-        if (!reserved)
+        var channel = new 客户端通道(client, 已预留座位 ? team : -1);
+        if (!已预留座位)
         {
             // 大厅满员时仍允许新连接先握手成待定角色：若它以观战者加入则放行，以玩家加入才报满员。
             channel.待定角色 = true;
@@ -357,7 +388,7 @@ public sealed partial class 专用服务器
         try
         {
             网络分帧.写入帧(channel.Stream, 网络帧类型.欢迎, 生成欢迎帧(channel.Team).Encode());
-            if (reserved && !处于大厅)
+            if (已预留座位 && !处于大厅)
             {
                 网络分帧.写入帧(channel.Stream, 网络帧类型.静态地图, _staticMapPayload!);
                 sentMap = true;
@@ -370,7 +401,7 @@ public sealed partial class 专用服务器
                 _clients.Remove(channel);
             }
             channel.Close();
-            if (reserved)
+            if (已预留座位)
             {
                 释放队伍(team);
             }
@@ -380,7 +411,7 @@ public sealed partial class 专用服务器
         channel.Writer = new Thread(() => 写入循环(channel)) { IsBackground = true };
         channel.Reader.Start();
         channel.Writer.Start();
-        if (reserved)
+        if (已预留座位)
         {
             lock (_clientsGate)
             {

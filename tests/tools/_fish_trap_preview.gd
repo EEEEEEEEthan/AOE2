@@ -32,16 +32,16 @@ func _capture() -> void:
 	world.set("_units", {})
 	world.set("_单位批次表", {})
 	world.call("build_terrain", bridge)
-	world.call("refresh", bridge)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	world.call("刷新", bridge)
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 	camera.set("grid_width", 40.0)
 	camera.set("grid_height", 24.0)
 	camera.set("focus", Vector3(13.0, 0.0, 11.5))
 	camera.set("ortho_size", 18.0)
 	camera.call("refresh_view")
-	controller.call("refresh")
+	controller.call("刷新")
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	await _save("fish_trap_overview.png")
@@ -51,7 +51,7 @@ func _capture() -> void:
 		controller.get("selection").set_ids([ship_id])
 		world.call("set_selection", [ship_id])
 		world.call("show_placement", int(bridge.BuildingTypeFishTrap), 17, 10, true)
-		controller.call("refresh")
+		controller.call("刷新")
 		for frame in SETTLE_FRAMES:
 			await get_tree().process_frame
 		await _save("fish_trap_placement.png")

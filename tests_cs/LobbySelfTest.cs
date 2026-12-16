@@ -93,6 +93,7 @@ public static class LobbySelfTest
                 Visibility = (long)VisionMode.Full,
                 PopulationCapMax = 125,
                 游戏速度档位 = 3,
+                全科技 = 1,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -100,7 +101,8 @@ public static class LobbySelfTest
                     && SlotCiv(host.Room, 1) == 1
                     && host.Room?.MapType == (long)MapType.Islands
                     && host.Room?.RuleMask == (long)chosenRules
-                    && host.Room?.PopulationCapMax == 125,
+                    && host.Room?.PopulationCapMax == 125
+                    && host.Room?.全科技 == 1,
                 3000), "guest seat, host map and victory conditions reach the room state");
             Expect(failures, host.Room?.MapName == "岛屿",
                 "host-selected map name is carried in room state");
@@ -214,6 +216,8 @@ public static class LobbySelfTest
         failures.AddRange(RunComputerSeatFlows());
         failures.AddRange(运行密码与踢人流程());
         failures.AddRange(运行观战流程());
+        failures.AddRange(运行带密码观战流程());
+        failures.AddRange(运行房间发现流程());
         return failures;
     }
 
@@ -223,131 +227,270 @@ public static class LobbySelfTest
     /// </summary>
     private static List<string> 运行观战流程()
     {
-        var failures = new List<string>();
-        var rules = new LobbyRules { MaxPlayers = 2, MaxSpectators = 2, MapName = "阿拉伯" };
-        var server = new 专用服务器(0, rules, 60);
-        var host = new 远程客户端();
-        var guest = new 远程客户端();
-        var viewer1 = new 远程客户端();
-        var viewer2 = new 远程客户端();
-        server.Start();
+        var 失败项 = new List<string>();
+        var 房间规则 = new LobbyRules { MaxPlayers = 2, 观战者人数上限 = 2, MapName = "阿拉伯" };
+        var 服务器 = new 专用服务器(0, 房间规则, 60);
+        var 主机 = new 远程客户端();
+        var 客人 = new 远程客户端();
+        var 观众甲 = new 远程客户端();
+        var 观众乙 = new 远程客户端();
+        服务器.Start();
         try
         {
-            host.ConnectLobby("127.0.0.1", server.Port);
-            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "主机" });
-            guest.ConnectLobby("127.0.0.1", server.Port);
-            guest.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "客人" });
-            Expect(failures, WaitUntil(
-                new[] { host, guest }, () => SlotName(host.Room, 0) == "主机"
-                    && SlotName(host.Room, 1) == "客人" && host.Room?.观战者上限 == 2, 3000),
+            主机.ConnectLobby("127.0.0.1", 服务器.Port);
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "主机" });
+            客人.ConnectLobby("127.0.0.1", 服务器.Port);
+            客人.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "客人" });
+            Expect(失败项, WaitUntil(
+                new[] { 主机, 客人 }, () => SlotName(主机.Room, 0) == "主机"
+                    && SlotName(主机.Room, 1) == "客人" && 主机.Room?.观战者上限 == 2, 3000),
                 "lobby exposes the spectator limit");
 
-            viewer1.ConnectLobby("127.0.0.1", server.Port);
-            viewer1.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoinSpectator, Name = "观众甲" });
-            Expect(failures, WaitUntil(
-                new[] { host, viewer1 }, () => viewer1.观战者 && viewer1.ViewerTeam == -1
-                    && host.Room?.观战者人数 == 1 && host.Room?.观战者列表.Length == 1
-                    && host.Room?.观战者列表[0] == "观众甲", 3000),
+            观众甲.ConnectLobby("127.0.0.1", 服务器.Port);
+            观众甲.SendLobby(new LobbyMessage { Kind = LobbyMessage.以观战者加入, Name = "观众甲" });
+            Expect(失败项, WaitUntil(
+                new[] { 主机, 观众甲 }, () => 观众甲.观战者 && 观众甲.ViewerTeam == -1
+                    && 主机.Room?.观战者人数 == 1 && 主机.Room?.观战者列表.Length == 1
+                    && 主机.Room?.观战者列表[0] == "观众甲", 3000),
                 "spectator joins a full room without occupying a player seat");
-            Expect(failures, SlotName(host.Room, 0) == "主机" && SlotName(host.Room, 1) == "客人"
-                    && host.Room?.参与玩家数 == 2,
+            Expect(失败项, SlotName(主机.Room, 0) == "主机" && SlotName(主机.Room, 1) == "客人"
+                    && 主机.Room?.参与玩家数 == 2,
                 "spectator join leaves player seats untouched");
 
-            viewer2.ConnectLobby("127.0.0.1", server.Port);
-            viewer2.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoinSpectator, Name = "观众乙" });
-            Expect(failures, WaitUntil(
-                new[] { host, viewer2 }, () => host.Room?.观战者人数 == 2
-                    && host.Room?.观战者列表.Length == 2 && viewer2.观战者, 3000),
+            观众乙.ConnectLobby("127.0.0.1", 服务器.Port);
+            观众乙.SendLobby(new LobbyMessage { Kind = LobbyMessage.以观战者加入, Name = "观众乙" });
+            Expect(失败项, WaitUntil(
+                new[] { 主机, 观众乙 }, () => 主机.Room?.观战者人数 == 2
+                    && 主机.Room?.观战者列表.Length == 2 && 观众乙.观战者, 3000),
                 "second spectator is listed within the limit");
 
-            var viewer3 = new 远程客户端();
-            viewer3.ConnectLobby("127.0.0.1", server.Port);
-            viewer3.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoinSpectator, Name = "观众丙" });
-            Expect(failures, WaitUntil(
-                new[] { viewer3 }, () => RoomError(viewer3.Room) == "观战人数已满", 2000),
+            var 观众丙 = new 远程客户端();
+            观众丙.ConnectLobby("127.0.0.1", 服务器.Port);
+            观众丙.SendLobby(new LobbyMessage { Kind = LobbyMessage.以观战者加入, Name = "观众丙" });
+            Expect(失败项, WaitUntil(
+                new[] { 观众丙 }, () => RoomError(观众丙.Room) == "观战人数已满", 2000),
                 "spectator capacity is enforced with an explicit error");
-            viewer3.Disconnect();
+            观众丙.Disconnect();
 
-            viewer1.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
-            Expect(failures, WaitUntil(
-                new[] { viewer1 }, () => RoomError(viewer1.Room) == "观战者不能进行该操作", 2000),
+            观众甲.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
+            Expect(失败项, WaitUntil(
+                new[] { 观众甲 }, () => RoomError(观众甲.Room) == "观战者不能进行该操作", 2000),
                 "spectator lobby actions other than profile are rejected");
 
-            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindKickSpectator, Seat = 0 });
-            Expect(failures, WaitUntil(
-                new[] { viewer1 }, () => RoomError(viewer1.Room) == "你已被房主移出房间", 3000),
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.踢出观战者, Seat = 0 });
+            Expect(失败项, WaitUntil(
+                new[] { 观众甲 }, () => RoomError(观众甲.Room) == "你已被房主移出房间", 3000),
                 "host can remove a spectator with an explicit notice");
-            Expect(failures, WaitUntil(
-                new[] { host }, () => host.Room?.观战者人数 == 1
-                    && host.Room?.观战者列表.Length == 1 && host.Room?.观战者列表[0] == "观众乙", 2000),
+            Expect(失败项, WaitUntil(
+                new[] { 主机 }, () => 主机.Room?.观战者人数 == 1
+                    && 主机.Room?.观战者列表.Length == 1 && 主机.Room?.观战者列表[0] == "观众乙", 2000),
                 "spectator list updates after a kick");
 
-            guest.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
-            host.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
-            Expect(failures, WaitUntil(
-                new[] { host, guest, viewer2 },
-                () => host.MatchStarted && guest.MatchStarted && viewer2.MatchStarted
-                    && viewer2.State.Latest != null, 5000),
+            客人.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+            Expect(失败项, WaitUntil(
+                new[] { 主机, 客人, 观众乙 },
+                () => 主机.MatchStarted && 客人.MatchStarted && 观众乙.MatchStarted
+                    && 观众乙.State.Latest != null, 5000),
                 "spectator receives the match map and snapshots after start");
-            Expect(failures, server.MatchSim?.Lockstep.PlayerCount == 2,
+            Expect(失败项, 服务器.MatchSim?.Lockstep.PlayerCount == 2,
                 "spectator does not become a participating player");
 
-            long 起始刻度 = viewer2.State.Latest?.Tick ?? -1;
-            Expect(failures, WaitUntil(
-                new[] { host, guest, viewer2 },
-                () => (viewer2.State.Latest?.Tick ?? -1) > 起始刻度, 3000),
+            long 起始刻度 = 观众乙.State.Latest?.Tick ?? -1;
+            Expect(失败项, WaitUntil(
+                new[] { 主机, 客人, 观众乙 },
+                () => (观众乙.State.Latest?.Tick ?? -1) > 起始刻度, 3000),
                 "spectator snapshots keep advancing");
 
-            long 全图实体数 = viewer2.State.Latest?.Entities.Length ?? 0;
-            Expect(failures, viewer2.State.Latest?.VisionStates.Length == 0,
+            long 全图实体数 = 观众乙.State.Latest?.Entities.Length ?? 0;
+            Expect(失败项, 观众乙.State.Latest?.视野状态.Length == 0,
                 "spectator defaults to the full-map snapshot without fog vision");
 
-            viewer2.设置观战视角(0);
-            Expect(failures, WaitUntil(
-                new[] { viewer2 },
-                () => viewer2.观战视角 == 0 && viewer2.State.Latest != null
-                    && viewer2.State.Latest.VisionStates.Length > 0, 3000),
+            观众乙.设置观战视角(0);
+            Expect(失败项, WaitUntil(
+                new[] { 观众乙 },
+                () => 观众乙.观战视角 == 0 && 观众乙.State.Latest != null
+                    && 观众乙.State.Latest.视野状态.Length > 0, 3000),
                 "spectator switches to a player view with trimmed vision data");
-            Expect(failures, (viewer2.State.Latest?.Entities.Length ?? int.MaxValue) <= 全图实体数,
+            Expect(失败项, (观众乙.State.Latest?.Entities.Length ?? int.MaxValue) <= 全图实体数,
                 "player-view snapshot trims entities compared with the full-map view");
 
-            viewer2.设置观战视角(-1);
-            Expect(failures, WaitUntil(
-                new[] { viewer2 },
-                () => viewer2.观战视角 == -1 && viewer2.State.Latest != null
-                    && viewer2.State.Latest.VisionStates.Length == 0, 3000),
+            观众乙.设置观战视角(-1);
+            Expect(失败项, WaitUntil(
+                new[] { 观众乙 },
+                () => 观众乙.观战视角 == -1 && 观众乙.State.Latest != null
+                    && 观众乙.State.Latest.视野状态.Length == 0, 3000),
                 "spectator can switch back to the full-map view");
 
-            long 拒绝前 = server.RejectedCommands;
-            long 接受前 = server.AcceptedCommands;
-            viewer2.SendCommands(new CommandFrame
+            long 拒绝前 = 服务器.已拒绝指令数;
+            long 接受前 = 服务器.已接受指令数;
+            观众乙.SendCommands(new CommandFrame
             {
                 Player = 0,
-                Turn = viewer2.State.Latest?.Turn ?? 0,
+                Turn = 观众乙.State.Latest?.Turn ?? 0,
                 Commands = new[]
                 {
                     new LockstepCommand(0, LockstepCommand.KindMove, 1, 2, 2),
                 },
             });
-            Expect(failures, WaitUntil(
-                new[] { viewer2 }, () => server.RejectedCommands > 拒绝前, 2000),
+            Expect(失败项, WaitUntil(
+                new[] { 观众乙 }, () => 服务器.已拒绝指令数 > 拒绝前, 2000),
                 "spectator commands are rejected by the server");
-            Expect(failures, server.AcceptedCommands == 接受前,
+            Expect(失败项, 服务器.已接受指令数 == 接受前,
                 "spectator commands never enter the lockstep turn queue");
         }
         catch (System.Exception error)
         {
-            failures.Add($"spectator flow threw: {error.GetType().Name}: {error.Message}");
+            失败项.Add($"spectator flow threw: {error.GetType().Name}: {error.Message}");
         }
         finally
         {
-            host.Disconnect();
-            guest.Disconnect();
-            viewer1.Disconnect();
-            viewer2.Disconnect();
-            server.Stop();
+            主机.Disconnect();
+            客人.Disconnect();
+            观众甲.Disconnect();
+            观众乙.Disconnect();
+            服务器.Stop();
         }
-        return failures;
+        return 失败项;
+    }
+
+    /// <summary>
+    /// 带密码房间开场后仍校验观战密码：满员新连接以观战者加入时，无密码/错密码被拒，正确密码放行。
+    /// </summary>
+    private static List<string> 运行带密码观战流程()
+    {
+        var 失败项 = new List<string>();
+        var 房间规则 = new LobbyRules { MaxPlayers = 1, 房间密码 = "secret", MapName = "阿拉伯" };
+        var 服务器 = new 专用服务器(0, 房间规则, 60);
+        var 主机 = new 远程客户端();
+        var 无密码观众 = new 远程客户端();
+        var 错密码观众 = new 远程客户端();
+        var 正确密码观众 = new 远程客户端();
+        服务器.Start();
+        try
+        {
+            主机.ConnectLobby("127.0.0.1", 服务器.Port);
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindJoin, Name = "主机", 密码 = "secret" });
+            Expect(失败项, WaitUntil(
+                new[] { 主机 }, () => 主机.ViewerTeam == 0 && 主机.Room?.有密码 == true, 3000),
+                "password-protected lobby admits the host with the correct password");
+            主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+            Expect(失败项, WaitUntil(
+                new[] { 主机 }, () => 主机.MatchStarted, 5000),
+                "password-protected match starts with a full room");
+
+            无密码观众.ConnectLobby("127.0.0.1", 服务器.Port);
+            无密码观众.SendLobby(new LobbyMessage { Kind = LobbyMessage.以观战者加入, Name = "无密码观众" });
+            Expect(失败项, WaitUntil(
+                new[] { 无密码观众 }, () => RoomError(无密码观众.Room) == "需要密码", 3000),
+                "spectator joining a running password-protected match must provide the password");
+            无密码观众.Disconnect();
+
+            错密码观众.ConnectLobby("127.0.0.1", 服务器.Port);
+            错密码观众.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.以观战者加入, Name = "错密码观众", 密码 = "wrong",
+            });
+            Expect(失败项, WaitUntil(
+                new[] { 错密码观众 }, () => RoomError(错密码观众.Room) == "密码错误", 3000),
+                "spectator with a wrong password is rejected after the match started");
+            错密码观众.Disconnect();
+
+            正确密码观众.ConnectLobby("127.0.0.1", 服务器.Port);
+            正确密码观众.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.以观战者加入, Name = "正确密码观众", 密码 = "secret",
+            });
+            Expect(失败项, WaitUntil(
+                new[] { 正确密码观众 }, () => 正确密码观众.观战者 && 正确密码观众.MatchStarted, 5000),
+                "spectator with the correct password joins the running match");
+        }
+        catch (System.Exception error)
+        {
+            失败项.Add($"password spectator flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            主机.Disconnect();
+            无密码观众.Disconnect();
+            错密码观众.Disconnect();
+            正确密码观众.Disconnect();
+            服务器.Stop();
+        }
+        return 失败项;
+    }
+
+    /// <summary>
+    /// 大厅房间发现闭环：服务器大厅阶段应答局域网查询，返回房主名、地图、人数、密码标记与 TCP 端口；
+    /// 客户端用发现到的地址/端口带密码加入；对局开始后服务器停止应答。
+    /// </summary>
+    private static List<string> 运行房间发现流程()
+    {
+        var 失败项 = new List<string>();
+        var 房间规则 = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯", 房间密码 = "secret" };
+        var 服务器 = new 专用服务器(0, 房间规则, 60, 2, 0);
+        var 主机 = new 远程客户端();
+        远程客户端? 客人 = null;
+        服务器.Start();
+        try
+        {
+            Expect(失败项, 服务器.发现端口 > 0, "lobby server binds a discovery UDP port");
+            主机.ConnectLobby("127.0.0.1", 服务器.Port);
+            主机.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "主机",
+                密码 = "secret",
+            });
+            Expect(失败项, WaitUntil(new[] { 主机 }, () => SlotName(主机.Room, 0) == "主机", 3000),
+                "host enters the protected room before discovery");
+
+            var 结果 = 房间发现.查询(new[] { "127.0.0.1" }, 服务器.发现端口, 500);
+            Expect(失败项, 结果.Count == 1, "discovery query finds the lobby room");
+            if (结果.Count > 0)
+            {
+                房间发现应答 应答 = 结果[0];
+                Expect(失败项, 应答.地址 == "127.0.0.1" && 应答.游戏端口 == 服务器.Port,
+                    "discovery answer carries address and TCP game port");
+                Expect(失败项, 应答.房主名 == "主机" && 应答.地图名 == "阿拉伯",
+                    "discovery answer carries host name and map name");
+                Expect(失败项, 应答.当前人数 == 1 && 应答.最大人数 == 4 && 应答.有密码,
+                    "discovery answer carries player counts and password flag");
+                Expect(失败项, 应答.房间标识.Length > 0, "discovery answer carries a room instance id");
+
+                客人 = new 远程客户端();
+                客人.ConnectLobby(应答.地址, 应答.游戏端口);
+                客人.SendLobby(new LobbyMessage
+                {
+                    Kind = LobbyMessage.KindJoin,
+                    Name = "客人",
+                    密码 = "secret",
+                });
+                Expect(失败项, WaitUntil(new[] { 主机, 客人 }, () => SlotName(主机.Room, 1) == "客人", 3000),
+                    "client joins via the discovered address and port");
+                客人.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
+                Expect(失败项, WaitUntil(new[] { 主机, 客人 }, () => SlotReady(主机.Room, 1), 2000),
+                    "discovered guest can ready up");
+                主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+                Expect(失败项, WaitUntil(
+                    new[] { 主机, 客人 },
+                    () => 主机.MatchStarted && 客人.MatchStarted,
+                    5000), "discovered room starts the match");
+                var 开局后 = 房间发现.查询(new[] { "127.0.0.1" }, 服务器.发现端口, 200);
+                Expect(失败项, 开局后.Count == 0, "started match stops answering discovery queries");
+            }
+        }
+        catch (System.Exception error)
+        {
+            失败项.Add($"discovery flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            客人?.Disconnect();
+            主机.Disconnect();
+            服务器.Stop();
+        }
+        return 失败项;
     }
 
     /// <summary>

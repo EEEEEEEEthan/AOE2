@@ -101,6 +101,9 @@ public partial class GameBridge : Node, 对局服务上下文
     /// <summary>后端「标准」胜利条件位掩码，供表现层显示默认选项，避免两端默认值漂移。</summary>
     public int StandardVictoryRules => (int)AoeSim.MatchConfig.Standard.Rules;
 
+    /// <summary>后端可达胜利条件位掩码，供单人设置与大厅渲染可选项，含已补齐链路的弑君。</summary>
+    public int 可达胜利条件 => (int)AoeSim.MatchConfig.可达胜利条件;
+
     public bool IsReplay => _录像服务.是否回放;
 
     public bool IsRemote => _联机会话.已连接;
@@ -183,7 +186,8 @@ public partial class GameBridge : Node, 对局服务上下文
     private static AoeSim.MatchConfig BuildMatchConfig(
         int victoryRules, int visibilityMode = 0,
         int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard) => new()
+        int gameMode = (int)AoeSim.GameMode.Standard,
+        bool 全科技 = false) => new()
         {
             Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
             ? (AoeSim.GameMode)gameMode
@@ -195,6 +199,7 @@ public partial class GameBridge : Node, 对局服务上下文
             ? (AoeSim.VisionMode)visibilityMode
             : AoeSim.VisionMode.Normal,
             PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
+            全科技 = 全科技,
         };
 
     private static string ResolveMapPath(string path)

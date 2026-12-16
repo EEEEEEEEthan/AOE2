@@ -155,7 +155,7 @@ public sealed class 远程客户端
     /// 再发送指令。提前量默认取实测 RTT 换算值（无新鲜样本时回退
     /// <see cref="InputTiming.DefaultLookaheadTurns"/>），显式传入则覆盖实测。
     /// </summary>
-    public void SubmitCommands(
+    public void 提交指令(
         System.Collections.Generic.IEnumerable<LockstepCommand> commands,
         int? lookaheadTurns = null)
     {

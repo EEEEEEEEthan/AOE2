@@ -50,13 +50,13 @@ public enum VisionMode
 /// <summary>
 /// 对局游戏模式：成套改变起始资源、起始时代与胜利条件的预设身份。
 /// 具体预设数值由表现层设置界面套用后写入各字段，本枚举只负责让模式随大厅、存档、录像流转。
-/// 弑君依赖开局生成国王，当前常规对局尚未产出，故先不纳入可选模式。
 /// </summary>
 public enum GameMode
 {
     Standard = 0,
     DeathMatch = 1,
     WonderRace = 2,
+    Regicide = 3,
 }
 
 public sealed class MatchConfig
@@ -72,22 +72,35 @@ public sealed class MatchConfig
     /// <summary>本局人口上限档位，开局时写入各玩家人口账本的 CapMax，房屋与城镇中心在其上累加。</summary>
     public long PopulationCapMax { get; init; } = PopulationSystem.DefaultCapMax;
 
+    /// <summary>全科技开关：开启后文明禁用位图失效，但全局禁用位图与独特科技归属仍生效。</summary>
+    public bool 全科技 { get; init; }
+
     public long WonderHoldTicks { get; init; } = 900;
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;
 
     /// <summary>
-    /// 当前可实际达成的胜利条件。弑君需要开局生成国王、圣物需要地图生成圣物，
-    /// 常规对局尚未产出这两类实体，选中的话永远无法判定胜负，故不纳入；
-    /// 待生成与结算链路补齐后再统一放开。大厅与单人设置都以本集合为准。
+    /// 当前可实际达成的胜利条件：弑君已具备开局生成国王与淘汰结算链路，
+    /// 圣物已具备常规地图生成与结算链路，均纳入可选集合。大厅与单人设置都以本集合为准。
     /// </summary>
     public const VictoryCondition 可达胜利条件 =
-        VictoryCondition.Conquest | VictoryCondition.Wonder | VictoryCondition.Score;
+        VictoryCondition.Conquest
+        | VictoryCondition.Regicide
+        | VictoryCondition.Wonder
+        | VictoryCondition.Relic
+        | VictoryCondition.Score;
 
-    /// <summary>常规对局的默认规则，直接取当前可达胜利条件。</summary>
+    /// <summary>常规对局的默认规则：不主动启用弑君，避免标准对局默认生成国王。</summary>
+    public const VictoryCondition 默认胜利条件 =
+        VictoryCondition.Conquest
+        | VictoryCondition.Wonder
+        | VictoryCondition.Relic
+        | VictoryCondition.Score;
+
+    /// <summary>常规对局的默认配置，默认规则不包含弑君。</summary>
     public static MatchConfig Standard => new()
     {
-        Rules = 可达胜利条件,
+        Rules = 默认胜利条件,
     };
 }
 

@@ -11,7 +11,7 @@ public sealed class LobbyRules
     public int MaxPlayers = 8;
 
     /// <summary>房间允许的观战者上限；观战者不占玩家位，满员后仍可加入观战。</summary>
-    public int MaxSpectators = 4;
+    public int 观战者人数上限 = 4;
 
     public MapType Map = MapType.Arabia;
     public string MapName = "阿拉伯";
@@ -41,6 +41,9 @@ public sealed class LobbyRules
 
     /// <summary>本局游戏模式；具体预设由大厅选中时套用到各规则字段，这里只记录模式身份。</summary>
     public GameMode Mode = GameMode.Standard;
+
+    /// <summary>全科技开关：开启后本局所有玩家忽略本文明禁用科技位图。</summary>
+    public bool 全科技;
 
     /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
     public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
@@ -142,9 +145,9 @@ public sealed class LobbyMessage
     /// <summary>房主踢出目标座位上的玩家。</summary>
     public const byte KindKick = 10;
     /// <summary>以只读观战者身份加入房间；不占玩家位，满员后仍可加入。</summary>
-    public const byte KindJoinSpectator = 11;
+    public const byte 以观战者加入 = 11;
     /// <summary>房主踢出观战者列表中的指定观战者（Seat 为观战者序号）。</summary>
-    public const byte KindKickSpectator = 12;
+    public const byte 踢出观战者 = 12;
 
     public byte Kind;
     public string Name = "";
@@ -190,6 +193,9 @@ public sealed class LobbyMessage
 
     /// <summary>KindRules 的游戏模式（AoeSim.GameMode 整数值）；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
     public long GameMode = -1;
+
+    /// <summary>KindRules 的全科技开关；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
+    public long 全科技 = -1;
 
     /// <summary>KindSeatType 的目标座位类型（AoeSim.大厅座位类型 整数值）。</summary>
     public long 座位类型;
@@ -260,6 +266,7 @@ public sealed class LobbyMessage
             writer.Write(电脑难度);
             writer.Write(密码);
             writer.Write(有密码);
+            writer.Write(全科技);
             writer.Write(观战者列表.Length);
             foreach (string 观战者名 in 观战者列表)
             {
@@ -341,6 +348,10 @@ public sealed class LobbyMessage
         if (stream.Position < stream.Length)
         {
             message.有密码 = reader.ReadBoolean();
+        }
+        if (stream.Position < stream.Length)
+        {
+            message.全科技 = reader.ReadInt64();
         }
         if (stream.Position < stream.Length)
         {

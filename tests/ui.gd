@@ -57,7 +57,7 @@ func _world_view_draws_selection_rings() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var selected_ids: Array = []
 	for index in int(bridge.SnapshotBatch()["count"]):
 		var batch: Dictionary = bridge.SnapshotBatch()

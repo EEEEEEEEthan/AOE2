@@ -7,6 +7,67 @@ public sealed partial class 专用服务器
 {
     private bool 处于大厅 => _lobbyRules != null && !_matchRunning;
 
+    /// <summary>
+    /// 房间发现应答器查询的实时快照：只在大厅阶段应答，取最新房主名、规则、人数与端口；
+    /// 对局开始后返回 null，让发现线程保持沉默，避免已开局的房间还出现在列表里。
+    /// </summary>
+    private 房间发现应答? 生成房间发现应答()
+    {
+        if (_lobbyRules == null || _matchRunning)
+        {
+            return null;
+        }
+        lock (_clientsGate)
+        {
+            string 房主名 = "";
+            int 当前人数 = 0;
+            foreach (客户端通道 通道 in _clients)
+            {
+                if (!通道.Alive || !通道.已入场)
+                {
+                    continue;
+                }
+                当前人数 += 1;
+                if (通道.Team == 0)
+                {
+                    房主名 = 通道.Name;
+                }
+            }
+            foreach (KeyValuePair<long, (long 类型, long 难度)> entry in _座位配置)
+            {
+                if (entry.Value.类型 != (long)大厅座位类型.电脑)
+                {
+                    continue;
+                }
+                bool 已有真人 = false;
+                foreach (客户端通道 通道 in _clients)
+                {
+                    if (通道.Alive && 通道.已入场 && 通道.Team == entry.Key)
+                    {
+                        已有真人 = true;
+                        break;
+                    }
+                }
+                if (!已有真人)
+                {
+                    当前人数 += 1;
+                }
+            }
+            return new 房间发现应答
+            {
+                房间标识 = _发现房间标识,
+                房主名 = 房主名.Length > 0 ? 房主名 : "房主",
+                地图名 = _lobbyRules.MapName,
+                地图类型 = (long)_lobbyRules.Map,
+                游戏模式 = (long)_lobbyRules.Mode,
+                当前人数 = 当前人数,
+                最大人数 = Math.Max(1, _lobbyRules.MaxPlayers),
+                有密码 = !string.IsNullOrEmpty(_lobbyRules.房间密码),
+                游戏端口 = Port,
+            };
+        }
+    }
+
     /// <summary>握手帧带上本局节奏，客户端把 RTT 换算提前量时不再硬编码单一对局配置。</summary>
     private WelcomeFrame 生成欢迎帧(long team, bool 观战者 = false, long 观战视角 = -1) => new()
     {
@@ -56,19 +117,19 @@ public sealed partial class 专用服务器
     {
         lock (_clientsGate)
         {
-            var players = new List<客户端通道>();
+            var 玩家连接列表 = new List<客户端通道>();
             foreach (客户端通道 channel in _clients)
             {
                 if (!channel.观战者 && !channel.待定角色 && channel.Team >= 0)
                 {
-                    players.Add(channel);
+                    玩家连接列表.Add(channel);
                 }
             }
-            players.Sort((left, right) => left.Team.CompareTo(right.Team));
+            玩家连接列表.Sort((left, right) => left.Team.CompareTo(right.Team));
             _assignedTeams.Clear();
-            for (int index = 0; index < players.Count; index++)
+            for (int index = 0; index < 玩家连接列表.Count; index++)
             {
-                客户端通道 channel = players[index];
+                客户端通道 channel = 玩家连接列表[index];
                 _assignedTeams.Add(index);
                 if (channel.Team == index)
                 {
@@ -166,7 +227,7 @@ public sealed partial class 专用服务器
             error = "观战不可用";
             return false;
         }
-        bool 处于密码校验 = _lobbyRules != null && !_matchRunning && !channel.已入场;
+        bool 处于密码校验 = _lobbyRules != null && !channel.已入场;
         if (处于密码校验)
         {
             string 房间密码要求 = _lobbyRules!.房间密码 ?? "";
@@ -176,7 +237,7 @@ public sealed partial class 专用服务器
                 return false;
             }
         }
-        int 观战上限 = _lobbyRules?.MaxSpectators ?? 默认观战者上限;
+        int 观战上限 = _lobbyRules?.观战者人数上限 ?? 默认观战者上限;
         int 当前观战数 = 0;
         foreach (客户端通道 其他连接 in _clients)
         {
@@ -185,15 +246,15 @@ public sealed partial class 专用服务器
                 当前观战数 += 1;
             }
         }
-        if (!channel.观战者 && 当前观战数 >= 观战上限)
+        if (当前观战数 >= 观战上限)
         {
             error = "观战人数已满";
             return false;
         }
-        string name = (message.Name ?? "").Trim();
-        if (name.Length > 0)
+        string 观战名称 = (message.Name ?? "").Trim();
+        if (观战名称.Length > 0)
         {
-            channel.Name = name.Length > 20 ? name.Substring(0, 20) : name;
+            channel.Name = 观战名称.Length > 20 ? 观战名称.Substring(0, 20) : 观战名称;
         }
         else if (channel.待定角色 || channel.Team < 0 || channel.观战者)
         {
@@ -257,7 +318,7 @@ public sealed partial class 专用服务器
         bool 已处理 = false;
         lock (_clientsGate)
         {
-            if (channel.待定角色 && message.Kind != LobbyMessage.KindJoinSpectator)
+            if (channel.待定角色 && message.Kind != LobbyMessage.以观战者加入)
             {
                 已处理 = true;
                 if (message.Kind == LobbyMessage.KindJoin)
@@ -271,7 +332,7 @@ public sealed partial class 专用服务器
                     发送大厅错误(channel, "房间已满");
                 }
             }
-            else if (message.Kind == LobbyMessage.KindJoinSpectator)
+            else if (message.Kind == LobbyMessage.以观战者加入)
             {
                 已处理 = true;
                 bool 转为观战成功 = 处理观战加入(channel, message, out string 观战错误, out bool 释放席位);
@@ -379,7 +440,7 @@ public sealed partial class 专用服务器
                     _assignedTeams.Remove(目标连接.Team);
                     座位需要压实 = true;
                 }
-                else if (message.Kind == LobbyMessage.KindKickSpectator)
+                else if (message.Kind == LobbyMessage.踢出观战者)
                 {
                     if (channel.Team != 0)
                     {
@@ -617,6 +678,10 @@ public sealed partial class 专用服务器
         {
             _lobbyRules.Mode = (GameMode)message.GameMode;
         }
+        if (message.全科技 >= 0)
+        {
+            _lobbyRules.全科技 = message.全科技 != 0;
+        }
         error = "";
         return true;
     }
@@ -629,14 +694,14 @@ public sealed partial class 专用服务器
     {
         List<客户端通道> clients = new(_clients);
         clients.RemoveAll(连接 => !连接.已入场 || !连接.Alive || 连接.待定角色);
-        List<客户端通道> players = clients.FindAll(连接 => !连接.观战者);
-        if (players.Count == 0)
+        List<客户端通道> 玩家连接列表 = clients.FindAll(连接 => !连接.观战者);
+        if (玩家连接列表.Count == 0)
         {
             error = "房间里还没有玩家";
             return false;
         }
-        players.Sort((left, right) => left.Team.CompareTo(right.Team));
-        foreach (客户端通道 channel in players)
+        玩家连接列表.Sort((left, right) => left.Team.CompareTo(right.Team));
+        foreach (客户端通道 channel in 玩家连接列表)
         {
             if (channel.Team != 0 && !channel.Ready)
             {
@@ -646,7 +711,7 @@ public sealed partial class 专用服务器
         }
         // 参战座位 = 真人座位 ∪ 电脑座位；关闭与空置的开放座位都不参战；观战者不占座位。
         var humansBySeat = new SortedDictionary<long, 客户端通道>();
-        foreach (客户端通道 channel in players)
+        foreach (客户端通道 channel in 玩家连接列表)
         {
             humansBySeat[channel.Team] = channel;
         }
@@ -716,6 +781,7 @@ public sealed partial class 专用服务器
                     Rules = _lobbyRules.Rules,
                     Visibility = _lobbyRules.Visibility,
                     PopulationCapMax = _lobbyRules.PopulationCapMax,
+                    全科技 = _lobbyRules.全科技,
                 },
                 civs, teams, startingResources, _lobbyRules.StartingAge);
         }
@@ -777,6 +843,7 @@ public sealed partial class 专用服务器
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             PopulationCapMax = _lobbyRules.PopulationCapMax,
             GameMode = (long)_lobbyRules.Mode,
+            全科技 = _lobbyRules.全科技 ? 1 : 0,
             参与玩家数 = playerCount,
             Started = true,
             HostSeat = 0,
@@ -824,7 +891,7 @@ public sealed partial class 专用服务器
                 return;
             }
             List<客户端通道> clients = new(_clients);
-            var players = new List<客户端通道>();
+            var 玩家连接列表 = new List<客户端通道>();
             var 观战者名单 = new List<string>();
             foreach (客户端通道 channel in clients)
             {
@@ -834,12 +901,12 @@ public sealed partial class 专用服务器
                 }
                 else if (!channel.观战者 && !channel.待定角色 && channel.Team >= 0)
                 {
-                    players.Add(channel);
+                    玩家连接列表.Add(channel);
                 }
             }
-            players.Sort((left, right) => left.Team.CompareTo(right.Team));
+            玩家连接列表.Sort((left, right) => left.Team.CompareTo(right.Team));
             var humansBySeat = new Dictionary<long, 客户端通道>();
-            foreach (客户端通道 channel in players)
+            foreach (客户端通道 channel in 玩家连接列表)
             {
                 if (!channel.Alive || !channel.已入场)
                 {
@@ -895,14 +962,15 @@ public sealed partial class 专用服务器
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                 GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
-                HostSeat = players.Count > 0 ? players[0].Team : -1,
+                全科技 = (_lobbyRules?.全科技 ?? false) ? 1 : 0,
+                HostSeat = 玩家连接列表.Count > 0 ? 玩家连接列表[0].Team : -1,
                 Started = _matchRunning,
                 参与玩家数 = playerCount,
                 Slots = slots,
                 有密码 = !string.IsNullOrEmpty(_lobbyRules?.房间密码),
                 观战者列表 = 观战者名单.ToArray(),
                 观战者人数 = 观战者名单.Count,
-                观战者上限 = _lobbyRules?.MaxSpectators ?? 默认观战者上限,
+                观战者上限 = _lobbyRules?.观战者人数上限 ?? 默认观战者上限,
             }.Encode();
             foreach (客户端通道 channel in clients)
             {
