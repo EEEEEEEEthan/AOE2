@@ -37,6 +37,7 @@ public static class VictoryReason
     public const long Surrender = 5;
     public const long Draw = 6;
     public const long Tutorial = 7;
+    public const long 战役 = 8;
 }
 
 /// <summary>开局「显示地图」档位：普通战争迷雾、已探索全图地形、全部可见。</summary>
@@ -78,6 +79,9 @@ public sealed class MatchConfig
     public long WonderHoldTicks { get; init; } = 900;
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;
+
+    /// <summary>战役任务编号；非空时由战役剧本推进目标与触发器并接管胜负结算。</summary>
+    public string 战役任务编号 { get; init; } = "";
 
     /// <summary>
     /// 当前可实际达成的胜利条件：弑君已具备开局生成国王与淘汰结算链路，
