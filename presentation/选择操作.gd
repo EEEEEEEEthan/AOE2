@@ -47,7 +47,7 @@ func 处理左键松开(位置: Vector2, shift: bool, ctrl: bool) -> void:
 func 处理数字键(number: int, ctrl: bool) -> void:
 	if ctrl:
 		控制器.selection.assign_group(number, 控制器.selection.ids)
-		控制器.hud.set_notice("编队 %d 已设置（%d 个单位）" % [number, 控制器.selection.ids.size()])
+		控制器.hud.set_notice(控制器.tr("编队 %d 已设置（%d 个单位）") % [number, 控制器.selection.ids.size()])
 	else:
 		_recall_group(number)
 

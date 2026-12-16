@@ -83,6 +83,24 @@ public sealed partial class SnapshotFrame
                     写分类曲线(writer, 科技分数历史, index);
                 }
             }
+            writer.Write(战役任务编号);
+            writer.Write(战役名称);
+            writer.Write(战役提示);
+            writer.Write(战役目标列表.Length);
+            foreach (战役目标快照 目标 in 战役目标列表)
+            {
+                writer.Write(目标.编号 ?? "");
+                writer.Write(目标.文案 ?? "");
+                writer.Write(目标.种类);
+                writer.Write(目标.进度);
+                writer.Write(目标.目标值);
+                writer.Write(目标.已完成);
+            }
+            writer.Write(战役触发已发生.Length);
+            foreach (long 已触发 in 战役触发已发生)
+            {
+                writer.Write(已触发);
+            }
         }
         length = (int)stream.Length;
         return stream.GetBuffer();

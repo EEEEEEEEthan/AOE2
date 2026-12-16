@@ -59,7 +59,7 @@ public static class DeterminismScenarios
         {
             编号列表.Add(模拟.SpawnUnit(3 + 序号 % 10, 3 + 序号 / 10, 0, 40, 0, 0.0, 0.0, 0.37));
         }
-        模拟.IssueFormationMove(编号列表.ToArray(), 28, 28, FormationLayout.Box);
+        模拟.下达编队移动(编号列表.ToArray(), 28, 28, FormationLayout.Box);
         Run(模拟, 80);
         return 模拟.World.Checksum();
     }

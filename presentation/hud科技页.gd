@@ -38,7 +38,7 @@ func 生成页() -> Array:
 	var 科技序号 = 0
 	while 科技序号 < 科技按钮.size():
 		var 页码 = 科技序号 / _辅助.命令页每页 + 1
-		var 名称 = "科技" if 页码 == 1 else "科技 %d" % 页码
+		var 名称 = "科技" if 页码 == 1 else tr("科技 %d") % 页码
 		页面.append(_建命令页(名称, 科技按钮.slice(科技序号, 科技序号 + _辅助.命令页每页)))
 		科技序号 += _辅助.命令页每页
 	页面.append(_建命令页("升时代", 升时代按钮))
@@ -141,10 +141,10 @@ func _更新研究进度(研究类别: int, 研究目标: int, 研究进度: int
 	var 名称 = tr("研究中")
 	if 研究类别 == RESEARCH_KIND_AGE:
 		var 时代名: String = _辅助.AGE_NAMES[研究目标] if 研究目标 > 0 and 研究目标 < _辅助.AGE_NAMES.size() else tr("时代")
-		名称 = tr("升级%s") % 时代名
+		名称 = tr("升级%s") % tr(时代名)
 	elif 研究类别 == RESEARCH_KIND_TECH:
 		var 科技名 = _hud._bridge.TechName(研究目标)
-		名称 = tr("研究%s") % (科技名 if not 科技名.is_empty() else tr("科技"))
+		名称 = tr("研究%s") % (tr(科技名) if not 科技名.is_empty() else tr("科技"))
 	var 剩余 = ceili(maxi(0, 研究总进度 - 研究进度) / 30.0)
 	var bar = _hud.get_node("%ResearchProgressBar") as ProgressBar
 	bar.max_value = maxi(1, 研究总进度)

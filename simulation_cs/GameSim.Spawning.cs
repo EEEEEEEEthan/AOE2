@@ -23,7 +23,7 @@ public sealed partial class GameSim
             def.MinRangeTiles,
             def.MaxRangeTiles,
             def.SpeedTilesPerTick,
-            stance,
+            UnitDefs.IsSiegeTower(unitType) ? CombatStance.NoAttack : stance,
             popCost,
             target,
             unitType);
@@ -70,7 +70,7 @@ public sealed partial class GameSim
             World.SetValue(id, SimComponents.Trebuchet, SimComponents.SetupTicksLeft, 0);
         }
         World.SetValue(id, SimComponents.Move, SimComponents.Speed, UnitMoveSpeed(team, unitType, def, target));
-        if (UnitDefs.IsRam(unitType))
+        if (UnitDefs.IsGarrisonCarrier(unitType))
         {
             RamGarrisonSystem.EnsureRamGarrison(World, id, unitType);
         }

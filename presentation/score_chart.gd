@@ -9,17 +9,23 @@ const MARGIN := 10.0
 const AXIS_LEFT := 46.0
 const AXIS_BOTTOM := 22.0
 const 分类字段 := {
-	"总分": "scores",
-	"军事": "scores_military",
-	"经济": "scores_economy",
-	"科技": "scores_tech",
+	"score_total": "scores",
+	"score_military": "scores_military",
+	"score_economy": "scores_economy",
+	"score_tech": "scores_tech",
+}
+const 分类翻译键 := {
+	"score_total": "总分",
+	"score_military": "军事",
+	"score_economy": "经济",
+	"score_tech": "科技",
 }
 
 var _samples: Array = []
 var _team_count := 2
 var _colors: Array = []
 var _end_tick := 0
-var _分类 := "总分"
+var _分类 := "score_total"
 
 
 func 设置序列(samples: Array, team_count: int, colors: Array, end_tick: int) -> void:
@@ -31,7 +37,7 @@ func 设置序列(samples: Array, team_count: int, colors: Array, end_tick: int)
 
 
 func 设置分类(分类: String) -> void:
-	_分类 = 分类
+	_分类 = 分类 if 分类字段.has(分类) else "score_total"
 	queue_redraw()
 
 
@@ -49,7 +55,7 @@ func _draw() -> void:
 		var y := rect.position.y + rect.size.y * step / 4.0
 		draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), GRID_COLOR, 1.0)
 	if _samples.is_empty():
-		draw_string(font, rect.position + Vector2(12, 24), "暂无分数样本",
+		draw_string(font, rect.position + Vector2(12, 24), tr("暂无分数样本"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 		return
 	var 字段键: String = 分类字段.get(_分类, "scores")
@@ -81,7 +87,7 @@ func _draw() -> void:
 	# 纵轴满分、当前分类与横轴起止刻度。
 	draw_string(font, Vector2(MARGIN, rect.position.y + 4), str(max_score),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
-	draw_string(font, Vector2(rect.end.x - 60, rect.position.y + 4), _分类,
+	draw_string(font, Vector2(rect.end.x - 60, rect.position.y + 4), tr(str(分类翻译键.get(_分类, "总分"))),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)
 	draw_string(font, Vector2(rect.position.x, rect.end.y + 16), "0",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, TEXT_COLOR)

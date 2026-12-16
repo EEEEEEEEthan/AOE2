@@ -2,6 +2,8 @@ extends RefCounted
 ## 命令按钮外观与热键：建造/训练/科技/行动按钮的图标与右上角角标装饰，
 ## 按钮与 SettingsStore 动作的绑定表、角标刷新，以及热键激活入口。
 
+const 文字按钮前缀 := "     "
+
 var _hud
 var _hotkey_buttons: Dictionary = {}
 
@@ -100,7 +102,7 @@ func 映射热键按钮() -> void:
 func 绑定热键(button: Button, action: String) -> void:
 	button.set_meta("hotkey_action", action)
 	if not button.has_meta("hotkey_base"):
-		button.set_meta("hotkey_base", button.text)
+		button.set_meta("hotkey_base", button.text.strip_edges())
 	_hotkey_buttons[action] = button
 
 
@@ -109,8 +111,10 @@ func 解除热键(action: String) -> void:
 
 
 func 装饰带文字按钮(button: Button, 种类: int, 编号: int) -> void:
-	button.set_meta("hotkey_base", "     " + button.text)
-	button.text = str(button.get_meta("hotkey_base"))
+	var 键 := button.text.strip_edges()
+	button.set_meta("hotkey_base", 键)
+	button.set_meta("hotkey_prefix", 文字按钮前缀)
+	button.text = 文字按钮前缀 + TranslationServer.translate(键)
 	添加图标(button, 种类, 编号, false)
 	附加热键角标(button)
 
@@ -189,7 +193,8 @@ func 刷新标签() -> void:
 		if not is_instance_valid(button):
 			_hotkey_buttons.erase(action)
 			continue
-		var base = str(button.get_meta("hotkey_base", button.text))
+		var base_key = str(button.get_meta("hotkey_base", button.text.strip_edges()))
+		var base = str(button.get_meta("hotkey_prefix", "")) + TranslationServer.translate(base_key)
 		var key_label = _hud._settings.primary_binding_label(action) if _hud._settings != null else ""
 		var badge = button.get_node_or_null("热键角标") as Label
 		if badge != null:

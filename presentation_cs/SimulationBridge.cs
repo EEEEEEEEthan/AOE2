@@ -38,6 +38,9 @@ public partial class SimulationBridge : Node
     public Godot.Collections.Array<string> TutorialSelfTest() =>
         ToGodotArray(AoeSim.SelfTests.TutorialSelfTest.Run());
 
+    public Godot.Collections.Array<string> 战役自测() =>
+        ToGodotArray(AoeSim.SelfTests.战役自测.运行());
+
     public Godot.Collections.Array<string> WaterSelfTest() => ToGodotArray(AoeSim.SelfTests.WaterSelfTest.Run());
 
     public Godot.Collections.Array<string> HuntingSelfTest() => ToGodotArray(AoeSim.SelfTests.HuntingSelfTest.Run());

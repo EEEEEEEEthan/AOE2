@@ -53,6 +53,7 @@ public sealed partial class GameSim
         {
             MatchSystem.Step(World, Match);
             Tutorial?.Step(this);
+            战役?.推进(this);
         }
         _visionSystem.Step(World, Vision, Match?.Config.Visibility ?? VisionMode.Normal);
         World.Tick += 1;
@@ -83,7 +84,7 @@ public sealed partial class GameSim
             {
                 TransportSystem.SinkPassengers(World, id);
             }
-            if (RamGarrisonSystem.IsRamCarrier(World, id))
+            if (RamGarrisonSystem.是否运载载体(World, id))
             {
                 RamGarrisonSystem.KillPassengers(World, id);
             }
