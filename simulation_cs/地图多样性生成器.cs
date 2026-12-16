@@ -76,7 +76,15 @@ public abstract class 镜像陆地地图生成基类 : IMapGenerator
         布置地图资源(资源, 动物, 占用, 地形, 通行, 随机, 出生点);
         同步通行(地形, 通行);
         ResourceBlocking.Mark(通行, 地形, 资源);
-        return new MapData(地图名, seed, 地形, 通行, resources: 资源, starts: 出生点, animals: 动物);
+        bool[] 可达 = 圣物落点布置.计算陆地可达(地形, 通行, 出生点);
+        var 圣物 = 圣物落点布置.生成(
+            宽, 高, new SimRng(混合种子(seed) ^ 圣物落点布置.圣物种子盐),
+            圣物落点布置.标准数量,
+            (格X, 格Y) => 可达[格Y * 宽 + 格X] && 可放置(占用, 地形, 通行, 格X, 格Y),
+            出生点, playerCount > 1);
+        return new MapData(
+            地图名, seed, 地形, 通行, resources: 资源, starts: 出生点, animals: 动物,
+            圣物落点列表: 圣物);
     }
 
     protected abstract long 混合种子(long seed);

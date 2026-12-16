@@ -166,14 +166,14 @@ func run() -> void:
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,
 					"match setup dialog exposes a seed field")
 			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
-			check_true(victory != null and victory.item_count == 5,
+			check_true(victory != null and victory.item_count == 6,
 					"victory options keep standard plus every reachable condition")
 			if victory != null:
-				var 含弑君 := false
+				var 胜利条件名称 := []
 				for 选项下标 in victory.item_count:
-					if victory.get_item_text(选项下标) == "弑君":
-						含弑君 = true
-				check_true(含弑君, "victory options include regicide")
+					胜利条件名称.append(victory.get_item_text(选项下标))
+				check_true(胜利条件名称.has("弑君") and 胜利条件名称.has("圣物"),
+						"victory options include regicide and relic")
 			var civ_rows := content.get_node_or_null("CivRows")
 			check(civ_rows != null and civ_rows.get_child_count() >= 2,
 					"match setup dialog lists every player slot")

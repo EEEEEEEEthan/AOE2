@@ -77,15 +77,22 @@ public sealed class MatchConfig
     public long ScoreTickLimit { get; init; } = 27000;
 
     /// <summary>
-    /// 当前可实际达成的胜利条件。弑君已具备开局生成国王与淘汰结算链路，纳入可选集合；
-    /// 圣物需要地图生成圣物，常规对局尚未产出，故仍不纳入。大厅与单人设置都以本集合为准。
+    /// 当前可实际达成的胜利条件：弑君已具备开局生成国王与淘汰结算链路，
+    /// 圣物已具备常规地图生成与结算链路，均纳入可选集合。大厅与单人设置都以本集合为准。
     /// </summary>
     public const VictoryCondition 可达胜利条件 =
-        VictoryCondition.Conquest | VictoryCondition.Regicide | VictoryCondition.Wonder | VictoryCondition.Score;
+        VictoryCondition.Conquest
+        | VictoryCondition.Regicide
+        | VictoryCondition.Wonder
+        | VictoryCondition.Relic
+        | VictoryCondition.Score;
 
     /// <summary>常规对局的默认规则：不主动启用弑君，避免标准对局默认生成国王。</summary>
     public const VictoryCondition 默认胜利条件 =
-        VictoryCondition.Conquest | VictoryCondition.Wonder | VictoryCondition.Score;
+        VictoryCondition.Conquest
+        | VictoryCondition.Wonder
+        | VictoryCondition.Relic
+        | VictoryCondition.Score;
 
     /// <summary>常规对局的默认配置，默认规则不包含弑君。</summary>
     public static MatchConfig Standard => new()
