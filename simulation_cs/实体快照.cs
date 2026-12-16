@@ -66,6 +66,9 @@ public readonly struct EntitySnapshot
     /// <summary>战斗单位当前交战姿态（见 <see cref="CombatStance"/>）；无战斗组件实体为 0。</summary>
     public readonly long Stance;
 
+    /// <summary>是否为国王：1 表示该实体是弑君模式的国王，非国王为 0。</summary>
+    public readonly long IsKing;
+
     public EntitySnapshot(
         long id,
         long x,
@@ -121,7 +124,8 @@ public readonly struct EntitySnapshot
         long rallyTarget,
         long idle,
         long sight,
-        long stance)
+        long stance,
+        long isKing)
     {
         Id = id;
         X = x;
@@ -178,6 +182,7 @@ public readonly struct EntitySnapshot
         Idle = idle;
         Sight = sight;
         Stance = stance;
+        IsKing = isKing;
     }
 
     /// <summary>逐字段比较：增量编码以它为「本实体是否需要下发」的判据。</summary>
@@ -246,6 +251,7 @@ public readonly struct EntitySnapshot
         if (Sight != 其他.Sight) { 掩码 |= 1ul << 51; 已变化 = true; }
         if (Stance != 其他.Stance) { 掩码 |= 1ul << 52; 已变化 = true; }
         if (CarryCapacity != 其他.CarryCapacity) { 掩码 |= 1ul << 53; 已变化 = true; }
+        if (IsKing != 其他.IsKing) { 掩码 |= 1ul << 54; 已变化 = true; }
         return 已变化;
     }
 }

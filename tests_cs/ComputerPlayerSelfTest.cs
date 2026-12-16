@@ -29,6 +29,8 @@ public static class ComputerPlayerSelfTest
         ("市场修院城墙", 检查市场修院城墙),
         ("市场贸易", 检查市场贸易),
         ("水图渔业登陆", 检查水图渔业登陆),
+        ("共享索引", 检查共享索引),
+        ("地基锚点", 检查城镇中心地基锚点),
         };
         var 全部失败 = new System.Collections.Concurrent.ConcurrentBag<string>();
         System.Threading.Tasks.Parallel.ForEach(各组, 组 =>
@@ -514,6 +516,63 @@ public static class ComputerPlayerSelfTest
             }
         }
         return 数量;
+    }
+
+    /// <summary>同一回合多个 AI 决策只遍历一次世界，各自拿到按队伍过滤的扫描视图。</summary>
+    private static void 检查共享索引(List<string> 失败列表)
+    {
+        const int 玩家数 = 4;
+        MapData 地图 = MapGenerator.For(MapType.Arabia, MapWidth, MapHeight).Generate(781, 玩家数);
+        GameSim 模拟 = MapSetup.BuildGeneratedMatch(地图, 781, 玩家数);
+        var 索引 = new ComputerPlayer.回合世界索引(模拟);
+        long 遍历前 = 模拟.World.实体全量遍历次数;
+        for (int 队伍 = 0; 队伍 < 玩家数; 队伍++)
+        {
+            var 玩家 = new ComputerPlayer(模拟, 队伍, AiDifficulty.困难, 地图.Starts, 781);
+            玩家.Think(0, 索引);
+        }
+        long 遍历次数 = 模拟.World.实体全量遍历次数 - 遍历前;
+        Expect(失败列表, 遍历次数 == 1,
+            $"same turn ai decisions share one world scan (traversals={遍历次数})");
+
+        long 下回合前 = 模拟.World.实体全量遍历次数;
+        var 再决策 = new ComputerPlayer(模拟, 0, AiDifficulty.困难, 地图.Starts, 781);
+        再决策.Think(1, 索引);
+        long 下回合遍历 = 模拟.World.实体全量遍历次数 - 下回合前;
+        Expect(失败列表, 下回合遍历 == 1,
+            $"next turn rebuilds shared world scan (traversals={下回合遍历})");
+    }
+
+    /// <summary>没有完工城镇中心、只剩城镇中心地基时，AI 仍以该地基作锚点继续决策。</summary>
+    private static void 检查城镇中心地基锚点(List<string> 失败列表)
+    {
+        const int 宽 = 32;
+        const int 高 = 24;
+        TerrainGrid 地形 = TerrainGrid.Flat(宽, 高);
+        var 导航 = new NavGrid(宽, 高);
+        long 种子 = 771;
+        GameSim 模拟 = new(导航, 种子, 2, 6, null, 地形);
+        for (long 资源种类 = 0; 资源种类 < 4; 资源种类++)
+        {
+            模拟.AddResource(1, 资源种类, 2000);
+        }
+        模拟.AddPopulationCap(1, 20);
+        long 城镇中心地基 = 模拟.IssuePlaceBuilding(BuildingTypes.TownCenter, 4, 4, 1);
+        Expect(失败列表, 城镇中心地基 >= 0, "town center foundation placed");
+        var 玩家 = new ComputerPlayer(模拟, 1, AiDifficulty.普通, null, 种子);
+        List<LockstepCommand> 指令 = 玩家.Think(0);
+        bool 已训练村民 = false;
+        foreach (LockstepCommand 命令 in 指令)
+        {
+            if (命令.Kind == LockstepCommand.KindTrain
+                && 命令.Entity == 城镇中心地基
+                && 命令.Aux == UnitDefs.Villager)
+            {
+                已训练村民 = true;
+            }
+        }
+        Expect(失败列表, 已训练村民,
+            "ai anchors on town center foundation and keeps training villagers");
     }
 
     private static int 统计敌岛陆军(GameSim 模拟, long 队伍)

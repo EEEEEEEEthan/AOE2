@@ -166,14 +166,14 @@ func run() -> void:
 			check(content.get_node_or_null("SeedRow/SeedEdit") is LineEdit,
 					"match setup dialog exposes a seed field")
 			var victory := content.get_node_or_null("VictoryRow/VictoryOption") as OptionButton
-			check_true(victory != null and victory.item_count == 5,
-					"victory options only keep reachable conditions")
-			var 胜利条件名称 := []
+			check_true(victory != null and victory.item_count == 6,
+					"victory options keep standard plus every reachable condition")
 			if victory != null:
-				for 序号 in victory.item_count:
-					胜利条件名称.append(victory.get_item_text(序号))
-			check_true(胜利条件名称.has("圣物") and not 胜利条件名称.has("弑君"),
-					"victory options expose relic and still hide regicide")
+				var 胜利条件名称 := []
+				for 选项下标 in victory.item_count:
+					胜利条件名称.append(victory.get_item_text(选项下标))
+				check_true(胜利条件名称.has("弑君") and 胜利条件名称.has("圣物"),
+						"victory options include regicide and relic")
 			var civ_rows := content.get_node_or_null("CivRows")
 			check(civ_rows != null and civ_rows.get_child_count() >= 2,
 					"match setup dialog lists every player slot")

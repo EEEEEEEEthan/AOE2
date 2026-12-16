@@ -28,6 +28,7 @@ public static partial class KernelSelfTest
         CheckFlowFieldStaleDirections(failures);
         CheckFlowFieldCache(failures);
         CheckFlowFieldPassabilityCache(failures);
+        检查多观察者通行性缓存(failures);
         CheckFlowFieldMemoryBounds(failures);
         CheckFormationMove(failures);
         CheckCombat(failures);
@@ -63,6 +64,7 @@ public static partial class KernelSelfTest
         检查印刷术射程(failures);
         CheckLockstep(failures);
         CheckVision(failures);
+        检查快照视野懒物化复用(failures);
         CheckVisionIncremental(failures);
         检查视野脏集完整性(failures);
         CheckSnapshotSight(failures);

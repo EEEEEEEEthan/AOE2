@@ -353,13 +353,13 @@ public static class ServerSelfTest
             }
             Expect(failures, actual.SetEquals(expected),
                 $"direct snapshot includes exactly the explored/visible entities for team {team}");
-            Expect(failures, vision == null || SameBytes(direct.VisionStates, vision.States()),
+            Expect(failures, vision == null || SameBytes(direct.视野状态, vision.导出状态位图()),
                 $"direct snapshot keeps team {team} vision bitmap");
 
             SnapshotFrame again = server.Snapshot(team);
             Expect(failures, SameEntities(direct, again),
                 $"direct snapshot is deterministic for team {team}");
-            Expect(failures, SameBytes(direct.VisionStates, again.VisionStates),
+            Expect(failures, SameBytes(direct.视野状态, again.视野状态),
                 $"direct snapshot vision bitmap is deterministic for team {team}");
         }
 
@@ -414,7 +414,7 @@ public static class ServerSelfTest
             Expect(failures, SameEntities(frames[team], direct),
                 $"shared base trim matches direct build for team {team}");
             VisionGrid? vision = sim.VisionFor(team);
-            Expect(failures, vision == null || SameBytes(frames[team].VisionStates, vision.States()),
+            Expect(failures, vision == null || SameBytes(frames[team].视野状态, vision.导出状态位图()),
                 $"shared base keeps team {team} vision bitmap");
         }
     }
@@ -787,7 +787,7 @@ public static class ServerSelfTest
                 CheckViewer(failures, first, blue, red);
                 CheckViewer(failures, second, red, blue);
                 Expect(failures,
-                    !SameBytes(first.State.Latest!.VisionStates, second.State.Latest!.VisionStates),
+                    !SameBytes(first.State.Latest!.视野状态, second.State.Latest!.视野状态),
                     "each connection carries its own vision bitmap");
             }
         }

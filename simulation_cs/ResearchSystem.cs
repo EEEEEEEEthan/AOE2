@@ -122,7 +122,7 @@ public static class ResearchSystem
         SimWorld world = sim.World;
         var l = new ResearchLayout(world);
         if (TechCatalog.IsResearched(sim.PlayerResearch(team), techId)
-            || !TechCatalog.IsAvailable(sim.Civ(team), techId)
+            || !TechCatalog.IsAvailable(sim.Civ(team), techId, sim.全科技)
             || sim.PlayerAge(team) < TechCatalog.RequiredAge(techId))
         {
             return false;

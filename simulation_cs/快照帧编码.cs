@@ -30,6 +30,7 @@ public sealed partial class SnapshotFrame
             writer.Write(WonderHoldTicks);
             writer.Write(RelicHoldTicks);
             writer.Write(ScoreTickLimit);
+            writer.Write(全科技);
             writer.Write(Delta);
             writer.Write(Players.Length);
             foreach (PlayerSnapshot player in Players)
@@ -56,12 +57,13 @@ public sealed partial class SnapshotFrame
             {
                 writer.Write(removed);
             }
-            writer.Write(VisionWidth);
-            writer.Write(VisionHeight);
-            writer.Write(HasVision);
-            if (HasVision)
+            writer.Write(视野宽度);
+            writer.Write(视野高度);
+            writer.Write(包含视野);
+            writer.Write(当前视野版本);
+            if (包含视野)
             {
-                WriteVisionStates(writer, VisionStates);
+                写入视野状态(writer, 视野状态);
             }
             writer.Write(HasHistory);
             if (HasHistory)
@@ -80,6 +82,24 @@ public sealed partial class SnapshotFrame
                     写分类曲线(writer, 经济分数历史, index);
                     写分类曲线(writer, 科技分数历史, index);
                 }
+            }
+            writer.Write(战役任务编号);
+            writer.Write(战役名称);
+            writer.Write(战役提示);
+            writer.Write(战役目标列表.Length);
+            foreach (战役目标快照 目标 in 战役目标列表)
+            {
+                writer.Write(目标.编号 ?? "");
+                writer.Write(目标.文案 ?? "");
+                writer.Write(目标.种类);
+                writer.Write(目标.进度);
+                writer.Write(目标.目标值);
+                writer.Write(目标.已完成);
+            }
+            writer.Write(战役触发已发生.Length);
+            foreach (long 已触发 in 战役触发已发生)
+            {
+                writer.Write(已触发);
             }
         }
         length = (int)stream.Length;

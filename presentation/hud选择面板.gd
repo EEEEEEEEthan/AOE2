@@ -32,6 +32,8 @@ func 显示选择(selection: Array) -> void:
 		var entry: Dictionary = selection[0]
 		(_hud.get_node("%SelectionTitle") as Label).text = str(entry["name"])
 		var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
+		if int(entry.get("is_king", 0)) != 0:
+			lines.append(tr("国王：阵亡后本方立即淘汰"))
 		if int(entry["kind"]) == _hud._kind_building:
 			lines.append(_建筑状态文本(entry))
 			var training = _建筑训练文本(entry)
@@ -296,6 +298,8 @@ func _投石机状态文本(entry: Dictionary) -> String:
 ## 悬停提示正文：生命、建筑/运输/投石机状态与通用属性，供通知面板复用。
 func 构建提示(entry: Dictionary) -> String:
 	var lines: PackedStringArray = [tr("生命 %d / %d") % [entry["hp"], entry["max_hp"]]]
+	if int(entry.get("is_king", 0)) != 0:
+		lines.append(tr("国王：阵亡后本方立即淘汰"))
 	if int(entry["kind"]) == _hud._kind_building:
 		lines.append(_建筑状态文本(entry))
 		var training = _建筑训练文本(entry)
