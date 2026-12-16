@@ -27,6 +27,7 @@ public partial class GameBridge
         AoeSim.GameSim sim = AoeSim.TutorialScenario.Build(id);
         _map = null;
         _tutorialId = id;
+        _campaignMissionId = "";
         _seed = 20261201;
         _playerCount = 2;
         _aiDifficulty = -1;
@@ -70,10 +71,53 @@ public partial class GameBridge
         return result;
     }
 
+    /// <summary>当前对局是否为战役关卡；战役状态随快照下发，回放与联机同样可读。</summary>
+    public bool HasCampaign => !string.IsNullOrEmpty(ClientState?.Latest?.CampaignMissionId);
+
+    /// <summary>当前战役任务编号；本地对局从模拟配置读取，读档与回放回落到快照字段。</summary>
+    public string CampaignMissionId
+    {
+        get
+        {
+            string live = _session?.Server.Sim.Match?.Config.CampaignMissionId ?? "";
+            return live.Length > 0 ? live : ClientState?.Latest?.CampaignMissionId ?? "";
+        }
+    }
+
+    public string CampaignTitle => ClientState?.Latest?.CampaignTitle ?? "";
+
+    /// <summary>最近一次触发事件给出的关卡提示，未触发时为空。</summary>
+    public string CampaignHint => ClientState?.Latest?.CampaignHint ?? "";
+
+    /// <summary>战役目标与实时进度，取自快照；非战役局返回空数组，表现层据此渲染目标面板。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> CampaignObjectives()
+    {
+        var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+        if (frame == null || frame.CampaignObjectives.Length == 0)
+        {
+            return result;
+        }
+        foreach (AoeSim.CampaignObjectiveSnapshot objective in frame.CampaignObjectives)
+        {
+            result.Add(new Godot.Collections.Dictionary
+            {
+                { "id", objective.Id },
+                { "text", objective.Text },
+                { "kind", objective.Kind },
+                { "progress", objective.Progress },
+                { "target", objective.Target },
+                { "done", objective.Done != 0 },
+            });
+        }
+        return result;
+    }
+
     public void StartLocalDemo()
     {
         StopPlayback();
         _tutorialId = "";
+        _campaignMissionId = "";
         AoeSim.GameSim sim = AoeSim.DemoScenario.Build();
         _map = null;
         _grid = sim.Grid;
@@ -106,13 +150,14 @@ public partial class GameBridge
         int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
         int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard)
+        int gameMode = (int)AoeSim.GameMode.Standard, string campaignMission = "")
     {
         StopPlayback();
         AoeSim.MapData map =
             AoeSim.MapGenerator.For(mapType, mapWidth, mapHeight).Generate(seed, playerCount);
         _map = map;
         _tutorialId = "";
+        _campaignMissionId = campaignMission ?? "";
         _seed = seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -128,7 +173,8 @@ public partial class GameBridge
         _startingResources = new[] { startingWood, startingFood, startingGold, startingStone };
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
-        AoeSim.MatchConfig matchConfig = BuildMatchConfig(victoryRules, visibilityMode, populationCapMax, gameMode);
+        AoeSim.MatchConfig matchConfig = BuildMatchConfig(
+            victoryRules, visibilityMode, populationCapMax, gameMode, _campaignMissionId);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
@@ -193,6 +239,7 @@ public partial class GameBridge
         int playerCount = System.Math.Max(1, map.Starts.Count);
         _map = map;
         _tutorialId = "";
+        _campaignMissionId = "";
         _seed = map.Seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -880,6 +927,7 @@ public partial class GameBridge
                 { "map_type", (int)_mapType },
                 { "map_path", _sourceMapPath },
                 { "tutorial_id", _tutorialId },
+                { "campaign_mission", CampaignMissionId },
                 { "ai_difficulty", _aiDifficulty },
                 { "civ_ids", civIds },
                 { "玩家颜色", _玩家颜色 },

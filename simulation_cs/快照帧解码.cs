@@ -132,6 +132,29 @@ public sealed partial class SnapshotFrame
                 frame.科技分数历史[index] = 读分类曲线(reader);
             }
         }
+        frame.CampaignMissionId = reader.ReadString();
+        frame.CampaignTitle = reader.ReadString();
+        frame.CampaignHint = reader.ReadString();
+        int campaignObjectiveCount = reader.ReadInt32();
+        frame.CampaignObjectives = new CampaignObjectiveSnapshot[campaignObjectiveCount];
+        for (int index = 0; index < campaignObjectiveCount; index++)
+        {
+            frame.CampaignObjectives[index] = new CampaignObjectiveSnapshot
+            {
+                Id = reader.ReadString(),
+                Text = reader.ReadString(),
+                Kind = reader.ReadInt64(),
+                Progress = reader.ReadInt64(),
+                Target = reader.ReadInt64(),
+                Done = reader.ReadInt64(),
+            };
+        }
+        int campaignTriggerCount = reader.ReadInt32();
+        frame.CampaignTriggerFired = new long[campaignTriggerCount];
+        for (int index = 0; index < campaignTriggerCount; index++)
+        {
+            frame.CampaignTriggerFired[index] = reader.ReadInt64();
+        }
         return frame;
     }
 
@@ -188,6 +211,11 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = WonderHoldTicks,
             RelicHoldTicks = RelicHoldTicks,
             ScoreTickLimit = ScoreTickLimit,
+            CampaignMissionId = CampaignMissionId,
+            CampaignTitle = CampaignTitle,
+            CampaignHint = CampaignHint,
+            CampaignObjectives = CampaignObjectives,
+            CampaignTriggerFired = CampaignTriggerFired,
             Players = Players.Length > 0 ? Players : previous.Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             PlayerRelations = PlayerRelations.Length > 0 ? PlayerRelations : previous.PlayerRelations,

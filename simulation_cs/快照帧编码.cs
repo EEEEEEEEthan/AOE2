@@ -81,6 +81,24 @@ public sealed partial class SnapshotFrame
                     写分类曲线(writer, 科技分数历史, index);
                 }
             }
+            writer.Write(CampaignMissionId);
+            writer.Write(CampaignTitle);
+            writer.Write(CampaignHint);
+            writer.Write(CampaignObjectives.Length);
+            foreach (CampaignObjectiveSnapshot objective in CampaignObjectives)
+            {
+                writer.Write(objective.Id ?? "");
+                writer.Write(objective.Text ?? "");
+                writer.Write(objective.Kind);
+                writer.Write(objective.Progress);
+                writer.Write(objective.Target);
+                writer.Write(objective.Done);
+            }
+            writer.Write(CampaignTriggerFired.Length);
+            foreach (long fired in CampaignTriggerFired)
+            {
+                writer.Write(fired);
+            }
         }
         length = (int)stream.Length;
         return stream.GetBuffer();

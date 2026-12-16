@@ -28,6 +28,32 @@ public static class SimComponents
     public const string Corpse = "corpse";
     public const string DropSite = "drop_site";
     public const string Match = "match";
+    /// <summary>战役剧本状态组件：挂在 match 实体上，存目标进度、触发标记与提示序号。</summary>
+    public const string Campaign = "campaign";
+    public const string CampaignStartTick = "campaign_start_tick";
+    public const string CampaignHintTrigger = "campaign_hint_trigger";
+    public static readonly string[] CampaignObjectiveColumns =
+    {
+        "campaign_objective_0",
+        "campaign_objective_1",
+        "campaign_objective_2",
+        "campaign_objective_3",
+        "campaign_objective_4",
+        "campaign_objective_5",
+        "campaign_objective_6",
+        "campaign_objective_7",
+    };
+    public static readonly string[] CampaignTriggerColumns =
+    {
+        "campaign_trigger_0",
+        "campaign_trigger_1",
+        "campaign_trigger_2",
+        "campaign_trigger_3",
+        "campaign_trigger_4",
+        "campaign_trigger_5",
+        "campaign_trigger_6",
+        "campaign_trigger_7",
+    };
     public const string PlayerState = "player_state";
     public const string PlayerProgress = "player_progress";
     public const string King = "king";

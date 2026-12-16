@@ -3,6 +3,17 @@ using System.IO;
 
 namespace AoeSim;
 
+/// <summary>快照里的一条战役目标状态：编号、文案、种类、进度与目标值。</summary>
+public struct CampaignObjectiveSnapshot
+{
+    public string Id;
+    public string Text;
+    public long Kind;
+    public long Progress;
+    public long Target;
+    public long Done;
+}
+
 public sealed partial class SnapshotFrame
 {
     public long Tick;
@@ -17,6 +28,15 @@ public sealed partial class SnapshotFrame
     public long WonderHoldTicks;
     public long RelicHoldTicks;
     public long ScoreTickLimit;
+
+    /// <summary>战役任务编号与名称；非战役局为空字符串。</summary>
+    public string CampaignMissionId = "";
+    public string CampaignTitle = "";
+    /// <summary>最近一次触发事件给出的关卡提示，未触发时为空。</summary>
+    public string CampaignHint = "";
+    public CampaignObjectiveSnapshot[] CampaignObjectives = System.Array.Empty<CampaignObjectiveSnapshot>();
+    public long[] CampaignTriggerFired = System.Array.Empty<long>();
+
     public long VisionWidth;
     public long VisionHeight;
     public bool HasVision;
@@ -99,6 +119,11 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
+        internal string CampaignMissionId = "";
+        internal string CampaignTitle = "";
+        internal string CampaignHint = "";
+        internal CampaignObjectiveSnapshot[] CampaignObjectives = System.Array.Empty<CampaignObjectiveSnapshot>();
+        internal long[] CampaignTriggerFired = System.Array.Empty<long>();
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
@@ -383,6 +408,11 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
+            frame.CampaignMissionId = shared.CampaignMissionId;
+            frame.CampaignTitle = shared.CampaignTitle;
+            frame.CampaignHint = shared.CampaignHint;
+            frame.CampaignObjectives = shared.CampaignObjectives;
+            frame.CampaignTriggerFired = shared.CampaignTriggerFired;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
@@ -693,6 +723,12 @@ public sealed partial class SnapshotFrame
         frame.WonderHoldTicks = 数据.WonderHoldTicks;
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
+        战役快照数据 战役 = 战役剧本.读取快照(world, match);
+        frame.CampaignMissionId = 战役.任务编号;
+        frame.CampaignTitle = 战役.名称;
+        frame.CampaignHint = 战役.提示;
+        frame.CampaignObjectives = 战役.目标;
+        frame.CampaignTriggerFired = 战役.触发已发生;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
         frame.HistoryTicks = 数据.HistoryTicks;
@@ -720,6 +756,12 @@ public sealed partial class SnapshotFrame
         shared.WonderHoldTicks = 数据.WonderHoldTicks;
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
+        战役快照数据 战役 = 战役剧本.读取快照(world, match);
+        shared.CampaignMissionId = 战役.任务编号;
+        shared.CampaignTitle = 战役.名称;
+        shared.CampaignHint = 战役.提示;
+        shared.CampaignObjectives = 战役.目标;
+        shared.CampaignTriggerFired = 战役.触发已发生;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;
         shared.HistoryTicks = 数据.HistoryTicks;

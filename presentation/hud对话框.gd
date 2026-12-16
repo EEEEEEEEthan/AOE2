@@ -219,6 +219,8 @@ func _objectives_body() -> String:
 		return tr("尚无对局数据。")
 	if _hud._bridge.HasTutorial:
 		return _tutorial_objectives_body()
+	if _hud._bridge.HasCampaign:
+		return _campaign_objectives_body()
 	var rules: Dictionary = _hud._bridge.MatchRules()
 	var players: Array = _hud._bridge.PlayerStates()
 	if rules.is_empty() or players.is_empty():
@@ -266,6 +268,35 @@ func _tutorial_objectives_body() -> String:
 		else:
 			var shown: int = mini(int(objective["progress"]), int(objective["target"]))
 			lines.append(tr("%s %s（%d / %d）") % [mark, text, shown, int(objective["target"])])
+	lines.append("")
+	lines.append(tr("达成全部目标即获得胜利，城镇中心被摧毁则失败。"))
+	return "\n".join(lines)
+
+
+## 战役关卡展示剧本目标与实时进度：计时类目标按 m:ss 显示，其余按计数显示；下方显示最新触发提示。
+func _campaign_objectives_body() -> String:
+	var lines: Array = []
+	lines.append("[b][font_size=20]%s[/font_size][/b]" % _hud._bridge.CampaignTitle)
+	lines.append("")
+	for objective: Dictionary in _hud._bridge.CampaignObjectives():
+		var done: bool = bool(objective["done"])
+		var mark = "[color=#7fd67f][b]✓[/b][/color]" if done else "•"
+		var text = str(objective["text"])
+		if done:
+			lines.append("%s %s" % [mark, text])
+			continue
+		var kind := int(objective["kind"])
+		var progress := mini(int(objective["progress"]), int(objective["target"]))
+		var target := int(objective["target"])
+		if kind == 4 or kind == 5:
+			lines.append("%s %s（%s / %s）" % [
+				mark, text, 格式化时间(progress), 格式化时间(target)])
+		else:
+			lines.append("%s %s（%d / %d）" % [mark, text, progress, target])
+	var hint: String = _hud._bridge.CampaignHint
+	if not hint.is_empty():
+		lines.append("")
+		lines.append("[color=#f0d27f]%s：%s[/color]" % [tr("提示"), hint])
 	lines.append("")
 	lines.append(tr("达成全部目标即获得胜利，城镇中心被摧毁则失败。"))
 	return "\n".join(lines)

@@ -71,6 +71,10 @@ public static class MapSetup
             sim.Progress(team).Age = age;
         }
         Apply(sim, map, startingResources);
+        if (!string.IsNullOrEmpty(config.CampaignMissionId))
+        {
+            sim.Campaign = 战役剧本.挂载(sim, config.CampaignMissionId);
+        }
         return sim;
     }
 

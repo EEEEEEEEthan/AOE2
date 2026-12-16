@@ -35,6 +35,7 @@ public sealed partial class GameSim
     public Lockstep Lockstep { get; }
     public MatchState? Match { get; internal set; }
     public TutorialScenario? Tutorial { get; set; }
+    public 战役剧本? Campaign { get; set; }
     public List<VisionGrid> Vision { get; } = new();
 
     /// <summary>玩家到队伍的映射；默认每位玩家自成一支队伍。</summary>

@@ -51,6 +51,8 @@ func _对局与教学() -> void:
 	var failures := bridge.MatchSelfTest()
 	var tutorial_failures := bridge.TutorialSelfTest()
 	failures.append_array(tutorial_failures)
+	var campaign_failures := bridge.CampaignSelfTest()
+	failures.append_array(campaign_failures)
 	for failure in failures:
 		print("FAIL: %s" % failure)
 	check_eq(failures.size(), 0, "c# match flow and tutorial self test")

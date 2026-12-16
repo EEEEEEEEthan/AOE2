@@ -278,14 +278,17 @@ public static class MatchSystem
                     : 0;
         }
 
-        结算直接胜利(match);
-        if (!match.Ended)
+        if (string.IsNullOrEmpty(match.Config.CampaignMissionId))
         {
-            结算最后存续(match);
-        }
-        if (!match.Ended)
-        {
-            结算分数胜利(match);
+            结算直接胜利(match);
+            if (!match.Ended)
+            {
+                结算最后存续(match);
+            }
+            if (!match.Ended)
+            {
+                结算分数胜利(match);
+            }
         }
         match.SampleScoreHistory(world.Tick, match.Ended);
     }

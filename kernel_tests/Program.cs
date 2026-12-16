@@ -27,6 +27,7 @@ public static class Program
             ("ComputerPlayer", AoeSim.SelfTests.ComputerPlayerSelfTest.Run),
             ("Map", AoeSim.SelfTests.MapSelfTest.Run),
             ("Tutorial", AoeSim.SelfTests.TutorialSelfTest.Run),
+            ("Campaign", AoeSim.SelfTests.CampaignSelfTest.Run),
             ("Water", AoeSim.SelfTests.WaterSelfTest.Run),
             ("Hunting", AoeSim.SelfTests.HuntingSelfTest.Run),
             ("Civilization", AoeSim.SelfTests.CivilizationSelfTest.Run),

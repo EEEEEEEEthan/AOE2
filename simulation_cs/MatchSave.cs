@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 9;
+    public const int FormatVersion = 10;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -263,6 +263,7 @@ public sealed class MatchSaveData
         writer.Write((int)Config.Visibility);
         writer.Write(Config.PopulationCapMax);
         writer.Write((int)Config.Mode);
+        writer.Write(Config.CampaignMissionId ?? "");
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
         writer.Write(SavedChecksum);
@@ -541,6 +542,7 @@ public sealed class MatchSaveData
         var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
         long populationCapMax = format >= 7 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         var mode = format >= 8 ? (GameMode)reader.ReadInt32() : GameMode.Standard;
+        string campaignMissionId = format >= 10 ? reader.ReadString() : "";
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -550,6 +552,7 @@ public sealed class MatchSaveData
             Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
             PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
             Mode = System.Enum.IsDefined(typeof(GameMode), mode) ? mode : GameMode.Standard,
+            CampaignMissionId = campaignMissionId,
         };
         data.AiDifficulty = reader.ReadInt32();
         data.SavedTick = reader.ReadInt64();
@@ -703,6 +706,10 @@ public sealed class MatchSaveData
             if (sim.Match != null && MatchRuntime != null)
             {
                 sim.Match.RestoreRuntime(MatchRuntime);
+            }
+            if (sim.Match != null && !string.IsNullOrEmpty(Config.CampaignMissionId))
+            {
+                sim.Campaign = 战役剧本.恢复(sim, Config.CampaignMissionId);
             }
         }
         for (int player = 0; player < sim.Vision.Count && player < VisionStates.Count; player++)
