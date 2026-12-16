@@ -83,7 +83,7 @@ public sealed partial class GameSim
             {
                 TransportSystem.SinkPassengers(World, id);
             }
-            if (RamGarrisonSystem.IsRamCarrier(World, id))
+            if (RamGarrisonSystem.IsCarrier(World, id))
             {
                 RamGarrisonSystem.KillPassengers(World, id);
             }

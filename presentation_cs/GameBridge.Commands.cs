@@ -117,7 +117,7 @@ public partial class GameBridge
             return false;
         }
         AoeSim.SimWorld world = _session.Server.Sim.World;
-        return AoeSim.RamGarrisonSystem.IsRamCarrier(world, building)
+        return AoeSim.RamGarrisonSystem.IsCarrier(world, building)
             ? AoeSim.RamGarrisonSystem.CanGarrison(world, unit, building)
             : AoeSim.GarrisonSystem.CanGarrison(world, unit, building);
     }

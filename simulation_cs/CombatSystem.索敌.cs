@@ -28,6 +28,13 @@ public static partial class CombatSystem
         {
             return -1;
         }
+        if (布局.战斗.组件.Has(攻击者)
+            && UnitDefs.IsSiegeTower(布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType)))
+        {
+            布局.攻击目标.组件.Detach(攻击者);
+            停止移动(布局, 攻击者);
+            return -1;
+        }
         long 目标 = 布局.攻击目标.组件.Get(攻击者, 布局.攻击目标.TargetEntity);
         if (!是有效目标(世界, 布局, 攻击者, 目标))
         {
@@ -72,6 +79,10 @@ public static partial class CombatSystem
         List<KillEvent> 击杀事件)
     {
         if (布局.战斗.组件.Get(攻击者, 布局.战斗.RangeMax) <= 0)
+        {
+            return;
+        }
+        if (UnitDefs.IsSiegeTower(布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType)))
         {
             return;
         }
