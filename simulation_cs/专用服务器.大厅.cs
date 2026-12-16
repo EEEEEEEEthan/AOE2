@@ -418,9 +418,9 @@ public sealed partial class 专用服务器
         {
             _lobbyRules.Mode = (GameMode)message.GameMode;
         }
-        if (message.AllTechs >= 0)
+        if (message.全科技 >= 0)
         {
-            _lobbyRules.AllTechs = message.AllTechs != 0;
+            _lobbyRules.全科技 = message.全科技 != 0;
         }
         error = "";
         return true;
@@ -520,7 +520,7 @@ public sealed partial class 专用服务器
                     Rules = _lobbyRules.Rules,
                     Visibility = _lobbyRules.Visibility,
                     PopulationCapMax = _lobbyRules.PopulationCapMax,
-                    AllTechs = _lobbyRules.AllTechs,
+                    全科技 = _lobbyRules.全科技,
                 },
                 civs, teams, startingResources, _lobbyRules.StartingAge);
         }
@@ -582,7 +582,7 @@ public sealed partial class 专用服务器
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             PopulationCapMax = _lobbyRules.PopulationCapMax,
             GameMode = (long)_lobbyRules.Mode,
-            AllTechs = _lobbyRules.AllTechs ? 1 : 0,
+            全科技 = _lobbyRules.全科技 ? 1 : 0,
             参与玩家数 = playerCount,
             Started = true,
             HostSeat = 0,
@@ -677,7 +677,7 @@ public sealed partial class 专用服务器
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                 GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
-                AllTechs = (_lobbyRules?.AllTechs ?? false) ? 1 : 0,
+                全科技 = (_lobbyRules?.全科技 ?? false) ? 1 : 0,
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 参与玩家数 = playerCount,

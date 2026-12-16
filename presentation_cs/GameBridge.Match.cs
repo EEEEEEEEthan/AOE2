@@ -106,7 +106,7 @@ public partial class GameBridge
         int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
         int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard, bool allTechs = false)
+        int gameMode = (int)AoeSim.GameMode.Standard, bool 全科技 = false)
     {
         StopPlayback();
         AoeSim.MapData map =
@@ -129,7 +129,7 @@ public partial class GameBridge
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
         AoeSim.MatchConfig matchConfig = BuildMatchConfig(
-            victoryRules, visibilityMode, populationCapMax, gameMode, allTechs);
+            victoryRules, visibilityMode, populationCapMax, gameMode, 全科技);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
@@ -178,7 +178,7 @@ public partial class GameBridge
         string path, int aiDifficulty, int[]? civIds, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
         int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard, bool allTechs = false)
+        int gameMode = (int)AoeSim.GameMode.Standard, bool 全科技 = false)
     {
         StopPlayback();
         AoeSim.MapData map;
@@ -216,7 +216,7 @@ public partial class GameBridge
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
         AoeSim.MatchConfig matchConfig = BuildMatchConfig(
-            victoryRules, visibilityMode, populationCapMax, gameMode, allTechs);
+            victoryRules, visibilityMode, populationCapMax, gameMode, 全科技);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, map.Seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
@@ -910,7 +910,7 @@ public partial class GameBridge
                     "game_mode",
                     (int)(_session.Server.Sim.Match?.Config.Mode ?? AoeSim.GameMode.Standard)
                 },
-                { "all_techs", _session.Server.Sim.Match?.Config.AllTechs ?? false },
+                { "all_techs", _session.Server.Sim.Match?.Config.全科技 ?? false },
             };
         }
     }

@@ -44,7 +44,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = reader.ReadInt64(),
             RelicHoldTicks = reader.ReadInt64(),
             ScoreTickLimit = reader.ReadInt64(),
-            AllTechs = reader.ReadBoolean(),
+            全科技 = reader.ReadBoolean(),
             Delta = reader.ReadBoolean(),
         };
         Dictionary<long, EntitySnapshot>? baselines = null;
@@ -189,7 +189,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = WonderHoldTicks,
             RelicHoldTicks = RelicHoldTicks,
             ScoreTickLimit = ScoreTickLimit,
-            AllTechs = AllTechs,
+            全科技 = 全科技,
             Players = Players.Length > 0 ? Players : previous.Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             PlayerRelations = PlayerRelations.Length > 0 ? PlayerRelations : previous.PlayerRelations,

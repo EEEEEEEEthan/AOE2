@@ -249,10 +249,11 @@ func _构建房主设置() -> void:
 	rule_row.add_child(rule_caption)
 	_规则编号表 = MatchSetup.可达胜利条件()
 	var rule_names: Array = MatchSetup.可达胜利条件名称()
+	var 默认规则 := MatchSetup.standard_victory_rules()
 	for index in _规则编号表.size():
 		var check := CheckButton.new()
 		_绑定文本(check, str(rule_names[index]))
-		check.set_pressed_no_signal(true)
+		check.set_pressed_no_signal((默认规则 & int(_规则编号表[index])) != 0)
 		rule_row.add_child(check)
 		_规则勾选.append(check)
 
@@ -613,9 +614,10 @@ func _当游戏模式选择(index: int) -> void:
 	_起始资源选项.select(int(preset["资源档位"]))
 	_起始时代选项.select(maxi(0, MatchSetup.STARTING_AGES.find(int(preset["起始时代"]))))
 	var victory_value := int(preset["胜利条件"])
+	var 目标规则 := MatchSetup.standard_victory_rules() if victory_value < 0 else victory_value
 	for check_index in _规则勾选.size():
 		var check: CheckButton = _规则勾选[check_index]
-		check.set_pressed_no_signal(victory_value < 0 or (victory_value & int(_规则编号表[check_index])) != 0)
+		check.set_pressed_no_signal((目标规则 & int(_规则编号表[check_index])) != 0)
 	_推送规则()
 
 
@@ -656,11 +658,11 @@ func _推送规则() -> void:
 	var game_speed := _速度选项.selected
 	var lock_teams := 1 if _锁定队伍勾选.button_pressed else 0
 	var game_mode: int = MatchSetup.GAME_MODES[_游戏模式选项.selected]
-	var all_techs := 1 if _全科技勾选.button_pressed else 0
+	var 全科技 := 1 if _全科技勾选.button_pressed else 0
 	_联机会话.SetRules(
 		map_type, mask, size.x, size.y, _读取种子值(),
 		int(preset[0]), int(preset[1]), int(preset[2]), int(preset[3]), age, visibility,
-		population_cap, game_speed, lock_teams, game_mode, all_techs)
+		population_cap, game_speed, lock_teams, game_mode, 全科技)
 
 
 func _当准备切换(pressed: bool) -> void:

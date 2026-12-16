@@ -85,7 +85,7 @@ public sealed class ReplayData
         writer.Write((int)Config.Visibility);
         writer.Write(Config.PopulationCapMax);
         writer.Write((int)Config.Mode);
-        writer.Write(Config.AllTechs);
+        writer.Write(Config.全科技);
         writer.Write(MapJson);
         var turns = new List<long>(Commands.Keys);
         turns.Sort();
@@ -224,7 +224,7 @@ public sealed class ReplayData
         }
         long populationCapMax = format >= 6 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         var mode = format >= 7 ? (GameMode)reader.ReadInt32() : GameMode.Standard;
-        bool allTechs = format >= 8 && reader.ReadBoolean();
+        bool 全科技 = format >= 8 && reader.ReadBoolean();
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -234,7 +234,7 @@ public sealed class ReplayData
             Visibility = data.Visibility,
             PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
             Mode = System.Enum.IsDefined(typeof(GameMode), mode) ? mode : GameMode.Standard,
-            AllTechs = allTechs,
+            全科技 = 全科技,
         };
         data.MapJson = reader.ReadString();
         if (string.IsNullOrEmpty(data.MapJson))

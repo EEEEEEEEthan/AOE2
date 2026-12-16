@@ -40,6 +40,19 @@ public sealed class AnimalSpawn
     public int Y { get; }
 }
 
+/// <summary>地图上的一处圣物落点：坐标为圣物所在格中心。</summary>
+public sealed class 圣物落点
+{
+    public 圣物落点(int 横坐标, int 纵坐标)
+    {
+        this.横坐标 = 横坐标;
+        this.纵坐标 = 纵坐标;
+    }
+
+    public int 横坐标 { get; }
+    public int 纵坐标 { get; }
+}
+
 /// <summary>一个玩家的起始位置：X/Y 是城镇中心 4×4 占地的左上角格。</summary>
 public sealed class PlayerStart
 {
@@ -106,6 +119,7 @@ public sealed class MapData
     public IReadOnlyList<MapPlacement> Placements => _placements;
     public IReadOnlyList<ResourcePoint> Resources { get; private set; }
     public IReadOnlyList<AnimalSpawn> Animals { get; private set; }
+    public IReadOnlyList<圣物落点> 圣物落点列表 { get; private set; }
     public IReadOnlyList<PlayerStart> Starts { get; private set; }
     public IReadOnlyList<PlayerSetting> Players { get; private set; }
 
@@ -126,7 +140,8 @@ public sealed class MapData
         IReadOnlyList<ResourcePoint>? resources = null,
         IReadOnlyList<PlayerStart>? starts = null,
         IReadOnlyList<AnimalSpawn>? animals = null,
-        IReadOnlyList<PlayerSetting>? players = null)
+        IReadOnlyList<PlayerSetting>? players = null,
+        IReadOnlyList<圣物落点>? 圣物落点列表 = null)
     {
         if (terrain.Width != nav.Width || terrain.Height != nav.Height)
         {
@@ -141,6 +156,7 @@ public sealed class MapData
             : new List<MapPlacement>(placements);
         Resources = resources ?? Array.Empty<ResourcePoint>();
         Animals = animals ?? Array.Empty<AnimalSpawn>();
+        this.圣物落点列表 = 圣物落点列表 ?? Array.Empty<圣物落点>();
         Starts = starts ?? Array.Empty<PlayerStart>();
         HasPlayerSettings = players != null;
         Players = NormalizePlayers(players, Starts);
@@ -254,6 +270,16 @@ public sealed class MapData
                 Y = animal.Y,
             };
         }
+        var 圣物存档 = new 圣物落点存档项[圣物落点列表.Count];
+        for (int 序号 = 0; 序号 < 圣物落点列表.Count; 序号++)
+        {
+            圣物落点 落点 = 圣物落点列表[序号];
+            圣物存档[序号] = new 圣物落点存档项
+            {
+                横坐标 = 落点.横坐标,
+                纵坐标 = 落点.纵坐标,
+            };
+        }
         var starts = new StartDto[Starts.Count];
         for (int index = 0; index < Starts.Count; index++)
         {
@@ -293,6 +319,7 @@ public sealed class MapData
             Placements = _placements.ConvertAll(placement => placement.Clone()).ToArray(),
             Resources = resources,
             Animals = animals,
+            圣物落点列表 = 圣物存档,
             Starts = starts,
             Players = players,
         };
@@ -362,6 +389,14 @@ public sealed class MapData
                 animals.Add(new AnimalSpawn(animal.Species, animal.X, animal.Y));
             }
         }
+        var 圣物落点集 = new List<圣物落点>();
+        if (dto.圣物落点列表 != null)
+        {
+            foreach (圣物落点存档项 存档项 in dto.圣物落点列表)
+            {
+                圣物落点集.Add(new 圣物落点(存档项.横坐标, 存档项.纵坐标));
+            }
+        }
         var starts = new List<PlayerStart>();
         if (dto.Starts != null)
         {
@@ -389,7 +424,7 @@ public sealed class MapData
             }
         }
         return new MapData(
-            dto.Name, dto.Seed, terrain, nav, placements, resources, starts, animals, players);
+            dto.Name, dto.Seed, terrain, nav, placements, resources, starts, animals, players, 圣物落点集);
     }
 
     /// <summary>种子与最终布局的确定性摘要：同种子同地图必须逐项一致。</summary>
@@ -435,6 +470,11 @@ public sealed class MapData
             hash = SimWorld.HashInt(hash, animal.X);
             hash = SimWorld.HashInt(hash, animal.Y);
         }
+        foreach (圣物落点 落点 in 圣物落点列表)
+        {
+            hash = SimWorld.HashInt(hash, 落点.横坐标);
+            hash = SimWorld.HashInt(hash, 落点.纵坐标);
+        }
         foreach (PlayerStart start in Starts)
         {
             hash = SimWorld.HashInt(hash, start.Team);
@@ -479,6 +519,8 @@ public sealed class MapData
         public MapPlacement[]? Placements { get; set; } = Array.Empty<MapPlacement>();
         public ResourceDto[]? Resources { get; set; }
         public AnimalDto[]? Animals { get; set; }
+        [JsonPropertyName("relics")]
+        public 圣物落点存档项[]? 圣物落点列表 { get; set; }
         public StartDto[]? Starts { get; set; }
         public PlayerDto[]? Players { get; set; }
     }
@@ -497,6 +539,15 @@ public sealed class MapData
         public long Species { get; set; }
         public int X { get; set; }
         public int Y { get; set; }
+    }
+
+    private sealed class 圣物落点存档项
+    {
+        [JsonPropertyName("x")]
+        public int 横坐标 { get; set; }
+
+        [JsonPropertyName("y")]
+        public int 纵坐标 { get; set; }
     }
 
     private sealed class StartDto

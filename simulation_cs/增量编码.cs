@@ -11,8 +11,8 @@ namespace AoeSim;
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 54 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 54) - 1ul;
+    /// <summary>实体全部 55 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 55) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _上一帧 = new();
     private readonly HashSet<long> _当前实体集合 = new();
@@ -154,7 +154,7 @@ public sealed class SnapshotDelta
             WonderHoldTicks = current.WonderHoldTicks,
             RelicHoldTicks = current.RelicHoldTicks,
             ScoreTickLimit = current.ScoreTickLimit,
-            AllTechs = current.AllTechs,
+            全科技 = current.全科技,
             Players = 玩家已变化 ? current.Players : System.Array.Empty<PlayerSnapshot>(),
             PlayerTeams = 队伍已变化 ? current.PlayerTeams : System.Array.Empty<long>(),
             PlayerRelations = 关系已变化 ? current.PlayerRelations : System.Array.Empty<long>(),

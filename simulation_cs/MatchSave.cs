@@ -263,7 +263,7 @@ public sealed class MatchSaveData
         writer.Write((int)Config.Visibility);
         writer.Write(Config.PopulationCapMax);
         writer.Write((int)Config.Mode);
-        writer.Write(Config.AllTechs);
+        writer.Write(Config.全科技);
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
         writer.Write(SavedChecksum);
@@ -542,7 +542,7 @@ public sealed class MatchSaveData
         var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
         long populationCapMax = format >= 7 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         var mode = format >= 8 ? (GameMode)reader.ReadInt32() : GameMode.Standard;
-        bool allTechs = format >= 10 && reader.ReadBoolean();
+        bool 全科技 = format >= 10 && reader.ReadBoolean();
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -552,7 +552,7 @@ public sealed class MatchSaveData
             Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
             PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
             Mode = System.Enum.IsDefined(typeof(GameMode), mode) ? mode : GameMode.Standard,
-            AllTechs = allTechs,
+            全科技 = 全科技,
         };
         data.AiDifficulty = reader.ReadInt32();
         data.SavedTick = reader.ReadInt64();

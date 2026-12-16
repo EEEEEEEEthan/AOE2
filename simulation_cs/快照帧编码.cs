@@ -30,7 +30,7 @@ public sealed partial class SnapshotFrame
             writer.Write(WonderHoldTicks);
             writer.Write(RelicHoldTicks);
             writer.Write(ScoreTickLimit);
-            writer.Write(AllTechs);
+            writer.Write(全科技);
             writer.Write(Delta);
             writer.Write(Players.Length);
             foreach (PlayerSnapshot player in Players)

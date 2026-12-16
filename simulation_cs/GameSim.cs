@@ -36,7 +36,7 @@ public sealed partial class GameSim
     public MatchState? Match { get; internal set; }
 
     /// <summary>本局是否开启全科技；无对局配置时按关闭处理。</summary>
-    public bool AllTechs => Match?.Config.AllTechs ?? false;
+    public bool 全科技 => Match?.Config.全科技 ?? false;
 
     public TutorialScenario? Tutorial { get; set; }
     public List<VisionGrid> Vision { get; } = new();

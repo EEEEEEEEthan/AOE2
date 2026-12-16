@@ -39,7 +39,7 @@ public sealed class LobbyRules
     public GameMode Mode = GameMode.Standard;
 
     /// <summary>全科技开关：开启后本局所有玩家忽略本文明禁用科技位图。</summary>
-    public bool AllTechs;
+    public bool 全科技;
 
     /// <summary>游戏速度可选倍率档位，与大厅下拉项一一对应。</summary>
     public static readonly double[] 游戏速度倍率档位 = { 0.5, 1.0, 1.5, 2.0 };
@@ -187,7 +187,7 @@ public sealed class LobbyMessage
     public long GameMode = -1;
 
     /// <summary>KindRules 的全科技开关；-1 表示未携带，沿用当前值。KindRoom/KindStartMatch 回显。</summary>
-    public long AllTechs = -1;
+    public long 全科技 = -1;
 
     /// <summary>KindSeatType 的目标座位类型（AoeSim.大厅座位类型 整数值）。</summary>
     public long 座位类型;
@@ -251,7 +251,7 @@ public sealed class LobbyMessage
             writer.Write(电脑难度);
             writer.Write(密码);
             writer.Write(有密码);
-            writer.Write(AllTechs);
+            writer.Write(全科技);
         }
         return stream.ToArray();
     }
@@ -329,7 +329,7 @@ public sealed class LobbyMessage
         }
         if (stream.Position < stream.Length)
         {
-            message.AllTechs = reader.ReadInt64();
+            message.全科技 = reader.ReadInt64();
         }
         return message;
     }

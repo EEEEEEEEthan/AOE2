@@ -19,7 +19,7 @@ public sealed partial class SnapshotFrame
     public long ScoreTickLimit;
 
     /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
-    public bool AllTechs;
+    public bool 全科技;
 
     public long VisionWidth;
     public long VisionHeight;
@@ -103,7 +103,7 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
-        internal bool AllTechs;
+        internal bool 全科技;
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
@@ -388,7 +388,7 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
-            frame.AllTechs = shared.AllTechs;
+            frame.全科技 = shared.全科技;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
@@ -623,6 +623,7 @@ public sealed partial class SnapshotFrame
         long stance = layout.战斗.组件.Has(id)
             ? layout.战斗.组件.Get(id, layout.战斗.Stance)
             : CombatStance.Aggressive;
+        long isKing = layout.国王.组件.Has(id) ? 1 : 0;
         return new 实体快照构建器
         {
             X = layout.位置.组件.Get(id, layout.位置.X),
@@ -679,6 +680,7 @@ public sealed partial class SnapshotFrame
             Idle = idle,
             Sight = sight,
             Stance = stance,
+            IsKing = isKing,
         }.构建(id);
     }
 
@@ -699,7 +701,7 @@ public sealed partial class SnapshotFrame
         frame.WonderHoldTicks = 数据.WonderHoldTicks;
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
-        frame.AllTechs = 数据.AllTechs;
+        frame.全科技 = 数据.全科技;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
         frame.HistoryTicks = 数据.HistoryTicks;
@@ -727,7 +729,7 @@ public sealed partial class SnapshotFrame
         shared.WonderHoldTicks = 数据.WonderHoldTicks;
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
-        shared.AllTechs = 数据.AllTechs;
+        shared.全科技 = 数据.全科技;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;
         shared.HistoryTicks = 数据.HistoryTicks;
@@ -748,7 +750,7 @@ public sealed partial class SnapshotFrame
         public readonly long WonderHoldTicks;
         public readonly long RelicHoldTicks;
         public readonly long ScoreTickLimit;
-        public readonly bool AllTechs;
+        public readonly bool 全科技;
         public readonly PlayerSnapshot[] Players;
         public readonly bool HasHistory;
         public readonly long[] HistoryTicks;
@@ -766,7 +768,7 @@ public sealed partial class SnapshotFrame
             long wonderHoldTicks,
             long relicHoldTicks,
             long scoreTickLimit,
-            bool allTechs,
+            bool 全科技,
             PlayerSnapshot[] players,
             bool hasHistory,
             long[] historyTicks,
@@ -783,7 +785,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = wonderHoldTicks;
             RelicHoldTicks = relicHoldTicks;
             ScoreTickLimit = scoreTickLimit;
-            AllTechs = allTechs;
+            this.全科技 = 全科技;
             Players = players;
             HasHistory = hasHistory;
             HistoryTicks = historyTicks;
@@ -809,7 +811,7 @@ public sealed partial class SnapshotFrame
             wonderHoldTicks: match.Config.WonderHoldTicks,
             relicHoldTicks: match.Config.RelicHoldTicks,
             scoreTickLimit: match.Config.ScoreTickLimit,
-            allTechs: match.Config.AllTechs,
+            全科技: match.Config.全科技,
             players: BuildPlayers(world, match, layout, inventories, kingsAlive),
             hasHistory: match.HistoryTicks.Count > 0,
             historyTicks: match.HistoryTicks.ToArray(),
