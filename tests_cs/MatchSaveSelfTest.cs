@@ -247,8 +247,8 @@ public static class MatchSaveSelfTest
         long 火炮塔 = -1;
         int 火炮塔格X = -1;
         int 火炮塔格Y = -1;
-        int 占地宽 = BuildingTypes.SizeWidth(BuildingTypes.BombardTower);
-        int 占地高 = BuildingTypes.SizeHeight(BuildingTypes.BombardTower);
+        int 占地宽 = BuildingTypes.SizeWidth(BuildingTypes.火炮塔);
+        int 占地高 = BuildingTypes.SizeHeight(BuildingTypes.火炮塔);
         for (int 格Y = 0; 格Y + 占地高 <= 地图.Height && 火炮塔 < 0; 格Y++)
         {
             for (int 格X = 0; 格X + 占地宽 <= 地图.Width && 火炮塔 < 0; 格X++)
@@ -256,7 +256,7 @@ public static class MatchSaveSelfTest
                 if (IsAreaFree(地图.Nav, 格X, 格Y, 占地宽, 占地高))
                 {
                     long 已放置 = 原始对局.IssuePlaceBuilding(
-                        BuildingTypes.BombardTower, 格X, 格Y, 0);
+                        BuildingTypes.火炮塔, 格X, 格Y, 0);
                     if (已放置 >= 0)
                     {
                         火炮塔 = 已放置;
@@ -283,7 +283,7 @@ public static class MatchSaveSelfTest
             恢复对局.World.HasComponent(火炮塔, SimComponents.Building)
                 && 恢复对局.World.GetValue(
                     火炮塔, SimComponents.Building, SimComponents.BuildingType)
-                    == BuildingTypes.BombardTower,
+                    == BuildingTypes.火炮塔,
             "restored save keeps the bombard tower building type");
         // 读档后双方从同一时点继续推进并下达同样的攻击指令，战斗与校验和保持一致。
         int 目标格X = 火炮塔格X + 5 < 地图.Width - 1 ? 火炮塔格X + 5 : 火炮塔格X - 5;

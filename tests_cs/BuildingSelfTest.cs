@@ -1287,30 +1287,30 @@ public static class BuildingSelfTest
     /// <summary>火炮塔（编号 26）：帝王时代 + 已研究「炮塔」科技门槛、独立建筑数值、攻城攻击与驻军不追加箭矢。</summary>
     private static void 检查火炮塔(List<string> failures)
     {
-        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.BombardTower), "bombard tower is a known building");
-        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.BombardTower) == "火炮塔",
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.火炮塔), "bombard tower is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.火炮塔) == "火炮塔",
             "bombard tower has its Chinese name");
-        Expect(failures, BuildingTypes.AgeOf(BuildingTypes.BombardTower) == TechCatalog.AgeImperial,
+        Expect(failures, BuildingTypes.AgeOf(BuildingTypes.火炮塔) == TechCatalog.AgeImperial,
             "bombard tower belongs to the imperial age");
         Expect(failures,
-            BuildingTypes.SizeWidth(BuildingTypes.BombardTower) == 2
-                && BuildingTypes.SizeHeight(BuildingTypes.BombardTower) == 2,
+            BuildingTypes.SizeWidth(BuildingTypes.火炮塔) == 2
+                && BuildingTypes.SizeHeight(BuildingTypes.火炮塔) == 2,
             "bombard tower uses a 2x2 footprint");
         Expect(failures,
-            BuildingTypes.Cost(BuildingTypes.BombardTower).Wood == 800
-                && BuildingTypes.Cost(BuildingTypes.BombardTower).Stone == 400,
+            BuildingTypes.Cost(BuildingTypes.火炮塔).Wood == 800
+                && BuildingTypes.Cost(BuildingTypes.火炮塔).Stone == 400,
             "bombard tower costs 800 wood and 400 stone");
         Expect(failures,
-            BuildingTypes.所需科技(BuildingTypes.BombardTower) == TechCatalog.TechBombardTower
+            BuildingTypes.所需科技(BuildingTypes.火炮塔) == TechCatalog.TechBombardTower
                 && BuildingTypes.所需科技(BuildingTypes.Tower) < 0,
             "only bombard tower requires the bombard tower tech");
         Expect(failures,
-            BuildingTypes.IsGarrisonable(BuildingTypes.BombardTower)
-                && BuildingTypes.GarrisonCapacity(BuildingTypes.BombardTower) == 5
-                && !BuildingTypes.驻军追加箭矢(BuildingTypes.BombardTower)
+            BuildingTypes.IsGarrisonable(BuildingTypes.火炮塔)
+                && BuildingTypes.GarrisonCapacity(BuildingTypes.火炮塔) == 5
+                && !BuildingTypes.驻军追加箭矢(BuildingTypes.火炮塔)
                 && BuildingTypes.驻军追加箭矢(BuildingTypes.Tower),
             "bombard tower garrisons without extra volley arrows");
-        Expect(failures, BuildingTypes.IsMilitary(BuildingTypes.BombardTower),
+        Expect(failures, BuildingTypes.IsMilitary(BuildingTypes.火炮塔),
             "bombard tower counts as a military building");
 
         var 模拟 = new GameSim(new NavGrid(24, 24), 781, 2, 6);
@@ -1321,17 +1321,17 @@ public static class BuildingSelfTest
         模拟.Progress(0).Age = TechCatalog.AgeCastle;
         模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
         Expect(failures,
-            模拟.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0) == -1,
+            模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0) == -1,
             "bombard tower rejected before the imperial age");
         模拟.Progress(0).Age = TechCatalog.AgeImperial;
         模拟.Progress(0).Research = 研究位图.空;
         Expect(failures,
-            模拟.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0) == -1,
+            模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0) == -1,
             "bombard tower rejected before researching the bombard tower tech");
         模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
         long 木材前 = 模拟.Resource(0, GameSim.ResourceWood);
         long 石料前 = 模拟.Resource(0, GameSim.ResourceStone);
-        long 火炮塔 = 模拟.IssuePlaceBuilding(BuildingTypes.BombardTower, 6, 6, 0);
+        long 火炮塔 = 模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0);
         Expect(failures, 火炮塔 >= 0, "bombard tower placeable in the imperial age with the tech");
         Expect(failures,
             模拟.Resource(0, GameSim.ResourceWood) == 木材前 - 800
@@ -1357,7 +1357,7 @@ public static class BuildingSelfTest
         SnapshotFrame 快照帧 = SnapshotFrame.Build(模拟.World, 模拟.Lockstep.Turn);
         SnapshotFrame 解码后 = SnapshotFrame.Decode(快照帧.Encode());
         EntitySnapshot 恢复实体 = FindEntity(解码后, 火炮塔);
-        Expect(failures, 恢复实体.Id == 火炮塔 && 恢复实体.BuildingType == BuildingTypes.BombardTower,
+        Expect(failures, 恢复实体.Id == 火炮塔 && 恢复实体.BuildingType == BuildingTypes.火炮塔,
             "bombard tower type survives snapshot roundtrip");
         Expect(failures, 检查火炮塔循环() == 检查火炮塔循环(),
             "bombard tower combat is deterministic");
@@ -1368,7 +1368,7 @@ public static class BuildingSelfTest
         long 对地步兵护甲 = UnitDefs.Get(UnitDefs.Knight).ArmorSiege;
         Expect(failures,
             对地单发 == System.Math.Max(
-                BuildingTypes.AttackDamage(BuildingTypes.BombardTower) - 对地步兵护甲, 1),
+                BuildingTypes.AttackDamage(BuildingTypes.火炮塔) - 对地步兵护甲, 1),
             $"bombard tower cannon shot uses siege class damage (actual={对地单发})");
         Expect(failures, 对船单发 - 对地单发 == BuildingTypes.火炮塔对船加成,
             $"bombard tower deals bonus damage against ships ({对地单发} vs {对船单发})");
@@ -1378,7 +1378,7 @@ public static class BuildingSelfTest
         long 建筑护甲 = BuildingTypes.Armor(BuildingTypes.House, UnitAttackClass.Siege);
         Expect(failures,
             对建筑单发 == System.Math.Max(
-                BuildingTypes.AttackDamage(BuildingTypes.BombardTower) - 建筑护甲, 1)
+                BuildingTypes.AttackDamage(BuildingTypes.火炮塔) - 建筑护甲, 1)
                 + UnitDefs.BonusDamage(UnitDefs.BombardCannon, UnitArmorClass.Building),
             $"bombard tower cannon shot gets the bombard cannon building bonus (actual={对建筑单发})");
         // 远程炮弹对主目标之外的邻近单位造成溅射伤害。
@@ -1401,7 +1401,7 @@ public static class BuildingSelfTest
             "bombard tower tech completes research");
         研究模拟.AddResource(0, GameSim.ResourceWood, 2000);
         研究模拟.AddResource(0, GameSim.ResourceStone, 2000);
-        Expect(failures, 研究模拟.IssuePlaceBuilding(BuildingTypes.BombardTower, 10, 10, 0) >= 0,
+        Expect(failures, 研究模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 10, 10, 0) >= 0,
             "researched bombard tower tech unlocks placement");
     }
 
@@ -1414,7 +1414,7 @@ public static class BuildingSelfTest
         {
             模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechHeatedShot);
         }
-        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
         long 目标 = 船只目标
             ? 模拟.SpawnWarship(10, 5, 1, popCost: 0)
             : 模拟.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
@@ -1437,7 +1437,7 @@ public static class BuildingSelfTest
         var 模拟 = new GameSim(new NavGrid(24, 24), 785, 2, 6);
         模拟.Progress(0).Age = TechCatalog.AgeImperial;
         模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
-        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
         long 目标 = 模拟.SpawnCompletedBuilding(10, 4, 1, BuildingTypes.House);
         long 满血 = 模拟.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
         模拟.IssueAttack(火炮塔, 目标);
@@ -1455,7 +1455,7 @@ public static class BuildingSelfTest
         var 模拟 = new GameSim(new NavGrid(24, 24), 786, 2, 6);
         模拟.Progress(0).Age = TechCatalog.AgeImperial;
         模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
-        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
         long 主目标 = 模拟.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
         long 邻近单位 = 模拟.SpawnUnit(11, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
         long 邻近血量 = 模拟.World.GetValue(邻近单位, SimComponents.Health, SimComponents.Hp);
@@ -1473,7 +1473,7 @@ public static class BuildingSelfTest
         var 模拟 = new GameSim(new NavGrid(24, 24), 783, 2, 6);
         模拟.Progress(0).Age = TechCatalog.AgeImperial;
         模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
-        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.BombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
         long 目标 = 模拟.SpawnUnit(10, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
         模拟.IssueAttack(火炮塔, 目标);
         for (int 刻 = 0; 刻 < 60; 刻++)

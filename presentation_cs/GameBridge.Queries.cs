@@ -55,8 +55,25 @@ public partial class GameBridge
     public bool 可招降僧侣() =>
         _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechAtonement) ?? false;
 
+    /// <summary>本局是否开启全科技；本地读权威配置，联机读快照携带的开关。</summary>
+    public bool 全科技 =>
+        _session?.Server.Sim.Match?.Config.全科技 ?? ClientState?.Latest?.全科技 ?? false;
+
+    /// <summary>本地席位文明：本地读权威模拟，联机读大厅席位资料。</summary>
+    private long 当前玩家文明编号()
+    {
+        if (_session != null)
+        {
+            return _session.Server.Sim.Civ(MyTeam);
+        }
+        long[] 文明编号列表 = 展示用玩家文明();
+        return MyTeam >= 0 && MyTeam < 文明编号列表.Length
+            ? 文明编号列表[MyTeam]
+            : AoeSim.CivilizationCatalog.Generic;
+    }
+
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
-        GameQueries.TechTree(civ);
+        GameQueries.TechTree(civ, 全科技);
 
     /// <summary>文明百科只读数据：名称、独特单位、文明加成与禁用/独特科技，供场外历史页浏览。</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations() =>
@@ -140,7 +157,7 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType) =>
         GameQueries.TrainableUnits(
             buildingType,
-            _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic,
+            当前玩家文明编号(),
             _session?.Server.Sim.PlayerResearch(MyTeam) ?? AoeSim.研究位图.空);
 
     /// <summary>
@@ -148,8 +165,7 @@ public partial class GameBridge
     /// 供表现层动态生成研究按钮。联机时按本地席位的文明过滤。
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(long buildingType) =>
-        GameQueries.ResearchableTechs(
-            buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
+        GameQueries.ResearchableTechs(buildingType, 当前玩家文明编号(), 全科技);
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 
@@ -211,7 +227,7 @@ public partial class GameBridge
     public long BuildingTypeOutpost => AoeSim.BuildingTypes.Outpost;
     public long BuildingTypeCastle => AoeSim.BuildingTypes.Castle;
     public long BuildingTypeFarm => AoeSim.BuildingTypes.Farm;
-    public long 火炮塔建筑类型 => AoeSim.BuildingTypes.BombardTower;
+    public long 火炮塔建筑类型 => AoeSim.BuildingTypes.火炮塔;
 
     /// <summary>空田重播的木材花费，与模拟层同源，供命令卡显示消耗与置灰判断。</summary>
     public long FarmReseedCost => AoeSim.BuildingTypes.FarmReseedCost;
@@ -300,18 +316,28 @@ public partial class GameBridge
 
     public int GridHeight => _grid?.Height ?? 0;
 
-    public int VisionWidth => (int)(ClientState?.Latest?.VisionWidth ?? 0);
+    public int 视野宽度 => (int)(ClientState?.Latest?.视野宽度 ?? 0);
 
-    public int VisionHeight => (int)(ClientState?.Latest?.VisionHeight ?? 0);
+    public int 视野高度 => (int)(ClientState?.Latest?.视野高度 ?? 0);
 
-    public byte[] VisionStates()
+    public byte[] 视野状态()
     {
         AoeSim.SnapshotFrame? frame = ClientState?.Latest;
         if (frame == null)
         {
             return System.Array.Empty<byte>();
         }
-        return frame.VisionStates;
+        return frame.视野状态;
+    }
+
+    /// <summary>当前视野版本标识：视野未变化时保持不变，表现层据此跳过位图拷贝与全图扫描。</summary>
+    public long 视野版本
+    {
+        get
+        {
+            AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+            return frame != null && frame.包含视野 ? frame.视野版本 : -1;
+        }
     }
 
     public int[] GridBlocked()

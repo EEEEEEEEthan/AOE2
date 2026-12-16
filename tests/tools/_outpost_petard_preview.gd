@@ -32,16 +32,16 @@ func _capture() -> void:
 	world.set("_units", {})
 	world.set("_单位批次表", {})
 	world.call("build_terrain", bridge)
-	world.call("refresh", bridge)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	world.call("刷新", bridge)
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 	camera.set("grid_width", 40.0)
 	camera.set("grid_height", 24.0)
 	camera.set("focus", Vector3(14.0, 0.0, 9.0))
 	camera.set("ortho_size", 20.0)
 	camera.call("refresh_view")
-	controller.call("refresh")
+	controller.call("刷新")
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 	await _save("outpost_petard_overview.png")
@@ -50,7 +50,7 @@ func _capture() -> void:
 	if villager_id >= 0:
 		controller.get("selection").set_ids([villager_id])
 		world.call("set_selection", [villager_id])
-		controller.call("refresh")
+		controller.call("刷新")
 		for frame in 3:
 			await get_tree().process_frame
 		# 走真实 HUD 入口：按下哨站按钮触发 build_requested，再摆到便于取景的格子上。
@@ -58,7 +58,7 @@ func _capture() -> void:
 		var outpost_button := _find_build_button(hud, int(bridge.BuildingTypeOutpost))
 		outpost_button.pressed.emit()
 		world.call("show_placement", int(bridge.BuildingTypeOutpost), 16, 6, true)
-		controller.call("refresh")
+		controller.call("刷新")
 		for frame in SETTLE_FRAMES:
 			await get_tree().process_frame
 		await _save("outpost_placement.png")
@@ -68,7 +68,7 @@ func _capture() -> void:
 	if castle_id >= 0:
 		controller.get("selection").set_ids([castle_id])
 		world.call("set_selection", [castle_id])
-		controller.call("refresh")
+		controller.call("刷新")
 		camera.set("focus", Vector3(7.5, 0.0, 10.5))
 		camera.set("ortho_size", 10.0)
 		camera.call("refresh_view")

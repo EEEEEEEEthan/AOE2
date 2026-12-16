@@ -772,7 +772,7 @@ public static partial class KernelSelfTest
         模拟.World.GetValue(实体, SimComponents.Combat, 列名);
 
     /// <summary>大学科技对齐原作：炮塔以化学为前置解锁火炮塔、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
-    private static void CheckUniversityTechs(List<string> failures)
+    private static void 检查大学科技(List<string> failures)
     {
         Expect(failures,
             TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)

@@ -46,6 +46,7 @@ const 生产队列脚本 = preload("res://presentation/hud生产队列.gd")
 const 市场外交脚本 = preload("res://presentation/hud市场外交.gd")
 const 对话框脚本 = preload("res://presentation/hud对话框.gd")
 const 通知脚本 = preload("res://presentation/hud通知.gd")
+const 胜利进度脚本 = preload("res://presentation/hud胜利进度.gd")
 
 # 实体种类、建筑状态与建筑/单位编号由 GameBridge 在 setup() 时注入，表现层不保留数值副本。
 var _kind_unit := 0
@@ -83,6 +84,7 @@ var _生产队列
 var _市场外交
 var _对话框
 var _通知
+var _胜利进度
 
 # 面板内部状态以只读属性暴露，保持既有自测与预览工具的访问路径。
 var _建造按钮:
@@ -123,6 +125,7 @@ func _ready() -> void:
 	_市场外交 = 市场外交脚本.new(self)
 	_对话框 = 对话框脚本.new(self)
 	_通知 = 通知脚本.new(self)
+	_胜利进度 = 胜利进度脚本.new(self)
 	if _settings != null:
 		_settings.locale_changed.connect(_on_locale_changed)
 		_settings.bindings_changed.connect(_refresh_hotkey_labels)
@@ -208,6 +211,7 @@ func refresh(player: Dictionary, selection: Array, my_team: int) -> void:
 	_生产队列.更新(selection, my_team)
 	_选择面板.显示选择(selection)
 	_命令卡.更新命令页()
+	_胜利进度.更新(_bridge)
 	if _对话框.目标可见():
 		_对话框.刷新目标()
 	if _对话框.玩家列表可见():

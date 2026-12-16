@@ -170,6 +170,9 @@ public sealed partial class 专用服务器
     private SimulationServer? _server = null;
     private byte[]? _staticMapPayload;
     private readonly LobbyRules? _lobbyRules = null;
+    private readonly int _配置发现端口 = -1;
+    private readonly string _发现房间标识 = Guid.NewGuid().ToString("N");
+    private 房间发现应答器? _发现应答器;
     private readonly int _baseTicksPerSecond;
     private int _ticksPerSecond;
     private readonly int _snapshotIntervalTicks;
@@ -201,10 +204,16 @@ public sealed partial class 专用服务器
     }
 
     /// <summary>带大厅的模式：先收人、准备、修好房间配置，房主开始后才构建对局。</summary>
-    public 专用服务器(int port, LobbyRules lobbyRules, int ticksPerSecond = 30, int snapshotIntervalTicks = 2)
+    public 专用服务器(
+        int port,
+        LobbyRules lobbyRules,
+        int ticksPerSecond = 30,
+        int snapshotIntervalTicks = 2,
+        int 发现端口 = 房间发现.默认发现端口)
     {
         _listener = new TcpListener(IPAddress.Any, port);
         _lobbyRules = lobbyRules;
+        _配置发现端口 = 发现端口;
         _baseTicksPerSecond = Math.Max(1, ticksPerSecond);
         _ticksPerSecond = _baseTicksPerSecond;
         _snapshotIntervalTicks = Math.Max(1, snapshotIntervalTicks);
@@ -212,6 +221,9 @@ public sealed partial class 专用服务器
 
     /// <summary>实际监听端口：构造时传 0 由系统分配，测试据此连接。</summary>
     public int Port { get; private set; }
+
+    /// <summary>实际绑定的 UDP 房间发现端口；未启动或绑定失败时为 -1。</summary>
+    public int 发现端口 { get; private set; } = -1;
 
     /// <summary>每隔多少个模拟 tick 下发一次快照；模拟仍按 <see cref="TicksPerSimulationSecond"/> 推进。</summary>
     public int SnapshotIntervalTicks => _snapshotIntervalTicks;
@@ -234,6 +246,22 @@ public sealed partial class 专用服务器
         _acceptThread.Start();
         _延迟广播线程 = new Thread(延迟广播循环) { IsBackground = true };
         _延迟广播线程.Start();
+        // 只有大厅模式需要响应局域网房间查询；独立 TCP 模式不广播。
+        if (_lobbyRules != null && _配置发现端口 >= 0)
+        {
+            try
+            {
+                _发现应答器 = new 房间发现应答器(_配置发现端口, 生成房间发现应答);
+                _发现应答器.Start();
+                发现端口 = _发现应答器.Port;
+            }
+            catch (Exception)
+            {
+                // 发现端口被占用或 UDP 不可用时不阻断建房，只是无法被局域网列表发现。
+                _发现应答器 = null;
+                发现端口 = -1;
+            }
+        }
         if (_server != null)
         {
             启动模拟循环();
@@ -249,6 +277,9 @@ public sealed partial class 专用服务器
     public void Stop()
     {
         _running = false;
+        _发现应答器?.Stop();
+        _发现应答器 = null;
+        发现端口 = -1;
         try
         {
             _listener.Stop();

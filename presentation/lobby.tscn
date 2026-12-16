@@ -117,6 +117,58 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "输入名称后创建房间，或填写房主地址加入。"
 
+[node name="房间列表区" type="PanelContainer" parent="Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="房间列表边距" type="MarginContainer" parent="Margin/Content/房间列表区"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="房间列表内容" type="VBoxContainer" parent="Margin/Content/房间列表区/房间列表边距"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="房间列表标题行" type="HBoxContainer" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="房间列表标题" type="Label" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行"]
+layout_mode = 2
+text = "房间列表"
+
+[node name="刷新房间按钮" type="Button" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "刷新"
+
+[node name="发现状态标签" type="Label" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+
+[node name="房间列表滚动" type="ScrollContainer" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="房间列表容器" type="VBoxContainer" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表滚动"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="空房间提示" type="Label" parent="Margin/Content/房间列表区/房间列表边距/房间列表内容"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "暂未发现房间，点击刷新重试。"
+horizontal_alignment = 1
+
 [node name="RoomPanel" type="PanelContainer" parent="Margin/Content"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -224,6 +276,7 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "发送"
 
+[connection signal="pressed" from="Margin/Content/房间列表区/房间列表边距/房间列表内容/房间列表标题行/刷新房间按钮" to="." method="_当刷新房间按下"]
 [connection signal="pressed" from="Margin/Content/ActionRow/HostButton" to="." method="_创建房间"]
 [connection signal="pressed" from="Margin/Content/ActionRow/JoinButton" to="." method="_加入房间"]
 [connection signal="pressed" from="Margin/Content/ActionRow/BackButton" to="." method="_当返回按下"]

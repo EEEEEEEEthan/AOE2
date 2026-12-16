@@ -1,7 +1,7 @@
 namespace AoeSim;
 
 /// <summary>
-/// 实体快照的具名构建器：解码与快照生成都按字段名写入，避免 54 个位置参数在调用处错位。
+/// 实体快照的具名构建器：解码与快照生成都按字段名写入，避免 55 个位置参数在调用处错位。
 /// 构建器是可变结构体，随调用栈分配，不进入堆。
 /// </summary>
 internal struct 实体快照构建器
@@ -60,6 +60,7 @@ internal struct 实体快照构建器
     public long Idle;
     public long Sight;
     public long Stance;
+    public long IsKing;
 
     public readonly EntitySnapshot 构建(long 编号) =>
         new(
@@ -117,5 +118,6 @@ internal struct 实体快照构建器
             RallyTarget,
             Idle,
             Sight,
-            Stance);
+            Stance,
+            IsKing);
 }

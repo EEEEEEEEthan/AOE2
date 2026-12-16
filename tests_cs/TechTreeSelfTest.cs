@@ -12,7 +12,7 @@ public static class TechTreeSelfTest
     {
         var failures = new List<string>();
         CheckCatalog(failures);
-        CheckAvailability(failures);
+        检查科技可用性(failures);
         CheckCosts(failures);
         return failures;
     }
@@ -75,7 +75,7 @@ public static class TechTreeSelfTest
             "dock techs are researchable after effects landed");
     }
 
-    private static void CheckAvailability(List<string> failures)
+    private static void 检查科技可用性(List<string> failures)
     {
         for (long techId = 0; techId < TechCatalog.TechCount; techId++)
         {

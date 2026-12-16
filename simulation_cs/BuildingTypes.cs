@@ -31,10 +31,10 @@ public static class BuildingTypes
     public const long FishTrap = 23;
     public const long Outpost = 24;
     public const long PalisadeGate = 25;
-    public const long BombardTower = 26;
+    public const long 火炮塔 = 26;
 
     /// <summary>已知建筑类型的上界，供放置菜单按区间枚举。</summary>
-    public const long MaxKnown = BombardTower;
+    public const long MaxKnown = 火炮塔;
 
     /// <summary>敌方核心建筑周边的禁建半径（格），表现层与模拟层共用此口径。</summary>
     public const int EnemyExclusionRadius = 8;
@@ -125,9 +125,10 @@ public static class BuildingTypes
     public static bool IsKnown(long type) => type >= TownCenter && type <= MaxKnown;
 
     /// <summary>军事建筑：小地图「军事建筑」定位按此分类循环。</summary>
-    public static bool IsMilitary(long type) =>
-        type == Barracks || type == Tower || type == BombardTower || type == ArcheryRange ||
-        type == Stable || type == Castle || type == SiegeWorkshop;
+    public static bool IsMilitary(long 建筑类型) =>
+        建筑类型 == Barracks || 建筑类型 == Tower || 建筑类型 == 火炮塔
+        || 建筑类型 == ArcheryRange || 建筑类型 == Stable || 建筑类型 == Castle
+        || 建筑类型 == SiegeWorkshop;
 
     /// <summary>经济建筑：小地图「经济」视图高亮资源与经济建筑。</summary>
     public static bool IsEconomic(long type) =>
@@ -193,8 +194,9 @@ public static class BuildingTypes
     public static bool ProvidesDropSite(long type) => DropMask(type) != 0;
 
     /// <summary>只有城镇中心、塔楼、火炮塔与城堡可驻军，后者也承担城镇警钟的召集目标。</summary>
-    public static bool IsGarrisonable(long type) =>
-        type == TownCenter || type == Tower || type == BombardTower || type == Castle;
+    public static bool IsGarrisonable(long 建筑类型) =>
+        建筑类型 == TownCenter || 建筑类型 == Tower || 建筑类型 == 火炮塔
+        || 建筑类型 == Castle;
 
     /// <summary>火炮塔对船只的额外伤害（整数），在护甲与兵种克制之外单独叠加。</summary>
     public const long 火炮塔对船加成 = 40;
@@ -203,7 +205,7 @@ public static class BuildingTypes
     /// 建筑解锁所需科技：火炮塔需先研究大学科技「炮塔」，其余建筑无科技门槛（返回 -1）。
     /// </summary>
     public static long 所需科技(long 建筑类型) =>
-        建筑类型 == BombardTower ? TechCatalog.TechBombardTower : -1;
+        建筑类型 == 火炮塔 ? TechCatalog.TechBombardTower : -1;
 
     /// <summary>该队是否已满足建筑的科技解锁条件；无科技门槛直接放行。</summary>
     public static bool 科技已解锁(SimWorld 世界, long 队伍, long 建筑类型)
@@ -213,7 +215,7 @@ public static class BuildingTypes
     }
 
     /// <summary>驻军是否按人数追加齐射箭矢：火炮塔按原作只提供驻军庇护，不追加箭矢。</summary>
-    public static bool 驻军追加箭矢(long 建筑类型) => 建筑类型 != BombardTower;
+    public static bool 驻军追加箭矢(long 建筑类型) => 建筑类型 != 火炮塔;
 
     /// <summary>驻军容量：城镇中心 15、塔楼 5、城堡 20，与占地的规模一致。</summary>
     public static long GarrisonCapacity(long type) => 查询(type)?.驻军容量 ?? 0;

@@ -18,7 +18,7 @@ func run() -> void:
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_minimap_idle_military_button_tracks_count()
-	_hud_build_menu_covers_all_types()
+	_检查建造菜单覆盖全部类型()
 	_hud_top_bar_shows_resources_clock_score()
 	_hud_player_list_shows_all_players()
 	_hud_player_list_highlight_follows_rank()
@@ -57,7 +57,7 @@ func _world_view_draws_selection_rings() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var selected_ids: Array = []
 	for index in int(bridge.SnapshotBatch()["count"]):
 		var batch: Dictionary = bridge.SnapshotBatch()
@@ -171,7 +171,7 @@ func _找到通知按钮(feed: Node, 文本: String) -> Button:
 
 
 ## 建造菜单必须覆盖 1..26 全部建筑，并按时代/科技门控：封建/城堡建筑与火炮塔在未满足条件时禁用且给出提示。
-func _hud_build_menu_covers_all_types() -> void:
+func _检查建造菜单覆盖全部类型() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
 	var hud: GameHud = scene.get_node("Hud")

@@ -51,12 +51,12 @@ func _capture() -> void:
 	var view := view_script.new() as Node3D
 	root.add_child(view)
 	view.call("build_terrain", bridge)
-	view.call("refresh", bridge)
+	view.call("刷新", bridge)
 	_add_unit_labels(root, bridge)
 
 	for frame in CAPTURE_FRAMES:
 		bridge.Step(TICK_SECONDS)
-		view.call("refresh", bridge)
+		view.call("刷新", bridge)
 		await get_tree().process_frame
 	await _save("scorpion_units.png")
 	_add_icon_overlay(root, bridge)

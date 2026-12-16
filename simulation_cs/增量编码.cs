@@ -11,8 +11,8 @@ namespace AoeSim;
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 54 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 54) - 1ul;
+    /// <summary>实体全部 55 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 55) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _上一帧 = new();
     private readonly HashSet<long> _当前实体集合 = new();
@@ -104,30 +104,30 @@ public sealed class SnapshotDelta
             _上一帧关系 = (long[])current.PlayerRelations.Clone();
         }
         bool 视野已变化 = false;
-        byte[] 视野状态 = System.Array.Empty<byte>();
-        if (current.HasVision)
+        byte[] 新视野状态 = System.Array.Empty<byte>();
+        if (current.包含视野)
         {
             if (current.视野来源 != null)
             {
                 视野已变化 = 关键帧
                     || _视野 == null
-                    || _视野版本 != current.视野版本;
+                    || _视野版本 != current.当前视野版本;
                 if (视野已变化)
                 {
-                    视野状态 = current.视野来源.States();
-                    _视野 = 视野状态;
-                    _视野版本 = current.视野版本;
+                    新视野状态 = current.视野来源.缓存状态位图();
+                    _视野 = 新视野状态;
+                    _视野版本 = current.当前视野版本;
                 }
             }
             else
             {
                 视野已变化 = 关键帧
                     || _视野 == null
-                    || !字节数组相同(_视野, current.VisionStates);
+                    || !字节数组相同(_视野, current.视野状态);
                 if (视野已变化)
                 {
-                    视野状态 = current.VisionStates;
-                    _视野 = 视野状态;
+                    新视野状态 = current.视野状态;
+                    _视野 = 新视野状态;
                 }
             }
         }
@@ -154,6 +154,12 @@ public sealed class SnapshotDelta
             WonderHoldTicks = current.WonderHoldTicks,
             RelicHoldTicks = current.RelicHoldTicks,
             ScoreTickLimit = current.ScoreTickLimit,
+            战役任务编号 = current.战役任务编号,
+            战役名称 = current.战役名称,
+            战役提示 = current.战役提示,
+            战役目标列表 = current.战役目标列表,
+            战役触发已发生 = current.战役触发已发生,
+            全科技 = current.全科技,
             Players = 玩家已变化 ? current.Players : System.Array.Empty<PlayerSnapshot>(),
             PlayerTeams = 队伍已变化 ? current.PlayerTeams : System.Array.Empty<long>(),
             PlayerRelations = 关系已变化 ? current.PlayerRelations : System.Array.Empty<long>(),
@@ -167,10 +173,11 @@ public sealed class SnapshotDelta
             Entities = 复制到复用数组(_变化实体, ref _变化实体数组),
             EntityMasks = 复制到复用数组(_字段掩码, ref _字段掩码数组),
             RemovedEntities = 复制到复用数组(_删除实体, ref _删除实体数组),
-            VisionWidth = current.VisionWidth,
-            VisionHeight = current.VisionHeight,
-            HasVision = 视野已变化,
-            VisionStates = 视野状态,
+            视野宽度 = current.视野宽度,
+            视野高度 = current.视野高度,
+            包含视野 = 视野已变化,
+            视野状态 = 新视野状态,
+            当前视野版本 = current.当前视野版本,
         };
     }
 
