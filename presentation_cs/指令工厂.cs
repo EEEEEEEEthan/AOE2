@@ -29,17 +29,17 @@ internal static class 指令工厂
     /// 但整队共享同一个锚点格，只会建一张流场。序号放在 Stance 字段、排队标记放在 Queue 字段，
     /// 序号即单位在阵型中的位置，固定顺序保证确定性。
     /// </summary>
-    public static AoeSim.LockstepCommand[] FormationMove(
-        long team, long[] ids, long cellX, long cellY, long formation, bool 排队 = false)
+    public static AoeSim.LockstepCommand[] 编队移动(
+        long 队伍, long[] 编号列表, long 格X, long 格Y, long 阵型编号, bool 排队 = false)
     {
-        var commands = new AoeSim.LockstepCommand[ids.Length];
-        for (int index = 0; index < ids.Length; index++)
+        var 指令列表 = new AoeSim.LockstepCommand[编号列表.Length];
+        for (int 索引 = 0; 索引 < 编号列表.Length; 索引++)
         {
-            commands[index] = new AoeSim.LockstepCommand(
-                team, AoeSim.LockstepCommand.KindFormationMove, ids[index],
-                cellX, cellY, -1, ids.Length, index, 0, 0, formation, 排队 ? 1 : 0);
+            指令列表[索引] = new AoeSim.LockstepCommand(
+                队伍, AoeSim.LockstepCommand.KindFormationMove, 编号列表[索引],
+                格X, 格Y, -1, 编号列表.Length, 索引, 0, 0, 阵型编号, 排队 ? 1 : 0);
         }
-        return commands;
+        return 指令列表;
     }
 
     public static AoeSim.LockstepCommand[] 攻击(

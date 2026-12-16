@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using AoeSim;
 
@@ -22,8 +22,8 @@ public static class OrderSelfTest
         CheckDelete(failures);
         CheckQueue(failures);
         CheckMoveQueue(failures);
-        CheckFormationMoveQueue(failures);
-        CheckFormationMoveQueueDeterminism(failures);
+        检查编队移动排队(failures);
+        检查编队移动排队确定性(failures);
         CheckMoveOverride(failures);
         CheckMoveQueueDeterminism(failures);
         CheckTargetDeath(failures);
@@ -225,93 +225,93 @@ public static class OrderSelfTest
             "queued move ends at the second leg");
     }
 
-    private static void CheckFormationMoveQueue(List<string> failures)
+    private static void 检查编队移动排队(List<string> failures)
     {
-        var sim = new GameSim(new NavGrid(40, 40), 316);
-        var ids = new List<long>();
-        for (int index = 0; index < 4; index++)
+        var 模拟 = new GameSim(new NavGrid(40, 40), 316);
+        var 编号列表 = new List<long>();
+        for (int 索引 = 0; 索引 < 4; 索引++)
         {
-            ids.Add(sim.SpawnUnit(3 + index % 2, 3 + index / 2, 0, 80, 0, 0.0, 0.0, 0.6));
+            编号列表.Add(模拟.SpawnUnit(3 + 索引 % 2, 3 + 索引 / 2, 0, 80, 0, 0.0, 0.0, 0.6));
         }
-        long[] squad = ids.ToArray();
-        sim.IssueFormationMove(squad, 8, 8, FormationLayout.Box);
-        for (int tick = 0; tick < 3; tick++)
+        long[] 队伍编号 = 编号列表.ToArray();
+        模拟.下达编队移动(队伍编号, 8, 8, FormationLayout.Box);
+        for (int 帧 = 0; 帧 < 3; 帧++)
         {
-            sim.SimulateTick();
+            模拟.SimulateTick();
         }
-        sim.IssueFormationMove(squad, 24, 24, FormationLayout.Box, queue: true);
-        bool queued = true;
-        foreach (long id in squad)
+        模拟.下达编队移动(队伍编号, 24, 24, FormationLayout.Box, 排队: true);
+        bool 已入队 = true;
+        foreach (long 编号 in 队伍编号)
         {
-            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[0])
-                == OrderSystem.TypeFormationMove;
-            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[0]) == 24;
-            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[0]) == 24;
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueTypeColumns[0])
+                == OrderSystem.编队移动指令类型;
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueAuxXColumns[0]) == 24;
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueAuxYColumns[0]) == 24;
         }
-        Expect(failures, queued, "queued formation move stores slot and anchor in queue columns");
+        Expect(failures, 已入队, "queued formation move stores slot and anchor in queue columns");
 
-        var passedFirstAnchor = new bool[squad.Length];
-        for (int tick = 0; tick < 1200; tick++)
+        var 经过首段锚点 = new bool[队伍编号.Length];
+        for (int 帧 = 0; 帧 < 1200; 帧++)
         {
-            sim.SimulateTick();
-            for (int index = 0; index < squad.Length; index++)
+            模拟.SimulateTick();
+            for (int 索引 = 0; 索引 < 队伍编号.Length; 索引++)
             {
-                passedFirstAnchor[index] |= Math.Max(
-                    Math.Abs(CellX(sim, squad[index]) - 8),
-                    Math.Abs(CellY(sim, squad[index]) - 8)) <= 3;
+                经过首段锚点[索引] |= Math.Max(
+                    Math.Abs(CellX(模拟, 队伍编号[索引]) - 8),
+                    Math.Abs(CellY(模拟, 队伍编号[索引]) - 8)) <= 3;
             }
         }
-        bool allPassedFirst = true;
-        bool allAtSecond = true;
-        var occupied = new HashSet<long>();
-        foreach (long id in squad)
+        bool 全部经过首段 = true;
+        bool 全部到达次段 = true;
+        var 占用格 = new HashSet<long>();
+        foreach (long 编号 in 队伍编号)
         {
-            allPassedFirst &= passedFirstAnchor[System.Array.IndexOf(squad, id)];
-            allAtSecond &= Math.Max(
-                Math.Abs(CellX(sim, id) - 24), Math.Abs(CellY(sim, id) - 24)) <= 5;
-            occupied.Add(((long)CellX(sim, id) << 32) ^ (uint)CellY(sim, id));
+            全部经过首段 &= 经过首段锚点[System.Array.IndexOf(队伍编号, 编号)];
+            全部到达次段 &= Math.Max(
+                Math.Abs(CellX(模拟, 编号) - 24), Math.Abs(CellY(模拟, 编号) - 24)) <= 5;
+            占用格.Add(((long)CellX(模拟, 编号) << 32) ^ (uint)CellY(模拟, 编号));
             Expect(failures,
-                sim.World.GetValue(id, SimComponents.Move, SimComponents.FormationAnchorX) == 24
-                && sim.World.GetValue(id, SimComponents.Move, SimComponents.FormationAnchorY) == 24,
+                模拟.World.GetValue(编号, SimComponents.Move, SimComponents.FormationAnchorX) == 24
+                && 模拟.World.GetValue(编号, SimComponents.Move, SimComponents.FormationAnchorY) == 24,
                 "queued formation segment replaces anchor with its own anchor");
         }
-        Expect(failures, allPassedFirst, "formation queue reaches the first anchor before the second leg");
-        Expect(failures, allAtSecond, "formation queue ends around the second anchor");
-        Expect(failures, occupied.Count >= squad.Length - 1, "queued formation keeps units on distinct slots");
+        Expect(failures, 全部经过首段, "formation queue reaches the first anchor before the second leg");
+        Expect(failures, 全部到达次段, "formation queue ends around the second anchor");
+        Expect(failures, 占用格.Count >= 队伍编号.Length - 1, "queued formation keeps units on distinct slots");
         Expect(failures,
-            sim.World.GetValue(squad[0], SimComponents.Order, SimComponents.QueueCount) == 0,
+            模拟.World.GetValue(队伍编号[0], SimComponents.Order, SimComponents.QueueCount) == 0,
             "queued formation drains its queue after arrival");
     }
 
-    private static void CheckFormationMoveQueueDeterminism(List<string> failures)
+    private static void 检查编队移动排队确定性(List<string> failures)
     {
         Expect(failures,
-            FormationMoveQueueChecksum() == FormationMoveQueueChecksum(),
+            编队移动排队校验和() == 编队移动排队校验和(),
             "queued formation move scenario deterministic");
-        Expect(failures, FormationMoveQueueChecksum() != 0, "queued formation checksum populated");
+        Expect(failures, 编队移动排队校验和() != 0, "queued formation checksum populated");
     }
 
-    private static long FormationMoveQueueChecksum()
+    private static long 编队移动排队校验和()
     {
-        var sim = new GameSim(new NavGrid(40, 40), 317);
-        var ids = new List<long>();
-        for (int index = 0; index < 6; index++)
+        var 模拟 = new GameSim(new NavGrid(40, 40), 317);
+        var 编号列表 = new List<long>();
+        for (int 索引 = 0; 索引 < 6; 索引++)
         {
-            ids.Add(sim.SpawnUnit(3 + index % 3, 3 + index / 3, 0, 80, 0, 0.0, 0.0, 0.5));
+            编号列表.Add(模拟.SpawnUnit(3 + 索引 % 3, 3 + 索引 / 3, 0, 80, 0, 0.0, 0.0, 0.5));
         }
-        long[] squad = ids.ToArray();
-        sim.IssueFormationMove(squad, 8, 8, FormationLayout.Line);
-        for (int tick = 0; tick < 4; tick++)
+        long[] 队伍编号 = 编号列表.ToArray();
+        模拟.下达编队移动(队伍编号, 8, 8, FormationLayout.Line);
+        for (int 帧 = 0; 帧 < 4; 帧++)
         {
-            sim.SimulateTick();
+            模拟.SimulateTick();
         }
-        sim.IssueFormationMove(squad, 22, 22, FormationLayout.Line, queue: true);
-        sim.IssueFormationMove(squad, 34, 10, FormationLayout.Line, queue: true);
-        for (int tick = 0; tick < 300; tick++)
+        模拟.下达编队移动(队伍编号, 22, 22, FormationLayout.Line, 排队: true);
+        模拟.下达编队移动(队伍编号, 34, 10, FormationLayout.Line, 排队: true);
+        for (int 帧 = 0; 帧 < 300; 帧++)
         {
-            sim.SimulateTick();
+            模拟.SimulateTick();
         }
-        return sim.World.Checksum();
+        return 模拟.World.Checksum();
     }
 
     private static void CheckMoveOverride(List<string> failures)

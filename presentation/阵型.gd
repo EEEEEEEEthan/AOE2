@@ -24,4 +24,4 @@ static func 下达移动(
 		排队: bool = false) -> void:
 	if 单位编号列表.is_empty():
 		return
-	游戏桥.FormationMoveUnits(PackedInt64Array(单位编号列表), 阵型编号, 目标格.x, 目标格.y, 排队)
+	游戏桥.编队移动单位(PackedInt64Array(单位编号列表), 阵型编号, 目标格.x, 目标格.y, 排队)
