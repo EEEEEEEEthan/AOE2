@@ -1139,49 +1139,6 @@ text = "卖价 75 金/100"
 layout_mode = 2
 text = "卖出"
 
-[node name="TributeTitle" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content"]
-layout_mode = 2
-text = "进贡"
-
-[node name="TributeRow" type="HBoxContainer" parent="Hud/MarketPanel/Margin/Scroll/Content"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="TargetCaption" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-layout_mode = 2
-text = "目标"
-
-[node name="MarketTargetOption" type="OptionButton" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="ResourceCaption" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-layout_mode = 2
-text = "资源"
-
-[node name="MarketResourceOption" type="OptionButton" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="MarketTributeAmount" type="SpinBox" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(90, 0)
-layout_mode = 2
-min_value = 1.0
-max_value = 10000.0
-step = 1.0
-value = 100.0
-
-[node name="MarketTributeButton" type="Button" parent="Hud/MarketPanel/Margin/Scroll/Content/TributeRow"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "进贡"
-
-[node name="MarketTributeHint" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "手续费 30%，实收 70"
-
 [node name="MarketTechTitle" type="Label" parent="Hud/MarketPanel/Margin/Scroll/Content"]
 unique_name_in_owner = true
 layout_mode = 2

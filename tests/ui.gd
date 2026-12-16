@@ -570,6 +570,12 @@ func _hud_band_keeps_panels_inside() -> void:
 	check_true(not chat.visible, "chat panel starts collapsed")
 	check_true(not market.visible, "market panel starts collapsed")
 	check_true(not diplomacy.visible, "diplomacy panel starts collapsed")
+	for deprecated: String in ["MarketTargetOption", "MarketResourceOption",
+			"MarketTributeAmount", "MarketTributeButton", "MarketTributeHint"]:
+		check_true(scene.get_node_or_null("%" + deprecated) == null,
+			"market panel has no tribute control: %s" % deprecated)
+	check_true(market.find_child("TributeRow", true, false) == null,
+		"market panel has no tribute row")
 	chat.show()
 	market.show()
 	diplomacy.show()

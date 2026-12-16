@@ -1,5 +1,5 @@
 extends RefCounted
-## 市场与外交面板：市场买卖、进贡、外交关系表与进贡入口。
+## 市场与外交面板：市场买卖、外交关系表与进贡入口。
 ## 面板只在打开或选中市场时工作，数据全部由 GameBridge 提供。
 
 const RESOURCE_WOOD := 0
@@ -18,7 +18,6 @@ const DIPLOMACY_RELATION_NAMES := {0: "结盟", 1: "中立", 2: "敌对"}
 
 var _hud
 var _diplomacy_open = false
-var _market_targets_signature = ""
 var _diplomacy_relations_signature = ""
 var _diplomacy_targets_signature = ""
 
@@ -29,7 +28,6 @@ func _init(hud) -> void:
 
 func 初始化() -> void:
 	for resource: int in TRIBUTE_RESOURCES:
-		(_hud.get_node("%MarketResourceOption") as OptionButton).add_item(RESOURCE_NAMES[resource], resource)
 		(_hud.get_node("%DiplomacyResourceOption") as OptionButton).add_item(RESOURCE_NAMES[resource], resource)
 	(_hud.get_node("%DiplomacyTributeButton") as Button).pressed.connect(_on_diplomacy_tribute_pressed)
 	(_hud.get_node("%DiplomacyTargetOption") as OptionButton).item_selected.connect(
@@ -42,16 +40,6 @@ func 初始化() -> void:
 		var resource = int(row.get_meta("market_resource", -1))
 		row.get_child(3).pressed.connect(_on_market_buy_pressed.bind(resource))
 		row.get_child(5).pressed.connect(_on_market_sell_pressed.bind(resource))
-	(_hud.get_node("%MarketTributeButton") as Button).pressed.connect(_on_tribute_pressed)
-	_translate_market_resources()
-
-
-func _translate_market_resources() -> void:
-	var names: Array = []
-	for resource: int in TRIBUTE_RESOURCES:
-		names.append(RESOURCE_NAMES[resource])
-	if _hud._settings != null:
-		_hud._settings.bind_option_items(_hud.get_node("%MarketResourceOption"), names)
 
 
 func 更新市场(player: Dictionary, selection: Array, my_team: int) -> void:
@@ -59,7 +47,6 @@ func 更新市场(player: Dictionary, selection: Array, my_team: int) -> void:
 	(_hud.get_node("%MarketPanel") as Control).visible = not _diplomacy_open and not market.is_empty()
 	if _diplomacy_open or market.is_empty() or _hud._bridge == null:
 		return
-	_ensure_market_targets(my_team)
 	for row in (_hud.get_node("%TradeRows") as Control).get_children():
 		var resource = int(row.get_meta("market_resource", -1))
 		var amount = int(row.get_child(2).value)
@@ -71,7 +58,6 @@ func 更新市场(player: Dictionary, selection: Array, my_team: int) -> void:
 		sell_button.disabled = not _hud._bridge.CanMarketSell(resource, amount)
 		buy_button.tooltip_text = _market_trade_hint(resource, amount, true)
 		sell_button.tooltip_text = _market_trade_hint(resource, amount, false)
-	_update_tribute_button()
 
 
 func _selected_market(selection: Array, my_team: int) -> Dictionary:
@@ -85,57 +71,6 @@ func _selected_market(selection: Array, my_team: int) -> Dictionary:
 	if int(entry.get("building_state", -1)) != _hud._state_complete:
 		return {}
 	return entry
-
-
-func _ensure_market_targets(my_team: int) -> void:
-	var teams: Array = []
-	var names: Dictionary = {}
-	for player: Dictionary in _hud._bridge.PlayerStates():
-		var team = int(player["team"])
-		if team != my_team:
-			teams.append(team)
-			names[team] = str(player.get("name", PlayerColors.name_of(team)))
-	var signature = str(teams)
-	if signature == _market_targets_signature:
-		return
-	_market_targets_signature = signature
-	var target = _hud.get_node("%MarketTargetOption") as OptionButton
-	target.clear()
-	for team: int in teams:
-		target.add_item(str(names.get(team, PlayerColors.name_of(team))), team)
-	if target.item_count > 0:
-		target.select(0)
-
-
-func _update_tribute_button() -> void:
-	var button: Button = _hud.get_node("%MarketTributeButton")
-	var hint: Label = _hud.get_node("%MarketTributeHint")
-	var target_option = _hud.get_node("%MarketTargetOption") as OptionButton
-	if target_option.item_count == 0:
-		button.disabled = true
-		button.tooltip_text = tr("没有可进贡的玩家")
-		hint.text = ""
-		return
-	var target_index: int = target_option.selected
-	if target_index < 0:
-		button.disabled = true
-		button.tooltip_text = tr("请选择进贡目标")
-		hint.text = ""
-		return
-	var target = int(target_option.get_item_id(target_index))
-	var resource_option = _hud.get_node("%MarketResourceOption") as OptionButton
-	var resource_index: int = resource_option.selected
-	var resource = int(resource_option.get_item_id(resource_index))
-	var amount = _trade_amount(_hud.get_node("%MarketTributeAmount"))
-	var fee = int(_hud._bridge.TributeFeePercent())
-	var received = amount * (100 - fee) / 100
-	var target_name: String = target_option.get_item_text(target_index)
-	hint.text = tr("%s：手续费 %d%%，实收 %d") % [tr(RESOURCE_NAMES[resource]), fee, received]
-	button.disabled = not _hud._bridge.CanTribute(target, resource, amount)
-	button.tooltip_text = tr("资源不足或目标无效") if button.disabled \
-		else tr("向 %s 进贡 %d %s（手续费 %d%%，实收 %d）") % [
-			target_name, amount, tr(RESOURCE_NAMES[resource]), fee, received,
-		]
 
 
 ## 外交面板每帧仅在打开时刷新；关系行按签名变化重建，避免逐 tick 重排节点。
@@ -358,19 +293,6 @@ func _on_market_sell_pressed(resource: int) -> void:
 	var row = _market_row(resource)
 	if row != null:
 		_hud.market_sell_requested.emit(resource, _trade_amount(row.get_child(2)))
-
-
-func _on_tribute_pressed() -> void:
-	var target_option = _hud.get_node("%MarketTargetOption") as OptionButton
-	var resource_option = _hud.get_node("%MarketResourceOption") as OptionButton
-	var target_index: int = target_option.selected
-	var resource_index: int = resource_option.selected
-	if target_index < 0 or resource_index < 0:
-		return
-	_hud.tribute_requested.emit(
-		int(target_option.get_item_id(target_index)),
-		int(resource_option.get_item_id(resource_index)),
-		_trade_amount(_hud.get_node("%MarketTributeAmount")))
 
 
 func _玩家状态文本(玩家: Dictionary) -> String:

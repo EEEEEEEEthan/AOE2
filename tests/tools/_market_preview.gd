@@ -1,5 +1,5 @@
 extends Node
-## 抓市场交易界面截图：选中已完工市场，展示买卖价与进贡入口。
+## 抓市场交易界面截图：选中已完工市场，展示买卖价与市场科技。
 
 const WARMUP_FRAMES := 60
 const SETTLE_FRAMES := 20
