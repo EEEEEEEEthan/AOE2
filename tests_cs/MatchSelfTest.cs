@@ -102,7 +102,7 @@ public static class MatchSelfTest
     {
         var sim = new GameSim(new NavGrid(16, 16), 3, 2, 6, RulesOnly(VictoryCondition.Regicide));
         sim.SpawnUnit(4, 5, 0, 100, 20, 1.0, 2.0, 0.0);
-        sim.SpawnKing(5, 5, 1, 10, 0, 0.0, 0.0, 0.0);
+        sim.生成国王(5, 5, 1, 10, 0, 0.0, 0.0, 0.0);
         sim.SpawnUnit(12, 12, 1, 100, 0, 0.0, 0.0, 0.0);
         for (int tick = 0; tick < 10; tick++)
         {
@@ -221,7 +221,7 @@ public static class MatchSelfTest
             6,
             new MatchConfig { Rules = VictoryCondition.Conquest | VictoryCondition.Regicide });
         sim.SpawnUnit(4, 5, 0, 50, 7, 1.0, 2.0, 0.1);
-        sim.SpawnKing(5, 5, 1, 10, 7, 1.0, 2.0, 0.1);
+        sim.生成国王(5, 5, 1, 10, 7, 1.0, 2.0, 0.1);
         sim.SpawnUnit(12, 12, 1, 50, 7, 1.0, 2.0, 0.1);
         return sim;
     }

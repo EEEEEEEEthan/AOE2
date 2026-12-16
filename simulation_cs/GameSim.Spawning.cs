@@ -164,9 +164,9 @@ public sealed partial class GameSim
         long effectiveDamage = damage;
         long rangeMax = ToRangeCells(rangeMaxTiles);
         long cooldown = 6;
-        long armorMelee = 0;
-        long armorPierce = 0;
-        long armorSiege = 0;
+        long 近战护甲 = 0;
+        long 穿刺护甲 = 0;
+        long 攻城护甲 = 0;
         if (叠加科技)
         {
             effectiveMaxHp = TechCatalog.兵种属性ForTarget(
@@ -177,11 +177,11 @@ public sealed partial class GameSim
                 civ, research, TechCatalog.StatRangeMax, rangeMax, target, 兵种);
             cooldown = TechCatalog.兵种属性ForTarget(
                 civ, research, TechCatalog.StatCooldown, 6, target, 兵种);
-            armorMelee = TechCatalog.兵种属性ForTarget(
+            近战护甲 = TechCatalog.兵种属性ForTarget(
                 civ, research, TechCatalog.StatArmorMelee, 0, target, 兵种);
-            armorPierce = TechCatalog.兵种属性ForTarget(
+            穿刺护甲 = TechCatalog.兵种属性ForTarget(
                 civ, research, TechCatalog.StatArmorPierce, 0, target, 兵种);
-            armorSiege = TechCatalog.兵种属性ForTarget(
+            攻城护甲 = TechCatalog.兵种属性ForTarget(
                 civ, research, TechCatalog.StatArmorSiege, 0, target, 兵种);
         }
         if (rangeMax < rangeMin)
@@ -194,9 +194,9 @@ public sealed partial class GameSim
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMin, rangeMin);
         World.SetValue(id, SimComponents.Combat, SimComponents.RangeMax, rangeMax);
         World.SetValue(id, SimComponents.Combat, SimComponents.Cooldown, cooldown);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, armorMelee);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, armorPierce);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, armorSiege);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorMelee, 近战护甲);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorPierce, 穿刺护甲);
+        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorSiege, 攻城护甲);
         World.SetValue(id, SimComponents.Combat, SimComponents.CooldownLeft, 0);
         World.SetValue(id, SimComponents.Combat, SimComponents.Stance, stance);
         World.SetValue(id, SimComponents.Team, SimComponents.TeamId, team);
@@ -890,50 +890,50 @@ public sealed partial class GameSim
     }
 
     /// <summary>生成国王：独立战斗身份，不进入训练入口，也不吃文明与科技加成。</summary>
-    public long SpawnKing(
-        int cellX,
-        int cellY,
-        long team,
-        long maxHp,
-        long damage,
-        double rangeMinTiles,
-        double rangeMaxTiles,
-        double speedTilesPerTick,
-        long popCost = 0)
+    public long 生成国王(
+        int 格X,
+        int 格Y,
+        long 队伍,
+        long 生命上限,
+        long 攻击力,
+        double 最小射程格,
+        double 最大射程格,
+        double 每刻移速格,
+        long 人口占用 = 0)
     {
-        long id = SpawnUnitCore(
-            cellX,
-            cellY,
-            team,
-            maxHp,
-            damage,
-            rangeMinTiles,
-            rangeMaxTiles,
-            speedTilesPerTick,
+        long 编号 = SpawnUnitCore(
+            格X,
+            格Y,
+            队伍,
+            生命上限,
+            攻击力,
+            最小射程格,
+            最大射程格,
+            每刻移速格,
             CombatStance.Aggressive,
-            popCost,
+            人口占用,
             TechCatalog.TargetAll,
             -1,
             叠加科技: false);
-        if (id < 0)
+        if (编号 < 0)
         {
             return -1;
         }
-        bool ranged = World.GetValue(id, SimComponents.Combat, SimComponents.RangeMax) > 1;
-        World.SetValue(id, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
+        bool 是远程 = World.GetValue(编号, SimComponents.Combat, SimComponents.RangeMax) > 1;
+        World.SetValue(编号, SimComponents.Combat, SimComponents.UnitType, UnitDefs.Swordsman);
         World.SetValue(
-            id,
+            编号,
             SimComponents.Combat,
             SimComponents.AttackClass,
-            ranged ? UnitAttackClass.Pierce : UnitAttackClass.Melee);
-        World.SetValue(id, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
-        World.SetValue(id, SimComponents.Combat, SimComponents.IsRanged, ranged ? 1 : 0);
-        World.Attach(id, SimComponents.King);
-        if (Match != null && team >= 0 && team < Match.PlayerCount)
+            是远程 ? UnitAttackClass.Pierce : UnitAttackClass.Melee);
+        World.SetValue(编号, SimComponents.Combat, SimComponents.ArmorClass, UnitArmorClass.Infantry);
+        World.SetValue(编号, SimComponents.Combat, SimComponents.IsRanged, 是远程 ? 1 : 0);
+        World.Attach(编号, SimComponents.King);
+        if (Match != null && 队伍 >= 0 && 队伍 < Match.PlayerCount)
         {
-            Match.Player(team).HadKing = true;
+            Match.Player(队伍).HadKing = true;
         }
-        return id;
+        return 编号;
     }
 
     public long SpawnBuilding(int cellX, int cellY, long team, long maxHp)

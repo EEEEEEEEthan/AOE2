@@ -169,7 +169,7 @@ func _draw() -> void:
 		if not bounds.has_point(screen):
 			continue
 		if 是国王:
-			_draw_king_marker(screen)
+			_绘制国王标记(screen)
 		if 显示血条:
 			_draw_health_bar(screen, 下标)
 		if 有编队:
@@ -207,16 +207,16 @@ func _entity_screen_position(下标: int) -> Vector2:
 
 
 ## 国王标记：头顶金色皇冠菱形，便于在战场上快速识别。
-func _draw_king_marker(screen: Vector2) -> void:
-	var center := screen + Vector2(0.0, -24.0)
-	var points := PackedVector2Array([
-		center + Vector2(0.0, -8.0),
-		center + Vector2(7.0, 0.0),
-		center + Vector2(0.0, 8.0),
-		center + Vector2(-7.0, 0.0),
+func _绘制国王标记(屏幕坐标: Vector2) -> void:
+	var 中心 := 屏幕坐标 + Vector2(0.0, -24.0)
+	var 顶点 := PackedVector2Array([
+		中心 + Vector2(0.0, -8.0),
+		中心 + Vector2(7.0, 0.0),
+		中心 + Vector2(0.0, 8.0),
+		中心 + Vector2(-7.0, 0.0),
 	])
-	draw_colored_polygon(points, Color(1.0, 0.82, 0.2, 0.95))
-	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]),
+	draw_colored_polygon(顶点, Color(1.0, 0.82, 0.2, 0.95))
+	draw_polyline(PackedVector2Array([顶点[0], 顶点[1], 顶点[2], 顶点[3], 顶点[0]]),
 		Color(0.45, 0.3, 0.0, 0.95), 1.5)
 
 

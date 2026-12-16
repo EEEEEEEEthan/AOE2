@@ -19,11 +19,11 @@ public static class MapSetup
     public const long VillagerCarryCapacity = 20;
     public const double VillagerGatherRate = 0.5;
     /// <summary>弑君模式开局国王属性常量：独立战斗身份，不吃训练与科技加成。</summary>
-    public const long KingMaxHp = 75;
-    public const long KingDamage = 4;
-    public const double KingRangeMinTiles = 1.0;
-    public const double KingRangeMaxTiles = 1.0;
-    public const double KingSpeed = 0.09;
+    public const long 国王生命上限 = 75;
+    public const long 国王攻击力 = 4;
+    public const double 国王最小射程格 = 1.0;
+    public const double 国王最大射程格 = 1.0;
+    public const double 国王移速 = 0.09;
 
     public static GameSim BuildGeneratedMatch(
         MapType type, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
@@ -145,17 +145,17 @@ public static class MapSetup
     }
 
     /// <summary>在城镇中心旁为指定玩家生成一名开局国王。</summary>
-    private static void 生成国王(GameSim sim, PlayerStart start)
+    private static void 生成国王(GameSim 模拟, PlayerStart 出生点)
     {
-        int centerX = start.X + BuildingTypes.SizeWidth(BuildingTypes.TownCenter) / 2;
-        int centerY = start.Y + BuildingTypes.SizeHeight(BuildingTypes.TownCenter) / 2;
-        if (!TryFindSpawnCell(sim, centerX, centerY, 3, out int spawnX, out int spawnY))
+        int 中心X = 出生点.X + BuildingTypes.SizeWidth(BuildingTypes.TownCenter) / 2;
+        int 中心Y = 出生点.Y + BuildingTypes.SizeHeight(BuildingTypes.TownCenter) / 2;
+        if (!TryFindSpawnCell(模拟, 中心X, 中心Y, 3, out int 出生X, out int 出生Y))
         {
             return;
         }
-        sim.SpawnKing(
-            spawnX, spawnY, start.Team,
-            KingMaxHp, KingDamage, KingRangeMinTiles, KingRangeMaxTiles, KingSpeed);
+        模拟.生成国王(
+            出生X, 出生Y, 出生点.Team,
+            国王生命上限, 国王攻击力, 国王最小射程格, 国王最大射程格, 国王移速);
     }
 
     /// <summary>

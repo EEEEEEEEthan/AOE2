@@ -468,20 +468,20 @@ func 刷新界面() -> void:
 func _同步国王阵亡通知() -> void:
 	if bridge == null:
 		return
-	for player: Dictionary in bridge.PlayerStates():
-		var team := int(player.get("team", -1))
-		if team < 0:
+	for 玩家状态: Dictionary in bridge.PlayerStates():
+		var 队伍 := int(玩家状态.get("team", -1))
+		if 队伍 < 0:
 			continue
-		var 存活 := int(player.get("king_alive", 0)) != 0
-		if not _国王存活.has(team):
-			_国王存活[team] = 存活
+		var 存活 := int(玩家状态.get("king_alive", 0)) != 0
+		if not _国王存活.has(队伍):
+			_国王存活[队伍] = 存活
 			continue
-		var 之前存活: bool = _国王存活[team]
-		_国王存活[team] = 存活
-		if 之前存活 and not 存活 and int(player.get("had_king", 0)) != 0:
+		var 之前存活: bool = _国王存活[队伍]
+		_国王存活[队伍] = 存活
+		if 之前存活 and not 存活 and int(玩家状态.get("had_king", 0)) != 0:
 			hud.推送事件通知(
-				tr("%s的国王阵亡") % PlayerColors.name_of(team),
-				事件日志.分类.军事, Vector2(-1.0, -1.0), "国王阵亡_%d" % team)
+				tr("%s的国王阵亡") % PlayerColors.name_of(队伍),
+				事件日志.分类.军事, Vector2(-1.0, -1.0), "国王阵亡_%d" % 队伍)
 
 
 func 闪烁标记(cell: Vector2i, color: Color) -> void:

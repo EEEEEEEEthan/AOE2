@@ -170,8 +170,8 @@ func run() -> void:
 					"victory options keep standard plus every reachable condition")
 			if victory != null:
 				var 含弑君 := false
-				for item_index in victory.item_count:
-					if victory.get_item_text(item_index) == "弑君":
+				for 选项下标 in victory.item_count:
+					if victory.get_item_text(选项下标) == "弑君":
 						含弑君 = true
 				check_true(含弑君, "victory options include regicide")
 			var civ_rows := content.get_node_or_null("CivRows")
