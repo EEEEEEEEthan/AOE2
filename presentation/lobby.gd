@@ -198,6 +198,9 @@ func _本地化静态界面() -> void:
 		var control = get_node_or_null(path)
 		if control != null:
 			_绑定文本(control, bindings[path])
+	var settings = get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.绑定静态文案(self)
 	%RoomInfo.text = tr("地图：阿拉伯")
 	%聊天记录.text = tr("[系统] 进入房间，可在此交流。")
 	%聊天输入.placeholder_text = tr("输入消息…")
@@ -446,8 +449,8 @@ func _刷新房间(room: Dictionary) -> void:
 	_刷新房主设置(room)
 	var locked_teams := int(room.get("lock_teams", 0)) != 0
 	_槽位延迟标签.clear()
-	for child in %SlotsList.get_children():
-		child.queue_free()
+	for 子节点 in %SlotsList.get_children():
+		子节点.queue_free()
 	var all_ready := true
 	for slot: Dictionary in slots:
 		%SlotsList.add_child(_生成槽位行(slot, slots.size(), locked_teams))
@@ -471,8 +474,8 @@ func _刷新房间(room: Dictionary) -> void:
 
 ## 重建观战者名单与人数上限；房主可在此踢出指定观战者。
 func _刷新观战者列表(room: Dictionary) -> void:
-	for child in _观战列表.get_children():
-		child.queue_free()
+	for 子节点 in _观战列表.get_children():
+		子节点.queue_free()
 	var 名单: Array = room.get("spectators", [])
 	_观战列表.add_child(_生成观战标签(
 		tr("观战者（%d/%d）") % [名单.size(), int(room.get("spectator_max", 0))]))
@@ -492,9 +495,9 @@ func _刷新观战者列表(room: Dictionary) -> void:
 		_观战列表.add_child(行)
 
 
-func _生成观战标签(text: String) -> Label:
+func _生成观战标签(文本: String) -> Label:
 	var 标签 := Label.new()
-	标签.text = text
+	标签.text = 文本
 	return 标签
 
 

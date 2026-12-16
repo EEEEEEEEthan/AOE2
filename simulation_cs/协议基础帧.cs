@@ -24,7 +24,7 @@ public static class EntityKind
 /// <summary>网络协议版本：静态地图帧携带，握手时校验两端一致。</summary>
 public static class NetProtocol
 {
-    public const int Version = 20;
+    public const int Version = 21;
 }
 
 /// <summary>

@@ -11,17 +11,17 @@ const 分类顺序 := ["通用", "文明", "战役"]
 ## 每项成就的目标值：对局结算时按「条件值」累计最佳进度，达到目标即解锁。
 ## 「计数」为「文明数量」的成就按使用过的不同文明数推进，其余按单局数值推进。
 const 成就定义 := [
-	{"id": "first_win", "分类": "通用", "名称": "初战告捷", "描述": "赢得任意一场对局。", "目标": 1},
-	{"id": "conquest_win", "分类": "通用", "名称": "征服者", "描述": "以「征服」方式赢得一场对局。", "目标": 1},
-	{"id": "score_win", "分类": "通用", "名称": "分数之王", "描述": "以「分数」方式赢得一场对局。", "目标": 1},
-	{"id": "kills_50", "分类": "通用", "名称": "百战之师", "描述": "单局内累计击杀 50 个单位。", "目标": 50},
-	{"id": "gathered_5000", "分类": "通用", "名称": "勤劳致富", "描述": "单局内累计采集 5000 资源。", "目标": 5000},
-	{"id": "score_8000", "分类": "通用", "名称": "一代明君", "描述": "单局结束时总分达到 8000。", "目标": 8000},
-	{"id": "civ_3", "分类": "文明", "名称": "文明博览", "描述": "使用 3 个不同文明完成对局。", "目标": 3, "计数": "文明数量"},
-	{"id": "civ_5", "分类": "文明", "名称": "万国来朝", "描述": "使用 5 个不同文明完成对局。", "目标": 5, "计数": "文明数量"},
-	{"id": "tutorial_clear", "分类": "战役", "名称": "学有所成", "描述": "完成新手教程。", "目标": 1},
-	{"id": "relic_win", "分类": "战役", "名称": "圣物守护者", "描述": "以「圣物」方式赢得一场对局。", "目标": 1},
-	{"id": "wonder_win", "分类": "战役", "名称": "奇迹缔造者", "描述": "以「奇观」方式赢得一场对局。", "目标": 1},
+	{"id": "first_win", "分类": "通用", "名称": "achievement.first_win.name", "描述": "achievement.first_win.desc", "目标": 1},
+	{"id": "conquest_win", "分类": "通用", "名称": "achievement.conquest_win.name", "描述": "achievement.conquest_win.desc", "目标": 1},
+	{"id": "score_win", "分类": "通用", "名称": "achievement.score_win.name", "描述": "achievement.score_win.desc", "目标": 1},
+	{"id": "kills_50", "分类": "通用", "名称": "achievement.kills_50.name", "描述": "achievement.kills_50.desc", "目标": 50},
+	{"id": "gathered_5000", "分类": "通用", "名称": "achievement.gathered_5000.name", "描述": "achievement.gathered_5000.desc", "目标": 5000},
+	{"id": "score_8000", "分类": "通用", "名称": "achievement.score_8000.name", "描述": "achievement.score_8000.desc", "目标": 8000},
+	{"id": "civ_3", "分类": "文明", "名称": "achievement.civ_3.name", "描述": "achievement.civ_3.desc", "目标": 3, "计数": "文明数量"},
+	{"id": "civ_5", "分类": "文明", "名称": "achievement.civ_5.name", "描述": "achievement.civ_5.desc", "目标": 5, "计数": "文明数量"},
+	{"id": "tutorial_clear", "分类": "战役", "名称": "achievement.tutorial_clear.name", "描述": "achievement.tutorial_clear.desc", "目标": 1},
+	{"id": "relic_win", "分类": "战役", "名称": "achievement.relic_win.name", "描述": "achievement.relic_win.desc", "目标": 1},
+	{"id": "wonder_win", "分类": "战役", "名称": "achievement.wonder_win.name", "描述": "achievement.wonder_win.desc", "目标": 1},
 ]
 
 var _已解锁: Dictionary = {}

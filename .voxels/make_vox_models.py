@@ -802,6 +802,22 @@ def build_battering_ram():
     return v
 
 
+def build_siege_tower():
+    v = {}
+    box(v, 0, 9, 1, 5, 0, 1, 13)             # 底盘
+    for x in (1, 7):
+        box(v, x, x + 1, 0, 0, 0, 1, 4)      # 轮
+        box(v, x, x + 1, 5, 6, 0, 1, 4)
+    box(v, 1, 8, 1, 5, 2, 9, 3)              # 塔身木框
+    box(v, 2, 7, 1, 1, 3, 8, 13)             # 正面加固
+    box(v, 2, 7, 5, 5, 3, 8, 13)
+    box(v, 0, 9, 1, 5, 10, 10, 1)            # 顶层阵营色平台
+    box(v, 0, 9, 1, 5, 11, 11, 6)            # 女墙
+    box(v, 4, 5, 0, 1, 2, 10, 20)            # 登塔斜梁
+    box(v, 4, 5, 4, 5, 2, 10, 20)
+    return v
+
+
 def build_mangonel():
     v = {}
     box(v, 0, 9, 1, 4, 0, 1, 3)              # 底座
@@ -1122,6 +1138,7 @@ def main() -> None:
         "重装骑射手.vox": build_cavalry_archer(True),
         # 攻城与火药
         "冲车.vox": build_battering_ram(),
+        "攻城塔.vox": build_siege_tower(),
         "投石车.vox": build_mangonel(),
         "投石机.vox": build_trebuchet(),
         "火炮.vox": build_bombard_cannon(),

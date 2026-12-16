@@ -29,9 +29,9 @@ public partial class GameBridge
     /// <summary>联机对局的参战玩家数，供观战视角下拉列出玩家。</summary>
     public int 观战玩家数 => _联机会话.玩家数;
 
-    /// <summary>观战者切换视角：showFog 且选定具体玩家时按该玩家视野裁剪并带迷雾，否则观战全图。</summary>
-    public void 设置观战视角(long player, bool showFog) =>
-        _联机会话.设置观战视角(showFog && player >= 0 ? player : -1);
+    /// <summary>观战者切换视角：显示迷雾且选定具体玩家时按该玩家视野裁剪并带迷雾，否则观战全图。</summary>
+    public void 设置观战视角(long 玩家, bool 显示迷雾) =>
+        _联机会话.设置观战视角(显示迷雾 && 玩家 >= 0 ? 玩家 : -1);
 
     /// <summary>本机到服务器的平滑往返毫秒；非联机或尚未采样时为 -1。</summary>
     public long 我的延迟毫秒 => _联机会话.我的延迟毫秒;

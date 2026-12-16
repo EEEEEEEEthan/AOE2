@@ -3,6 +3,17 @@ using System.IO;
 
 namespace AoeSim;
 
+/// <summary>快照里的一条战役目标状态：编号、文案、种类、进度与目标值。</summary>
+public struct 战役目标快照
+{
+    public string 编号;
+    public string 文案;
+    public long 种类;
+    public long 进度;
+    public long 目标值;
+    public long 已完成;
+}
+
 public sealed partial class SnapshotFrame
 {
     public long Tick;
@@ -20,6 +31,13 @@ public sealed partial class SnapshotFrame
 
     /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
     public bool 全科技;
+    /// <summary>战役任务编号与名称；非战役局为空字符串。</summary>
+    public string 战役任务编号 = "";
+    public string 战役名称 = "";
+    /// <summary>最近一次触发事件给出的关卡提示，未触发时为空。</summary>
+    public string 战役提示 = "";
+    public 战役目标快照[] 战役目标列表 = System.Array.Empty<战役目标快照>();
+    public long[] 战役触发已发生 = System.Array.Empty<long>();
 
     public long 视野宽度;
     public long 视野高度;
@@ -109,6 +127,11 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
+        internal string 战役任务编号 = "";
+        internal string 战役名称 = "";
+        internal string 战役提示 = "";
+        internal 战役目标快照[] 战役目标列表 = System.Array.Empty<战役目标快照>();
+        internal long[] 战役触发已发生 = System.Array.Empty<long>();
         internal bool 全科技;
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
@@ -387,6 +410,11 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
+            frame.战役任务编号 = shared.战役任务编号;
+            frame.战役名称 = shared.战役名称;
+            frame.战役提示 = shared.战役提示;
+            frame.战役目标列表 = shared.战役目标列表;
+            frame.战役触发已发生 = shared.战役触发已发生;
             frame.全科技 = shared.全科技;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
@@ -710,6 +738,12 @@ public sealed partial class SnapshotFrame
         frame.WonderHoldTicks = 数据.WonderHoldTicks;
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
+        战役快照数据 战役 = 战役剧本.读取快照(world, match);
+        frame.战役任务编号 = 战役.任务编号;
+        frame.战役名称 = 战役.名称;
+        frame.战役提示 = 战役.提示;
+        frame.战役目标列表 = 战役.目标;
+        frame.战役触发已发生 = 战役.触发已发生;
         frame.全科技 = 数据.全科技;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
@@ -738,6 +772,12 @@ public sealed partial class SnapshotFrame
         shared.WonderHoldTicks = 数据.WonderHoldTicks;
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
+        战役快照数据 战役 = 战役剧本.读取快照(world, match);
+        shared.战役任务编号 = 战役.任务编号;
+        shared.战役名称 = 战役.名称;
+        shared.战役提示 = 战役.提示;
+        shared.战役目标列表 = 战役.目标;
+        shared.战役触发已发生 = 战役.触发已发生;
         shared.全科技 = 数据.全科技;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;

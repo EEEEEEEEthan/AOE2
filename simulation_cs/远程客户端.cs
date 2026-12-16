@@ -156,24 +156,24 @@ public sealed class 远程客户端
     /// <see cref="InputTiming.DefaultLookaheadTurns"/>），显式传入则覆盖实测。
     /// </summary>
     public void 提交指令(
-        System.Collections.Generic.IEnumerable<LockstepCommand> commands,
-        int? lookaheadTurns = null)
+        System.Collections.Generic.IEnumerable<LockstepCommand> 指令列表,
+        int? 提前回合数 = null)
     {
-        SnapshotFrame? latest = State.Latest;
-        if (_stream == null || latest == null || 观战者)
+        SnapshotFrame? 最新快照 = State.Latest;
+        if (_stream == null || 最新快照 == null || 观战者)
         {
             return;
         }
-        var batch = new System.Collections.Generic.List<LockstepCommand>(commands);
-        if (batch.Count == 0)
+        var 批次 = new System.Collections.Generic.List<LockstepCommand>(指令列表);
+        if (批次.Count == 0)
         {
             return;
         }
         SendCommands(new CommandFrame
         {
             Player = ViewerTeam,
-            Turn = InputTiming.PlanTurn(latest.Turn, lookaheadTurns ?? LookaheadTurns),
-            Commands = batch.ToArray(),
+            Turn = InputTiming.PlanTurn(最新快照.Turn, 提前回合数 ?? LookaheadTurns),
+            Commands = 批次.ToArray(),
         });
     }
 
@@ -268,8 +268,8 @@ public sealed class 远程客户端
         }
         if (frameType == 网络帧类型.观战视角)
         {
-            观战视角帧 frame = 观战视角帧.Decode(payload);
-            观战视角 = frame.观察方;
+            观战视角帧 视角帧 = 观战视角帧.Decode(payload);
+            观战视角 = 视角帧.观察方;
             return true;
         }
         if (frameType == 网络帧类型.回声)

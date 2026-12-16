@@ -83,7 +83,7 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 			if not villagers.is_empty():
 				控制器.bridge.采集单位(villagers, int(target["id"]), _排队())
 				控制器.闪烁标记(cell, Color(1.0, 0.85, 0.3))
-				控制器.hud.set_notice("村民前往采集")
+				控制器.hud.set_notice(控制器.tr("村民前往采集"))
 			_移动单位(_without_ids(unit_ids, villagers), cell, _排队())
 			return
 		if kind == 控制器.猎动物种类:
@@ -95,18 +95,18 @@ func _下达指令(cell: Vector2i, target: Dictionary) -> void:
 				# 目的地留空交由模拟层选最近城镇中心：羊鹿被赶回并自动采集，野猪被激怒后追来。
 				控制器.bridge.DriveUnits(drivers, int(target["id"]), -1, -1)
 				控制器.闪烁标记(cell, Color(0.95, 0.8, 0.45))
-				控制器.hud.set_notice("村民前往驱赶动物")
+				控制器.hud.set_notice(控制器.tr("村民前往驱赶动物"))
 				return
 		if _is_trade_stop(target) and _all_trade_units(unit_ids):
 			for id in unit_ids:
 				控制器.bridge.TradeRouteToTarget(int(id), int(target["id"]))
 			控制器.闪烁标记(cell, Color(1.0, 0.9, 0.4))
-			控制器.hud.set_notice("已下达贸易路线，商队将在本队码头/市场与目标之间往返产金")
+			控制器.hud.set_notice(控制器.tr("已下达贸易路线，商队将在本队码头/市场与目标之间往返产金"))
 			return
 		if int(target["team"]) != 控制器.本方队伍:
 			控制器.bridge.攻击单位(unit_ids, int(target["id"]), _排队())
 			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
-			控制器.hud.set_notice("已下达攻击指令")
+			控制器.hud.set_notice(控制器.tr("已下达攻击指令"))
 			return
 		# 可驻军建筑与可搭载步兵的冲车都带驻军容量：冲车在快照里仍是单位种类。
 		if (kind == 控制器.建筑种类 or kind == 控制器.单位种类) and int(target.get("garrison_capacity", 0)) > 0:
@@ -125,17 +125,17 @@ func _garrison_into_building(unit_ids: Array, building_id: int, cell: Vector2i) 
 		if 控制器.bridge.CanGarrisonUnit(int(id), building_id):
 			garrisoners.append(id)
 	if garrisoners.is_empty():
-		控制器.hud.set_notice("无法驻军：建筑已满或单位不可驻军")
+		控制器.hud.set_notice(控制器.tr("无法驻军：建筑已满或单位不可驻军"))
 		return true
 	控制器.bridge.GarrisonUnits(PackedInt64Array(garrisoners), building_id)
 	控制器.闪烁标记(cell, Color(0.85, 0.75, 0.35))
-	控制器.hud.set_notice("已下达驻军指令")
+	控制器.hud.set_notice(控制器.tr("已下达驻军指令"))
 	return true
 
 
 func 释放驻军(building_id: int) -> void:
 	控制器.bridge.UngarrisonBuilding(building_id)
-	控制器.hud.set_notice("已下达放出驻军指令")
+	控制器.hud.set_notice(控制器.tr("已下达放出驻军指令"))
 
 
 ## 城门三态走已有 IssueToggleGate 链路：0 关 / 1 开 / 2 锁，按钮高亮由下次快照刷新。
@@ -144,7 +144,7 @@ func 设置城门状态(gate_id: int, state: int) -> void:
 	if state < 0 or state >= 名称.size():
 		return
 	控制器.bridge.SetGateState(PackedInt64Array([gate_id]), state)
-	控制器.hud.set_notice("已下达城门%s指令" % 名称[state])
+	控制器.hud.set_notice(控制器.tr("已下达城门%s指令") % 控制器.tr(str(名称[state])))
 
 
 func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool:
@@ -155,7 +155,7 @@ func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool
 		if 控制器.bridge.CanTransportLoad(int(id), ship_id):
 			loaders.append(id)
 	if loaders.is_empty():
-		控制器.hud.set_notice("无法登船：需靠岸或临码头，且船上有空位")
+		控制器.hud.set_notice(控制器.tr("无法登船：需靠岸或临码头，且船上有空位"))
 		return true
 	控制器.bridge.LoadTransport(PackedInt64Array(loaders), ship_id)
 	var tracked: Array = _loaded_by_ship.get(ship_id, [])
@@ -164,7 +164,7 @@ func _load_onto_transport(unit_ids: Array, ship_id: int, cell: Vector2i) -> bool
 			tracked.append(id)
 	_loaded_by_ship[ship_id] = tracked
 	控制器.闪烁标记(cell, Color(0.45, 0.85, 1.0))
-	控制器.hud.set_notice("已下达登船指令")
+	控制器.hud.set_notice(控制器.tr("已下达登船指令"))
 	return true
 
 
@@ -173,7 +173,7 @@ func 卸下运输船(ship_id: int) -> void:
 	for id in _loaded_by_ship.get(ship_id, []):
 		if not _restore_selection.has(id):
 			_restore_selection.append(id)
-	控制器.hud.set_notice("已下达卸载指令")
+	控制器.hud.set_notice(控制器.tr("已下达卸载指令"))
 
 
 func 恢复待恢复选择() -> void:
@@ -192,7 +192,7 @@ func _set_rally(building: Dictionary, cell: Vector2i, target: Dictionary) -> voi
 	var target_id := int(target["id"]) if not target.is_empty() else -1
 	控制器.bridge.SetRally(int(building["id"]), cell.x, cell.y, target_id)
 	控制器.闪烁标记(cell, Color(0.4, 1.0, 0.5))
-	控制器.hud.set_notice("已设置集结点")
+	控制器.hud.set_notice(控制器.tr("已设置集结点"))
 
 
 func _移动单位(编号列表: Array, 格坐标: Vector2i, 排队: bool) -> void:
@@ -204,14 +204,14 @@ func _移动单位(编号列表: Array, 格坐标: Vector2i, 排队: bool) -> vo
 			if 控制器.编号种类(编号) != 控制器.单位种类 or 控制器.编号队伍(编号) != 控制器.本方队伍:
 				全军事 = false
 				break
-	# 编队移动复用 Queue 字段承载阵型序号，暂不接 Shift 排队；非编队逐单位下发的移动才透传排队标记。
+	# 编队移动把排队标记透传到模拟层，阵型序号由独立字段承载，整队仍共享锚点流场。
 	if 全军事:
-		阵型.下达移动(控制器.bridge, _阵型, 编号列表, 格坐标, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
+		阵型.下达移动(控制器.bridge, _阵型, 编号列表, 格坐标, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight, 排队)
 	else:
 		for 编号 in 编号列表:
 			控制器.bridge.移动单位(PackedInt64Array([编号]), 格坐标.x, 格坐标.y, 排队)
 	控制器.闪烁标记(格坐标, Color(0.4, 1.0, 0.5))
-	控制器.hud.set_notice("已排队移动指令" if 排队 else "已下达移动指令")
+	控制器.hud.set_notice(控制器.tr("已排队移动指令") if 排队 else 控制器.tr("已下达移动指令"))
 
 
 func _without_ids(ids: Array, removed: Array) -> Array:
@@ -263,10 +263,10 @@ func _下达建造(编号列表: Array, 地基: int, 格坐标: Vector2i, 排队
 		if nearest >= 0:
 			villagers.append(nearest)
 	if villagers.is_empty():
-		控制器.hud.set_notice("缺少可用村民施工")
+		控制器.hud.set_notice(控制器.tr("缺少可用村民施工"))
 		return
 	控制器.bridge.建造单位(PackedInt64Array(villagers), 地基, 排队)
-	控制器.hud.set_notice("村民前往施工")
+	控制器.hud.set_notice(控制器.tr("村民前往施工"))
 
 
 # —— 待命动作 ——
@@ -298,7 +298,7 @@ func 开始待命动作(action: int) -> void:
 			_begin_pending_action(action, "存放圣物：左键选择己方修道院，右键或 Esc 取消")
 		战斗判定.ACTION_ATTACK_GROUND:
 			if _selected_siege_ids().is_empty():
-				控制器.hud.set_notice("攻击地面只能由投石车或投石机执行")
+				控制器.hud.set_notice(控制器.tr("攻击地面只能由投石车或投石机执行"))
 				return
 			_begin_pending_action(action, "攻击地面：左键选择落点，右键或 Esc 取消")
 
@@ -403,7 +403,7 @@ func 确认待命动作(position: Vector2) -> void:
 				return
 			控制器.bridge.攻击移动单位(PackedInt64Array(ids), cell.x, cell.y, _排队())
 			控制器.闪烁标记(cell, Color(1.0, 0.35, 0.3))
-			控制器.hud.set_notice("已下达攻击移动指令")
+			控制器.hud.set_notice(控制器.tr("已下达攻击移动指令"))
 		战斗判定.ACTION_PATROL:
 			if cell.x < 0:
 				return
@@ -411,76 +411,76 @@ func 确认待命动作(position: Vector2) -> void:
 			控制器.bridge.巡逻单位(
 				PackedInt64Array(ids), floori(center.x), floori(center.z), cell.x, cell.y, _排队())
 			控制器.闪烁标记(cell, Color(0.45, 0.85, 1.0))
-			控制器.hud.set_notice("已下达巡逻指令")
+			控制器.hud.set_notice(控制器.tr("已下达巡逻指令"))
 		战斗判定.ACTION_GUARD:
 			if target.is_empty():
-				控制器.hud.set_notice("请选择要守卫的目标")
+				控制器.hud.set_notice(控制器.tr("请选择要守卫的目标"))
 				return
 			控制器.bridge.守卫单位(PackedInt64Array(ids), int(target["id"]), _排队())
-			控制器.hud.set_notice("已下达守卫指令")
+			控制器.hud.set_notice(控制器.tr("已下达守卫指令"))
 		战斗判定.ACTION_REPAIR:
 			if not 可修理(target):
-				控制器.hud.set_notice("请选择受损的友方建筑或可修理单位")
+				控制器.hud.set_notice(控制器.tr("请选择受损的友方建筑或可修理单位"))
 				return
 			var villagers: Array = []
 			for id in ids:
 				if 控制器.编号种类(id) == 控制器.村民种类:
 					villagers.append(id)
 			if villagers.is_empty():
-				控制器.hud.set_notice("只有村民可以修理")
+				控制器.hud.set_notice(控制器.tr("只有村民可以修理"))
 				return
 			控制器.bridge.修理单位(PackedInt64Array(villagers), int(target["id"]), _排队())
-			控制器.hud.set_notice("已下达修理指令")
+			控制器.hud.set_notice(控制器.tr("已下达修理指令"))
 		战斗判定.ACTION_HEAL:
 			if not 可治疗(target):
-				控制器.hud.set_notice("请选择受损的友军或友方建筑")
+				控制器.hud.set_notice(控制器.tr("请选择受损的友军或友方建筑"))
 				return
 			var healers := _selected_monk_ids()
 			if healers.is_empty():
-				控制器.hud.set_notice("只有僧侣可以治疗")
+				控制器.hud.set_notice(控制器.tr("只有僧侣可以治疗"))
 				return
 			控制器.bridge.HealUnits(PackedInt64Array(healers), int(target["id"]))
-			控制器.hud.set_notice("已下达治疗指令")
+			控制器.hud.set_notice(控制器.tr("已下达治疗指令"))
 		战斗判定.ACTION_CONVERT:
 			if not 可招降(target):
-				控制器.hud.set_notice("请选择可招降的敌方目标")
+				控制器.hud.set_notice(控制器.tr("请选择可招降的敌方目标"))
 				return
 			var converters := _selected_monk_ids()
 			if converters.is_empty():
-				控制器.hud.set_notice("只有僧侣可以招降")
+				控制器.hud.set_notice(控制器.tr("只有僧侣可以招降"))
 				return
 			控制器.bridge.ConvertUnits(PackedInt64Array(converters), int(target["id"]))
-			控制器.hud.set_notice("已下达招降指令")
+			控制器.hud.set_notice(控制器.tr("已下达招降指令"))
 		战斗判定.ACTION_PICKUP_RELIC:
 			if target.is_empty() or int(target["kind"]) != 控制器.圣物种类:
-				控制器.hud.set_notice("请选择地面上的圣物")
+				控制器.hud.set_notice(控制器.tr("请选择地面上的圣物"))
 				return
 			var pickers := _selected_monk_ids()
 			if pickers.is_empty():
-				控制器.hud.set_notice("只有僧侣可以拾取圣物")
+				控制器.hud.set_notice(控制器.tr("只有僧侣可以拾取圣物"))
 				return
 			控制器.bridge.PickupRelicUnits(PackedInt64Array(pickers), int(target["id"]))
-			控制器.hud.set_notice("已下达拾取圣物指令")
+			控制器.hud.set_notice(控制器.tr("已下达拾取圣物指令"))
 		战斗判定.ACTION_DEPOSIT_RELIC:
 			if not 可存放圣物(target):
-				控制器.hud.set_notice("请选择己方已完工的修道院")
+				控制器.hud.set_notice(控制器.tr("请选择己方已完工的修道院"))
 				return
 			var depositors := _selected_relic_carrier_ids()
 			if depositors.is_empty():
-				控制器.hud.set_notice("所选僧侣未携带圣物")
+				控制器.hud.set_notice(控制器.tr("所选僧侣未携带圣物"))
 				return
 			控制器.bridge.DepositRelicUnits(PackedInt64Array(depositors), int(target["id"]))
-			控制器.hud.set_notice("已下达存放圣物指令")
+			控制器.hud.set_notice(控制器.tr("已下达存放圣物指令"))
 		战斗判定.ACTION_ATTACK_GROUND:
 			if cell.x < 0:
 				return
 			var siege_ids := _selected_siege_ids()
 			if siege_ids.is_empty():
-				控制器.hud.set_notice("攻击地面只能由投石车或投石机执行")
+				控制器.hud.set_notice(控制器.tr("攻击地面只能由投石车或投石机执行"))
 				return
 			控制器.bridge.AttackGroundUnits(PackedInt64Array(siege_ids), cell.x, cell.y)
 			控制器.闪烁标记(cell, Color(1.0, 0.55, 0.2))
-			控制器.hud.set_notice("已下达攻击地面指令")
+			控制器.hud.set_notice(控制器.tr("已下达攻击地面指令"))
 	取消待命动作()
 
 
@@ -495,7 +495,7 @@ func 停止单位() -> void:
 	if ids.is_empty():
 		return
 	控制器.bridge.StopUnits(PackedInt64Array(ids))
-	控制器.hud.set_notice("已下达停止指令")
+	控制器.hud.set_notice(控制器.tr("已下达停止指令"))
 
 
 func 返回工作() -> void:
@@ -503,7 +503,7 @@ func 返回工作() -> void:
 	if ids.is_empty():
 		return
 	控制器.bridge.StopUnits(PackedInt64Array(ids))
-	控制器.hud.set_notice("已解除当前任务，返回警戒状态")
+	控制器.hud.set_notice(控制器.tr("已解除当前任务，返回警戒状态"))
 	取消待命动作()
 
 
@@ -522,7 +522,7 @@ func 切换战斗姿态() -> void:
 		int(控制器.实体.条目(首单位下标).get("stance", 0)), 0, STANCE_NAMES.size() - 1)
 	var 下一姿态 := (当前姿态 + 1) % STANCE_NAMES.size()
 	控制器.bridge.SetStance(PackedInt64Array(军事单位), 下一姿态)
-	控制器.hud.set_notice("战斗姿态：%s" % STANCE_NAMES[下一姿态])
+	控制器.hud.set_notice(控制器.tr("战斗姿态：%s") % 控制器.tr(str(STANCE_NAMES[下一姿态])))
 
 
 func 应用阵型(formation: int) -> void:
@@ -531,16 +531,16 @@ func 应用阵型(formation: int) -> void:
 		return
 	var 军事单位 := _选择军事单位()
 	if 军事单位.is_empty():
-		控制器.hud.set_notice("阵型：%s（仅对军事单位生效）" % names[formation])
+		控制器.hud.set_notice(控制器.tr("阵型：%s（仅对军事单位生效）") % 控制器.tr(str(names[formation])))
 		return
 	_阵型 = formation
 	if 军事单位.size() < 2:
-		控制器.hud.set_notice("阵型：%s（需多个军事单位才显现）" % names[formation])
+		控制器.hud.set_notice(控制器.tr("阵型：%s（需多个军事单位才显现）") % 控制器.tr(str(names[formation])))
 		return
 	var 中心格 := _单位中心格(军事单位)
 	阵型.下达移动(控制器.bridge, _阵型, 军事单位, 中心格, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
 	控制器.闪烁标记(中心格, Color(0.4, 0.8, 1.0))
-	控制器.hud.set_notice("阵型：%s（%d 个单位已重新排列）" % [names[formation], 军事单位.size()])
+	控制器.hud.set_notice(控制器.tr("阵型：%s（%d 个单位已重新排列）") % [控制器.tr(str(names[formation])), 军事单位.size()])
 
 
 func _选择军事单位() -> Array:
@@ -580,7 +580,7 @@ func 删除选择() -> void:
 	# 单位删除无不可逆风险；建筑（含地基）弹二次确认，防止误删。
 	if building_ids.is_empty():
 		控制器.bridge.DeleteEntities(PackedInt64Array(unit_ids))
-		控制器.hud.set_notice("已下令删除所选单位")
+		控制器.hud.set_notice(控制器.tr("已下令删除所选单位"))
 		return
 	_confirm_delete(unit_ids, building_ids)
 
@@ -608,6 +608,6 @@ func _on_delete_confirmed() -> void:
 	ids.append_array(_pending_delete_buildings)
 	if not ids.is_empty():
 		控制器.bridge.DeleteEntities(PackedInt64Array(ids))
-		控制器.hud.set_notice("已下令删除所选目标")
+		控制器.hud.set_notice(控制器.tr("已下令删除所选目标"))
 	_pending_delete_units = []
 	_pending_delete_buildings = []

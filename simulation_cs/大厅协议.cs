@@ -360,12 +360,12 @@ public sealed class LobbyMessage
             {
                 throw new InvalidDataException("观战者列表长度非法");
             }
-            var 观战者列表 = new string[观战者数量];
-            for (int index = 0; index < 观战者数量; index++)
+            var 观战者名单 = new string[观战者数量];
+            for (int 观战者序号 = 0; 观战者序号 < 观战者数量; 观战者序号++)
             {
-                观战者列表[index] = reader.ReadString();
+                观战者名单[观战者序号] = reader.ReadString();
             }
-            message.观战者列表 = 观战者列表;
+            message.观战者列表 = 观战者名单;
         }
         if (stream.Position < stream.Length)
         {

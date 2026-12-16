@@ -15,6 +15,7 @@ const REASON_NAMES := {
 	5: "投降",
 	6: "平局",
 	7: "教程完成",
+	8: "战役",
 }
 
 var bridge: GameBridge
@@ -29,6 +30,9 @@ var _观战迷雾开关: CheckButton
 
 
 func _ready() -> void:
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 != null:
+		设置.绑定静态文案(self)
 	bridge = GameBridge.new()
 	add_child(bridge)
 	%PauseMenu.restart_requested.connect(_on_restart_requested)
@@ -105,7 +109,7 @@ func _完成设置() -> void:
 	_last_tick = bridge.ClientTick()
 	if bridge.是否观战者:
 		_构建观战视角面板()
-	if bridge.HasTutorial:
+	if bridge.HasTutorial or bridge.是否战役:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
@@ -137,7 +141,7 @@ func _构建观战视角面板() -> void:
 	_观战迷雾开关.toggled.connect(_当观战迷雾切换)
 
 
-func _当观战视角选择(_index: int) -> void:
+func _当观战视角选择(_视角序号: int) -> void:
 	_应用观战视角()
 
 
@@ -216,7 +220,8 @@ func _start_session() -> void:
 		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
 		int(config.get("population_cap", MatchSetup.默认人口上限)),
 		int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
-		bool(config.get("all_techs", false)))
+		bool(config.get("all_techs", false)),
+		String(config.get("campaign_mission", "")))
 
 
 func _process(delta: float) -> void:
@@ -255,10 +260,10 @@ func _refresh_result() -> void:
 
 
 ## 结算期间隐藏会误操作的建造/生产 HUD；对局仍在进行时恢复。
-func _设置对局界面可见(visible_state: bool) -> void:
-	get_node("Hud/CommandPanel").visible = visible_state and not bridge.是否观战者 and not %MarketPanel.visible and not %DiplomacyPanel.visible
-	get_node("Hud/MenuBar").visible = visible_state
-	if not visible_state:
+func _设置对局界面可见(可见状态: bool) -> void:
+	get_node("Hud/CommandPanel").visible = 可见状态 and not bridge.是否观战者 and not %MarketPanel.visible and not %DiplomacyPanel.visible
+	get_node("Hud/MenuBar").visible = 可见状态
+	if not 可见状态:
 		%MarketPanel.hide()
 		%DiplomacyPanel.hide()
 
@@ -306,8 +311,8 @@ func _build_score_table() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team: int = player["team"]
 		var cells := [
-			str(player.get("name", PlayerColors.name_of(team))),
-			str(player.get("civ_name", "通用")),
+			tr(str(player.get("name", PlayerColors.name_of(team)))),
+			tr(str(player.get("civ_name", "通用"))),
 			str(player["score"]),
 			str(player["score_military"]),
 			str(player["score_economy"]),
@@ -361,13 +366,13 @@ func _build_score_chart() -> void:
 func _构建分数分类按钮() -> void:
 	for child in %ScoreCategoryRow.get_children():
 		child.free()
-	for 分类 in ["总分", "军事", "经济", "科技"]:
+	for 分类 in [["score_total", "总分"], ["score_military", "军事"], ["score_economy", "经济"], ["score_tech", "科技"]]:
 		var 按钮 := Button.new()
-		按钮.text = tr(分类)
+		按钮.text = tr(str(分类[1]))
 		按钮.toggle_mode = true
 		按钮.button_group = _分数分类按钮组
-		按钮.button_pressed = 分类 == "总分"
-		按钮.pressed.connect(_选中分数分类.bind(分类))
+		按钮.button_pressed = str(分类[0]) == "score_total"
+		按钮.pressed.connect(_选中分数分类.bind(str(分类[0])))
 		%ScoreCategoryRow.add_child(按钮)
 
 
@@ -400,7 +405,7 @@ func _report_achievements() -> void:
 		return
 	var 名称列表: Array = []
 	for 成就: Dictionary in 新解锁:
-		名称列表.append(str(成就["名称"]))
+		名称列表.append(tr(str(成就["名称"])))
 	%AchievementDialog.dialog_text = tr("达成成就：%s") % "、".join(名称列表)
 	%AchievementDialog.popup_centered()
 
@@ -447,6 +452,8 @@ func _result_title() -> String:
 	var winner := bridge.MatchWinnerTeam()
 	if bridge.HasTutorial:
 		return tr("教程完成") if winner == bridge.MyTeam else tr("教程失败")
+	if bridge.是否战役:
+		return tr("胜利") if winner == bridge.MyTeam else tr("失败")
 	if winner < 0:
 		return tr("平局")
 	return tr("%s 胜利") % PlayerColors.name_of(winner)
@@ -473,7 +480,7 @@ func _记录对局结果() -> void:
 	var 时长秒: int = maxi(0, int(bridge.MatchEndTick())) / 30
 	档案.记录对局(文明名, 胜利, 时长秒, _对手难度文本())
 	# 仅本地单人战役对局、我方胜利时，把对应战役任务记为已完成，下次进入战役界面回显。
-	var 任务id := String(MatchSetup.config.get("campaign_mission", ""))
+	var 任务id: String = bridge.战役任务编号
 	if 胜利 and not 任务id.is_empty() and not bridge.IsMultiplayer:
 		档案.记录战役完成(任务id)
 
@@ -552,7 +559,7 @@ func _写入重开配置() -> void:
 		"map_name": map_name,
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
-		"campaign_mission": String(MatchSetup.config.get("campaign_mission", "")),
+		"campaign_mission": String(restart.get("campaign_mission", "")),
 		"ai_difficulty": int(restart.get("ai_difficulty", 2)),
 		"civ_ids": _转整数数组(restart.get("civ_ids", [])),
 		"玩家颜色": _转整数数组(restart.get("玩家颜色", [])),

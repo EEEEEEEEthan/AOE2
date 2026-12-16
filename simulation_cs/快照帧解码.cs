@@ -134,6 +134,29 @@ public sealed partial class SnapshotFrame
                 frame.科技分数历史[index] = 读分类曲线(reader);
             }
         }
+        frame.战役任务编号 = reader.ReadString();
+        frame.战役名称 = reader.ReadString();
+        frame.战役提示 = reader.ReadString();
+        int 战役目标数量 = reader.ReadInt32();
+        frame.战役目标列表 = new 战役目标快照[战役目标数量];
+        for (int 下标 = 0; 下标 < 战役目标数量; 下标++)
+        {
+            frame.战役目标列表[下标] = new 战役目标快照
+            {
+                编号 = reader.ReadString(),
+                文案 = reader.ReadString(),
+                种类 = reader.ReadInt64(),
+                进度 = reader.ReadInt64(),
+                目标值 = reader.ReadInt64(),
+                已完成 = reader.ReadInt64(),
+            };
+        }
+        int 战役触发数量 = reader.ReadInt32();
+        frame.战役触发已发生 = new long[战役触发数量];
+        for (int 下标 = 0; 下标 < 战役触发数量; 下标++)
+        {
+            frame.战役触发已发生[下标] = reader.ReadInt64();
+        }
         return frame;
     }
 
@@ -191,6 +214,11 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = WonderHoldTicks,
             RelicHoldTicks = RelicHoldTicks,
             ScoreTickLimit = ScoreTickLimit,
+            战役任务编号 = 战役任务编号,
+            战役名称 = 战役名称,
+            战役提示 = 战役提示,
+            战役目标列表 = 战役目标列表,
+            战役触发已发生 = 战役触发已发生,
             全科技 = 全科技,
             Players = Players.Length > 0 ? Players : previous.Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,

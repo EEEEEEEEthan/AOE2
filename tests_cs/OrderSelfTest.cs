@@ -22,6 +22,8 @@ public static class OrderSelfTest
         CheckDelete(failures);
         CheckQueue(failures);
         CheckMoveQueue(failures);
+        检查编队移动排队(failures);
+        检查编队移动排队确定性(failures);
         CheckMoveOverride(failures);
         CheckMoveQueueDeterminism(failures);
         CheckTargetDeath(failures);
@@ -221,6 +223,95 @@ public static class OrderSelfTest
         Expect(failures, sawIntermediate, "queued move reaches the first leg before the second");
         Expect(failures, CellX(sim, id) == 14 && CellY(sim, id) == 2,
             "queued move ends at the second leg");
+    }
+
+    private static void 检查编队移动排队(List<string> failures)
+    {
+        var 模拟 = new GameSim(new NavGrid(40, 40), 316);
+        var 编号列表 = new List<long>();
+        for (int 索引 = 0; 索引 < 4; 索引++)
+        {
+            编号列表.Add(模拟.SpawnUnit(3 + 索引 % 2, 3 + 索引 / 2, 0, 80, 0, 0.0, 0.0, 0.6));
+        }
+        long[] 队伍编号 = 编号列表.ToArray();
+        模拟.下达编队移动(队伍编号, 8, 8, FormationLayout.Box);
+        for (int 帧 = 0; 帧 < 3; 帧++)
+        {
+            模拟.SimulateTick();
+        }
+        模拟.下达编队移动(队伍编号, 24, 24, FormationLayout.Box, 排队: true);
+        bool 已入队 = true;
+        foreach (long 编号 in 队伍编号)
+        {
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueTypeColumns[0])
+                == OrderSystem.编队移动指令类型;
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueAuxXColumns[0]) == 24;
+            已入队 &= 模拟.World.GetValue(编号, SimComponents.Order, SimComponents.QueueAuxYColumns[0]) == 24;
+        }
+        Expect(failures, 已入队, "queued formation move stores slot and anchor in queue columns");
+
+        var 经过首段锚点 = new bool[队伍编号.Length];
+        for (int 帧 = 0; 帧 < 1200; 帧++)
+        {
+            模拟.SimulateTick();
+            for (int 索引 = 0; 索引 < 队伍编号.Length; 索引++)
+            {
+                经过首段锚点[索引] |= Math.Max(
+                    Math.Abs(CellX(模拟, 队伍编号[索引]) - 8),
+                    Math.Abs(CellY(模拟, 队伍编号[索引]) - 8)) <= 3;
+            }
+        }
+        bool 全部经过首段 = true;
+        bool 全部到达次段 = true;
+        var 占用格 = new HashSet<long>();
+        foreach (long 编号 in 队伍编号)
+        {
+            全部经过首段 &= 经过首段锚点[System.Array.IndexOf(队伍编号, 编号)];
+            全部到达次段 &= Math.Max(
+                Math.Abs(CellX(模拟, 编号) - 24), Math.Abs(CellY(模拟, 编号) - 24)) <= 5;
+            占用格.Add(((long)CellX(模拟, 编号) << 32) ^ (uint)CellY(模拟, 编号));
+            Expect(failures,
+                模拟.World.GetValue(编号, SimComponents.Move, SimComponents.FormationAnchorX) == 24
+                && 模拟.World.GetValue(编号, SimComponents.Move, SimComponents.FormationAnchorY) == 24,
+                "queued formation segment replaces anchor with its own anchor");
+        }
+        Expect(failures, 全部经过首段, "formation queue reaches the first anchor before the second leg");
+        Expect(failures, 全部到达次段, "formation queue ends around the second anchor");
+        Expect(failures, 占用格.Count >= 队伍编号.Length - 1, "queued formation keeps units on distinct slots");
+        Expect(failures,
+            模拟.World.GetValue(队伍编号[0], SimComponents.Order, SimComponents.QueueCount) == 0,
+            "queued formation drains its queue after arrival");
+    }
+
+    private static void 检查编队移动排队确定性(List<string> failures)
+    {
+        Expect(failures,
+            编队移动排队校验和() == 编队移动排队校验和(),
+            "queued formation move scenario deterministic");
+        Expect(failures, 编队移动排队校验和() != 0, "queued formation checksum populated");
+    }
+
+    private static long 编队移动排队校验和()
+    {
+        var 模拟 = new GameSim(new NavGrid(40, 40), 317);
+        var 编号列表 = new List<long>();
+        for (int 索引 = 0; 索引 < 6; 索引++)
+        {
+            编号列表.Add(模拟.SpawnUnit(3 + 索引 % 3, 3 + 索引 / 3, 0, 80, 0, 0.0, 0.0, 0.5));
+        }
+        long[] 队伍编号 = 编号列表.ToArray();
+        模拟.下达编队移动(队伍编号, 8, 8, FormationLayout.Line);
+        for (int 帧 = 0; 帧 < 4; 帧++)
+        {
+            模拟.SimulateTick();
+        }
+        模拟.下达编队移动(队伍编号, 22, 22, FormationLayout.Line, 排队: true);
+        模拟.下达编队移动(队伍编号, 34, 10, FormationLayout.Line, 排队: true);
+        for (int 帧 = 0; 帧 < 300; 帧++)
+        {
+            模拟.SimulateTick();
+        }
+        return 模拟.World.Checksum();
     }
 
     private static void CheckMoveOverride(List<string> failures)

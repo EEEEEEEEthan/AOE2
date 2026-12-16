@@ -43,7 +43,7 @@ func 更新(player: Dictionary, selection: Array, my_team: int) -> void:
 		var unlocked: bool = _hud._bridge == null or _hud._bridge.UnitUnlocked(unit_type)
 		button.visible = building_ready
 		var 详情 = _辅助.造价文本(option) if unlocked else tr("需研发化学")
-		button.tooltip_text = _辅助.带名称提示(str(option.get("name", "")), "%s　%s" % [详情, _辅助.批量训练提示()])
+		button.tooltip_text = _辅助.带名称提示(str(option.get("name", "")), 详情 + _辅助.分隔符() + _辅助.批量训练提示())
 		button.disabled = not building_ready or not unlocked or not _辅助.可负担(option, player)
 
 
@@ -86,4 +86,4 @@ func 应用提示() -> void:
 	for button in 训练按钮:
 		var unit_type: int = button.get_meta("unit_type", -999)
 		var option: Dictionary = _hud._unit_costs.get(unit_type, {})
-		button.tooltip_text = _辅助.带名称提示(str(option.get("name", "")), "%s　%s" % [_辅助.造价文本(option), _辅助.批量训练提示()])
+		button.tooltip_text = _辅助.带名称提示(str(option.get("name", "")), _辅助.造价文本(option) + _辅助.分隔符() + _辅助.批量训练提示())

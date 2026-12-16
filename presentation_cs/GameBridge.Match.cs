@@ -27,6 +27,7 @@ public partial class GameBridge
         AoeSim.GameSim sim = AoeSim.TutorialScenario.Build(id);
         _map = null;
         _tutorialId = id;
+        _战役任务编号 = "";
         _seed = 20261201;
         _playerCount = 2;
         _aiDifficulty = -1;
@@ -70,10 +71,53 @@ public partial class GameBridge
         return result;
     }
 
+    /// <summary>当前对局是否为战役关卡；战役状态随快照下发，回放与联机同样可读。</summary>
+    public bool 是否战役 => !string.IsNullOrEmpty(ClientState?.Latest?.战役任务编号);
+
+    /// <summary>当前战役任务编号；本地对局从模拟配置读取，读档与回放回落到快照字段。</summary>
+    public string 战役任务编号
+    {
+        get
+        {
+            string 实时编号 = _session?.Server.Sim.Match?.Config.战役任务编号 ?? "";
+            return 实时编号.Length > 0 ? 实时编号 : ClientState?.Latest?.战役任务编号 ?? "";
+        }
+    }
+
+    public string 战役名称 => ClientState?.Latest?.战役名称 ?? "";
+
+    /// <summary>最近一次触发事件给出的关卡提示，未触发时为空。</summary>
+    public string 战役提示 => ClientState?.Latest?.战役提示 ?? "";
+
+    /// <summary>战役目标与实时进度，取自快照；非战役局返回空数组，表现层据此渲染目标面板。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 战役目标列表()
+    {
+        var 结果 = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        AoeSim.SnapshotFrame? 帧 = ClientState?.Latest;
+        if (帧 == null || 帧.战役目标列表.Length == 0)
+        {
+            return 结果;
+        }
+        foreach (AoeSim.战役目标快照 目标 in 帧.战役目标列表)
+        {
+            结果.Add(new Godot.Collections.Dictionary
+            {
+                { "id", 目标.编号 },
+                { "text", 目标.文案 },
+                { "kind", 目标.种类 },
+                { "progress", 目标.进度 },
+                { "target", 目标.目标值 },
+                { "done", 目标.已完成 != 0 },
+            });
+        }
+        return 结果;
+    }
+
     public void StartLocalDemo()
     {
         StopPlayback();
         _tutorialId = "";
+        _战役任务编号 = "";
         AoeSim.GameSim sim = AoeSim.DemoScenario.Build();
         _map = null;
         _grid = sim.Grid;
@@ -106,13 +150,15 @@ public partial class GameBridge
         int mapWidth, int mapHeight, int[]? playerTeams, int victoryRules,
         long startingWood, long startingFood, long startingGold, long startingStone,
         int startingAge, int visibilityMode, int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard, bool 全科技 = false)
+        int gameMode = (int)AoeSim.GameMode.Standard,
+        bool 全科技 = false, string 战役任务 = "")
     {
         StopPlayback();
         AoeSim.MapData map =
             AoeSim.MapGenerator.For(mapType, mapWidth, mapHeight).Generate(seed, playerCount);
         _map = map;
         _tutorialId = "";
+        _战役任务编号 = 战役任务 ?? "";
         _seed = seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -129,7 +175,7 @@ public partial class GameBridge
         _startingAge = startingAge;
         long[] startingResources = _startingResources;
         AoeSim.MatchConfig matchConfig = BuildMatchConfig(
-            victoryRules, visibilityMode, populationCapMax, gameMode, 全科技);
+            victoryRules, visibilityMode, populationCapMax, gameMode, 全科技, _战役任务编号);
         AoeSim.GameSim sim = AoeSim.MapSetup.BuildGeneratedMatch(
             map, seed, playerCount, DefaultTicksPerTurn, matchConfig, matchCivs, 队伍,
             startingResources, startingAge);
@@ -194,6 +240,7 @@ public partial class GameBridge
         int playerCount = System.Math.Max(1, map.Starts.Count);
         _map = map;
         _tutorialId = "";
+        _战役任务编号 = "";
         _seed = map.Seed;
         _playerCount = playerCount;
         _aiDifficulty = aiDifficulty;
@@ -273,6 +320,7 @@ public partial class GameBridge
             AoeSim.BuildingTypes.MiningCamp,
             AoeSim.BuildingTypes.Wall,
             AoeSim.BuildingTypes.Tower,
+            AoeSim.BuildingTypes.火炮塔,
             AoeSim.BuildingTypes.FortifiedWall,
             AoeSim.BuildingTypes.Gate,
             AoeSim.BuildingTypes.PalisadeWall,
@@ -291,6 +339,9 @@ public partial class GameBridge
             int originY = team == 0 ? 2 : 10;
             sim.AddResource(team, AoeSim.GameSim.ResourceWood, 5000);
             sim.AddResource(team, AoeSim.GameSim.ResourceStone, 3000);
+            sim.Progress(team).Age = AoeSim.TechCatalog.AgeImperial;
+            sim.Progress(team).Research |=
+                AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechBombardTower);
             for (int index = 0; index < types.Length; index++)
             {
                 long id = sim.IssuePlaceBuilding(types[index], originsX[index], originY, team);
@@ -882,6 +933,7 @@ public partial class GameBridge
                 { "map_type", (int)_mapType },
                 { "map_path", _sourceMapPath },
                 { "tutorial_id", _tutorialId },
+                { "campaign_mission", 战役任务编号 },
                 { "ai_difficulty", _aiDifficulty },
                 { "civ_ids", civIds },
                 { "玩家颜色", _玩家颜色 },

@@ -5,9 +5,9 @@ namespace AOE2Framework;
 /// <summary>指令职责：把表现层操作封装成锁步指令提交，并给出可用性预判与本地权威读值。</summary>
 public partial class GameBridge
 {
-    private void 提交指令(AoeSim.LockstepCommand[] commands)
+    private void 提交指令(AoeSim.LockstepCommand[] 指令列表)
     {
-        if (commands.Length == 0)
+        if (指令列表.Length == 0)
         {
             return;
         }
@@ -17,7 +17,7 @@ public partial class GameBridge
             {
                 return;
             }
-            _联机会话.客户端?.提交指令(commands);
+            _联机会话.客户端?.提交指令(指令列表);
             return;
         }
         if (_session == null)
@@ -28,7 +28,7 @@ public partial class GameBridge
         {
             Player = MyTeam,
             Turn = _session.Server.Turn,
-            Commands = commands,
+            Commands = 指令列表,
         };
         _session.Submit(frame);
     }
@@ -36,9 +36,9 @@ public partial class GameBridge
     public void 移动单位(long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
         提交指令(指令工厂.移动(MyTeam, 编号列表, 格X, 格Y, 排队));
 
-    /// <summary>编队移动：只下发一个锚点格与阵型编号，槽位由模拟层展开，整队共享锚点流场。</summary>
-    public void FormationMoveUnits(long[] ids, long formation, long cellX, long cellY) =>
-        提交指令(指令工厂.FormationMove(MyTeam, ids, cellX, cellY, formation));
+    /// <summary>编队移动：只下发一个锚点格与阵型编号，槽位由模拟层展开，整队共享锚点流场；排队标记透传模拟层。</summary>
+    public void 编队移动单位(long[] 编号列表, long 阵型编号, long 格X, long 格Y, bool 排队 = false) =>
+        提交指令(指令工厂.编队移动(MyTeam, 编号列表, 格X, 格Y, 阵型编号, 排队));
 
     public void 攻击单位(long[] 编号列表, long 目标, bool 排队 = false) =>
         提交指令(指令工厂.攻击(MyTeam, 编号列表, 目标, 排队));
@@ -121,7 +121,7 @@ public partial class GameBridge
             return false;
         }
         AoeSim.SimWorld world = _session.Server.Sim.World;
-        return AoeSim.RamGarrisonSystem.IsRamCarrier(world, building)
+        return AoeSim.RamGarrisonSystem.是否运载载体(world, building)
             ? AoeSim.RamGarrisonSystem.CanGarrison(world, unit, building)
             : AoeSim.GarrisonSystem.CanGarrison(world, unit, building);
     }

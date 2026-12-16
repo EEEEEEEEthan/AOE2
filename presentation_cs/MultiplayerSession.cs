@@ -210,29 +210,29 @@ public partial class MultiplayerSession : Node
         }
     }
 
-    public bool 加入房间(string address, int port, string playerName, string 房间密码 = "")
+    public bool 加入房间(string 地址, int 端口, string 玩家名称, string 房间密码 = "")
     {
-        return 连接并发送加入(address, port, playerName, 房间密码, 观战: false);
+        return 连接并发送加入(地址, 端口, 玩家名称, 房间密码, 观战: false);
     }
 
     /// <summary>以只读观战者身份加入房间：不占玩家位，满员后仍可加入。</summary>
-    public bool 以观战者加入房间(string address, int port, string playerName, string 房间密码 = "")
+    public bool 以观战者加入房间(string 地址, int 端口, string 玩家名称, string 房间密码 = "")
     {
-        return 连接并发送加入(address, port, playerName, 房间密码, 观战: true);
+        return 连接并发送加入(地址, 端口, 玩家名称, 房间密码, 观战: true);
     }
 
     private bool 连接并发送加入(
-        string address, int port, string playerName, string 房间密码, bool 观战)
+        string 地址, int 端口, string 玩家名称, string 房间密码, bool 观战)
     {
         Teardown();
         try
         {
             _client = new 远程客户端();
-            _client.ConnectLobby(address, port);
+            _client.ConnectLobby(地址, 端口);
             _client.SendLobby(new AoeSim.LobbyMessage
             {
                 Kind = 观战 ? AoeSim.LobbyMessage.以观战者加入 : AoeSim.LobbyMessage.KindJoin,
-                Name = playerName,
+                Name = 玩家名称,
                 密码 = 房间密码 ?? "",
             });
             LastError = "";
@@ -250,11 +250,11 @@ public partial class MultiplayerSession : Node
     public void 设置观战视角(long 观察方) => _client?.设置观战视角(观察方);
 
     /// <summary>房主踢出观战者名单中指定序号的观战者。</summary>
-    public void 踢出观战者(long index) =>
+    public void 踢出观战者(long 观战者序号) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.踢出观战者,
-            Seat = index,
+            Seat = 观战者序号,
         });
 
     public void SetProfile(string name, long color) =>
@@ -483,15 +483,15 @@ public partial class MultiplayerSession : Node
                 });
             }
         }
-        var spectators = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        var 观战者名单快照 = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         if (room != null)
         {
-            for (int index = 0; index < room.观战者列表.Length; index++)
+            for (int 观战者序号 = 0; 观战者序号 < room.观战者列表.Length; 观战者序号++)
             {
-                spectators.Add(new Godot.Collections.Dictionary
+                观战者名单快照.Add(new Godot.Collections.Dictionary
                 {
-                    { "index", index },
-                    { "name", room.观战者列表[index] },
+                    { "index", 观战者序号 },
+                    { "name", room.观战者列表[观战者序号] },
                 });
             }
         }
@@ -527,7 +527,7 @@ public partial class MultiplayerSession : Node
             { "version", LobbyVersion },
             { "slots", slots },
             { "is_spectator", 是否观战者 },
-            { "spectators", spectators },
+            { "spectators", 观战者名单快照 },
             { "spectator_count", room?.观战者人数 ?? 0 },
             { "spectator_max", room?.观战者上限 ?? 0 },
         };

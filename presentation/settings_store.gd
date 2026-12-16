@@ -13,6 +13,9 @@ const LOCALIZED_GROUP := "_localized_ui"
 const LOCALIZATION_TEXT_KEY := "localization_text_key"
 const LOCALIZATION_ITEM_KEYS := "localization_item_keys"
 const LOCALIZATION_TAB_KEYS := "localization_tab_keys"
+const 本地化属性键 := "localization_property_keys"
+
+var _已知翻译键: Dictionary = {}
 
 const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
@@ -261,16 +264,96 @@ func bind_tab_titles(tabs: TabContainer, keys: Array) -> void:
 	_apply_tab_titles(tabs, keys)
 
 
+func 绑定静态文案(根节点: Node) -> void:
+	if _已知翻译键.is_empty():
+		var 文件 := FileAccess.open("res://presentation/localization.csv", FileAccess.READ)
+		if 文件 == null:
+			return
+		文件.get_csv_line()
+		while not 文件.eof_reached():
+			var 列 := 文件.get_csv_line()
+			if 列.size() >= 3 and not 列[0].strip_edges().is_empty():
+				_已知翻译键[列[0]] = true
+		文件.close()
+	_绑定静态节点(根节点)
+
+
+func _绑定静态节点(节点: Node) -> void:
+	if 节点 is Control:
+		var 控件 := 节点 as Control
+		_自动绑定属性(节点, "tooltip_text", 控件.tooltip_text)
+		if (节点 is Label or 节点 is Button) and not 节点 is OptionButton:
+			_自动绑定属性(节点, "text", 控件.text)
+		if 节点 is LineEdit:
+			_自动绑定属性(节点, "placeholder_text", (节点 as LineEdit).placeholder_text)
+		if 节点 is RichTextLabel:
+			_自动绑定属性(节点, "text", (节点 as RichTextLabel).text)
+		if 节点 is OptionButton:
+			var 选项 := 节点 as OptionButton
+			var 键列表: Array = []
+			for 序号 in 选项.item_count:
+				键列表.append(选项.get_item_text(序号))
+			if not 键列表.is_empty() and 键列表.all(func(键: String) -> bool: return _已知翻译键.has(键)):
+				bind_option_items(选项, 键列表)
+		if 节点 is TabContainer:
+			var 页签 := 节点 as TabContainer
+			var 键列表: Array = []
+			for 序号 in 页签.get_tab_count():
+				键列表.append(页签.get_tab_title(序号))
+			if not 键列表.is_empty() and 键列表.all(func(键: String) -> bool: return _已知翻译键.has(键)):
+				bind_tab_titles(页签, 键列表)
+	if 节点 is Window:
+		var 窗口 := 节点 as Window
+		_自动绑定属性(节点, "title", 窗口.title)
+		if 节点 is AcceptDialog:
+			var 对话框 := 节点 as AcceptDialog
+			_自动绑定属性(节点, "dialog_text", 对话框.dialog_text)
+			_自动绑定属性(节点, "ok_button_text", 对话框.ok_button_text)
+		if 节点 is ConfirmationDialog:
+			_自动绑定属性(节点, "cancel_button_text", (节点 as ConfirmationDialog).cancel_button_text)
+	for 子节点 in 节点.get_children():
+		_绑定静态节点(子节点)
+
+
+func _自动绑定属性(节点: Node, 属性名: String, 文本: String) -> void:
+	var 键 := 文本
+	if 键.strip_edges().is_empty() or not _已知翻译键.has(键):
+		return
+	var 属性表: Dictionary = 节点.get_meta(本地化属性键, {})
+	if 属性表.has(属性名):
+		return
+	var 译文 := TranslationServer.translate(键)
+	属性表[属性名] = {"键": 键, "自动": true, "已用译文": 译文}
+	节点.set_meta(本地化属性键, 属性表)
+	节点.add_to_group(LOCALIZED_GROUP)
+	节点.set(属性名, 译文)
+
+
 func _refresh_localized_ui() -> void:
 	if not is_inside_tree():
 		return
-	for node: Node in get_tree().get_nodes_in_group(LOCALIZED_GROUP):
-		if node.has_meta(LOCALIZATION_TEXT_KEY):
-			(node as Control).text = TranslationServer.translate(str(node.get_meta(LOCALIZATION_TEXT_KEY)))
-		elif node.has_meta(LOCALIZATION_ITEM_KEYS):
-			_apply_option_items(node as OptionButton, node.get_meta(LOCALIZATION_ITEM_KEYS))
-		elif node.has_meta(LOCALIZATION_TAB_KEYS):
-			_apply_tab_titles(node as TabContainer, node.get_meta(LOCALIZATION_TAB_KEYS))
+	for 节点: Node in get_tree().get_nodes_in_group(LOCALIZED_GROUP):
+		if 节点.has_meta(LOCALIZATION_TEXT_KEY):
+			(节点 as Control).text = TranslationServer.translate(str(节点.get_meta(LOCALIZATION_TEXT_KEY)))
+		elif 节点.has_meta(LOCALIZATION_ITEM_KEYS):
+			_apply_option_items(节点 as OptionButton, 节点.get_meta(LOCALIZATION_ITEM_KEYS))
+		elif 节点.has_meta(LOCALIZATION_TAB_KEYS):
+			_apply_tab_titles(节点 as TabContainer, 节点.get_meta(LOCALIZATION_TAB_KEYS))
+		if 节点.has_meta(本地化属性键):
+			var 属性表: Dictionary = 节点.get_meta(本地化属性键)
+			var 有变化 := false
+			for 属性名 in 属性表:
+				var 条目: Dictionary = 属性表[属性名]
+				if bool(条目.get("自动", false)):
+					if str(节点.get(属性名)) != str(条目.get("已用译文", "")):
+						continue
+				var 译文 := TranslationServer.translate(str(条目["键"]))
+				节点.set(属性名, 译文)
+				if 条目.has("已用译文"):
+					条目["已用译文"] = 译文
+					有变化 = true
+			if 有变化:
+				节点.set_meta(本地化属性键, 属性表)
 
 
 func _apply_option_items(option: OptionButton, keys: Array) -> void:

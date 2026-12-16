@@ -54,6 +54,7 @@ func _localize_static_ui() -> void:
 		var control = get_node_or_null(path)
 		if control != null:
 			settings.bind_text(control, bindings[path])
+	settings.绑定静态文案(self)
 	%ErrorDialog.title = tr("录像错误")
 
 
@@ -66,7 +67,7 @@ func _refresh_list() -> void:
 			%ItemList.add_item(tr("%s  ·  %s  ·  %s  ·  %s") % [
 				entry.get("name", tr("录像")),
 				entry.get("map", tr("未知地图")),
-				entry.get("civs", tr("通用")),
+				tr(str(entry.get("civs", tr("通用")))),
 				_format_time(ticks),
 			])
 		else:
@@ -101,7 +102,7 @@ func _on_item_selected(index: int) -> void:
 	%PlayButton.disabled = false
 	%StatusLabel.text = tr("地图：%s　文明：%s　游戏时间：%s") % [
 		entry.get("map", tr("未知")),
-		entry.get("civs", tr("通用")),
+		tr(str(entry.get("civs", tr("通用")))),
 		_format_time(int(entry.get("ticks", 0))),
 	]
 	_suppress_progress = true
