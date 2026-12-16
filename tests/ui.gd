@@ -15,7 +15,7 @@ func run() -> void:
 	_hud_periphery_frameworks()
 	_通知流可点击定位与分类筛选()
 	_hud_band_keeps_panels_inside()
-	_hud_top_bars_sit_left_and_right()
+	_顶栏资源条贴左菜单栏贴右()
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_minimap_idle_military_button_tracks_count()
@@ -606,31 +606,31 @@ func _hud_band_keeps_panels_inside() -> void:
 
 
 ## 顶栏资源条贴左、菜单入口贴右，同一水平行；内容自适应且在最小分辨率下不重叠。
-func _hud_top_bars_sit_left_and_right() -> void:
-	var scene := MAIN_SCENE.instantiate()
-	add_child(scene)
-	var top: Control = scene.get_node("Hud/TopBar")
-	var menu: Control = scene.get_node("Hud/MenuBar")
-	var feed: Control = scene.get_node("Hud/NoticeFeed")
-	check_eq(top.anchor_left, 0.0, "resource bar anchors to the left edge")
-	check_eq(top.anchor_right, 0.0, "resource bar grows from the left edge")
-	check_eq(menu.anchor_left, 1.0, "menu bar anchors to the right edge")
-	check_eq(menu.anchor_right, 1.0, "menu bar stays on the right edge")
-	check_eq(menu.grow_horizontal, Control.GROW_DIRECTION_BEGIN, "menu bar grows leftward from the right edge")
-	check_eq(menu.offset_left, menu.offset_right, "menu bar width follows its content")
-	check_eq(top.offset_top, menu.offset_top, "resource and menu bars share one horizontal row")
-	check_true(menu.offset_top + menu.get_combined_minimum_size().y <= feed.offset_top,
+func _顶栏资源条贴左菜单栏贴右() -> void:
+	var 场景 := MAIN_SCENE.instantiate()
+	add_child(场景)
+	var 资源顶栏: Control = 场景.get_node("Hud/资源顶栏")
+	var 菜单栏: Control = 场景.get_node("Hud/菜单栏")
+	var 通知流: Control = 场景.get_node("Hud/NoticeFeed")
+	check_eq(资源顶栏.anchor_left, 0.0, "resource bar anchors to the left edge")
+	check_eq(资源顶栏.anchor_right, 0.0, "resource bar grows from the left edge")
+	check_eq(菜单栏.anchor_left, 1.0, "menu bar anchors to the right edge")
+	check_eq(菜单栏.anchor_right, 1.0, "menu bar stays on the right edge")
+	check_eq(菜单栏.grow_horizontal, Control.GROW_DIRECTION_BEGIN, "menu bar grows leftward from the right edge")
+	check_eq(菜单栏.offset_left, 菜单栏.offset_right, "menu bar width follows its content")
+	check_eq(资源顶栏.offset_top, 菜单栏.offset_top, "resource and menu bars share one horizontal row")
+	check_true(菜单栏.offset_top + 菜单栏.get_combined_minimum_size().y <= 通知流.offset_top,
 		"notice feed starts below the top bars")
-	var settings = get_node_or_null("/root/Settings")
-	if settings != null:
-		var 原语言: String = settings.locale()
-		for locale_code in ["zh", "en"]:
-			settings.set_locale(locale_code)
-			var 所需宽度 := top.get_combined_minimum_size().x + menu.get_combined_minimum_size().x + 48.0
+	var 设置 = get_node_or_null("/root/Settings")
+	if 设置 != null:
+		var 原语言: String = 设置.locale()
+		for 语言代码 in ["zh", "en"]:
+			设置.set_locale(语言代码)
+			var 所需宽度 := 资源顶栏.get_combined_minimum_size().x + 菜单栏.get_combined_minimum_size().x + 48.0
 			check_true(所需宽度 <= 1280.0,
-				"top bars fit at 1280 width without overlap (%s)" % locale_code)
-		settings.set_locale(原语言)
-	scene.queue_free()
+				"top bars fit at 1280 width without overlap (%s)" % 语言代码)
+		设置.set_locale(原语言)
+	场景.queue_free()
 
 
 ## 外交面板：点击顶栏「外交」打开，逐玩家列出队伍与关系，并能向其他玩家进贡。
@@ -645,7 +645,7 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	hud.setup(bridge)
 	var panel: Control = scene.get_node("%DiplomacyPanel")
 	check_true(not panel.visible, "diplomacy panel starts hidden")
-	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	scene.get_node("Hud/菜单栏/Margin/Row/DiplomacyButton").pressed.emit()
 	check_true(panel.visible, "diplomacy button opens the panel")
 	check_true(str(hud._diplomacy_relation(0, 0)["text"]) == "己方",
 		"own player is marked self")

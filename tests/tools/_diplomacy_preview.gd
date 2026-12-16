@@ -37,7 +37,7 @@ func _capture() -> void:
 	camera.call("refresh_view")
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
-	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	scene.get_node("Hud/菜单栏/Margin/Row/DiplomacyButton").pressed.emit()
 	var panel: Control = scene.get_node("%DiplomacyPanel")
 	panel.offset_top = -430.0
 	# 演示关系可改：把原本敌对的一名玩家改为结盟，截图里同时出现盟友与敌人。
