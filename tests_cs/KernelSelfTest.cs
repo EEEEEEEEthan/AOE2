@@ -53,7 +53,7 @@ public static partial class KernelSelfTest
         CheckRallySnapshot(failures);
         CheckGarrison(failures);
         CheckRamGarrison(failures);
-        CheckSiegeTower(failures);
+        检查攻城塔(failures);
         CheckMonk(failures);
         CheckRelic(failures);
         CheckMonkCommands(failures);
