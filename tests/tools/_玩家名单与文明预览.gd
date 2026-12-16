@@ -41,7 +41,7 @@ func _capture() -> void:
 	var dialog: AcceptDialog = hud.get("_玩家列表对话框")
 	if dialog != null:
 		dialog.hide()
-	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	scene.get_node("Hud/菜单栏/Margin/Row/DiplomacyButton").pressed.emit()
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("diplomacy_names_civs.png")

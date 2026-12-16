@@ -129,11 +129,29 @@ func _ready() -> void:
 	if _settings != null:
 		_settings.locale_changed.connect(_on_locale_changed)
 		_settings.bindings_changed.connect(_refresh_hotkey_labels)
+	_紧凑化菜单栏()
 	_命令卡.初始化()
 	_市场外交.初始化()
 	_通知.初始化()
 	if _settings != null:
 		_绑定小地图静态按钮()
+
+
+## 菜单栏按钮收紧内边距，使其与资源顶栏同行且等高，并在 1280 宽度英文下不与资源条重叠。
+func _紧凑化菜单栏() -> void:
+	var 按钮行 := get_node_or_null("菜单栏/Margin/Row")
+	if 按钮行 == null:
+		return
+	for 按钮 in 按钮行.get_children():
+		for 状态名 in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var 样式 := 按钮.get_theme_stylebox(状态名, "Button").duplicate() as StyleBoxFlat
+			if 样式 == null:
+				continue
+			样式.content_margin_left = 8.0
+			样式.content_margin_top = 4.0
+			样式.content_margin_right = 8.0
+			样式.content_margin_bottom = 4.0
+			按钮.add_theme_stylebox_override(状态名, 样式)
 
 
 ## 小地图视图与定位按钮的静态文字：绑定翻译键，语言切换时由 SettingsStore 统一刷新。
