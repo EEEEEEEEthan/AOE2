@@ -43,10 +43,18 @@ internal static class 伤害结算
         long 目标,
         long 攻击类型,
         long 原始伤害,
-        long 攻击者兵种)
+        long 攻击者兵种,
+        long 攻击者建筑类型 = BuildingTypes.None)
     {
         long 伤害 = Math.Max(原始伤害 - 护甲值(战斗, 建筑, 目标, 攻击类型), 1);
-        伤害 += UnitDefs.BonusDamage(攻击者兵种, 目标护甲类(战斗, 建筑, 目标));
+        long 目标护甲 = 目标护甲类(战斗, 建筑, 目标);
+        伤害 += UnitDefs.BonusDamage(攻击者兵种, 目标护甲);
+        // 火炮塔对船只额外加伤，直击与溅射共用本口径。
+        if (攻击者建筑类型 == BuildingTypes.火炮塔
+            && 目标护甲 == UnitArmorClass.Ship)
+        {
+            伤害 += BuildingTypes.火炮塔对船加成;
+        }
         return Math.Max(伤害, 1);
     }
 }

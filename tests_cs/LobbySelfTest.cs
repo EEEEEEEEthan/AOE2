@@ -93,6 +93,7 @@ public static class LobbySelfTest
                 Visibility = (long)VisionMode.Full,
                 PopulationCapMax = 125,
                 游戏速度档位 = 3,
+                全科技 = 1,
             });
             Expect(failures, WaitUntil(
                 pair,
@@ -100,7 +101,8 @@ public static class LobbySelfTest
                     && SlotCiv(host.Room, 1) == 1
                     && host.Room?.MapType == (long)MapType.Islands
                     && host.Room?.RuleMask == (long)chosenRules
-                    && host.Room?.PopulationCapMax == 125,
+                    && host.Room?.PopulationCapMax == 125
+                    && host.Room?.全科技 == 1,
                 3000), "guest seat, host map and victory conditions reach the room state");
             Expect(failures, host.Room?.MapName == "岛屿",
                 "host-selected map name is carried in room state");
@@ -212,7 +214,81 @@ public static class LobbySelfTest
         }
         failures.AddRange(RunComputerSeatFlows());
         failures.AddRange(运行密码与踢人流程());
+        failures.AddRange(运行房间发现流程());
         return failures;
+    }
+
+    /// <summary>
+    /// 大厅房间发现闭环：服务器大厅阶段应答局域网查询，返回房主名、地图、人数、密码标记与 TCP 端口；
+    /// 客户端用发现到的地址/端口带密码加入；对局开始后服务器停止应答。
+    /// </summary>
+    private static List<string> 运行房间发现流程()
+    {
+        var 失败项 = new List<string>();
+        var 房间规则 = new LobbyRules { MaxPlayers = 4, MapName = "阿拉伯", 房间密码 = "secret" };
+        var 服务器 = new 专用服务器(0, 房间规则, 60, 2, 0);
+        var 主机 = new 远程客户端();
+        远程客户端? 客人 = null;
+        服务器.Start();
+        try
+        {
+            Expect(失败项, 服务器.发现端口 > 0, "lobby server binds a discovery UDP port");
+            主机.ConnectLobby("127.0.0.1", 服务器.Port);
+            主机.SendLobby(new LobbyMessage
+            {
+                Kind = LobbyMessage.KindJoin,
+                Name = "主机",
+                密码 = "secret",
+            });
+            Expect(失败项, WaitUntil(new[] { 主机 }, () => SlotName(主机.Room, 0) == "主机", 3000),
+                "host enters the protected room before discovery");
+
+            var 结果 = 房间发现.查询(new[] { "127.0.0.1" }, 服务器.发现端口, 500);
+            Expect(失败项, 结果.Count == 1, "discovery query finds the lobby room");
+            if (结果.Count > 0)
+            {
+                房间发现应答 应答 = 结果[0];
+                Expect(失败项, 应答.地址 == "127.0.0.1" && 应答.游戏端口 == 服务器.Port,
+                    "discovery answer carries address and TCP game port");
+                Expect(失败项, 应答.房主名 == "主机" && 应答.地图名 == "阿拉伯",
+                    "discovery answer carries host name and map name");
+                Expect(失败项, 应答.当前人数 == 1 && 应答.最大人数 == 4 && 应答.有密码,
+                    "discovery answer carries player counts and password flag");
+                Expect(失败项, 应答.房间标识.Length > 0, "discovery answer carries a room instance id");
+
+                客人 = new 远程客户端();
+                客人.ConnectLobby(应答.地址, 应答.游戏端口);
+                客人.SendLobby(new LobbyMessage
+                {
+                    Kind = LobbyMessage.KindJoin,
+                    Name = "客人",
+                    密码 = "secret",
+                });
+                Expect(失败项, WaitUntil(new[] { 主机, 客人 }, () => SlotName(主机.Room, 1) == "客人", 3000),
+                    "client joins via the discovered address and port");
+                客人.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindReady, Ready = true });
+                Expect(失败项, WaitUntil(new[] { 主机, 客人 }, () => SlotReady(主机.Room, 1), 2000),
+                    "discovered guest can ready up");
+                主机.SendLobby(new LobbyMessage { Kind = LobbyMessage.KindStart });
+                Expect(失败项, WaitUntil(
+                    new[] { 主机, 客人 },
+                    () => 主机.MatchStarted && 客人.MatchStarted,
+                    5000), "discovered room starts the match");
+                var 开局后 = 房间发现.查询(new[] { "127.0.0.1" }, 服务器.发现端口, 200);
+                Expect(失败项, 开局后.Count == 0, "started match stops answering discovery queries");
+            }
+        }
+        catch (System.Exception error)
+        {
+            失败项.Add($"discovery flow threw: {error.GetType().Name}: {error.Message}");
+        }
+        finally
+        {
+            客人?.Disconnect();
+            主机.Disconnect();
+            服务器.Stop();
+        }
+        return 失败项;
     }
 
     /// <summary>

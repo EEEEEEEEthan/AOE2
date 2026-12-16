@@ -90,10 +90,12 @@ var _模型路径缓存: Dictionary = {}
 var _建筑模型路径缓存: Dictionary = {}
 var _单位批次表: Dictionary = {}
 var _units: Dictionary = {}
-var _fog: MultiMeshInstance3D
-var _fog_states: PackedByteArray = PackedByteArray()
-var _fog_width := 0
-var _fog_height := 0
+var _迷雾: MultiMeshInstance3D
+var _迷雾状态: PackedByteArray = PackedByteArray()
+var _迷雾版本 := -2
+var _迷雾已同步 := false
+var _迷雾宽度 := 0
+var _迷雾高度 := 0
 var _terrain_width := 0
 var _terrain_height := 0
 var _terrain_levels: PackedInt32Array = PackedInt32Array()
@@ -187,7 +189,7 @@ func _build_terrain_mesh() -> void:
 	terrain.material_override = _get_voxel_material()
 	terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(terrain)
-	_build_fog(_terrain_width, _terrain_height)
+	_构建迷雾(_terrain_width, _terrain_height)
 
 
 func _report_progress(on_progress: Callable, value: float) -> void:
@@ -201,9 +203,11 @@ func adopt(source: WorldView) -> void:
 	_terrain_width = source._terrain_width
 	_terrain_height = source._terrain_height
 	_terrain_levels = source._terrain_levels
-	_fog_width = source._fog_width
-	_fog_height = source._fog_height
-	_fog_states = source._fog_states
+	_迷雾宽度 = source._迷雾宽度
+	_迷雾高度 = source._迷雾高度
+	_迷雾状态 = source._迷雾状态
+	_迷雾版本 = source._迷雾版本
+	_迷雾已同步 = source._迷雾已同步
 	_voxel_material = source._voxel_material
 	_render_positions = source._render_positions
 	_单位批次表 = source._单位批次表
@@ -211,18 +215,18 @@ func adopt(source: WorldView) -> void:
 	for child in source.get_children():
 		source.remove_child(child)
 		add_child(child)
-	_fog = null
+	_迷雾 = null
 	for child in get_children():
-		if child.name == "Fog":
-			_fog = child as MultiMeshInstance3D
+		if child.name == "迷雾":
+			_迷雾 = child as MultiMeshInstance3D
 	source.queue_free()
 
 
-func refresh(bridge: GameBridge) -> void:
-	var batch: Dictionary = bridge.SnapshotBatch()
-	if not batch.is_empty():
-		_refresh_entities(batch)
-	_refresh_fog(bridge)
+func 刷新(bridge: GameBridge) -> void:
+	var 批次: Dictionary = bridge.SnapshotBatch()
+	if not 批次.is_empty():
+		_refresh_entities(批次)
+	_刷新迷雾(bridge)
 
 
 func _refresh_entities(batch: Dictionary) -> void:
@@ -667,33 +671,35 @@ func _color_for(kind: int, team: int, node_type: int) -> Color:
 	return PlayerColors.color_of(team)
 
 
-func _build_fog(width: int, height: int) -> void:
-	_fog_width = width
-	_fog_height = height
-	_fog_states = PackedByteArray()
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1.0, 1.0)
-	var mesh := MultiMesh.new()
-	mesh.transform_format = MultiMesh.TRANSFORM_3D
-	mesh.use_colors = true
-	mesh.mesh = quad
-	mesh.instance_count = width * height
-	var basis := Basis(Vector3.RIGHT, -PI / 2.0)
-	for y in height:
-		for x in width:
-			var origin := Vector3(x + 0.5, _height_at(x, y) * TERRAIN_LAYER + FOG_OFFSET, y + 0.5)
-			mesh.set_instance_transform(y * width + x, Transform3D(basis, origin))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	material.vertex_color_use_as_albedo = true
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_fog = MultiMeshInstance3D.new()
-	_fog.name = "Fog"
-	_fog.multimesh = mesh
-	_fog.material_override = material
-	add_child(_fog)
+func _构建迷雾(宽: int, 高: int) -> void:
+	_迷雾宽度 = 宽
+	_迷雾高度 = 高
+	_迷雾状态 = PackedByteArray()
+	_迷雾版本 = -2
+	_迷雾已同步 = false
+	var 面片 := QuadMesh.new()
+	面片.size = Vector2(1.0, 1.0)
+	var 网格 := MultiMesh.new()
+	网格.transform_format = MultiMesh.TRANSFORM_3D
+	网格.use_colors = true
+	网格.mesh = 面片
+	网格.instance_count = 宽 * 高
+	var 基向量 := Basis(Vector3.RIGHT, -PI / 2.0)
+	for 纵 in 高:
+		for 横 in 宽:
+			var 原点 := Vector3(横 + 0.5, _height_at(横, 纵) * TERRAIN_LAYER + FOG_OFFSET, 纵 + 0.5)
+			网格.set_instance_transform(纵 * 宽 + 横, Transform3D(基向量, 原点))
+	var 材质 := StandardMaterial3D.new()
+	材质.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	材质.vertex_color_use_as_albedo = true
+	材质.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	材质.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	材质.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_迷雾 = MultiMeshInstance3D.new()
+	_迷雾.name = "迷雾"
+	_迷雾.multimesh = 网格
+	_迷雾.material_override = 材质
+	add_child(_迷雾)
 
 
 func _height_at(tile_x: int, tile_y: int) -> int:
@@ -703,31 +709,43 @@ func _height_at(tile_x: int, tile_y: int) -> int:
 	return _terrain_levels[index]
 
 
-func _refresh_fog(bridge: GameBridge) -> void:
-	if _fog == null:
+func _刷新迷雾(bridge: GameBridge) -> void:
+	if _迷雾 == null:
 		return
-	var states: PackedByteArray = bridge.VisionStates()
-	if states.size() < _fog_width * _fog_height:
+	var 版本: int = int(bridge.视野版本)
+	if _迷雾已同步 and 版本 == _迷雾版本:
+		return
+	_迷雾版本 = 版本
+	_迷雾已同步 = true
+	var 新状态: PackedByteArray = bridge.视野状态()
+	if 新状态.size() < _迷雾宽度 * _迷雾高度:
 		# 没有视野数据（例如回放的观战视角）：直接隐藏迷雾，展示完整地图。
-		_fog.visible = false
+		_迷雾.visible = false
+		_迷雾状态 = PackedByteArray()
 		return
-	_fog.visible = true
-	if _fog_states.size() != states.size():
-		_fog_states.resize(states.size())
-		_fog_states.fill(255)
-	var mesh := _fog.multimesh
-	for index in states.size():
-		var state: int = states[index]
-		if state == _fog_states[index]:
+	_迷雾.visible = true
+	if _迷雾状态.size() != 新状态.size():
+		_迷雾状态.resize(新状态.size())
+		_迷雾状态.fill(255)
+	var 网格 := _迷雾.multimesh
+	for 索引 in 新状态.size():
+		var 状态: int = 新状态[索引]
+		if 状态 == _迷雾状态[索引]:
 			continue
-		_fog_states[index] = state
-		match state:
+		_迷雾状态[索引] = 状态
+		match 状态:
 			2:
-				mesh.set_instance_color(index, FOG_VISIBLE_COLOR)
+				网格.set_instance_color(索引, FOG_VISIBLE_COLOR)
 			1:
-				mesh.set_instance_color(index, FOG_EXPLORED_COLOR)
+				网格.set_instance_color(索引, FOG_EXPLORED_COLOR)
 			_:
-				mesh.set_instance_color(index, FOG_UNEXPLORED_COLOR)
+				网格.set_instance_color(索引, FOG_UNEXPLORED_COLOR)
+
+
+## 同步视野并按版本复用：未变化时不取位图；返回当前缓存位图供小地图复用，避免同帧重复跨语言拷贝。
+func 同步视野(bridge: GameBridge) -> PackedByteArray:
+	_刷新迷雾(bridge)
+	return _迷雾状态
 
 func set_selection(ids: Array) -> void:
 	_selected_ids = ids.duplicate()

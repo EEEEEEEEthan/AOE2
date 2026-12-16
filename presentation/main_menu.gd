@@ -28,7 +28,7 @@ var _成就界面: 成就界面
 func _ready() -> void:
 	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
 	if 设置 != null:
-		设置.bind_static_texts(self)
+		设置.绑定静态文案(self)
 	_show_page(%MainPage)
 	if _is_dedicated():
 		_enter_dedicated_match.call_deferred()

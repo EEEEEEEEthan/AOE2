@@ -12,6 +12,9 @@ const 主菜单场景 := "res://presentation/main_menu.tscn"
 const 选项场景 := "res://presentation/options.tscn"
 const 主场景 := "res://presentation/main.tscn"
 const 分数图脚本 := "res://presentation/score_chart.gd"
+const KIND_UNIT := 0
+const KIND_VILLAGER := 1
+const KIND_BUILDING := 8
 
 
 func run() -> void:
@@ -110,7 +113,41 @@ func _检查对局界面() -> void:
 	var 分类行 := 界面.get_node_or_null("%ScoreCategoryRow") as Control
 	if 分类行 != null:
 		_检查控件树无中文(分类行, "score category row")
+	_检查动态命令页签(界面)
 	界面.queue_free()
+
+
+func _检查动态命令页签(界面: Node) -> void:
+	for 键 in ["建造", "建造 II", "科技", "升时代", "生产", "命令", "命令 II", "阵型", "快捷"]:
+		var 译文 := TranslationServer.translate(键)
+		check_true(not _contains_cjk(译文), "command page key localized: [%s]" % 译文)
+	var 科技页码译文 := TranslationServer.translate("科技 %d") % 2
+	check_true(not _contains_cjk(科技页码译文), "tech page numbered title localized: [%s]" % 科技页码译文)
+	var hud := 界面.get_node_or_null("Hud") as GameHud
+	check_true(hud != null, "main HUD for command page locale check")
+	if hud == null:
+		return
+	var 页码标签 := hud.find_child("页码", true, false) as Label
+	check_true(页码标签 != null, "command page label exists")
+	if 页码标签 == null:
+		return
+	var 玩家 := {
+		"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999,
+		"population_used": 0, "population_cap": 0, "age": 0, "research": 0,
+	}
+	var 村民 := {"name": "村民", "hp": 10, "max_hp": 10, "kind": KIND_VILLAGER, "team": 0}
+	var 士兵 := {"name": "剑士", "hp": 10, "max_hp": 10, "kind": KIND_UNIT, "team": 0}
+	var 城镇中心 := {
+		"id": 7, "name": "城镇中心", "hp": 10, "max_hp": 10, "kind": KIND_BUILDING, "team": 0,
+		"building_type": 1, "building_state": 1,
+		"building_progress": 1, "building_max_progress": 1,
+	}
+	for 选择 in [村民, 士兵, 城镇中心]:
+		hud.refresh(玩家, [选择], 0)
+		for 次数 in 6:
+			check_true(not _contains_cjk(页码标签.text),
+					"command page label localized: [%s]" % 页码标签.text)
+			hud._翻到下一页()
 
 
 func _检查分数图() -> void:

@@ -70,15 +70,15 @@ func _迷雾变化使缓存失效() -> void:
 	var 批次 := _构造批次()
 	var 视野 := PackedByteArray()
 	视野.resize(200)
-	小地图.update_snapshot(批次, 视野, 0)
+	小地图.更新快照(批次, 视野, 0)
 	check_true(小地图._地形纹理脏, "首个非空迷雾使地形缓存失效")
 	小地图._重建地形纹理()
 	check_true(not 小地图._地形纹理脏, "重建后地形缓存脏标记清除")
-	小地图.update_snapshot(批次, 视野, 0)
+	小地图.更新快照(批次, 视野, 0)
 	check_true(not 小地图._地形纹理脏, "迷雾未变不重建地形缓存")
 	var 新视野 := 视野.duplicate()
 	新视野[5] = 1
-	小地图.update_snapshot(批次, 新视野, 0)
+	小地图.更新快照(批次, 新视野, 0)
 	check_true(小地图._地形纹理脏, "迷雾变化使地形缓存失效")
 	小地图.queue_free()
 

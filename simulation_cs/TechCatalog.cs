@@ -534,7 +534,8 @@ public static class TechCatalog
     /// <summary>
     /// 本文明是否可研究该科技：全局合法、不在该文明禁用清单内，且属于该文明（通用科技无归属限制）。
     /// </summary>
-    public static bool IsAvailable(long civ, long techId) => CivilizationCatalog.IsTechEnabled(civ, techId);
+    public static bool IsAvailable(long civ, long techId, bool 全科技 = false) =>
+        CivilizationCatalog.IsTechEnabled(civ, techId, 全科技);
 
     /// <summary>该科技所属文明：-1 表示通用科技，否则仅该文明可研究。</summary>
     public static long RequiredCiv(long techId) =>
@@ -565,6 +566,7 @@ public static class TechCatalog
     /// <summary>科技前置科技：塔升级、海军升级、攻城武器升级、进贡科技、护甲三阶与帕提亚战术必须逐级研究，其余科技无前置（返回 -1）。</summary>
     public static long PrerequisiteTech(long techId) => techId switch
     {
+        TechBombardTower => TechChemistry,
         TechLargeTower => TechWatchTower,
         TechKeep => TechLargeTower,
         TechTownPatrol => TechTownWatch,
@@ -827,12 +829,10 @@ public static class TechCatalog
 
     /// <summary>
     /// 全局禁用位图：这些科技保留 id 与位序以兼容存档/网络位图，但任何文明都不可研究。
-    /// 炮塔无对应建筑与升级路径，禁用后不留下可研究却无玩法的死科技；
     /// 58/59 为已移除的通用文明虚构独特科技，占位保留但全局禁用（AOE-412）。
     /// </summary>
     public static readonly 研究位图 GloballyDisabledTechMask =
-        ResearchBit(TechBombardTower)
-        | ResearchBit(TechCivGenericMilitiaDrill)
+        ResearchBit(TechCivGenericMilitiaDrill)
         | ResearchBit(TechCivGenericFortifiedVillage);
 
     /// <summary>该科技是否被全局禁用（所有文明均不可研究，界面隐藏）。</summary>

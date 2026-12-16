@@ -40,6 +40,7 @@ public partial class GameBridge : Node, 对局服务上下文
     };
     private int _startingAge = (int)AoeSim.TechCatalog.AgeDark;
     private string _tutorialId = "";
+    private string _战役任务编号 = "";
     // 玩家名与文明仅供展示：不进入快照/校验和，避免影响确定性。
     private string[] _playerNames = System.Array.Empty<string>();
     private long[] _playerCivs = System.Array.Empty<long>();
@@ -186,7 +187,8 @@ public partial class GameBridge : Node, 对局服务上下文
     private static AoeSim.MatchConfig BuildMatchConfig(
         int victoryRules, int visibilityMode = 0,
         int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard) => new()
+        int gameMode = (int)AoeSim.GameMode.Standard,
+        bool 全科技 = false, string 战役任务 = "") => new()
         {
             Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
             ? (AoeSim.GameMode)gameMode
@@ -198,6 +200,8 @@ public partial class GameBridge : Node, 对局服务上下文
             ? (AoeSim.VisionMode)visibilityMode
             : AoeSim.VisionMode.Normal,
             PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
+            战役任务编号 = 战役任务 ?? "",
+            全科技 = 全科技,
         };
 
     private static string ResolveMapPath(string path)

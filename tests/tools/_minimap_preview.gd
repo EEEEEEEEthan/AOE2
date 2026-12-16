@@ -107,7 +107,7 @@ func _准备数据(小地图: Minimap) -> void:
 		"building_type": PackedInt32Array(建筑类型),
 		"count": 编号.size(),
 	}
-	小地图.update_snapshot(批次, 视野, 0)
+	小地图.更新快照(批次, 视野, 0)
 
 
 func _加入实体(编号: Array, 横坐标: Array, 纵坐标: Array, 队伍: Array, 种类: Array, 建筑类型: Array,

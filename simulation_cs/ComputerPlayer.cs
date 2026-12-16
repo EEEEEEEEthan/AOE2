@@ -184,7 +184,7 @@ public sealed partial class ComputerPlayer
         TechCatalog.TechAtonement, TechCatalog.TechHeresy,
     };
 
-    private sealed class 世界扫描
+    internal sealed class 世界扫描
     {
         public readonly List<long> 村民 = new();
         public readonly List<long> 渔船 = new();
@@ -201,6 +201,38 @@ public sealed partial class ComputerPlayer
         public int 房屋数;
         public int 房屋地基数;
         public int 水域食物节点数;
+
+        public void 重置()
+        {
+            村民.Clear();
+            渔船.Clear();
+            军事.Clear();
+            僧侣.Clear();
+            运输船.Clear();
+            贸易单位.Clear();
+            foreach (List<long> buildings in 完工建筑.Values)
+            {
+                buildings.Clear();
+            }
+            地基计数.Clear();
+            地基列表.Clear();
+            城镇中心 = -1;
+            城镇中心X = 0;
+            城镇中心Y = 0;
+            房屋数 = 0;
+            房屋地基数 = 0;
+            水域食物节点数 = 0;
+        }
+
+        public List<long> 完工列表(long type)
+        {
+            if (!完工建筑.TryGetValue(type, out List<long>? buildings))
+            {
+                buildings = new List<long>();
+                完工建筑[type] = buildings;
+            }
+            return buildings;
+        }
 
         public int 完工数量(long type) =>
             完工建筑.TryGetValue(type, out List<long>? buildings) ? buildings.Count : 0;
@@ -227,6 +259,15 @@ public sealed partial class ComputerPlayer
     private int _目标Y = -1;
     // 施工长期停在原地基（被后建建筑围死、村民无法到达）时的开始回合，超时后拆除重找位置。
     private readonly Dictionary<long, long> _停滞地基起始回合 = new();
+    private readonly List<LockstepCommand> _指令缓冲 = new();
+    private readonly HashSet<long> _忙碌施工者 = new();
+    private readonly HashSet<long> _已分配村民 = new();
+    private readonly List<(long Building, long Unit)> _军事生产候选 = new();
+    private readonly List<(int X, int Y)> _集结格 = new();
+    private readonly List<(int X, int Y)> _探测格 = new();
+    private long[]? _城堡单位;
+    private 回合世界索引? _当前索引;
+    private 回合世界索引? _独立索引;
 
     public ComputerPlayer(
         GameSim sim,
@@ -292,16 +333,29 @@ public sealed partial class ComputerPlayer
         _目标Y = state.TargetY;
     }
 
-    /// <summary>本决策回合要提交的指令；空列表表示本回合不行动。</summary>
+    /// <summary>独立的单 AI 决策入口，便于不经过服务器时直接调用。</summary>
     public List<LockstepCommand> Think(long turn)
     {
-        var commands = new List<LockstepCommand>();
+        _独立索引 ??= new 回合世界索引(Sim);
+        return Think(turn, _独立索引);
+    }
+
+    /// <summary>本决策回合要提交的指令；空列表表示本回合不行动。同一回合的多个 AI 共用回合索引。</summary>
+    internal List<LockstepCommand> Think(long turn, 回合世界索引 回合索引)
+    {
+        List<LockstepCommand> commands = _指令缓冲;
+        commands.Clear();
         if (_上次决策回合 + _档案.决策间隔回合 > turn)
         {
             return commands;
         }
         _上次决策回合 = turn;
-        世界扫描 scan = 扫描世界();
+        _当前索引 = 回合索引;
+        世界扫描 scan = 回合索引.获取队伍扫描(Team, turn);
+        if (scan.城镇中心 < 0)
+        {
+            用首个地基作锚点(scan);
+        }
         规划经济(commands, scan);
         规划建造(commands, scan);
         规划城墙(commands, scan);

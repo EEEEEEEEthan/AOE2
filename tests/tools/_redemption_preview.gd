@@ -50,7 +50,7 @@ func _capture() -> void:
 	var view := view_script.new() as Node3D
 	root.add_child(view)
 	view.call("build_terrain", bridge)
-	view.call("refresh", bridge)
+	view.call("刷新", bridge)
 
 	var batch := bridge.SnapshotBatch()
 	var teams: PackedInt32Array = batch.get("team", PackedInt32Array())
@@ -60,7 +60,7 @@ func _capture() -> void:
 			print("BUILDING team=%d" % int(teams[index]))
 	for frame in CAPTURE_FRAMES:
 		bridge.Step(TICK_SECONDS)
-		view.call("refresh", bridge)
+		view.call("刷新", bridge)
 		await get_tree().process_frame
 	await _save("redemption_building.png")
 	get_tree().quit(0)

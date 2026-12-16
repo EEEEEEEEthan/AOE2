@@ -771,13 +771,14 @@ public static partial class KernelSelfTest
     private static long 战斗值(GameSim 模拟, long 实体, string 列名) =>
         模拟.World.GetValue(实体, SimComponents.Combat, 列名);
 
-    /// <summary>大学科技对齐原作：炮塔不可研究、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
-    private static void CheckUniversityTechs(List<string> failures)
+    /// <summary>大学科技对齐原作：炮塔以化学为前置解锁火炮塔、城镇瞭望只加建筑视野、加热射击只对船只加伤。</summary>
+    private static void 检查大学科技(List<string> failures)
     {
         Expect(failures,
-            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
-            && !TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower),
-            "bombard tower is unavailable to every civ");
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower)
+            && TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechBombardTower)
+            && TechCatalog.PrerequisiteTech(TechCatalog.TechBombardTower) == TechCatalog.TechChemistry,
+            "bombard tower tech is researchable after chemistry for every civ");
 
         Expect(failures,
             TechCatalog.EffectStatOf(TechCatalog.TechTownWatch) == TechCatalog.StatSightRange

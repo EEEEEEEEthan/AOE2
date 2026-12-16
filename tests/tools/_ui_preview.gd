@@ -39,7 +39,7 @@ func _capture() -> void:
 			selected.append(int(entity["id"]))
 	controller.get("selection").set_ids(selected)
 	world.call("set_selection", selected)
-	controller.call("refresh")
+	controller.call("刷新")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("ui_selection.png")

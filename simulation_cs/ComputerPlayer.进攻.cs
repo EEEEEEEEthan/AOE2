@@ -47,7 +47,6 @@ public sealed partial class ComputerPlayer
 
     private bool 尝试寻找进攻目标(世界扫描 scan, out int targetX, out int targetY)
     {
-        SimWorld world = Sim.World;
         VisionGrid? vision = Sim.VisionFor(Team);
         int anchorX = scan.城镇中心X;
         int anchorY = scan.城镇中心Y;
@@ -59,27 +58,19 @@ public sealed partial class ComputerPlayer
         int enemyX = 0;
         int enemyY = 0;
         long closestEnemy = -1;
-        foreach (long id in world.Entities())
+        foreach (敌方候选记录 记录 in _当前索引!.敌方候选列表)
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Team)
-                || !world.HasComponent(id, SimComponents.Position)
-                || !world.HasComponent(id, SimComponents.Health))
+            if (记录.归属 == Team)
             {
                 continue;
             }
-            long owner = world.GetValue(id, SimComponents.Team, SimComponents.TeamId);
-            if (owner == Team || owner == GameSim.GaiaTeam)
+            if (vision != null && !vision.VisibleAt(记录.格X, 记录.格Y))
             {
                 continue;
             }
-            取格坐标(id, out int cellX, out int cellY);
-            if (vision != null && !vision.VisibleAt(cellX, cellY))
-            {
-                continue;
-            }
-            long distance = 距离平方(cellX, cellY, anchorX, anchorY);
-            bool isBuilding = world.HasComponent(id, SimComponents.Building);
-            if (!isBuilding && world.HasComponent(id, SimComponents.Combat)
+            long id = 记录.编号;
+            long distance = 距离平方(记录.格X, 记录.格Y, anchorX, anchorY);
+            if (!记录.是建筑 && 记录.是战斗单位
                 && distance <= 防御半径格数 * 防御半径格数)
             {
                 if (distance < defendDistance || (distance == defendDistance
@@ -87,8 +78,8 @@ public sealed partial class ComputerPlayer
                 {
                     defendDistance = distance;
                     defendUnit = id;
-                    defendX = cellX;
-                    defendY = cellY;
+                    defendX = 记录.格X;
+                    defendY = 记录.格Y;
                 }
             }
             if (distance < enemyDistance || (distance == enemyDistance
@@ -96,8 +87,8 @@ public sealed partial class ComputerPlayer
             {
                 enemyDistance = distance;
                 closestEnemy = id;
-                enemyX = cellX;
-                enemyY = cellY;
+                enemyX = 记录.格X;
+                enemyY = 记录.格Y;
             }
         }
         if (defendUnit >= 0)

@@ -231,8 +231,11 @@ public static partial class CombatSystem
         {
             ProjectileSystem.Launch(世界, 攻击者, 目标, 伤害);
             // 可驻军建筑每次齐射按驻军人数逐支追加箭矢：多箭可分别索敌、各自结算护甲与附加伤害。
+            // 火炮塔按原作只提供驻军庇护，不追加箭矢。
             long 追加箭数 = 0;
-            if (布局.建筑.组件.Has(攻击者) && 布局.驻军.组件.Has(攻击者))
+            if (布局.建筑.组件.Has(攻击者) && 布局.驻军.组件.Has(攻击者)
+                && BuildingTypes.驻军追加箭矢(
+                    布局.建筑.组件.Get(攻击者, 布局.建筑.BuildingType)))
             {
                 追加箭数 = 布局.驻军.组件.Get(攻击者, 布局.驻军.Count);
             }

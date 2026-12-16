@@ -13,9 +13,9 @@ const LOCALIZED_GROUP := "_localized_ui"
 const LOCALIZATION_TEXT_KEY := "localization_text_key"
 const LOCALIZATION_ITEM_KEYS := "localization_item_keys"
 const LOCALIZATION_TAB_KEYS := "localization_tab_keys"
-const LOCALIZATION_PROPERTY_KEYS := "localization_property_keys"
+const 本地化属性键 := "localization_property_keys"
 
-var _known_translation_keys: Dictionary = {}
+var _已知翻译键: Dictionary = {}
 
 const SECTION_DISPLAY := "display"
 const SECTION_AUDIO := "audio"
@@ -264,104 +264,96 @@ func bind_tab_titles(tabs: TabContainer, keys: Array) -> void:
 	_apply_tab_titles(tabs, keys)
 
 
-func bind_property(node: Node, property: String, key: String) -> void:
-	var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS, {})
-	entries[property] = {"key": key, "auto": false}
-	node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
-	node.add_to_group(LOCALIZED_GROUP)
-	node.set(property, TranslationServer.translate(key))
-
-
-func bind_static_texts(root: Node) -> void:
-	if _known_translation_keys.is_empty():
-		var file := FileAccess.open("res://presentation/localization.csv", FileAccess.READ)
-		if file == null:
+func 绑定静态文案(根节点: Node) -> void:
+	if _已知翻译键.is_empty():
+		var 文件 := FileAccess.open("res://presentation/localization.csv", FileAccess.READ)
+		if 文件 == null:
 			return
-		file.get_csv_line()
-		while not file.eof_reached():
-			var columns := file.get_csv_line()
-			if columns.size() >= 3 and not columns[0].strip_edges().is_empty():
-				_known_translation_keys[columns[0]] = true
-		file.close()
-	_bind_static_node(root)
+		文件.get_csv_line()
+		while not 文件.eof_reached():
+			var 列 := 文件.get_csv_line()
+			if 列.size() >= 3 and not 列[0].strip_edges().is_empty():
+				_已知翻译键[列[0]] = true
+		文件.close()
+	_绑定静态节点(根节点)
 
 
-func _bind_static_node(node: Node) -> void:
-	if node is Control:
-		var control := node as Control
-		_auto_bind_property(node, "tooltip_text", control.tooltip_text)
-		if (node is Label or node is Button) and not node is OptionButton:
-			_auto_bind_property(node, "text", control.text)
-		if node is LineEdit:
-			_auto_bind_property(node, "placeholder_text", (node as LineEdit).placeholder_text)
-		if node is RichTextLabel:
-			_auto_bind_property(node, "text", (node as RichTextLabel).text)
-		if node is OptionButton:
-			var option := node as OptionButton
-			var keys: Array = []
-			for index in option.item_count:
-				keys.append(option.get_item_text(index))
-			if not keys.is_empty() and keys.all(func(key: String) -> bool: return _known_translation_keys.has(key)):
-				bind_option_items(option, keys)
-		if node is TabContainer:
-			var tabs := node as TabContainer
-			var keys: Array = []
-			for index in tabs.get_tab_count():
-				keys.append(tabs.get_tab_title(index))
-			if not keys.is_empty() and keys.all(func(key: String) -> bool: return _known_translation_keys.has(key)):
-				bind_tab_titles(tabs, keys)
-	if node is Window:
-		var window := node as Window
-		_auto_bind_property(node, "title", window.title)
-		if node is AcceptDialog:
-			var dialog := node as AcceptDialog
-			_auto_bind_property(node, "dialog_text", dialog.dialog_text)
-			_auto_bind_property(node, "ok_button_text", dialog.ok_button_text)
-		if node is ConfirmationDialog:
-			_auto_bind_property(node, "cancel_button_text", (node as ConfirmationDialog).cancel_button_text)
-	for child in node.get_children():
-		_bind_static_node(child)
+func _绑定静态节点(节点: Node) -> void:
+	if 节点 is Control:
+		var 控件 := 节点 as Control
+		_自动绑定属性(节点, "tooltip_text", 控件.tooltip_text)
+		if (节点 is Label or 节点 is Button) and not 节点 is OptionButton:
+			_自动绑定属性(节点, "text", 控件.text)
+		if 节点 is LineEdit:
+			_自动绑定属性(节点, "placeholder_text", (节点 as LineEdit).placeholder_text)
+		if 节点 is RichTextLabel:
+			_自动绑定属性(节点, "text", (节点 as RichTextLabel).text)
+		if 节点 is OptionButton:
+			var 选项 := 节点 as OptionButton
+			var 键列表: Array = []
+			for 序号 in 选项.item_count:
+				键列表.append(选项.get_item_text(序号))
+			if not 键列表.is_empty() and 键列表.all(func(键: String) -> bool: return _已知翻译键.has(键)):
+				bind_option_items(选项, 键列表)
+		if 节点 is TabContainer:
+			var 页签 := 节点 as TabContainer
+			var 键列表: Array = []
+			for 序号 in 页签.get_tab_count():
+				键列表.append(页签.get_tab_title(序号))
+			if not 键列表.is_empty() and 键列表.all(func(键: String) -> bool: return _已知翻译键.has(键)):
+				bind_tab_titles(页签, 键列表)
+	if 节点 is Window:
+		var 窗口 := 节点 as Window
+		_自动绑定属性(节点, "title", 窗口.title)
+		if 节点 is AcceptDialog:
+			var 对话框 := 节点 as AcceptDialog
+			_自动绑定属性(节点, "dialog_text", 对话框.dialog_text)
+			_自动绑定属性(节点, "ok_button_text", 对话框.ok_button_text)
+		if 节点 is ConfirmationDialog:
+			_自动绑定属性(节点, "cancel_button_text", (节点 as ConfirmationDialog).cancel_button_text)
+	for 子节点 in 节点.get_children():
+		_绑定静态节点(子节点)
 
 
-func _auto_bind_property(node: Node, property: String, value: String) -> void:
-	var key := value
-	if key.strip_edges().is_empty() or not _known_translation_keys.has(key):
+func _自动绑定属性(节点: Node, 属性名: String, 文本: String) -> void:
+	var 键 := 文本
+	if 键.strip_edges().is_empty() or not _已知翻译键.has(键):
 		return
-	var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS, {})
-	if entries.has(property):
+	var 属性表: Dictionary = 节点.get_meta(本地化属性键, {})
+	if 属性表.has(属性名):
 		return
-	var translated := TranslationServer.translate(key)
-	entries[property] = {"key": key, "auto": true, "applied": translated}
-	node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
-	node.add_to_group(LOCALIZED_GROUP)
-	node.set(property, translated)
+	var 译文 := TranslationServer.translate(键)
+	属性表[属性名] = {"键": 键, "自动": true, "已用译文": 译文}
+	节点.set_meta(本地化属性键, 属性表)
+	节点.add_to_group(LOCALIZED_GROUP)
+	节点.set(属性名, 译文)
 
 
 func _refresh_localized_ui() -> void:
 	if not is_inside_tree():
 		return
-	for node: Node in get_tree().get_nodes_in_group(LOCALIZED_GROUP):
-		if node.has_meta(LOCALIZATION_TEXT_KEY):
-			(node as Control).text = TranslationServer.translate(str(node.get_meta(LOCALIZATION_TEXT_KEY)))
-		elif node.has_meta(LOCALIZATION_ITEM_KEYS):
-			_apply_option_items(node as OptionButton, node.get_meta(LOCALIZATION_ITEM_KEYS))
-		elif node.has_meta(LOCALIZATION_TAB_KEYS):
-			_apply_tab_titles(node as TabContainer, node.get_meta(LOCALIZATION_TAB_KEYS))
-		if node.has_meta(LOCALIZATION_PROPERTY_KEYS):
-			var entries: Dictionary = node.get_meta(LOCALIZATION_PROPERTY_KEYS)
-			var changed := false
-			for property in entries:
-				var entry: Dictionary = entries[property]
-				if bool(entry.get("auto", false)):
-					if str(node.get(property)) != str(entry.get("applied", "")):
+	for 节点: Node in get_tree().get_nodes_in_group(LOCALIZED_GROUP):
+		if 节点.has_meta(LOCALIZATION_TEXT_KEY):
+			(节点 as Control).text = TranslationServer.translate(str(节点.get_meta(LOCALIZATION_TEXT_KEY)))
+		elif 节点.has_meta(LOCALIZATION_ITEM_KEYS):
+			_apply_option_items(节点 as OptionButton, 节点.get_meta(LOCALIZATION_ITEM_KEYS))
+		elif 节点.has_meta(LOCALIZATION_TAB_KEYS):
+			_apply_tab_titles(节点 as TabContainer, 节点.get_meta(LOCALIZATION_TAB_KEYS))
+		if 节点.has_meta(本地化属性键):
+			var 属性表: Dictionary = 节点.get_meta(本地化属性键)
+			var 有变化 := false
+			for 属性名 in 属性表:
+				var 条目: Dictionary = 属性表[属性名]
+				if bool(条目.get("自动", false)):
+					if str(节点.get(属性名)) != str(条目.get("已用译文", "")):
 						continue
-				var translated := TranslationServer.translate(str(entry["key"]))
-				node.set(property, translated)
-				if entry.has("applied"):
-					entry["applied"] = translated
-					changed = true
-			if changed:
-				node.set_meta(LOCALIZATION_PROPERTY_KEYS, entries)
+				var 译文 := TranslationServer.translate(str(条目["键"]))
+				节点.set(属性名, 译文)
+				if 条目.has("已用译文"):
+					条目["已用译文"] = 译文
+					有变化 = true
+			if 有变化:
+				节点.set_meta(本地化属性键, 属性表)
 
 
 func _apply_option_items(option: OptionButton, keys: Array) -> void:

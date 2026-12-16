@@ -23,7 +23,7 @@ const SCENARIO_GOLDENS := [
 ]
 const RNG_DIGEST_12345 := 1825340387
 const RNG_DIGEST_999 := 813643442
-const DEMO_300 := 2115543205
+const DEMO_300 := 59122381
 
 
 func run() -> void:
@@ -51,6 +51,8 @@ func _对局与教学() -> void:
 	var failures := bridge.MatchSelfTest()
 	var tutorial_failures := bridge.TutorialSelfTest()
 	failures.append_array(tutorial_failures)
+	var 战役失败项 := bridge.战役自测()
+	failures.append_array(战役失败项)
 	for failure in failures:
 		print("FAIL: %s" % failure)
 	check_eq(failures.size(), 0, "c# match flow and tutorial self test")

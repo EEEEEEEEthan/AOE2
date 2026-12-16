@@ -15,6 +15,7 @@ const REASON_NAMES := {
 	5: "投降",
 	6: "平局",
 	7: "教程完成",
+	8: "战役",
 }
 
 var bridge: GameBridge
@@ -28,7 +29,7 @@ var _分数分类按钮组 := ButtonGroup.new()
 func _ready() -> void:
 	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
 	if 设置 != null:
-		设置.bind_static_texts(self)
+		设置.绑定静态文案(self)
 	bridge = GameBridge.new()
 	add_child(bridge)
 	%PauseMenu.restart_requested.connect(_on_restart_requested)
@@ -99,11 +100,11 @@ func _finish_setup() -> void:
 		_应用玩家颜色()
 	_apply_player_profiles()
 	_应用默认游戏速度()
-	%WorldView.refresh(bridge)
+	%WorldView.刷新(bridge)
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
 	_last_tick = bridge.ClientTick()
-	if bridge.HasTutorial:
+	if bridge.HasTutorial or bridge.是否战役:
 		(get_node("Hud") as GameHud).open_objectives()
 
 
@@ -170,7 +171,9 @@ func _start_session() -> void:
 		int(config.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE)),
 		int(config.get("visibility", MatchSetup.VISIBILITY_NORMAL)),
 		int(config.get("population_cap", MatchSetup.默认人口上限)),
-		int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD)))
+		int(config.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
+		bool(config.get("all_techs", false)),
+		String(config.get("campaign_mission", "")))
 
 
 func _process(delta: float) -> void:
@@ -182,8 +185,8 @@ func _process(delta: float) -> void:
 	var tick := bridge.ClientTick()
 	if tick != _last_tick:
 		_last_tick = tick
-		%WorldView.refresh(bridge)
-		%BattleController.refresh()
+		%WorldView.刷新(bridge)
+		%BattleController.刷新()
 	_refresh_result()
 
 
@@ -401,6 +404,8 @@ func _result_title() -> String:
 	var winner := bridge.MatchWinnerTeam()
 	if bridge.HasTutorial:
 		return tr("教程完成") if winner == bridge.MyTeam else tr("教程失败")
+	if bridge.是否战役:
+		return tr("胜利") if winner == bridge.MyTeam else tr("失败")
 	if winner < 0:
 		return tr("平局")
 	return tr("%s 胜利") % PlayerColors.name_of(winner)
@@ -427,7 +432,7 @@ func _记录对局结果() -> void:
 	var 时长秒: int = maxi(0, int(bridge.MatchEndTick())) / 30
 	档案.记录对局(文明名, 胜利, 时长秒, _对手难度文本())
 	# 仅本地单人战役对局、我方胜利时，把对应战役任务记为已完成，下次进入战役界面回显。
-	var 任务id := String(MatchSetup.config.get("campaign_mission", ""))
+	var 任务id: String = bridge.战役任务编号
 	if 胜利 and not 任务id.is_empty() and not bridge.IsMultiplayer:
 		档案.记录战役完成(任务id)
 
@@ -506,7 +511,7 @@ func _写入重开配置() -> void:
 		"map_name": map_name,
 		"map_path": map_path,
 		"tutorial_id": String(restart.get("tutorial_id", "")),
-		"campaign_mission": String(MatchSetup.config.get("campaign_mission", "")),
+		"campaign_mission": String(restart.get("campaign_mission", "")),
 		"ai_difficulty": int(restart.get("ai_difficulty", 2)),
 		"civ_ids": _转整数数组(restart.get("civ_ids", [])),
 		"玩家颜色": _转整数数组(restart.get("玩家颜色", [])),
@@ -523,6 +528,7 @@ func _写入重开配置() -> void:
 		"population_cap": int(restart.get("population_cap", MatchSetup.默认人口上限)),
 		"game_mode": int(restart.get("game_mode", MatchSetup.GAME_MODE_STANDARD)),
 		"game_speed": MatchSetup.游戏速度下标(),
+		"all_techs": bool(restart.get("all_techs", false)),
 	}
 
 

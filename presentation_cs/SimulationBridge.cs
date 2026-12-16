@@ -38,6 +38,9 @@ public partial class SimulationBridge : Node
     public Godot.Collections.Array<string> TutorialSelfTest() =>
         ToGodotArray(AoeSim.SelfTests.TutorialSelfTest.Run());
 
+    public Godot.Collections.Array<string> 战役自测() =>
+        ToGodotArray(AoeSim.SelfTests.战役自测.运行());
+
     public Godot.Collections.Array<string> WaterSelfTest() => ToGodotArray(AoeSim.SelfTests.WaterSelfTest.Run());
 
     public Godot.Collections.Array<string> HuntingSelfTest() => ToGodotArray(AoeSim.SelfTests.HuntingSelfTest.Run());
@@ -170,14 +173,14 @@ public partial class SimulationBridge : Node
         AoeSim.SnapshotFrame snapshot = AoeSim.SnapshotFrame.Build(
             sim.World, sim.Lockstep.Turn, sim.Match, sim.VisionFor(0), 0);
         AoeSim.SnapshotFrame decoded = AoeSim.SnapshotFrame.Decode(snapshot.Encode());
-        if (decoded.VisionStates.Length != snapshot.VisionStates.Length
-            || decoded.VisionStates.Length == 0)
+        if (decoded.视野状态.Length != snapshot.视野状态.Length
+            || decoded.视野状态.Length == 0)
         {
             return false;
         }
-        for (int index = 0; index < snapshot.VisionStates.Length; index++)
+        for (int index = 0; index < snapshot.视野状态.Length; index++)
         {
-            if (decoded.VisionStates[index] != snapshot.VisionStates[index])
+            if (decoded.视野状态[index] != snapshot.视野状态[index])
             {
                 return false;
             }
@@ -198,12 +201,12 @@ public partial class SimulationBridge : Node
         AoeSim.VisionGrid? vision = session.Server.Sim.VisionFor(session.Server.ViewTeam);
         int expectedEntities = AoeSim.SnapshotFrame.统计可见实体数(
             session.Server.Sim.World, vision, session.Server.ViewTeam);
-        bool hasVision = session.Client.Latest != null && session.Client.Latest.VisionStates.Length > 0;
+        bool 有视野 = session.Client.Latest != null && session.Client.Latest.视野状态.Length > 0;
         bool hasMap = session.Client.Map != null && session.Client.Map.TerrainTypes.Length > 0;
         return clientTick == 30
             && clientEntities == expectedEntities
             && expectedEntities > 0
-            && hasVision
+            && 有视野
             && hasMap
             && firstChecksum != 0;
     }

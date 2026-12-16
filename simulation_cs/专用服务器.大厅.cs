@@ -7,6 +7,67 @@ public sealed partial class 专用服务器
 {
     private bool 处于大厅 => _lobbyRules != null && !_matchRunning;
 
+    /// <summary>
+    /// 房间发现应答器查询的实时快照：只在大厅阶段应答，取最新房主名、规则、人数与端口；
+    /// 对局开始后返回 null，让发现线程保持沉默，避免已开局的房间还出现在列表里。
+    /// </summary>
+    private 房间发现应答? 生成房间发现应答()
+    {
+        if (_lobbyRules == null || _matchRunning)
+        {
+            return null;
+        }
+        lock (_clientsGate)
+        {
+            string 房主名 = "";
+            int 当前人数 = 0;
+            foreach (客户端通道 通道 in _clients)
+            {
+                if (!通道.Alive || !通道.已入场)
+                {
+                    continue;
+                }
+                当前人数 += 1;
+                if (通道.Team == 0)
+                {
+                    房主名 = 通道.Name;
+                }
+            }
+            foreach (KeyValuePair<long, (long 类型, long 难度)> entry in _座位配置)
+            {
+                if (entry.Value.类型 != (long)大厅座位类型.电脑)
+                {
+                    continue;
+                }
+                bool 已有真人 = false;
+                foreach (客户端通道 通道 in _clients)
+                {
+                    if (通道.Alive && 通道.已入场 && 通道.Team == entry.Key)
+                    {
+                        已有真人 = true;
+                        break;
+                    }
+                }
+                if (!已有真人)
+                {
+                    当前人数 += 1;
+                }
+            }
+            return new 房间发现应答
+            {
+                房间标识 = _发现房间标识,
+                房主名 = 房主名.Length > 0 ? 房主名 : "房主",
+                地图名 = _lobbyRules.MapName,
+                地图类型 = (long)_lobbyRules.Map,
+                游戏模式 = (long)_lobbyRules.Mode,
+                当前人数 = 当前人数,
+                最大人数 = Math.Max(1, _lobbyRules.MaxPlayers),
+                有密码 = !string.IsNullOrEmpty(_lobbyRules.房间密码),
+                游戏端口 = Port,
+            };
+        }
+    }
+
     /// <summary>握手帧带上本局节奏，客户端把 RTT 换算提前量时不再硬编码单一对局配置。</summary>
     private WelcomeFrame 生成欢迎帧(long team) => new()
     {
@@ -418,6 +479,10 @@ public sealed partial class 专用服务器
         {
             _lobbyRules.Mode = (GameMode)message.GameMode;
         }
+        if (message.全科技 >= 0)
+        {
+            _lobbyRules.全科技 = message.全科技 != 0;
+        }
         error = "";
         return true;
     }
@@ -516,6 +581,7 @@ public sealed partial class 专用服务器
                     Rules = _lobbyRules.Rules,
                     Visibility = _lobbyRules.Visibility,
                     PopulationCapMax = _lobbyRules.PopulationCapMax,
+                    全科技 = _lobbyRules.全科技,
                 },
                 civs, teams, startingResources, _lobbyRules.StartingAge);
         }
@@ -577,6 +643,7 @@ public sealed partial class 专用服务器
             锁定队伍 = _lobbyRules.锁定队伍 ? 1 : 0,
             PopulationCapMax = _lobbyRules.PopulationCapMax,
             GameMode = (long)_lobbyRules.Mode,
+            全科技 = _lobbyRules.全科技 ? 1 : 0,
             参与玩家数 = playerCount,
             Started = true,
             HostSeat = 0,
@@ -671,6 +738,7 @@ public sealed partial class 专用服务器
                 锁定队伍 = (_lobbyRules?.锁定队伍 ?? false) ? 1 : 0,
                 PopulationCapMax = _lobbyRules?.PopulationCapMax ?? MatchConfig.Standard.PopulationCapMax,
                 GameMode = (long)(_lobbyRules?.Mode ?? GameMode.Standard),
+                全科技 = (_lobbyRules?.全科技 ?? false) ? 1 : 0,
                 HostSeat = clients.Count > 0 ? clients[0].Team : -1,
                 Started = _matchRunning,
                 参与玩家数 = playerCount,

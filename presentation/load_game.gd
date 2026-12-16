@@ -19,7 +19,7 @@ func 配置为内嵌模式() -> void:
 func _ready() -> void:
 	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
 	if 设置 != null:
-		设置.bind_static_texts(self)
+		设置.绑定静态文案(self)
 	bridge = GameBridge.new()
 	add_child(bridge)
 	if _内嵌于对局:

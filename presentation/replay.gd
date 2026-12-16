@@ -54,7 +54,7 @@ func _localize_static_ui() -> void:
 		var control = get_node_or_null(path)
 		if control != null:
 			settings.bind_text(control, bindings[path])
-	settings.bind_static_texts(self)
+	settings.绑定静态文案(self)
 	%ErrorDialog.title = tr("录像错误")
 
 
@@ -119,7 +119,7 @@ func _rebuild_view() -> void:
 	_view = WorldView.new()
 	add_child(_view)
 	_view.build_terrain(bridge)
-	_view.refresh(bridge)
+	_view.刷新(bridge)
 	var camera: IsoCamera = %Camera as IsoCamera
 	camera.grid_width = float(bridge.GridWidth)
 	camera.grid_height = float(bridge.GridHeight)
@@ -147,7 +147,7 @@ func _应用观察视角() -> void:
 	bridge.SetReplayViewer(选中 - 1, %显示迷雾开关.button_pressed)
 	_last_tick = -1
 	if _view != null:
-		_view.refresh(bridge)
+		_view.刷新(bridge)
 	_刷新对局界面()
 
 
@@ -179,7 +179,7 @@ func _refresh_view_and_labels() -> void:
 	var tick: int = int(bridge.ReplayTick)
 	if tick != _last_tick:
 		_last_tick = tick
-		_view.refresh(bridge)
+		_view.刷新(bridge)
 		_刷新对局界面()
 	_suppress_progress = true
 	%Progress.value = tick
