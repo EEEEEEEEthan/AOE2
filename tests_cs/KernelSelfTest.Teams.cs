@@ -147,7 +147,7 @@ public static partial class KernelSelfTest
         sim.SimulateTick();
         Expect(failures, second.VisibleAt(5, 5), "cartography reveals ally's unit");
         Expect(failures, first.VisibleAt(18, 18), "cartography pools vision both ways");
-        Expect(failures, SameStates(first.States(), second.States()),
+        Expect(failures, SameStates(first.导出状态位图(), second.导出状态位图()),
             "cartography gives same-team players the same visibility");
     }
 

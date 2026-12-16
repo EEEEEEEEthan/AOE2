@@ -194,7 +194,7 @@ func setup(value: GameBridge) -> void:
 	minimap.order_requested.connect(指令.小地图下达指令)
 	minimap.受袭事件.connect(_记录受袭通知)
 	社交.绑定小地图按钮()
-	refresh()
+	刷新()
 	_focus_on_start()
 
 
@@ -249,11 +249,11 @@ func _连接界面信号() -> void:
 	hud.notice_jump_requested.connect(跳转镜头)
 
 
-func refresh() -> void:
-	var batch: Dictionary = bridge.SnapshotBatch()
-	if batch.is_empty():
+func 刷新() -> void:
+	var 批次: Dictionary = bridge.SnapshotBatch()
+	if 批次.is_empty():
 		return
-	实体.设置批次(batch)
+	实体.设置批次(批次)
 	光标.标记脏()
 	selection.剔除不存在的(实体.有编号)
 	指令.恢复待恢复选择()
@@ -261,7 +261,9 @@ func refresh() -> void:
 	_player = _find_player()
 	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
-	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
+	var 视野版本: int = int(bridge.视野版本)
+	var 迷雾: PackedByteArray = world_view.同步视野(bridge)
+	minimap.更新快照(批次, 迷雾, _my_team, 视野版本)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
 	建造.结算待建造()
 

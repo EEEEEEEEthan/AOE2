@@ -30,6 +30,8 @@ var _选择面板
 var _记分行: Array = []
 var _记分签名 := ""
 var _已连小地图信号 := false
+var _迷雾: PackedByteArray = PackedByteArray()
+var _迷雾版本 := -2
 
 
 func _ready() -> void:
@@ -73,7 +75,11 @@ func 刷新(选中条目: Array, 观察玩家编号: int, 着色队伍: int) -> 
 	_顶栏.更新顶栏(_按编号取玩家(玩家列表, 观察玩家编号), int(_bridge.ReplayTick))
 	_选择面板.显示选择(选中条目)
 	_约束选择面板高度(选中条目.size())
-	_minimap.update_snapshot(_bridge.SnapshotBatch(), _bridge.VisionStates(), 着色队伍)
+	var 视野版本: int = int(_bridge.视野版本)
+	if 视野版本 != _迷雾版本:
+		_迷雾版本 = 视野版本
+		_迷雾 = _bridge.视野状态()
+	_minimap.更新快照(_bridge.SnapshotBatch(), _迷雾, 着色队伍, 视野版本)
 	_刷新分数表(玩家列表)
 
 

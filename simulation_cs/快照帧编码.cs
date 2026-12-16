@@ -57,12 +57,13 @@ public sealed partial class SnapshotFrame
             {
                 writer.Write(removed);
             }
-            writer.Write(VisionWidth);
-            writer.Write(VisionHeight);
-            writer.Write(HasVision);
-            if (HasVision)
+            writer.Write(视野宽度);
+            writer.Write(视野高度);
+            writer.Write(包含视野);
+            writer.Write(当前视野版本);
+            if (包含视野)
             {
-                WriteVisionStates(writer, VisionStates);
+                写入视野状态(writer, 视野状态);
             }
             writer.Write(HasHistory);
             if (HasHistory)

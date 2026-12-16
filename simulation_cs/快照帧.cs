@@ -21,9 +21,9 @@ public sealed partial class SnapshotFrame
     /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
     public bool 全科技;
 
-    public long VisionWidth;
-    public long VisionHeight;
-    public bool HasVision;
+    public long 视野宽度;
+    public long 视野高度;
+    public bool 包含视野;
 
     private byte[] _视野状态 = System.Array.Empty<byte>();
 
@@ -31,21 +31,27 @@ public sealed partial class SnapshotFrame
     /// 视野位图按需生成：构建时只记下来源与版本，真正需要编码或读取时才逐格物化，
     /// 避免每个观察者每帧无差别分配整张位图。
     /// </summary>
-    public byte[] VisionStates
+    public byte[] 视野状态
     {
         get
         {
-            if (_视野状态.Length == 0 && HasVision && 视野来源 != null)
+            if (_视野状态.Length == 0 && 包含视野 && 视野来源 != null)
             {
-                _视野状态 = 视野来源.States();
+                _视野状态 = 视野来源.缓存状态位图();
             }
             return _视野状态;
         }
         set => _视野状态 = value;
     }
 
+    /// <summary>视野版本标识：随观察者视野变化递增且跨观察者唯一，表现层据此跳过未变化位图的拷贝与扫描。</summary>
+    public long 视野版本 => 当前视野版本;
+
+    /// <summary>快照是否已经物化过视野位图，供自测断言构建阶段保持懒加载。</summary>
+    internal bool 视野位图已物化 => _视野状态.Length != 0;
+
     internal VisionGrid? 视野来源;
-    internal long 视野版本;
+    internal long 当前视野版本;
 
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
 
@@ -258,10 +264,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (match != null)
         {
@@ -372,11 +375,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.视野来源 = vision;
-            frame.视野版本 = vision.版本;
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (shared.HasMatch)
         {
@@ -398,6 +397,16 @@ public sealed partial class SnapshotFrame
             frame.科技分数历史 = shared.科技分数历史;
         }
         return frame;
+    }
+
+    /// <summary>快照只记录视野来源与版本，位图留到真正读取/编码时按版本懒物化。</summary>
+    private static void 附加视野(SnapshotFrame frame, VisionGrid vision)
+    {
+        frame.视野宽度 = vision.Width;
+        frame.视野高度 = vision.Height;
+        frame.视野来源 = vision;
+        frame.当前视野版本 = vision.快照版本;
+        frame.包含视野 = true;
     }
 
     private static T[] 复制到复用数组<T>(List<T> 来源, ref T[]? 缓存)
