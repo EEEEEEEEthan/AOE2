@@ -58,6 +58,7 @@ var _集结X列 := PackedInt64Array()
 var _集结Y列 := PackedInt64Array()
 var _集结目标列 := PackedInt64Array()
 var _姿态列 := PackedInt32Array()
+var _国王列 := PackedInt32Array()
 
 var _上次编号列 := PackedInt64Array()
 var _编号到下标: Dictionary = {}
@@ -141,6 +142,7 @@ func 设置批次(批次: Dictionary) -> void:
 	_集结Y列 = 批次.get("rally_y", PackedInt64Array())
 	_集结目标列 = 批次.get("rally_target", PackedInt64Array())
 	_姿态列 = 批次.get("stance", PackedInt32Array())
+	_国王列 = 批次.get("is_king", PackedInt32Array())
 	if _编号列 != _上次编号列 or _编号到下标.size() != _数量:
 		_上次编号列 = _编号列.duplicate()
 		_重建编号索引()
@@ -360,6 +362,10 @@ func 战斗姿态(下标: int) -> int:
 	return _姿态列[下标] if 下标 < _姿态列.size() else 0
 
 
+func 是国王(下标: int) -> bool:
+	return 下标 >= 0 and 下标 < _国王列.size() and _国王列[下标] != 0
+
+
 func 条目创建次数() -> int:
 	return _条目创建次数
 
@@ -422,6 +428,7 @@ func 条目(下标: int) -> Dictionary:
 		"rally_y": 集结Y(下标),
 		"rally_target": 集结目标(下标),
 		"stance": 战斗姿态(下标),
+		"is_king": 1 if 是国王(下标) else 0,
 	}
 
 
@@ -431,7 +438,9 @@ func _名称(下标: int) -> String:
 	var 建筑种 := _建筑类型列[下标]
 	var 塔级 := 塔等级(下标)
 	var 键 := ""
-	if 类别 == _类别建筑:
+	if 是国王(下标):
+		键 = "king"
+	elif 类别 == _类别建筑:
 		键 = "b%d" % 建筑种
 		if 建筑种 == _桥接.BuildingTowerType:
 			键 += "_t%d" % 塔级
@@ -450,7 +459,9 @@ func _名称(下标: int) -> String:
 	if _名称缓存.has(键):
 		return _名称缓存[键]
 	var 名称 := "单位"
-	if 类别 == _类别建筑:
+	if 是国王(下标):
+		名称 = "国王"
+	elif 类别 == _类别建筑:
 		if 建筑种 == _桥接.BuildingTowerType:
 			名称 = _桥接.TowerName(塔级)
 		else:

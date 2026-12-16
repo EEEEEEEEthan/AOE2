@@ -617,6 +617,7 @@ public sealed partial class SnapshotFrame
         long stance = layout.战斗.组件.Has(id)
             ? layout.战斗.组件.Get(id, layout.战斗.Stance)
             : CombatStance.Aggressive;
+        long isKing = layout.国王.组件.Has(id) ? 1 : 0;
         return new 实体快照构建器
         {
             X = layout.位置.组件.Get(id, layout.位置.X),
@@ -673,6 +674,7 @@ public sealed partial class SnapshotFrame
             Idle = idle,
             Sight = sight,
             Stance = stance,
+            IsKing = isKing,
         }.构建(id);
     }
 

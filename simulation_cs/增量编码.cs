@@ -11,8 +11,8 @@ namespace AoeSim;
 /// </summary>
 public sealed class SnapshotDelta
 {
-    /// <summary>实体全部 54 个可变字段的掩码（Id 恒写，不占位）。</summary>
-    public const ulong AllFields = (1ul << 54) - 1ul;
+    /// <summary>实体全部 55 个可变字段的掩码（Id 恒写，不占位）。</summary>
+    public const ulong AllFields = (1ul << 55) - 1ul;
 
     private readonly Dictionary<long, EntitySnapshot> _上一帧 = new();
     private readonly HashSet<long> _当前实体集合 = new();
