@@ -23,7 +23,7 @@ func _capture() -> void:
 	var world := view_script.new() as Node3D
 	add_child(world)
 	world.call("build_terrain", bridge)
-	world.call("refresh", bridge)
+	world.call("刷新", bridge)
 
 	MatchSetup.set_prepared(bridge, world)
 	var packed: PackedScene = load("res://presentation/main.tscn") as PackedScene
@@ -43,7 +43,7 @@ func _capture() -> void:
 			选中.append(int(entity["id"]))
 	controller.get("selection").set_ids(选中)
 	scene.get_node("WorldView").call("set_selection", 选中)
-	controller.call("refresh")
+	controller.call("刷新")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("attack_ground_button.png")

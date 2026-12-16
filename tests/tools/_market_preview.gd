@@ -40,7 +40,7 @@ func _capture() -> void:
 	if not market.is_empty():
 		controller.get("selection").set_ids([int(market["id"])])
 		world.call("set_selection", [int(market["id"])])
-		controller.call("refresh")
+		controller.call("刷新")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("market_panel.png")

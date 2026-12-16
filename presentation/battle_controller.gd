@@ -194,7 +194,7 @@ func setup(value: GameBridge) -> void:
 	minimap.order_requested.connect(指令.小地图下达指令)
 	minimap.受袭事件.connect(_记录受袭通知)
 	社交.绑定小地图按钮()
-	refresh()
+	刷新()
 	_focus_on_start()
 
 

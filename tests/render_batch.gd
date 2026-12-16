@@ -16,11 +16,11 @@ func run() -> void:
 	_连续快照复用缓冲()
 	_快照不分配托管数组()
 	_快照只转换变化列()
-	_world_batches_units_and_caches_fog()
+	_世界批处理与迷雾缓存()
 	_units_interpolate_between_snapshots()
 	_static_units_skip_transform_upload()
 	_interpolation_scales_to_many_units()
-	_minimap_terrain_and_fog()
+	_小地图地形与迷雾()
 	_minimap_damage_raises_alerts()
 	_minimap_ignores_columns_past_count()
 
@@ -190,7 +190,7 @@ func _快照只转换变化列() -> void:
 	bridge.queue_free()
 
 
-func _world_batches_units_and_caches_fog() -> void:
+func _世界批处理与迷雾缓存() -> void:
 	var bridge := GameBridge.new()
 	add_child(bridge)
 	bridge.StartLocalDemo()
@@ -220,10 +220,10 @@ func _world_batches_units_and_caches_fog() -> void:
 	check_true(bucket_count > 0, "units are grouped into MultiMesh buckets")
 	check_eq(world.get("_units").size(), expected_buildings, "buildings stay individual nodes")
 
-	var fog_states: PackedByteArray = world.get("_迷雾状态")
-	check_eq(fog_states.size(), bridge.视野状态().size(), "fog caches one state per cell")
+	var 迷雾状态: PackedByteArray = world.get("_迷雾状态")
+	check_eq(迷雾状态.size(), bridge.视野状态().size(), "fog caches one state per cell")
 	world.刷新(bridge)
-	check_eq(int(world.get("_迷雾状态").size()), fog_states.size(), "fog refresh keeps its cache")
+	check_eq(int(world.get("_迷雾状态").size()), 迷雾状态.size(), "fog refresh keeps its cache")
 	bridge.queue_free()
 	world.queue_free()
 
@@ -430,7 +430,7 @@ func _并发倍率() -> float:
 
 
 ## 小地图地形着色：每格类型映射成地形调色板，迷雾在其上叠加。
-func _minimap_terrain_and_fog() -> void:
+func _小地图地形与迷雾() -> void:
 	var minimap := Minimap.new()
 	add_child(minimap)
 	minimap.set_map_size(4, 3)
@@ -461,20 +461,20 @@ func _minimap_damage_raises_alerts() -> void:
 	var bridge := GameBridge.new()
 	minimap.setup(null, bridge)
 	minimap.set_map_size(8, 8)
-	var fog := PackedByteArray()
-	fog.resize(64)
-	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [100], [1], [1], fog)
+	var 迷雾 := PackedByteArray()
+	迷雾.resize(64)
+	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [100], [1], [1], 迷雾)
 	check_true(not minimap.get("_alerts").has(1), "full health raises no alert")
-	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [40], [1], [1], fog)
+	_push_minimap(minimap, [1], [2.0], [2.0], [0], [KIND_UNIT], [40], [1], [1], 迷雾)
 	check_true(minimap.get("_alerts").has(1), "losing health raises an alert for our unit")
 	check_true(
 		is_equal_approx(minimap.get("_alerts")[1]["x"], 2.0),
 		"alert keeps the damaged position")
-	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [100], [1], [1], fog)
-	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [10], [1], [1], fog)
+	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [100], [1], [1], 迷雾)
+	_push_minimap(minimap, [2], [3.0], [3.0], [1], [KIND_UNIT], [10], [1], [1], 迷雾)
 	check_true(not minimap.get("_alerts").has(2), "enemy damage never alerts us")
-	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [80], [3], [2], fog)
-	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [50], [3], [2], fog)
+	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [80], [3], [2], 迷雾)
+	_push_minimap(minimap, [3], [4.0], [4.0], [0], [KIND_BUILDING], [50], [3], [2], 迷雾)
 	check_true(minimap.get("_alerts").has(3), "damaged buildings raise an alert")
 	check_true(
 		is_equal_approx(minimap.get("_alerts")[3]["x"], 5.5),
@@ -490,16 +490,16 @@ func _minimap_ignores_columns_past_count() -> void:
 	var minimap := Minimap.new()
 	add_child(minimap)
 	minimap.set_map_size(8, 8)
-	var fog := PackedByteArray()
-	fog.resize(64)
+	var 迷雾 := PackedByteArray()
+	迷雾.resize(64)
 	_push_minimap(
 		minimap, [1, 2, 3, 4], [2.0, 2.0, 2.0, 2.0], [2.0, 2.0, 2.0, 2.0],
 		[0, 0, 0, 0], [KIND_UNIT, KIND_UNIT, KIND_UNIT, KIND_UNIT],
-		[100, 100, 100, 100], [1, 1, 1, 1], [1, 1, 1, 1], fog)
+		[100, 100, 100, 100], [1, 1, 1, 1], [1, 1, 1, 1], 迷雾)
 	_push_minimap(
 		minimap, [1, 2, 3, 4], [2.0, 2.0, 2.0, 2.0], [2.0, 2.0, 2.0, 2.0],
 		[0, 0, 0, 0], [KIND_UNIT, KIND_UNIT, KIND_UNIT, KIND_UNIT],
-		[100, 100, 10, 10], [1, 1, 1, 1], [1, 1, 1, 1], fog, 2)
+		[100, 100, 10, 10], [1, 1, 1, 1], [1, 1, 1, 1], 迷雾, 2)
 	check_true(not minimap.get("_alerts").has(3), "columns past count never raise alerts")
 	check_true(not minimap.get("_alerts").has(4), "stale columns are ignored when the count shrinks")
 	minimap.queue_free()
@@ -515,7 +515,7 @@ func _push_minimap(
 		hp: Array,
 		widths: Array,
 		heights: Array,
-		fog: PackedByteArray,
+		迷雾: PackedByteArray,
 		count_override: int = -1) -> void:
 	var batch := {
 		"count": count_override if count_override >= 0 else ids.size(),
@@ -528,7 +528,7 @@ func _push_minimap(
 		"width": PackedInt32Array(widths),
 		"height": PackedInt32Array(heights),
 	}
-	minimap.更新快照(batch, fog, 0)
+	minimap.更新快照(batch, 迷雾, 0)
 
 
 func _first_villager(bridge: GameBridge) -> Dictionary:
