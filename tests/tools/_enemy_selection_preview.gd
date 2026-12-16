@@ -42,7 +42,7 @@ func _capture() -> void:
 		await get_tree().process_frame
 	# 截图专用：揭示整张地图视野，让敌方单位/建筑出现在快照里。
 	bridge.call("RevealAllVision")
-	controller.call("refresh")
+	controller.call("刷新")
 
 	var 敌方单位 := {}
 	var 敌方建筑 := {}
@@ -57,7 +57,7 @@ func _capture() -> void:
 	if not 敌方单位.is_empty():
 		_聚焦(controller, camera, 敌方单位)
 		controller.get("selection").set_ids([int(敌方单位["id"])])
-		controller.call("refresh")
+		controller.call("刷新")
 		for frame in SETTLE_FRAMES:
 			await get_tree().process_frame
 		await _save("enemy_unit_selection.png")
@@ -65,7 +65,7 @@ func _capture() -> void:
 	if not 敌方建筑.is_empty():
 		_聚焦(controller, camera, 敌方建筑)
 		controller.get("selection").set_ids([int(敌方建筑["id"])])
-		controller.call("refresh")
+		controller.call("刷新")
 		for frame in SETTLE_FRAMES:
 			await get_tree().process_frame
 		await _save("enemy_building_selection.png")

@@ -98,26 +98,15 @@ public sealed partial class ComputerPlayer
 
     private long 寻找最近圣物(int 起点X, int 起点Y)
     {
-        SimWorld 世界 = Sim.World;
         long 最佳 = -1;
         long 最近距离 = long.MaxValue;
-        foreach (long 编号 in 世界.Entities())
+        foreach (圣物记录 记录 in _当前索引!.空闲圣物列表)
         {
-            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.Relic))
-            {
-                continue;
-            }
-            if (世界.GetValue(编号, SimComponents.Relic, SimComponents.Carrier) >= 0
-                || 世界.GetValue(编号, SimComponents.Relic, SimComponents.StoredIn) >= 0)
-            {
-                continue;
-            }
-            取格坐标(编号, out int 格X, out int 格Y);
-            long 距离 = 距离平方(起点X, 起点Y, 格X, 格Y);
-            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
+            long 距离 = 距离平方(起点X, 起点Y, 记录.格X, 记录.格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 记录.编号 < 最佳)))
             {
                 最近距离 = 距离;
-                最佳 = 编号;
+                最佳 = 记录.编号;
             }
         }
         return 最佳;
@@ -125,33 +114,19 @@ public sealed partial class ComputerPlayer
 
     private long 寻找最近受伤友军(long 僧侣, int 起点X, int 起点Y)
     {
-        SimWorld 世界 = Sim.World;
         long 最佳 = -1;
         long 最近距离 = long.MaxValue;
-        foreach (long 编号 in 世界.Entities())
+        foreach (受伤单位记录 记录 in _当前索引!.受伤单位列表)
         {
-            if (!世界.IsAlive(编号) || 编号 == 僧侣 || !世界.HasComponent(编号, SimComponents.Health)
-                || 世界.HasComponent(编号, SimComponents.Building))
+            if (记录.编号 == 僧侣 || 记录.归属 != Team)
             {
                 continue;
             }
-            if (!世界.HasComponent(编号, SimComponents.Team)
-                || 世界.GetValue(编号, SimComponents.Team, SimComponents.TeamId) != Team)
-            {
-                continue;
-            }
-            long 生命 = 世界.GetValue(编号, SimComponents.Health, SimComponents.Hp);
-            long 最大生命 = 世界.GetValue(编号, SimComponents.Health, SimComponents.MaxHp);
-            if (生命 >= 最大生命)
-            {
-                continue;
-            }
-            取格坐标(编号, out int 格X, out int 格Y);
-            long 距离 = 距离平方(起点X, 起点Y, 格X, 格Y);
-            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
+            long 距离 = 距离平方(起点X, 起点Y, 记录.格X, 记录.格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 记录.编号 < 最佳)))
             {
                 最近距离 = 距离;
-                最佳 = 编号;
+                最佳 = 记录.编号;
             }
         }
         return 最佳;
@@ -159,32 +134,23 @@ public sealed partial class ComputerPlayer
 
     private long 寻找最近可见敌军(int 起点X, int 起点Y, VisionGrid? 视野)
     {
-        SimWorld 世界 = Sim.World;
         long 最佳 = -1;
         long 最近距离 = long.MaxValue;
-        foreach (long 编号 in 世界.Entities())
+        foreach (敌方候选记录 记录 in _当前索引!.敌方候选列表)
         {
-            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.Health)
-                || 世界.HasComponent(编号, SimComponents.Building)
-                || !世界.HasComponent(编号, SimComponents.Team))
+            if (记录.是建筑 || 记录.归属 == Team)
             {
                 continue;
             }
-            long 归属 = 世界.GetValue(编号, SimComponents.Team, SimComponents.TeamId);
-            if (归属 == Team || 归属 == GameSim.GaiaTeam)
+            if (视野 != null && !视野.VisibleAt(记录.格X, 记录.格Y))
             {
                 continue;
             }
-            取格坐标(编号, out int 格X, out int 格Y);
-            if (视野 != null && !视野.VisibleAt(格X, 格Y))
-            {
-                continue;
-            }
-            long 距离 = 距离平方(起点X, 起点Y, 格X, 格Y);
-            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 编号 < 最佳)))
+            long 距离 = 距离平方(起点X, 起点Y, 记录.格X, 记录.格Y);
+            if (距离 < 最近距离 || (距离 == 最近距离 && (最佳 < 0 || 记录.编号 < 最佳)))
             {
                 最近距离 = 距离;
-                最佳 = 编号;
+                最佳 = 记录.编号;
             }
         }
         return 最佳;

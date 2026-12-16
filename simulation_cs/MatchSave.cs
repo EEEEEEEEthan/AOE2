@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 9;
+    public const int FormatVersion = 11;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -62,7 +62,7 @@ public sealed class MatchSaveData
     public byte[] NavResourceBlocked = System.Array.Empty<byte>();
     public SimulationServerState? ServerState;
     public MatchRuntimeState? MatchRuntime;
-    public List<byte[]> VisionStates = new();
+    public List<byte[]> 视野状态列表 = new();
     public List<long> AliveIds = new();
     public List<ComponentRecord> Components = new();
 
@@ -100,11 +100,11 @@ public sealed class MatchSaveData
         WriteBytes(writer, NavResourceBlocked);
         WriteServerState(writer, ServerState);
         WriteMatchRuntime(writer, MatchRuntime);
-        writer.Write(VisionStates.Count);
-        foreach (byte[] states in VisionStates)
+        writer.Write(视野状态列表.Count);
+        foreach (byte[] 状态 in 视野状态列表)
         {
-            writer.Write(states.Length);
-            writer.Write(states);
+            writer.Write(状态.Length);
+            writer.Write(状态);
         }
         writer.Write(AliveIds.Count);
         foreach (long id in AliveIds)
@@ -172,7 +172,7 @@ public sealed class MatchSaveData
             {
                 throw new InvalidDataException("存档视野数据非法");
             }
-            data.VisionStates.Add(reader.ReadBytes(length));
+            data.视野状态列表.Add(reader.ReadBytes(length));
         }
         int aliveCount = reader.ReadInt32();
         if (aliveCount < 0)
@@ -263,6 +263,8 @@ public sealed class MatchSaveData
         writer.Write((int)Config.Visibility);
         writer.Write(Config.PopulationCapMax);
         writer.Write((int)Config.Mode);
+        writer.Write(Config.战役任务编号 ?? "");
+        writer.Write(Config.全科技);
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
         writer.Write(SavedChecksum);
@@ -541,6 +543,8 @@ public sealed class MatchSaveData
         var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
         long populationCapMax = format >= 7 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         var mode = format >= 8 ? (GameMode)reader.ReadInt32() : GameMode.Standard;
+        string 战役任务编号 = format >= 11 ? reader.ReadString() : "";
+        bool 全科技 = format >= 10 && reader.ReadBoolean();
         data.Config = new MatchConfig
         {
             Rules = rules,
@@ -550,6 +554,8 @@ public sealed class MatchSaveData
             Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
             PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
             Mode = System.Enum.IsDefined(typeof(GameMode), mode) ? mode : GameMode.Standard,
+            战役任务编号 = 战役任务编号,
+            全科技 = 全科技,
         };
         data.AiDifficulty = reader.ReadInt32();
         data.SavedTick = reader.ReadInt64();
@@ -599,7 +605,7 @@ public sealed class MatchSaveData
         data.NavResourceBlocked = (byte[])nav.ResourceBlocked.Clone();
         for (int player = 0; player < sim.Vision.Count; player++)
         {
-            data.VisionStates.Add(sim.Vision[player].States());
+            data.视野状态列表.Add(sim.Vision[player].导出状态位图());
         }
         foreach (long id in world.Entities())
         {
@@ -704,10 +710,14 @@ public sealed class MatchSaveData
             {
                 sim.Match.RestoreRuntime(MatchRuntime);
             }
+            if (sim.Match != null && !string.IsNullOrEmpty(Config.战役任务编号))
+            {
+                sim.战役 = 战役剧本.恢复(sim, Config.战役任务编号);
+            }
         }
-        for (int player = 0; player < sim.Vision.Count && player < VisionStates.Count; player++)
+        for (int player = 0; player < sim.Vision.Count && player < 视野状态列表.Count; player++)
         {
-            sim.Vision[player].LoadStates(VisionStates[player]);
+            sim.Vision[player].LoadStates(视野状态列表[player]);
         }
         sim.RestoreDerivedIndexes();
         long restoredChecksum = world.Checksum();

@@ -10,7 +10,7 @@ internal static class GameQueries
     /// 只读科技树数据：按科技 id 顺序给出名称、时代、前置建筑、造价、研发 tick
     /// 与本文明是否可用，供表现层渲染，不触及对局状态。
     /// </summary>
-    public static Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ)
+    public static Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ, bool 全科技 = false)
     {
         var entries = new System.Collections.Generic.List<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
@@ -36,7 +36,7 @@ internal static class GameQueries
                 { "food", AoeSim.TechCatalog.TechFoodCostOf(techId) },
                 { "gold", AoeSim.TechCatalog.TechGoldCostOf(techId) },
                 { "research_ticks", AoeSim.TechCatalog.TechResearchTicksFor(techId) },
-                { "available", AoeSim.TechCatalog.IsAvailable(civ, techId) },
+                { "available", AoeSim.TechCatalog.IsAvailable(civ, techId, 全科技) },
                 { "civ_unique", AoeSim.TechCatalog.IsCivUnique(techId) },
                 { "required_civ", AoeSim.TechCatalog.RequiredCiv(techId) },
                 { "required_civ_name", AoeSim.TechCatalog.RequiredCivName(techId) },
@@ -309,6 +309,7 @@ internal static class GameQueries
         for (long type = AoeSim.BuildingTypes.TownCenter; type <= AoeSim.BuildingTypes.MaxKnown; type++)
         {
             AoeSim.ResourceCost cost = AoeSim.BuildingTypes.Cost(type);
+            long 所需科技 = AoeSim.BuildingTypes.所需科技(type);
             result.Add(new Godot.Collections.Dictionary
             {
                 { "id", type },
@@ -316,6 +317,8 @@ internal static class GameQueries
                 { "width", AoeSim.BuildingTypes.SizeWidth(type) },
                 { "height", AoeSim.BuildingTypes.SizeHeight(type) },
                 { "age", AoeSim.BuildingTypes.AgeOf(type) },
+                { "requires_tech", 所需科技 },
+                { "requires_tech_name", 所需科技 >= 0 ? AoeSim.TechCatalog.TechName(所需科技) : "" },
                 { "wood", cost.Wood },
                 { "food", cost.Food },
                 { "gold", cost.Gold },
@@ -392,13 +395,13 @@ internal static class GameQueries
     /// 供表现层随所选建筑动态生成研究按钮。联机时按本地席位文明过滤。
     /// </summary>
     public static Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(
-        long buildingType, long civ)
+        long buildingType, long civ, bool 全科技 = false)
     {
         var result = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         for (long techId = 0; techId < AoeSim.TechCatalog.TechCount; techId++)
         {
             if (AoeSim.TechCatalog.RequiredBuilding(techId) != buildingType
-                || !AoeSim.TechCatalog.IsAvailable(civ, techId))
+                || !AoeSim.TechCatalog.IsAvailable(civ, techId, 全科技))
             {
                 continue;
             }

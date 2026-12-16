@@ -32,10 +32,10 @@ func _capture() -> void:
 	world.set("_units", {})
 	world.set("_单位批次表", {})
 	world.call("build_terrain", bridge)
-	world.call("refresh", bridge)
-	var fog: Variant = world.get("_fog")
-	if fog != null:
-		fog.visible = false
+	world.call("刷新", bridge)
+	var 迷雾: Variant = world.get("_迷雾")
+	if 迷雾 != null:
+		迷雾.visible = false
 	camera.set("grid_width", 44.0)
 	camera.set("grid_height", 20.0)
 	camera.set("focus", Vector3(20.0, 0.0, 9.0))
@@ -47,7 +47,7 @@ func _capture() -> void:
 	if not ship.is_empty():
 		controller.get("selection").set_ids([int(ship["id"])])
 		world.call("set_selection", [int(ship["id"])])
-		controller.call("refresh")
+		controller.call("刷新")
 	for frame in SETTLE_FRAMES:
 		await get_tree().process_frame
 	await _save("trade_ship.png")

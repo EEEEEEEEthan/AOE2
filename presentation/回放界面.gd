@@ -6,6 +6,7 @@ extends Node
 
 const 顶栏脚本 = preload("res://presentation/hud顶栏.gd")
 const 选择面板脚本 = preload("res://presentation/hud选择面板.gd")
+const 胜利进度脚本 = preload("res://presentation/hud胜利进度.gd")
 const 分数表头 := ["玩家", "总分", "军事", "经济", "科技"]
 const 选择面板单行高度 := 124.0
 const 选择面板多行高度 := 164.0
@@ -27,14 +28,18 @@ var _camera: IsoCamera
 var _minimap: Minimap
 var _顶栏
 var _选择面板
+var _胜利进度
 var _记分行: Array = []
 var _记分签名 := ""
 var _已连小地图信号 := false
+var _迷雾: PackedByteArray = PackedByteArray()
+var _迷雾版本 := -2
 
 
 func _ready() -> void:
 	_顶栏 = 顶栏脚本.new(self)
 	_选择面板 = 选择面板脚本.new(self)
+	_胜利进度 = 胜利进度脚本.new(self, 70.0)
 
 
 ## 绑定回放桥接与镜头：重建小地图地图尺寸/地形并连接左键跳转；不连接右键指令。
@@ -73,8 +78,13 @@ func 刷新(选中条目: Array, 观察玩家编号: int, 着色队伍: int) -> 
 	_顶栏.更新顶栏(_按编号取玩家(玩家列表, 观察玩家编号), int(_bridge.ReplayTick))
 	_选择面板.显示选择(选中条目)
 	_约束选择面板高度(选中条目.size())
-	_minimap.update_snapshot(_bridge.SnapshotBatch(), _bridge.VisionStates(), 着色队伍)
+	var 视野版本: int = int(_bridge.视野版本)
+	if 视野版本 != _迷雾版本:
+		_迷雾版本 = 视野版本
+		_迷雾 = _bridge.视野状态()
+	_minimap.更新快照(_bridge.SnapshotBatch(), _迷雾, 着色队伍, 视野版本)
 	_刷新分数表(玩家列表)
+	_胜利进度.更新(_bridge)
 
 
 ## 人口达上限等提示在回放中不弹窗，避免干扰观看。

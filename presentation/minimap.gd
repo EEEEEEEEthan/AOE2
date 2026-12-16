@@ -55,7 +55,8 @@ var _teams: PackedInt32Array = PackedInt32Array()
 var _kinds: PackedInt32Array = PackedInt32Array()
 var _count := 0
 var _building_types: PackedInt32Array = PackedInt32Array()
-var _fog: PackedByteArray = PackedByteArray()
+var _迷雾: PackedByteArray = PackedByteArray()
+var _迷雾版本 := -2
 var _terrain: PackedInt32Array = PackedInt32Array()
 var _width := 0
 var _height := 0
@@ -100,21 +101,28 @@ func setup(camera: IsoCamera, bridge: GameBridge) -> void:
 	_kind_trade_ship = bridge.KindTradeShip
 
 
-func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> void:
-	if batch.is_empty():
+func 更新快照(批次: Dictionary, 迷雾: PackedByteArray, 我方队伍: int, 视野版本: int = -1) -> void:
+	if 批次.is_empty():
 		return
-	_ids = batch["ids"]
-	_positions_x = batch["x"]
-	_positions_y = batch["y"]
-	_teams = batch["team"]
-	_kinds = batch["kind"]
-	_count = int(batch["count"])
-	_building_types = batch.get("building_type", PackedInt32Array())
-	if fog != _fog:
-		_fog = fog
+	_ids = 批次["ids"]
+	_positions_x = 批次["x"]
+	_positions_y = 批次["y"]
+	_teams = 批次["team"]
+	_kinds = 批次["kind"]
+	_count = int(批次["count"])
+	_building_types = 批次.get("building_type", PackedInt32Array())
+	if 视野版本 >= 0:
+		# 有版本号时只在版本变化时替换并重建小地图纹理，跳过整表位图比较。
+		if _迷雾版本 != 视野版本:
+			_迷雾版本 = 视野版本
+			_迷雾 = 迷雾
+			_地形纹理脏 = true
+	elif _迷雾版本 >= 0 or 迷雾 != _迷雾:
+		_迷雾版本 = 视野版本
+		_迷雾 = 迷雾
 		_地形纹理脏 = true
-	_my_team = my_team
-	_detect_damage(batch)
+	_my_team = 我方队伍
+	_detect_damage(批次)
 	_实体纹理脏 = true
 	queue_redraw()
 
@@ -294,7 +302,7 @@ func _重建地形纹理() -> void:
 		return
 	var cells := _width * _height
 	var has_terrain := _terrain.size() >= cells
-	var has_fog := _fog.size() >= cells
+	var 有迷雾 := _迷雾.size() >= cells
 	var image := Image.create(_width, _height, false, Image.FORMAT_RGBA8)
 	for tile_y in _height:
 		for tile_x in _width:
@@ -303,8 +311,8 @@ func _重建地形纹理() -> void:
 			if has_terrain:
 				base = terrain_color(_terrain[index])
 			base = _地图底色(base)
-			if has_fog:
-				var overlay := fog_overlay(_fog[index])
+			if 有迷雾:
+				var overlay := fog_overlay(_迷雾[index])
 				if overlay.a > 0.0:
 					var 余量 := 1.0 - overlay.a
 					base = Color(

@@ -1,3 +1,5 @@
+using System.Linq;
+using System.Threading;
 using AoeSim;
 using Godot;
 
@@ -25,6 +27,10 @@ public partial class MultiplayerSession : Node
     private 远程客户端? _client;
     private 专用服务器? _hostServer;
     private bool _handoff;
+    private readonly object _发现锁 = new();
+    private 房间发现应答[] _发现房间 = System.Array.Empty<房间发现应答>();
+    private long _发现版本;
+    private volatile bool _正在发现;
 
     public string LastError { get; private set; } = "";
 
@@ -68,6 +74,84 @@ public partial class MultiplayerSession : Node
                 { "seat", 项.座位 },
                 { "rtt_ms", 项.往返毫秒 },
                 { "online", 项.在线 },
+            });
+        }
+        return 结果;
+    }
+
+    /// <summary>房间发现结果版本号：每次异步刷新完成递增，大厅界面据此决定是否重建列表。</summary>
+    public long 发现版本
+    {
+        get
+        {
+            lock (_发现锁)
+            {
+                return _发现版本;
+            }
+        }
+    }
+
+    /// <summary>是否有一次局域网房间查询正在进行。</summary>
+    public bool 正在发现 => _正在发现;
+
+    /// <summary>异步刷新局域网房间列表；已有查询进行中时返回 false 并忽略本次请求。</summary>
+    public bool 刷新房间列表() => 刷新房间列表(房间发现.默认等待毫秒);
+
+    /// <summary>异步刷新局域网房间列表，并在等待毫秒后结束收集供界面轮询。</summary>
+    public bool 刷新房间列表(int 等待毫秒)
+    {
+        if (_正在发现)
+        {
+            return false;
+        }
+        _正在发现 = true;
+        var thread = new Thread(() => 执行房间发现(等待毫秒)) { IsBackground = true };
+        thread.Start();
+        return true;
+    }
+
+    private void 执行房间发现(int 等待毫秒)
+    {
+        房间发现应答[] 结果;
+        try
+        {
+            var 目标地址 = new[] { "255.255.255.255", "127.0.0.1" };
+            结果 = 房间发现.查询(目标地址, 房间发现.默认发现端口, 等待毫秒).ToArray();
+        }
+        catch (System.Exception)
+        {
+            结果 = System.Array.Empty<房间发现应答>();
+        }
+        lock (_发现锁)
+        {
+            _发现房间 = 结果;
+            _发现版本 += 1;
+        }
+        _正在发现 = false;
+    }
+
+    /// <summary>给 GDScript 的已发现房间快照：地址、游戏端口、房主、地图、模式、人数与密码标记。</summary>
+    public Godot.Collections.Array<Godot.Collections.Dictionary> 房间列表()
+    {
+        房间发现应答[] 快照;
+        lock (_发现锁)
+        {
+            快照 = _发现房间;
+        }
+        var 结果 = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+        foreach (房间发现应答 房间 in 快照)
+        {
+            结果.Add(new Godot.Collections.Dictionary
+            {
+                { "address", 房间.地址 },
+                { "port", 房间.游戏端口 },
+                { "host_name", 房间.房主名 },
+                { "map_name", 房间.地图名 },
+                { "map_type", 房间.地图类型 },
+                { "game_mode", 房间.游戏模式 },
+                { "player_count", 房间.当前人数 },
+                { "max_players", 房间.最大人数 },
+                { "has_password", 房间.有密码 },
             });
         }
         return 结果;
@@ -187,12 +271,12 @@ public partial class MultiplayerSession : Node
             Seat = seat,
         });
 
-    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度与队伍锁定。</summary>
+    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度、队伍锁定与全科技。</summary>
     public void SetRules(
         long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
         long startingWood, long startingFood, long startingGold, long startingStone,
         long startingAge, long visibility, long populationCapMax, long 游戏速度档位, long 锁定队伍,
-        long 游戏模式) =>
+        long 游戏模式, long 全科技) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindRules,
@@ -211,6 +295,7 @@ public partial class MultiplayerSession : Node
             游戏速度档位 = 游戏速度档位,
             锁定队伍 = 锁定队伍,
             GameMode = 游戏模式,
+            全科技 = 全科技,
         });
 
     /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
@@ -389,6 +474,7 @@ public partial class MultiplayerSession : Node
             { "game_speed", room?.游戏速度档位 ?? AoeSim.LobbyRules.默认游戏速度档位 },
             { "lock_teams", room?.锁定队伍 ?? 0 },
             { "game_mode", room?.GameMode ?? (long)AoeSim.GameMode.Standard },
+            { "all_techs", room != null && room.全科技 >= 0 ? room.全科技 : 0 },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "player_count", room?.参与玩家数 ?? 0 },
             { "has_password", room?.有密码 ?? false },

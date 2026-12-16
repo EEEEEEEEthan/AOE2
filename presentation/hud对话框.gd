@@ -219,6 +219,8 @@ func _objectives_body() -> String:
 		return tr("尚无对局数据。")
 	if _hud._bridge.HasTutorial:
 		return _tutorial_objectives_body()
+	if _hud._bridge.是否战役:
+		return _战役目标内容()
 	var rules: Dictionary = _hud._bridge.MatchRules()
 	var players: Array = _hud._bridge.PlayerStates()
 	if rules.is_empty() or players.is_empty():
@@ -269,6 +271,35 @@ func _tutorial_objectives_body() -> String:
 	lines.append("")
 	lines.append(tr("达成全部目标即获得胜利，城镇中心被摧毁则失败。"))
 	return "\n".join(lines)
+
+
+## 战役关卡展示剧本目标与实时进度：计时类目标按 m:ss 显示，其余按计数显示；下方显示最新触发提示。
+func _战役目标内容() -> String:
+	var 行列表: Array = []
+	行列表.append("[b][font_size=20]%s[/font_size][/b]" % _hud._bridge.战役名称)
+	行列表.append("")
+	for 目标: Dictionary in _hud._bridge.战役目标列表():
+		var 已完成: bool = bool(目标["done"])
+		var 标记 = "[color=#7fd67f][b]✓[/b][/color]" if 已完成 else "•"
+		var 文案 = str(目标["text"])
+		if 已完成:
+			行列表.append("%s %s" % [标记, 文案])
+			continue
+		var 种类 := int(目标["kind"])
+		var 进度 := mini(int(目标["progress"]), int(目标["target"]))
+		var 目标值 := int(目标["target"])
+		if 种类 == 4 or 种类 == 5:
+			行列表.append("%s %s（%s / %s）" % [
+				标记, 文案, 格式化时间(进度), 格式化时间(目标值)])
+		else:
+			行列表.append("%s %s（%d / %d）" % [标记, 文案, 进度, 目标值])
+	var 提示: String = _hud._bridge.战役提示
+	if not 提示.is_empty():
+		行列表.append("")
+		行列表.append("[color=#f0d27f]%s：%s[/color]" % [tr("提示"), 提示])
+	行列表.append("")
+	行列表.append(tr("达成全部目标即获得胜利，城镇中心被摧毁则失败。"))
+	return "\n".join(行列表)
 
 
 func _team_label(team: int) -> String:

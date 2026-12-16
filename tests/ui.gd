@@ -18,7 +18,7 @@ func run() -> void:
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_minimap_idle_military_button_tracks_count()
-	_hud_build_menu_covers_all_types()
+	_检查建造菜单覆盖全部类型()
 	_hud_top_bar_shows_resources_clock_score()
 	_hud_player_list_shows_all_players()
 	_hud_player_list_highlight_follows_rank()
@@ -57,7 +57,7 @@ func _world_view_draws_selection_rings() -> void:
 	var world := WORLD_VIEW.new()
 	add_child(world)
 	world.build_terrain(bridge)
-	world.refresh(bridge)
+	world.刷新(bridge)
 	var selected_ids: Array = []
 	for index in int(bridge.SnapshotBatch()["count"]):
 		var batch: Dictionary = bridge.SnapshotBatch()
@@ -170,17 +170,17 @@ func _找到通知按钮(feed: Node, 文本: String) -> Button:
 	return null
 
 
-## 建造菜单必须覆盖 1..25 全部建筑，并按时代门控：封建/城堡建筑在低时代禁用且给出提示。
-func _hud_build_menu_covers_all_types() -> void:
+## 建造菜单必须覆盖 1..26 全部建筑，并按时代/科技门控：封建/城堡建筑与火炮塔在未满足条件时禁用且给出提示。
+func _检查建造菜单覆盖全部类型() -> void:
 	var scene := MAIN_SCENE.instantiate()
 	add_child(scene)
 	var hud: GameHud = scene.get_node("Hud")
 	var seen: Dictionary = {}
 	for child in hud._建造按钮:
 		seen[int(child.get_meta("building_type", -1))] = true
-	check_eq(hud._建造按钮.size(), 25, "建造菜单共 25 个按钮")
-	check_eq(seen.size(), 25, "建造按钮 building_type 唯一")
-	for expected in range(1, 26):
+	check_eq(hud._建造按钮.size(), 26, "建造菜单共 26 个按钮")
+	check_eq(seen.size(), 26, "建造按钮 building_type 唯一")
+	for expected in range(1, 27):
 		check_true(seen.has(expected), "建造菜单包含建筑类型 %d" % expected)
 	var bridge := GameBridge.new()
 	add_child(bridge)
@@ -199,12 +199,21 @@ func _hud_build_menu_covers_all_types() -> void:
 	check_true("需要帝王时代" in _build_button(hud, 22).tooltip_text, "奇观提示所需时代")
 	hud._update_build_buttons({"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999, "age": 3}, [], 0)
 	check_true(not _build_button(hud, 22).disabled, "帝王时代可建奇观")
+	check_true(_build_button(hud, 26).disabled, "未研究炮塔科技时不能建火炮塔")
+	check_true("需要科技炮塔" in _build_button(hud, 26).tooltip_text, "火炮塔提示所需科技")
+	hud._update_build_buttons({
+		"wood": 99999, "food": 99999, "gold": 99999, "stone": 99999,
+		"age": 3, "research": 1 << 43, "research_high": 0,
+	}, [], 0)
+	check_true(not _build_button(hud, 26).disabled, "研究炮塔科技后可建火炮塔")
 	var build_requests: Array = []
 	hud.build_requested.connect(func(building_type: int) -> void: build_requests.append(building_type))
 	_build_button(hud, 24).pressed.emit()
 	check_true(build_requests.has(24), "按下哨站按钮发出 build_requested")
 	_build_button(hud, 25).pressed.emit()
 	check_true(build_requests.has(25), "按下木栅栏城门按钮发出 build_requested")
+	_build_button(hud, 26).pressed.emit()
+	check_true(build_requests.has(26), "按下火炮塔按钮发出 build_requested")
 	bridge.queue_free()
 	scene.queue_free()
 
