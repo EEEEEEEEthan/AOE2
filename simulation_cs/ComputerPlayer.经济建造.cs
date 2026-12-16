@@ -109,36 +109,36 @@ public sealed partial class ComputerPlayer
             return;
         }
         SimWorld world = Sim.World;
-        var busyBuilders = new HashSet<long>();
+        _忙碌施工者.Clear();
         foreach (long villager in scan.村民)
         {
             if (!world.HasComponent(villager, SimComponents.Construct))
             {
                 continue;
             }
-            busyBuilders.Add(world.GetValue(
+            _忙碌施工者.Add(world.GetValue(
                 villager, SimComponents.Construct, SimComponents.TargetBase));
         }
-        var assignedVillagers = new HashSet<long>();
+        _已分配村民.Clear();
         foreach (long foundation in scan.地基列表)
         {
-            if (回收停滞地基(commands, world, foundation, busyBuilders))
+            if (回收停滞地基(commands, world, foundation))
             {
                 continue;
             }
-            if (busyBuilders.Contains(foundation))
+            if (_忙碌施工者.Contains(foundation))
             {
                 continue;
             }
-            long builder = 最近可用村民(scan.村民, assignedVillagers, foundation);
+            long builder = 最近可用村民(scan.村民, foundation);
             if (builder < 0)
             {
                 continue;
             }
             commands.Add(new LockstepCommand(
                 Team, LockstepCommand.KindConstruct, entity: builder, targetEntity: foundation));
-            assignedVillagers.Add(builder);
-            busyBuilders.Add(foundation);
+            _已分配村民.Add(builder);
+            _忙碌施工者.Add(foundation);
         }
     }
 
@@ -147,10 +147,10 @@ public sealed partial class ComputerPlayer
     /// 让后续决策换一个可到达的位置重建，避免整类建筑被一个死地基永久占住。
     /// </summary>
     private bool 回收停滞地基(
-        List<LockstepCommand> commands, SimWorld world, long 地基, HashSet<long> busyBuilders)
+        List<LockstepCommand> commands, SimWorld world, long 地基)
     {
         long 施工进度 = world.GetValue(地基, SimComponents.Building, SimComponents.Progress);
-        if (施工进度 > 0 || !busyBuilders.Contains(地基))
+        if (施工进度 > 0 || !_忙碌施工者.Contains(地基))
         {
             _停滞地基起始回合.Remove(地基);
             return false;
@@ -166,22 +166,20 @@ public sealed partial class ComputerPlayer
             return false;
         }
         _停滞地基起始回合.Remove(地基);
-        foreach (long villager in world.Entities())
+        foreach (施工记录 记录 in _当前索引!.施工记录列表)
         {
-            if (world.IsAlive(villager)
-                && world.HasComponent(villager, SimComponents.Construct)
-                && world.GetValue(villager, SimComponents.Construct, SimComponents.TargetBase) == 地基)
+            if (记录.施工目标 == 地基)
             {
-                commands.Add(new LockstepCommand(Team, LockstepCommand.KindStop, entity: villager));
+                commands.Add(new LockstepCommand(
+                    Team, LockstepCommand.KindStop, entity: 记录.编号));
             }
         }
         commands.Add(new LockstepCommand(Team, LockstepCommand.KindDelete, entity: 地基));
-        busyBuilders.Remove(地基);
+        _忙碌施工者.Remove(地基);
         return true;
     }
 
-    private long 最近可用村民(
-        List<long> villagers, HashSet<long> assignedVillagers, long foundation)
+    private long 最近可用村民(List<long> villagers, long foundation)
     {
         SimWorld world = Sim.World;
         取格坐标(foundation, out int targetX, out int targetY);
@@ -189,7 +187,7 @@ public sealed partial class ComputerPlayer
         long bestDistance = long.MaxValue;
         foreach (long villager in villagers)
         {
-            if (assignedVillagers.Contains(villager)
+            if (_已分配村民.Contains(villager)
                 || world.HasComponent(villager, SimComponents.Construct))
             {
                 continue;

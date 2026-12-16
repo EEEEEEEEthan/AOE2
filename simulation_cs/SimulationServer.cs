@@ -35,6 +35,7 @@ public sealed class SimulationServer
 {
     private readonly Dictionary<long, List<LockstepCommand>[]> _turns = new();
     private readonly List<ComputerPlayer> _computerPlayers = new();
+    private readonly ComputerPlayer.回合世界索引 _ai世界索引;
     private readonly object _gate = new();
     private long _rejectedCommands;
     private long _acceptedCommands;
@@ -84,6 +85,7 @@ public sealed class SimulationServer
     public SimulationServer(GameSim sim)
     {
         Sim = sim;
+        _ai世界索引 = new ComputerPlayer.回合世界索引(sim);
     }
 
     /// <summary>导出 ECS 之外的服务器状态：回合内 tick 进度、电脑玩家控制器与未消费的锁步队列。</summary>
@@ -360,7 +362,7 @@ public sealed class SimulationServer
         }
         foreach (ComputerPlayer player in _computerPlayers)
         {
-            List<LockstepCommand> commands = player.Think(turn);
+            List<LockstepCommand> commands = player.Think(turn, _ai世界索引);
             if (commands.Count == 0)
             {
                 continue;

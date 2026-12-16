@@ -29,6 +29,7 @@ public static class ComputerPlayerSelfTest
         ("市场修院城墙", 检查市场修院城墙),
         ("市场贸易", 检查市场贸易),
         ("水图渔业登陆", 检查水图渔业登陆),
+        ("共享索引", 检查共享索引),
         };
         var 全部失败 = new System.Collections.Concurrent.ConcurrentBag<string>();
         System.Threading.Tasks.Parallel.ForEach(各组, 组 =>
@@ -514,6 +515,31 @@ public static class ComputerPlayerSelfTest
             }
         }
         return 数量;
+    }
+
+    /// <summary>同一回合多个 AI 决策只遍历一次世界，各自拿到按队伍过滤的扫描视图。</summary>
+    private static void 检查共享索引(List<string> 失败列表)
+    {
+        const int 玩家数 = 4;
+        MapData 地图 = MapGenerator.For(MapType.Arabia, MapWidth, MapHeight).Generate(781, 玩家数);
+        GameSim 模拟 = MapSetup.BuildGeneratedMatch(地图, 781, 玩家数);
+        var 索引 = new ComputerPlayer.回合世界索引(模拟);
+        long 遍历前 = 模拟.World.实体全量遍历次数;
+        for (int 队伍 = 0; 队伍 < 玩家数; 队伍++)
+        {
+            var 玩家 = new ComputerPlayer(模拟, 队伍, AiDifficulty.困难, 地图.Starts, 781);
+            玩家.Think(0, 索引);
+        }
+        long 遍历次数 = 模拟.World.实体全量遍历次数 - 遍历前;
+        Expect(失败列表, 遍历次数 == 1,
+            $"same turn ai decisions share one world scan (traversals={遍历次数})");
+
+        long 下回合前 = 模拟.World.实体全量遍历次数;
+        var 再决策 = new ComputerPlayer(模拟, 0, AiDifficulty.困难, 地图.Starts, 781);
+        再决策.Think(1, 索引);
+        long 下回合遍历 = 模拟.World.实体全量遍历次数 - 下回合前;
+        Expect(失败列表, 下回合遍历 == 1,
+            $"next turn rebuilds shared world scan (traversals={下回合遍历})");
     }
 
     private static int 统计敌岛陆军(GameSim 模拟, long 队伍)

@@ -86,7 +86,8 @@ public sealed partial class ComputerPlayer
         List<LockstepCommand> 指令, 世界扫描 扫描, long 船只,
         int 船只X, int 船只Y, FlowField 敌方场, int 己方水域X, int 己方水域Y)
     {
-        var 集结格 = new List<(int X, int Y)>();
+        List<(int X, int Y)> 集结格 = _集结格;
+        集结格.Clear();
         收集岸边陆地格(船只X, 船只Y, 敌方场, 集结格);
 
         if (集结格.Count == 0)
@@ -160,7 +161,7 @@ public sealed partial class ComputerPlayer
     {
         水域X = -1;
         水域Y = -1;
-        var 探测格 = new List<(int X, int Y)>();
+        List<(int X, int Y)> 探测格 = _探测格;
         for (int 半径 = 1; 半径 <= 8; 半径++)
         {
             for (int 偏移Y = -半径; 偏移Y <= 半径; 偏移Y++)

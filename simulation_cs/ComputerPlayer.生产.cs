@@ -14,8 +14,7 @@ public sealed partial class ComputerPlayer
         {
             return;
         }
-        long civ = Sim.Civ(Team);
-        var candidates = new List<(long Building, long Unit)>();
+        _军事生产候选.Clear();
         foreach (long buildingType in 生产建筑顺序)
         {
             List<long>? buildings = scan.完工建筑列表(buildingType);
@@ -29,49 +28,63 @@ public sealed partial class ComputerPlayer
                 {
                     continue;
                 }
-                long[] unitTypes = 军事单位表(buildingType, civ);
+                long[] unitTypes = 军事单位表(buildingType);
                 foreach (long unitType in unitTypes)
                 {
                     if (Sim.CanTrain(building, Team, unitType) && 资源足够(unitType))
                     {
-                        candidates.Add((building, unitType));
+                        _军事生产候选.Add((building, unitType));
                     }
                 }
             }
         }
-        if (candidates.Count == 0)
+        if (_军事生产候选.Count == 0)
         {
             return;
         }
-        (long chosenBuilding, long chosenUnit) = candidates[_已训练军事数 % candidates.Count];
+        (long chosenBuilding, long chosenUnit) =
+            _军事生产候选[_已训练军事数 % _军事生产候选.Count];
         commands.Add(训练指令(chosenBuilding, chosenUnit));
         _已训练军事数 += 1;
     }
 
-    private static long[] 军事单位表(long buildingType, long civ) => buildingType switch
+    private static readonly long[] 兵营单位 = { UnitDefs.Swordsman, UnitDefs.Spearman };
+    private static readonly long[] 靶场单位 =
     {
-        BuildingTypes.Barracks => new[] { UnitDefs.Swordsman, UnitDefs.Spearman },
-        BuildingTypes.ArcheryRange => new[]
-        {
-            UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
-        },
-        BuildingTypes.Stable => new[] { UnitDefs.Knight, UnitDefs.Scout, UnitDefs.Camel },
-        BuildingTypes.SiegeWorkshop => new[]
-        {
-            UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Scorpion,
-        },
-        BuildingTypes.Castle => 城堡单位表(civ),
-        BuildingTypes.Dock => new[] { UnitDefs.Warship, UnitDefs.FireShip },
+        UnitDefs.Archer, UnitDefs.Skirmisher, UnitDefs.CavalryArcher,
+    };
+    private static readonly long[] 马厩单位 =
+    {
+        UnitDefs.Knight, UnitDefs.Scout, UnitDefs.Camel,
+    };
+    private static readonly long[] 攻城厂单位 =
+    {
+        UnitDefs.BatteringRam, UnitDefs.Mangonel, UnitDefs.Scorpion,
+    };
+    private static readonly long[] 码头单位 = { UnitDefs.Warship, UnitDefs.FireShip };
+
+    private long[] 军事单位表(long buildingType) => buildingType switch
+    {
+        BuildingTypes.Barracks => 兵营单位,
+        BuildingTypes.ArcheryRange => 靶场单位,
+        BuildingTypes.Stable => 马厩单位,
+        BuildingTypes.SiegeWorkshop => 攻城厂单位,
+        BuildingTypes.Castle => 城堡单位表(),
+        BuildingTypes.Dock => 码头单位,
         _ => System.Array.Empty<long>(),
     };
 
     /// <summary>城堡优先独特单位（若本文明有），再补投石机攻城。</summary>
-    private static long[] 城堡单位表(long civ)
+    private long[] 城堡单位表()
     {
-        long uniqueUnit = CivilizationCatalog.UniqueUnit(civ);
-        return uniqueUnit >= 0
-            ? new[] { uniqueUnit, UnitDefs.Trebuchet }
-            : new[] { UnitDefs.Trebuchet };
+        if (_城堡单位 == null)
+        {
+            long uniqueUnit = CivilizationCatalog.UniqueUnit(Sim.Civ(Team));
+            _城堡单位 = uniqueUnit >= 0
+                ? new[] { uniqueUnit, UnitDefs.Trebuchet }
+                : new[] { UnitDefs.Trebuchet };
+        }
+        return _城堡单位;
     }
 
     /// <summary>
