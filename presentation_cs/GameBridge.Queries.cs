@@ -329,6 +329,16 @@ public partial class GameBridge
         return frame.VisionStates;
     }
 
+    /// <summary>当前视野版本标识：视野未变化时保持不变，表现层据此跳过位图拷贝与全图扫描。</summary>
+    public long VisionVersion
+    {
+        get
+        {
+            AoeSim.SnapshotFrame? frame = ClientState?.Latest;
+            return frame != null && frame.HasVision ? frame.VisionVersion : -1;
+        }
+    }
+
     public int[] GridBlocked()
     {
         if (_grid == null)

@@ -60,6 +60,7 @@ public sealed partial class SnapshotFrame
             writer.Write(VisionWidth);
             writer.Write(VisionHeight);
             writer.Write(HasVision);
+            writer.Write(视野版本);
             if (HasVision)
             {
                 WriteVisionStates(writer, VisionStates);

@@ -108,6 +108,7 @@ public sealed partial class SnapshotFrame
         frame.VisionWidth = reader.ReadInt64();
         frame.VisionHeight = reader.ReadInt64();
         frame.HasVision = reader.ReadBoolean();
+        frame.视野版本 = reader.ReadInt64();
         frame.VisionStates = frame.HasVision ? ReadVisionStates(reader) : System.Array.Empty<byte>();
         frame.HasHistory = reader.ReadBoolean();
         if (frame.HasHistory)
@@ -177,6 +178,7 @@ public sealed partial class SnapshotFrame
             merged[count++] = entity;
         }
         System.Array.Resize(ref merged, count);
+        bool 视野已下发 = HasVision;
         return new SnapshotFrame
         {
             Tick = Tick,
@@ -200,10 +202,11 @@ public sealed partial class SnapshotFrame
             经济分数历史 = HasHistory ? 经济分数历史 : previous.经济分数历史,
             科技分数历史 = HasHistory ? 科技分数历史 : previous.科技分数历史,
             Entities = merged,
-            VisionWidth = HasVision ? VisionWidth : previous.VisionWidth,
-            VisionHeight = HasVision ? VisionHeight : previous.VisionHeight,
-            HasVision = HasVision || previous.HasVision,
-            VisionStates = HasVision ? VisionStates : previous.VisionStates,
+            VisionWidth = 视野已下发 ? VisionWidth : previous.VisionWidth,
+            VisionHeight = 视野已下发 ? VisionHeight : previous.VisionHeight,
+            HasVision = 视野已下发 || previous.HasVision,
+            VisionStates = 视野已下发 ? VisionStates : previous.VisionStates,
+            视野版本 = 视野已下发 ? 视野版本 : previous.视野版本,
         };
     }
 }

@@ -114,7 +114,7 @@ public sealed class SnapshotDelta
                     || _视野版本 != current.视野版本;
                 if (视野已变化)
                 {
-                    视野状态 = current.视野来源.States();
+                    视野状态 = current.视野来源.CachedStates();
                     _视野 = 视野状态;
                     _视野版本 = current.视野版本;
                 }
@@ -172,6 +172,7 @@ public sealed class SnapshotDelta
             VisionHeight = current.VisionHeight,
             HasVision = 视野已变化,
             VisionStates = 视野状态,
+            视野版本 = current.视野版本,
         };
     }
 

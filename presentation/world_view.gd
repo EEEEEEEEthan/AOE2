@@ -92,6 +92,8 @@ var _单位批次表: Dictionary = {}
 var _units: Dictionary = {}
 var _fog: MultiMeshInstance3D
 var _fog_states: PackedByteArray = PackedByteArray()
+var _fog_version := -2
+var _fog_synced := false
 var _fog_width := 0
 var _fog_height := 0
 var _terrain_width := 0
@@ -204,6 +206,8 @@ func adopt(source: WorldView) -> void:
 	_fog_width = source._fog_width
 	_fog_height = source._fog_height
 	_fog_states = source._fog_states
+	_fog_version = source._fog_version
+	_fog_synced = source._fog_synced
 	_voxel_material = source._voxel_material
 	_render_positions = source._render_positions
 	_单位批次表 = source._单位批次表
@@ -671,6 +675,8 @@ func _build_fog(width: int, height: int) -> void:
 	_fog_width = width
 	_fog_height = height
 	_fog_states = PackedByteArray()
+	_fog_version = -2
+	_fog_synced = false
 	var quad := QuadMesh.new()
 	quad.size = Vector2(1.0, 1.0)
 	var mesh := MultiMesh.new()
@@ -706,10 +712,16 @@ func _height_at(tile_x: int, tile_y: int) -> int:
 func _refresh_fog(bridge: GameBridge) -> void:
 	if _fog == null:
 		return
+	var version: int = int(bridge.VisionVersion)
+	if _fog_synced and version == _fog_version:
+		return
+	_fog_version = version
+	_fog_synced = true
 	var states: PackedByteArray = bridge.VisionStates()
 	if states.size() < _fog_width * _fog_height:
 		# 没有视野数据（例如回放的观战视角）：直接隐藏迷雾，展示完整地图。
 		_fog.visible = false
+		_fog_states = PackedByteArray()
 		return
 	_fog.visible = true
 	if _fog_states.size() != states.size():
@@ -728,6 +740,12 @@ func _refresh_fog(bridge: GameBridge) -> void:
 				mesh.set_instance_color(index, FOG_EXPLORED_COLOR)
 			_:
 				mesh.set_instance_color(index, FOG_UNEXPLORED_COLOR)
+
+
+## 同步视野并按版本复用：未变化时不取位图；返回当前缓存位图供小地图复用，避免同帧重复跨语言拷贝。
+func 同步视野(bridge: GameBridge) -> PackedByteArray:
+	_refresh_fog(bridge)
+	return _fog_states
 
 func set_selection(ids: Array) -> void:
 	_selected_ids = ids.duplicate()

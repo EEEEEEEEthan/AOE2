@@ -56,6 +56,7 @@ var _kinds: PackedInt32Array = PackedInt32Array()
 var _count := 0
 var _building_types: PackedInt32Array = PackedInt32Array()
 var _fog: PackedByteArray = PackedByteArray()
+var _fog_version := -2
 var _terrain: PackedInt32Array = PackedInt32Array()
 var _width := 0
 var _height := 0
@@ -100,7 +101,7 @@ func setup(camera: IsoCamera, bridge: GameBridge) -> void:
 	_kind_trade_ship = bridge.KindTradeShip
 
 
-func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> void:
+func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int, vision_version: int = -1) -> void:
 	if batch.is_empty():
 		return
 	_ids = batch["ids"]
@@ -110,7 +111,14 @@ func update_snapshot(batch: Dictionary, fog: PackedByteArray, my_team: int) -> v
 	_kinds = batch["kind"]
 	_count = int(batch["count"])
 	_building_types = batch.get("building_type", PackedInt32Array())
-	if fog != _fog:
+	if vision_version >= 0:
+		# 有版本号时只在版本变化时替换并重建小地图纹理，跳过整表位图比较。
+		if _fog_version != vision_version:
+			_fog_version = vision_version
+			_fog = fog
+			_地形纹理脏 = true
+	elif _fog_version >= 0 or fog != _fog:
+		_fog_version = vision_version
 		_fog = fog
 		_地形纹理脏 = true
 	_my_team = my_team

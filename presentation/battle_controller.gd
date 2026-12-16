@@ -261,7 +261,9 @@ func refresh() -> void:
 	_player = _find_player()
 	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
-	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
+	var vision_version: int = int(bridge.VisionVersion)
+	var fog: PackedByteArray = world_view.同步视野(bridge)
+	minimap.update_snapshot(batch, fog, _my_team, vision_version)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
 	建造.结算待建造()
 

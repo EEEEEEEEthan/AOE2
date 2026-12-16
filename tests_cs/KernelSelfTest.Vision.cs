@@ -95,6 +95,68 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
+    /// 本地快照视野懒物化与版本复用：构建时不预填整张位图，静止 tick 版本不变时连续快照复用同一缓存缓冲，
+    /// 视野变化或切换观察者后版本与位图随之更新，且旧位图不被原地覆盖。
+    /// </summary>
+    private static void CheckSnapshotVisionLazyReuse(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(32, 32), 1515, 2, 6);
+        long scout = sim.SpawnUnit(5, 5, 0, UnitDefs.Scout, CombatStance.NoAttack);
+        sim.SpawnUnit(26, 26, 1, UnitDefs.Scout, CombatStance.NoAttack);
+        AdvanceTicks(sim, 5);
+        VisionGrid grid = sim.VisionFor(0)!;
+        long version = grid.快照版本;
+        var server = new SimulationServer(sim) { ViewTeam = 0 };
+        server.Step();
+
+        SnapshotFrame first = server.Snapshot();
+        Expect(failures, first.HasVision && first.视野来源 == grid && first.视野版本 == version,
+            "local snapshot records vision source and version");
+        Expect(failures, !first.视野位图已物化,
+            "local snapshot build does not materialize the vision bitmap");
+        byte[] firstStates = first.VisionStates;
+        Expect(failures, SameStates(firstStates, grid.States()),
+            "lazy vision bitmap matches the grid states");
+        byte[] oldCopy = (byte[])firstStates.Clone();
+
+        SnapshotFrame second = server.Snapshot();
+        Expect(failures, second.视野版本 == version && ReferenceEquals(firstStates, second.VisionStates),
+            "unchanged vision reuses the cached bitmap without allocating a new one");
+
+        SnapshotFrame third = server.Snapshot();
+        Expect(failures, ReferenceEquals(firstStates, third.VisionStates),
+            "repeated snapshots on the same version keep sharing the cached bitmap");
+
+        sim.World.SetValue(scout, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(14), Fixed.Half));
+        sim.SimulateTick();
+        Expect(failures, grid.快照版本 != version, "moving a unit changes the vision version");
+        SnapshotFrame moved = server.Snapshot();
+        Expect(failures, moved.视野版本 != version, "snapshot carries the new vision version");
+        byte[] movedStates = moved.VisionStates;
+        Expect(failures, !ReferenceEquals(movedStates, firstStates),
+            "changed vision builds a fresh bitmap instead of overwriting the old one");
+        Expect(failures, SameStates(movedStates, grid.States()),
+            "changed vision bitmap matches the grid states");
+        Expect(failures, SameStates(firstStates, oldCopy),
+            "old snapshot bitmap stays intact after vision changes");
+
+        VisionGrid other = sim.VisionFor(1)!;
+        Expect(failures, other.快照版本 != grid.快照版本,
+            "different observer grids never share the same vision version token");
+
+        var delta = new SnapshotDelta();
+        SnapshotFrame keyOut = delta.Build(server.Snapshot(0));
+        SnapshotFrame keyDecoded = SnapshotFrame.Decode(keyOut.Encode());
+        Expect(failures, keyDecoded.HasVision && keyDecoded.VisionVersion == keyOut.VisionVersion,
+            "vision version survives keyframe encode/decode");
+        SnapshotFrame nextOut = delta.Build(server.Snapshot(0));
+        SnapshotFrame nextMerged = SnapshotFrame.Decode(nextOut.Encode()).Merge(keyDecoded);
+        Expect(failures, nextMerged.VisionVersion == keyDecoded.VisionVersion
+            && SameStates(nextMerged.VisionStates, keyDecoded.VisionStates),
+            "unchanged vision in a delta frame keeps the previous bitmap and version after merge");
+    }
+
+    /// <summary>
     /// 增量视野回归：预热后静止军团连续推进不应产生任何重新揭示；同等规模但每 tick 移动的军团
     /// 每 tick 都应重新揭示，两者开销应拉开数量级差距。
     /// </summary>

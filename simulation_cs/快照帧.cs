@@ -37,12 +37,18 @@ public sealed partial class SnapshotFrame
         {
             if (_视野状态.Length == 0 && HasVision && 视野来源 != null)
             {
-                _视野状态 = 视野来源.States();
+                _视野状态 = 视野来源.CachedStates();
             }
             return _视野状态;
         }
         set => _视野状态 = value;
     }
+
+    /// <summary>视野版本标识：随观察者视野变化递增且跨观察者唯一，表现层据此跳过未变化位图的拷贝与扫描。</summary>
+    public long VisionVersion => 视野版本;
+
+    /// <summary>快照是否已经物化过视野位图，供自测断言构建阶段保持懒加载。</summary>
+    internal bool 视野位图已物化 => _视野状态.Length != 0;
 
     internal VisionGrid? 视野来源;
     internal long 视野版本;
@@ -258,10 +264,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (match != null)
         {
@@ -372,11 +375,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.视野来源 = vision;
-            frame.视野版本 = vision.版本;
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (shared.HasMatch)
         {
@@ -398,6 +397,16 @@ public sealed partial class SnapshotFrame
             frame.科技分数历史 = shared.科技分数历史;
         }
         return frame;
+    }
+
+    /// <summary>快照只记录视野来源与版本，位图留到真正读取/编码时按版本懒物化。</summary>
+    private static void 附加视野(SnapshotFrame frame, VisionGrid vision)
+    {
+        frame.VisionWidth = vision.Width;
+        frame.VisionHeight = vision.Height;
+        frame.视野来源 = vision;
+        frame.视野版本 = vision.快照版本;
+        frame.HasVision = true;
     }
 
     private static T[] 复制到复用数组<T>(List<T> 来源, ref T[]? 缓存)
