@@ -29,7 +29,7 @@ public static class UnitFamilies
     public const long UniqueCataphract = 19;
     public const long Count = 20;
 
-    private const long MaxUnits = 53;
+    private const long MaxUnits = 54;
 
     /// <summary>负编号特殊兵种最多到 -MaxNegative，索引时映射到正编号表之后。</summary>
     private const long MaxNegative = 9;

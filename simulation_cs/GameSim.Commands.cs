@@ -187,7 +187,7 @@ public sealed partial class GameSim
         {
             TransportSystem.SinkPassengers(World, id);
         }
-        if (RamGarrisonSystem.IsRamCarrier(World, id))
+        if (RamGarrisonSystem.是否运载载体(World, id))
         {
             RamGarrisonSystem.KillPassengers(World, id);
         }
@@ -212,7 +212,7 @@ public sealed partial class GameSim
 
     /// <summary>把己方单位收入可驻军建筑或己方冲车：建筑每多驻一人就多射一支箭，冲车按人数提速。</summary>
     public bool IssueGarrison(long unit, long carrier) =>
-        RamGarrisonSystem.IsRamCarrier(World, carrier)
+        RamGarrisonSystem.是否运载载体(World, carrier)
             ? RamGarrisonSystem.TryGarrison(World, unit, carrier)
             : GarrisonSystem.TryGarrison(World, unit, carrier, false);
 
@@ -221,7 +221,7 @@ public sealed partial class GameSim
     {
         if (World.IsAlive(unit)
             && World.HasComponent(unit, SimComponents.Garrisoned)
-            && RamGarrisonSystem.IsRamCarrier(
+            && RamGarrisonSystem.是否运载载体(
                 World, World.GetValue(unit, SimComponents.Garrisoned, SimComponents.TargetEntity)))
         {
             return RamGarrisonSystem.Release(World, Grid, Terrain, unit);
@@ -231,7 +231,7 @@ public sealed partial class GameSim
 
     /// <summary>放出某载体内的全部驻军，逐个落位到载体周边。</summary>
     public int IssueUngarrisonBuilding(long carrier) =>
-        RamGarrisonSystem.IsRamCarrier(World, carrier)
+        RamGarrisonSystem.是否运载载体(World, carrier)
             ? RamGarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier)
             : GarrisonSystem.放出全部驻军(World, Grid, Terrain, carrier);
 

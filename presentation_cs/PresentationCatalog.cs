@@ -58,6 +58,7 @@ public static class PresentationCatalog
         UnitDefs.Onager => "res://assets/vox/投石车.vox",
         UnitDefs.SiegeOnager => "res://assets/vox/投石车.vox",
         UnitDefs.Trebuchet => "res://assets/vox/投石机.vox",
+        UnitDefs.SiegeTower => "res://assets/vox/攻城塔.vox",
         UnitDefs.HandCannoneer => "res://assets/vox/火枪手.vox",
         UnitDefs.BombardCannon => "res://assets/vox/火炮.vox",
         UnitDefs.CannonGalleon => "res://assets/vox/炮船.vox",
