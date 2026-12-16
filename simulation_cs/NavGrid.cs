@@ -71,6 +71,19 @@ public sealed class NavGrid
     public long 城门归属于(int x, int y) =>
         InBounds(x, y) ? 城门归属[Index(x, y)] : 无城门归属;
 
+    /// <summary>是否为「已开启且归属某玩家」的城门格：这类格的通行结果依赖观察者与外交关系。</summary>
+    public bool 是否为开启城门格(int x, int y)
+    {
+        if (!InBounds(x, y))
+        {
+            return false;
+        }
+        int index = Index(x, y);
+        return BuildingBlocked[index] == CostBlocked
+            && StructurePassable[index] == CostBlocked
+            && 城门归属[index] >= 0;
+    }
+
     /// <summary>
     /// 从观察玩家视角判断建筑占地是否阻挡通行：普通建筑对所有队伍阻挡；
     /// 可通行建筑（如农田）对所有人放行；城门仅在开启且观察者与门主同队/同盟时放行，
