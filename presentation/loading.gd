@@ -38,7 +38,7 @@ func _提示已启用() -> bool:
 func _填充信息() -> void:
 	var 对局配置: Dictionary = MatchSetup.config
 	var 游戏模式编号 := int(对局配置.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
-	%MapNameLabel.text = "%s　%s：%s" % [
+	%MapNameLabel.text = tr("%s　%s：%s") % [
 		tr("地图：%s") % tr(str(对局配置.get("map_name", "阿拉伯"))),
 		tr("游戏模式"),
 		tr(MatchSetup.game_mode_name(游戏模式编号)),
@@ -244,7 +244,7 @@ func _地图错误文本() -> String:
 
 func _设置进度(进度值: float, 文本: String) -> void:
 	%ProgressBar.value = 进度值 * 100.0
-	%ProgressLabel.text = "%s　%d%%" % [文本, int(round(进度值 * 100.0))]
+	%ProgressLabel.text = tr("%s　%d%%") % [文本, int(round(进度值 * 100.0))]
 
 
 func _失败(消息: String) -> void:

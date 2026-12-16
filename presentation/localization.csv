@@ -1067,3 +1067,5 @@ Gather rate %.1f / s"
 训练栏 7,训练栏 7,Train Slot 7
 训练栏 8,训练栏 8,Train Slot 8
 %s（%d/%d）,%s（%d/%d）,%s (%d/%d)
+%s　%s：%s,%s　%s：%s,%s · %s: %s
+%s　%d%%,%s　%d%%,%s · %d%%
