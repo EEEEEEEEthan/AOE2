@@ -20,6 +20,88 @@ ambient_light_source = 2
 ambient_light_color = Color(0.62, 0.66, 0.74, 1)
 ambient_light_energy = 0.7
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_button_normal"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.16, 0.2, 0.27, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.32, 0.38, 0.48, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_button_hover"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.22, 0.28, 0.37, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.54, 0.68, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_button_pressed"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.12, 0.15, 0.21, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.3, 0.36, 0.46, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_button_disabled"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.12, 0.14, 0.18, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.27, 0.32, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_menu_button_focus"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.68, 0.9, 1)
+
+[sub_resource type="Theme" id="Theme_menu_bar"]
+Button/styles/disabled = SubResource("StyleBoxFlat_menu_button_disabled")
+Button/styles/focus = SubResource("StyleBoxFlat_menu_button_focus")
+Button/styles/hover = SubResource("StyleBoxFlat_menu_button_hover")
+Button/styles/normal = SubResource("StyleBoxFlat_menu_button_normal")
+Button/styles/pressed = SubResource("StyleBoxFlat_menu_button_pressed")
+
 [sub_resource type="ButtonGroup" id="ButtonGroup_map_mode"]
 
 [node name="Main" type="Control"]
@@ -75,17 +157,21 @@ mouse_filter = 2
 script = ExtResource("8_overlay")
 
 [node name="MenuBar" type="PanelContainer" parent="Hud"]
-offset_left = 16.0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
 offset_top = 16.0
-offset_right = 960.0
-offset_bottom = 52.0
+offset_right = -16.0
+offset_bottom = 56.0
+grow_horizontal = 0
+theme = SubResource("Theme_menu_bar")
 
 [node name="Margin" type="MarginContainer" parent="Hud/MenuBar"]
 layout_mode = 2
 theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
+theme_override_constants/margin_top = 0
 theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_bottom = 0
 
 [node name="Row" type="HBoxContainer" parent="Hud/MenuBar/Margin"]
 layout_mode = 2
@@ -119,9 +205,9 @@ text = "科技树"
 
 [node name="TopBar" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
-offset_top = 60.0
-offset_right = 840.0
-offset_bottom = 100.0
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 56.0
 
 [node name="Margin" type="MarginContainer" parent="Hud/TopBar"]
 layout_mode = 2
@@ -262,9 +348,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -360.0
-offset_top = 60.0
+offset_top = 120.0
 offset_right = -16.0
-offset_bottom = 280.0
+offset_bottom = 340.0
 grow_horizontal = 0
 theme_override_constants/separation = 2
 
@@ -278,9 +364,9 @@ unique_name_in_owner = true
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -220.0
-offset_top = 64.0
+offset_top = 84.0
 offset_right = 220.0
-offset_bottom = 92.0
+offset_bottom = 112.0
 text = "就绪"
 horizontal_alignment = 1
 
@@ -289,9 +375,9 @@ unique_name_in_owner = true
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -220.0
-offset_top = 100.0
+offset_top = 116.0
 offset_right = 220.0
-offset_bottom = 128.0
+offset_bottom = 144.0
 text = "放置模式：左键确认，右键或 Esc 取消"
 horizontal_alignment = 1
 

@@ -114,8 +114,8 @@ func _创建筛选栏() -> void:
 	栏.anchor_right = 1.0
 	栏.offset_left = -360.0
 	栏.offset_right = -16.0
-	栏.offset_top = 34.0
-	栏.offset_bottom = 58.0
+	栏.offset_top = 84.0
+	栏.offset_bottom = 116.0
 	栏.alignment = BoxContainer.ALIGNMENT_END
 	栏.add_theme_constant_override("separation", 4)
 	_hud.add_child(栏)
