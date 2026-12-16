@@ -29,7 +29,7 @@ public sealed class CivilizationDef
     public long CheapUnitPercent { get; init; } = 100;
     /// <summary>团队加成的描述；是否已在模拟层实现见 <see cref="TeamBonusImplemented"/>。</summary>
     public string TeamBonus { get; init; } = "";
-    /// <summary>团队加成是否已在模拟层真正生效；当前均未接入，展示层据此显式标注。</summary>
+    /// <summary>团队加成是否已在模拟层真正生效；六个可选文明均为 true，通用保持 false。</summary>
     public bool TeamBonusImplemented { get; init; }
     /// <summary>文明历史简介正文；空字符串表示暂无资料，展示层须显式标注。</summary>
     public string History { get; init; } = "";
@@ -43,7 +43,7 @@ public sealed class CivilizationDef
 /// 每个都有独特单位、按目标分类的加成与被禁科技位图；后续铺开全文明内容另开 issue。
 /// 全部是整数常量，禁止 float，保证锁步校验和稳定。
 /// 加成按原作近似：属性加成对指定兵种/建筑生效，造价折扣由 <see cref="UnitCostPercent"/> 结算；
-/// 团队加成的玩法效果暂未接入模拟层，数据以 <see cref="CivilizationDef.TeamBonusImplemented"/> 明确标注。
+/// 团队加成由 <see cref="团队加成"/> 在模拟层结算，并以 <see cref="CivilizationDef.TeamBonusImplemented"/> 标注。
 /// </summary>
 public static class CivilizationCatalog
 {

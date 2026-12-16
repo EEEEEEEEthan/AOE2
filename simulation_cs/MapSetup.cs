@@ -118,6 +118,11 @@ public static class MapSetup
             sim.SpawnHuntingAnimal(animal.X, animal.Y, animal.Species);
         }
 
+        foreach (圣物落点 落点 in map.圣物落点列表)
+        {
+            sim.SpawnRelic(落点.横坐标, 落点.纵坐标);
+        }
+
         foreach (MapPlacement placement in map.Placements)
         {
             if (placement.Kind != MapPlacement.KindUnit)

@@ -104,7 +104,9 @@ public static class MonkSystem
             return;
         }
         Stop(world, l, id);
-        long healRate = l.僧侣.组件.Get(id, l.僧侣.HealRate);
+        long 僧侣玩家 = l.阵营.组件.Get(id, l.阵营.TeamId);
+        long healRate = 团队加成.有效治疗速率(
+            world, 僧侣玩家, l.僧侣.组件.Get(id, l.僧侣.HealRate));
         long hp = l.生命.组件.Get(target, l.生命.Hp);
         long maxHp = l.生命.组件.Get(target, l.生命.MaxHp);
         l.生命.组件.Set(target, l.生命.Hp, Fixed.Min(maxHp, hp + healRate));
@@ -127,9 +129,19 @@ public static class MonkSystem
         }
         Stop(world, l, id);
         long rate = l.僧侣.组件.Get(id, l.僧侣.ConvertRate);
-        long resistance = l.僧侣.组件.Has(target)
-            ? l.僧侣.组件.Get(target, l.僧侣.ConversionResistance)
-            : 0;
+        long resistance = 0;
+        if (!l.建筑.组件.Has(target))
+        {
+            if (l.僧侣.组件.Has(target))
+            {
+                resistance = l.僧侣.组件.Get(target, l.僧侣.ConversionResistance);
+            }
+            if (l.阵营.组件.Has(target))
+            {
+                resistance += 团队加成.抗招降加成(
+                    world, l.阵营.组件.Get(target, l.阵营.TeamId));
+            }
+        }
         long progress = l.僧侣.组件.Get(id, l.僧侣.ConvertProgress)
             + Fixed.Max(1, rate - resistance);
         long required = l.僧侣.组件.Get(id, l.僧侣.ConvertRequired);
