@@ -165,22 +165,12 @@ public sealed partial class ComputerPlayer
 
     private bool 位于任一建筑占地(int cellX, int cellY)
     {
-        SimWorld world = Sim.World;
-        foreach (long id in world.Entities())
+        foreach (建筑占地记录 记录 in _当前索引!.建筑占地列表)
         {
-            if (!world.IsAlive(id) || !world.HasComponent(id, SimComponents.Building))
-            {
-                continue;
-            }
-            long state = world.GetValue(id, SimComponents.Building, SimComponents.State);
-            if (state == 建筑系统.StateRuins)
-            {
-                continue;
-            }
-            long type = world.GetValue(id, SimComponents.Building, SimComponents.BuildingType);
-            取格坐标(id, out int originX, out int originY);
-            if (cellX >= originX && cellX < originX + BuildingTypes.SizeWidth(type)
-                && cellY >= originY && cellY < originY + BuildingTypes.SizeHeight(type))
+            if (cellX >= 记录.格X
+                && cellX < 记录.格X + BuildingTypes.SizeWidth(记录.建筑类型)
+                && cellY >= 记录.格Y
+                && cellY < 记录.格Y + BuildingTypes.SizeHeight(记录.建筑类型))
             {
                 return true;
             }
@@ -192,17 +182,10 @@ public sealed partial class ComputerPlayer
     {
         int sizeWidth = BuildingTypes.SizeWidth(type);
         int sizeHeight = BuildingTypes.SizeHeight(type);
-        SimWorld world = Sim.World;
-        foreach (long id in world.Entities())
+        foreach (位置占用记录 记录 in _当前索引!.位置占用列表)
         {
-            if (!world.IsAlive(id) || world.HasComponent(id, SimComponents.Building)
-                || !world.HasComponent(id, SimComponents.Position))
-            {
-                continue;
-            }
-            取格坐标(id, out int cellX, out int cellY);
-            if (cellX >= originX && cellX < originX + sizeWidth
-                && cellY >= originY && cellY < originY + sizeHeight)
+            if (记录.格X >= originX && 记录.格X < originX + sizeWidth
+                && 记录.格Y >= originY && 记录.格Y < originY + sizeHeight)
             {
                 return true;
             }
