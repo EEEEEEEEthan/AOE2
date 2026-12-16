@@ -352,6 +352,10 @@ public sealed partial class ComputerPlayer
         _上次决策回合 = turn;
         _当前索引 = 回合索引;
         世界扫描 scan = 回合索引.获取队伍扫描(Team, turn);
+        if (scan.城镇中心 < 0)
+        {
+            用首个地基作锚点(scan);
+        }
         规划经济(commands, scan);
         规划建造(commands, scan);
         规划城墙(commands, scan);

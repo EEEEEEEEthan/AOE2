@@ -167,6 +167,12 @@ public sealed partial class ComputerPlayer
             _模拟 = 模拟;
         }
 
+        /// <summary>读档等世界状态被外部替换后，丢弃回合标记，下一次决策重新构建索引。</summary>
+        public void 失效()
+        {
+            _构建回合 = long.MinValue;
+        }
+
         public 世界扫描 获取队伍扫描(long team, long turn)
         {
             确保构建(turn);

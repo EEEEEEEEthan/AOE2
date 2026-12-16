@@ -137,6 +137,7 @@ public sealed class SimulationServer
             _turnTicks = state.TurnTicks;
             _acceptedCommands = state.AcceptedCommands;
             _rejectedCommands = state.RejectedCommands;
+            _ai世界索引.失效();
             foreach (ComputerPlayerState saved in state.ComputerPlayers)
             {
                 ComputerPlayer? player = null;
