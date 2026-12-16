@@ -27,6 +27,9 @@ var _分数分类按钮组 := ButtonGroup.new()
 
 
 func _ready() -> void:
+	var 设置 := get_node_or_null("/root/Settings") as SettingsStore
+	if 设置 != null:
+		设置.绑定静态文案(self)
 	bridge = GameBridge.new()
 	add_child(bridge)
 	%PauseMenu.restart_requested.connect(_on_restart_requested)
@@ -260,8 +263,8 @@ func _build_score_table() -> void:
 	for player: Dictionary in bridge.PlayerStates():
 		var team: int = player["team"]
 		var cells := [
-			str(player.get("name", PlayerColors.name_of(team))),
-			str(player.get("civ_name", "通用")),
+			tr(str(player.get("name", PlayerColors.name_of(team)))),
+			tr(str(player.get("civ_name", "通用"))),
 			str(player["score"]),
 			str(player["score_military"]),
 			str(player["score_economy"]),
@@ -315,13 +318,13 @@ func _build_score_chart() -> void:
 func _构建分数分类按钮() -> void:
 	for child in %ScoreCategoryRow.get_children():
 		child.free()
-	for 分类 in ["总分", "军事", "经济", "科技"]:
+	for 分类 in [["score_total", "总分"], ["score_military", "军事"], ["score_economy", "经济"], ["score_tech", "科技"]]:
 		var 按钮 := Button.new()
-		按钮.text = tr(分类)
+		按钮.text = tr(str(分类[1]))
 		按钮.toggle_mode = true
 		按钮.button_group = _分数分类按钮组
-		按钮.button_pressed = 分类 == "总分"
-		按钮.pressed.connect(_选中分数分类.bind(分类))
+		按钮.button_pressed = str(分类[0]) == "score_total"
+		按钮.pressed.connect(_选中分数分类.bind(str(分类[0])))
 		%ScoreCategoryRow.add_child(按钮)
 
 
@@ -354,7 +357,7 @@ func _report_achievements() -> void:
 		return
 	var 名称列表: Array = []
 	for 成就: Dictionary in 新解锁:
-		名称列表.append(str(成就["名称"]))
+		名称列表.append(tr(str(成就["名称"])))
 	%AchievementDialog.dialog_text = tr("达成成就：%s") % "、".join(名称列表)
 	%AchievementDialog.popup_centered()
 

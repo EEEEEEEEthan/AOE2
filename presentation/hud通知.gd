@@ -263,7 +263,7 @@ func 切换聊天面板() -> void:
 
 
 func _on_war_cry_pressed() -> void:
-	var cry: String = WAR_CRIES[_war_cry_index % WAR_CRIES.size()]
+	var cry: String = tr(WAR_CRIES[_war_cry_index % WAR_CRIES.size()])
 	_war_cry_index += 1
 	_hud.chat_submitted.emit((_hud.get_node("%ChatChannelOption") as OptionButton).get_selected_id(), cry)
 

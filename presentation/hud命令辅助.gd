@@ -43,6 +43,10 @@ func 可负担(cost: Dictionary, player: Dictionary) -> bool:
 		and player["stone"] >= int(cost["stone"])
 
 
+func 分隔符() -> String:
+	return "　" if TranslationServer.get_locale().begins_with("zh") else " · "
+
+
 func 造价文本(cost: Dictionary) -> String:
 	if cost.is_empty():
 		return ""
@@ -50,15 +54,16 @@ func 造价文本(cost: Dictionary) -> String:
 	for key: String in ["wood", "food", "gold", "stone"]:
 		if int(cost[key]) > 0:
 			parts.append("%s %d" % [tr({"wood": "木", "food": "食", "gold": "金", "stone": "石"}[key]), cost[key]])
-	return tr("造价：%s") % "　".join(parts)
+	return tr("造价：%s") % 分隔符().join(parts)
 
 
 func 带名称提示(名称: String, 详情: String) -> String:
-	if 名称.is_empty():
+	var 译名 := tr(名称)
+	if 译名.is_empty():
 		return 详情
 	if 详情.is_empty():
-		return 名称
-	return "%s　%s" % [名称, 详情]
+		return 译名
+	return 译名 + 分隔符() + 详情
 
 
 func 批量训练提示() -> String:
@@ -70,17 +75,17 @@ func 建造提示(building_type: int) -> String:
 	var parts: PackedStringArray = []
 	var 名称 = str(_hud._building_costs.get(building_type, {}).get("name", ""))
 	if not 名称.is_empty():
-		parts.append(名称)
+		parts.append(tr(名称))
 	var cost_text = 造价文本(_hud._building_costs.get(building_type, {}))
 	if not cost_text.is_empty():
 		parts.append(cost_text)
 	var required = int(_hud._building_ages.get(building_type, 0))
 	if required > 0 and required < AGE_NAMES.size():
-		parts.append("需要%s" % AGE_NAMES[required])
+		parts.append(tr("需要%s") % tr(AGE_NAMES[required]))
 	var 科技名 = str(_hud._building_costs.get(building_type, {}).get("requires_tech_name", ""))
 	if not 科技名.is_empty():
-		parts.append(tr("需要科技%s") % 科技名)
-	return "　".join(parts)
+		parts.append(tr("需要科技%s") % tr(科技名))
+	return 分隔符().join(parts)
 
 
 ## 按低段/高段两段研究位图判断科技是否已研发；编号 ≥64 落在高段。
@@ -93,16 +98,16 @@ func 科技已研发(低段: int, 高段: int, 科技编号: int) -> bool:
 func 科技提示(option: Dictionary, researched: bool, age_ready: bool, affordable: bool, prereq_ready: bool = true) -> String:
 	var parts: PackedStringArray = []
 	if not str(option.get("name", "")).is_empty():
-		parts.append(str(option["name"]))
+		parts.append(tr(str(option["name"])))
 	if not str(option.get("description", "")).is_empty():
-		parts.append(str(option["description"]))
+		parts.append(tr(str(option["description"])))
 	var cost_text = 造价文本(option)
 	if not cost_text.is_empty():
 		parts.append(cost_text)
 	if not prereq_ready:
-		parts.append(tr("需要前置科技%s") % str(option.get("prerequisite_tech_name", "")))
+		parts.append(tr("需要前置科技%s") % tr(str(option.get("prerequisite_tech_name", ""))))
 	if not age_ready:
-		parts.append(tr("需要%s") % str(option.get("required_age_name", "")))
+		parts.append(tr("需要%s") % tr(str(option.get("required_age_name", ""))))
 	if researched:
 		parts.append(tr("已研发"))
 	elif not prereq_ready:
@@ -111,4 +116,4 @@ func 科技提示(option: Dictionary, researched: bool, age_ready: bool, afforda
 		parts.append(tr("时代不足"))
 	elif not affordable:
 		parts.append(tr("资源不足"))
-	return "　".join(parts)
+	return 分隔符().join(parts)

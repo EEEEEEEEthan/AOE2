@@ -168,7 +168,7 @@ func 填充文明统计() -> void:
 		return
 	for 条目: Dictionary in 统计:
 		_文明列表.add_child(_行文本(tr("%s　场次 %d　胜场 %d　胜率 %d%%") % [
-			str(条目["文明"]), int(条目["场次"]), int(条目["胜场"]),
+			tr(str(条目["文明"])), int(条目["场次"]), int(条目["胜场"]),
 			roundi(float(条目["胜率"]) * 100.0),
 		], false))
 
@@ -184,9 +184,9 @@ func 填充最近对局() -> void:
 	for 下标 in range(记录.size() - 1, -1, -1):
 		var 条目: Dictionary = 记录[下标]
 		var 结果 := tr("胜利") if bool(条目.get("胜利", false)) else tr("失败")
-		var 难度 := str(条目.get("难度", "无"))
+		var 难度 := tr(str(条目.get("难度", "无")))
 		_最近列表.add_child(_行文本(tr("%s　%s　时长 %s　对手难度 %s") % [
-			str(条目.get("文明", "通用")), 结果,
+			tr(str(条目.get("文明", "通用"))), 结果,
 			_时长文本(int(条目.get("时长秒", 0))), 难度,
 		], false))
 
