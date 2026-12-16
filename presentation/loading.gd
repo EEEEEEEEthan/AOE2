@@ -104,6 +104,7 @@ func _补充规则摘要(对局配置: Dictionary) -> void:
 		int(对局配置.get("starting_age", MatchSetup.DEFAULT_STARTING_AGE))))
 	_添加规则行(规则列表, tr("显示地图"), MatchSetup.显示地图名称(
 		int(对局配置.get("visibility", MatchSetup.VISIBILITY_NORMAL))))
+	_添加规则行(规则列表, tr("全科技"), tr("开启") if bool(对局配置.get("all_techs", false)) else tr("关闭"))
 	_添加规则行(规则列表, tr("胜利条件"), _胜利条件名称(
 		int(对局配置.get("victory_rules", MatchSetup.standard_victory_rules()))))
 
@@ -145,6 +146,7 @@ func _执行加载() -> void:
 	var 可见性 := int(对局配置.get("visibility", MatchSetup.VISIBILITY_NORMAL))
 	var 人口上限 := int(对局配置.get("population_cap", MatchSetup.默认人口上限))
 	var 游戏模式 := int(对局配置.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
+	var 全科技 := bool(对局配置.get("all_techs", false))
 	if not 教学编号.is_empty():
 		_桥接.StartTutorial(教学编号)
 	elif 地图路径.is_empty():
@@ -165,7 +167,8 @@ func _执行加载() -> void:
 			起始时代,
 			可见性,
 			人口上限,
-			游戏模式)
+			游戏模式,
+			全科技)
 	else:
 		_桥接.StartFromMapWithVision(
 			地图路径,
@@ -180,7 +183,8 @@ func _执行加载() -> void:
 			起始时代,
 			可见性,
 			人口上限,
-			游戏模式)
+			游戏模式,
+			全科技)
 
 	if not _桥接.HasSession or _桥接.TerrainWidth <= 0 or _桥接.TerrainHeight <= 0:
 		_失败(tr("生成地图失败：%s") % _地图错误文本())

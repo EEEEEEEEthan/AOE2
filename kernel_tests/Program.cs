@@ -36,6 +36,7 @@ public static class Program
             ("Replay", AoeSim.SelfTests.ReplaySelfTest.Run),
             ("MatchSave", AoeSim.SelfTests.MatchSaveSelfTest.Run),
             ("GameMode", AoeSim.SelfTests.GameModeSelfTest.Run),
+            ("全科技", AoeSim.SelfTests.全科技自测.运行),
             ("Transport", AoeSim.SelfTests.TransportSelfTest.Run),
             ("系统", AoeSim.SelfTests.系统自测.Run),
         };

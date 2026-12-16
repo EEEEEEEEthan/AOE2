@@ -186,7 +186,8 @@ public partial class GameBridge : Node, 对局服务上下文
     private static AoeSim.MatchConfig BuildMatchConfig(
         int victoryRules, int visibilityMode = 0,
         int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard) => new()
+        int gameMode = (int)AoeSim.GameMode.Standard,
+        bool 全科技 = false) => new()
         {
             Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
             ? (AoeSim.GameMode)gameMode
@@ -198,6 +199,7 @@ public partial class GameBridge : Node, 对局服务上下文
             ? (AoeSim.VisionMode)visibilityMode
             : AoeSim.VisionMode.Normal,
             PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
+            全科技 = 全科技,
         };
 
     private static string ResolveMapPath(string path)

@@ -72,6 +72,9 @@ public sealed class MatchConfig
     /// <summary>本局人口上限档位，开局时写入各玩家人口账本的 CapMax，房屋与城镇中心在其上累加。</summary>
     public long PopulationCapMax { get; init; } = PopulationSystem.DefaultCapMax;
 
+    /// <summary>全科技开关：开启后文明禁用位图失效，但全局禁用位图与独特科技归属仍生效。</summary>
+    public bool 全科技 { get; init; }
+
     public long WonderHoldTicks { get; init; } = 900;
     public long RelicHoldTicks { get; init; } = 900;
     public long ScoreTickLimit { get; init; } = 27000;

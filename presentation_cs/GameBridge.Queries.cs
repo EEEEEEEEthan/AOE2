@@ -55,8 +55,25 @@ public partial class GameBridge
     public bool 可招降僧侣() =>
         _session?.Server.Sim.IsResearched(MyTeam, AoeSim.TechCatalog.TechAtonement) ?? false;
 
+    /// <summary>本局是否开启全科技；本地读权威配置，联机读快照携带的开关。</summary>
+    public bool 全科技 =>
+        _session?.Server.Sim.Match?.Config.全科技 ?? ClientState?.Latest?.全科技 ?? false;
+
+    /// <summary>本地席位文明：本地读权威模拟，联机读大厅席位资料。</summary>
+    private long 当前玩家文明编号()
+    {
+        if (_session != null)
+        {
+            return _session.Server.Sim.Civ(MyTeam);
+        }
+        long[] 文明编号列表 = 展示用玩家文明();
+        return MyTeam >= 0 && MyTeam < 文明编号列表.Length
+            ? 文明编号列表[MyTeam]
+            : AoeSim.CivilizationCatalog.Generic;
+    }
+
     public Godot.Collections.Array<Godot.Collections.Dictionary> TechTree(long civ) =>
-        GameQueries.TechTree(civ);
+        GameQueries.TechTree(civ, 全科技);
 
     /// <summary>文明百科只读数据：名称、独特单位、文明加成与禁用/独特科技，供场外历史页浏览。</summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> Civilizations() =>
@@ -140,7 +157,7 @@ public partial class GameBridge
     public Godot.Collections.Array<Godot.Collections.Dictionary> TrainableUnits(long buildingType) =>
         GameQueries.TrainableUnits(
             buildingType,
-            _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic,
+            当前玩家文明编号(),
             _session?.Server.Sim.PlayerResearch(MyTeam) ?? AoeSim.研究位图.空);
 
     /// <summary>
@@ -148,8 +165,7 @@ public partial class GameBridge
     /// 供表现层动态生成研究按钮。联机时按本地席位的文明过滤。
     /// </summary>
     public Godot.Collections.Array<Godot.Collections.Dictionary> ResearchableTechs(long buildingType) =>
-        GameQueries.ResearchableTechs(
-            buildingType, _session?.Server.Sim.Civ(MyTeam) ?? AoeSim.CivilizationCatalog.Generic);
+        GameQueries.ResearchableTechs(buildingType, 当前玩家文明编号(), 全科技);
 
     public string UnitName(long unitType) => AoeSim.UnitDefs.DisplayName(unitType);
 

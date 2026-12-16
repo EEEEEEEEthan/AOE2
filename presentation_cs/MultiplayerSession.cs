@@ -187,12 +187,12 @@ public partial class MultiplayerSession : Node
             Seat = seat,
         });
 
-    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度与队伍锁定。</summary>
+    /// <summary>房主改地图、胜利条件、尺寸、种子、起始资源、起始时代、显示地图、人口上限、游戏速度、队伍锁定与全科技。</summary>
     public void SetRules(
         long mapType, long ruleMask, long mapWidth, long mapHeight, long seed,
         long startingWood, long startingFood, long startingGold, long startingStone,
         long startingAge, long visibility, long populationCapMax, long 游戏速度档位, long 锁定队伍,
-        long 游戏模式) =>
+        long 游戏模式, long 全科技) =>
         _client?.SendLobby(new AoeSim.LobbyMessage
         {
             Kind = AoeSim.LobbyMessage.KindRules,
@@ -211,6 +211,7 @@ public partial class MultiplayerSession : Node
             游戏速度档位 = 游戏速度档位,
             锁定队伍 = 锁定队伍,
             GameMode = 游戏模式,
+            全科技 = 全科技,
         });
 
     /// <summary>上行一条聊天：全体或队伍，发送者由服务器按连接身份补全。</summary>
@@ -389,6 +390,7 @@ public partial class MultiplayerSession : Node
             { "game_speed", room?.游戏速度档位 ?? AoeSim.LobbyRules.默认游戏速度档位 },
             { "lock_teams", room?.锁定队伍 ?? 0 },
             { "game_mode", room?.GameMode ?? (long)AoeSim.GameMode.Standard },
+            { "all_techs", room != null && room.全科技 >= 0 ? room.全科技 : 0 },
             { "rule_mask", room?.RuleMask ?? 0 },
             { "player_count", room?.参与玩家数 ?? 0 },
             { "has_password", room?.有密码 ?? false },
