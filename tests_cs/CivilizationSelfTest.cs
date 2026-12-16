@@ -160,7 +160,7 @@ public static class CivilizationSelfTest
                 CivilizationCatalog.是否可选文明(civ) && civ != CivilizationCatalog.Generic,
                 "selectable roster contains only original civilizations");
         }
-        Expect(failures, UnitDefs.Count == 53, "unit table grew with petard, siege upgrades, hussar, elite unique units and heavy camel");
+        Expect(failures, UnitDefs.Count == 54, "unit table grew with petard, siege upgrades, hussar, elite unique units, heavy camel and siege tower");
         foreach ((long civ, long uniqueUnit, string name) in NewCivs)
         {
             Expect(failures, CivilizationCatalog.IsValid(civ), $"{name} civ valid");

@@ -259,7 +259,8 @@ public static class ProjectileSystem
             {
                 continue;
             }
-            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
+            long damage = 结算弹道伤害(
+                world, l, source, killerTeam, victim, rawDamage, attackClass, unitType);
             long scaled = damage * (splashRadius + 1 - distance) / (splashRadius + 1);
             if (scaled < 1)
             {
@@ -360,7 +361,8 @@ public static class ProjectileSystem
         for (int 序号 = 0; 序号 < 保留数; 序号++)
         {
             long victim = candidates[序号];
-            long damage = ResolveDamage(world, l, victim, rawDamage, attackClass, unitType);
+            long damage = 结算弹道伤害(
+                world, l, source, killerTeam, victim, rawDamage, attackClass, unitType);
             long hp = l.生命.组件.Get(victim, l.生命.Hp) - damage;
             l.生命.组件.Set(victim, l.生命.Hp, hp);
             if (hp <= 0 && deathSet.Add(victim))
@@ -446,29 +448,55 @@ public static class ProjectileSystem
         return 占地几何.边缘距离(矩形, impactX, impactY);
     }
 
-    private static long ResolveDamage(
-        SimWorld world, in ProjectileLayout l,
-        long victim,
-        long rawDamage,
-        long attackClass,
-        long unitType) =>
-        // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
-        伤害结算.基础伤害(l.战斗, l.建筑, victim, attackClass, rawDamage, unitType);
-
-    private static long 计算溅射半径(SimWorld world, in ProjectileLayout l, long attacker)
+    private static long 结算弹道伤害(
+        SimWorld 世界, in ProjectileLayout 布局,
+        long 发射者,
+        long 击杀队伍,
+        long 目标,
+        long 原始伤害,
+        long 攻击类型,
+        long 兵种)
     {
-        if (!l.战斗.组件.Has(attacker))
+        long 攻击者建筑类型 = 世界.IsAlive(发射者) && 布局.建筑.组件.Has(发射者)
+            ? 布局.建筑.组件.Get(发射者, 布局.建筑.BuildingType)
+            : BuildingTypes.None;
+        // 与近战共用护甲映射与克制附加基座，建筑同样从建筑物表取护甲。
+        long 伤害 = 伤害结算.基础伤害(
+            布局.战斗, 布局.建筑, 目标, 攻击类型, 原始伤害, 兵种, 攻击者建筑类型);
+        // 溅射不走外层结算伤害，这里补上火炮塔对船只的加热射击加成。
+        if (攻击者建筑类型 == BuildingTypes.火炮塔
+            && 击杀队伍 >= 0
+            && Traversal.DomainOf(世界, 目标) == MovementDomain.Water)
+        {
+            伤害 += TechCatalog.TeamTechStat(
+                世界, 击杀队伍, TechCatalog.StatDamageVsShip, 0, TechCatalog.TargetBuilding);
+        }
+        return 伤害;
+    }
+
+    /// <summary>火炮塔炮弹的落点溅射半径（格）。</summary>
+    private const long 火炮塔溅射半径格数 = 1;
+
+    private static long 计算溅射半径(SimWorld 世界, in ProjectileLayout 布局, long 攻击者)
+    {
+        if (布局.战斗.组件.Has(攻击者)
+            && 布局.建筑.组件.Has(攻击者)
+            && 布局.建筑.组件.Get(攻击者, 布局.建筑.BuildingType) == BuildingTypes.火炮塔)
+        {
+            return 火炮塔溅射半径格数;
+        }
+        if (!布局.战斗.组件.Has(攻击者))
         {
             return 0;
         }
-        long unitType = l.战斗.组件.Get(attacker, l.战斗.UnitType);
-        if (unitType == UnitDefs.Trebuchet)
+        long 兵种 = 布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType);
+        if (兵种 == UnitDefs.Trebuchet)
         {
-            return 投石机已研究狼牙棒(world, l, attacker)
+            return 投石机已研究狼牙棒(世界, 布局, 攻击者)
                 ? UnitDefs.投石机溅射半径格数
                 : 0;
         }
-        return UnitDefs.基础溅射半径格数(unitType);
+        return UnitDefs.基础溅射半径格数(兵种);
     }
 
     /// <summary>投石机未研究狼牙棒时的确定性偏离：按发射时机与落点散列在相邻八格取固定偏移。</summary>

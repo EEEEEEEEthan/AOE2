@@ -36,6 +36,7 @@ public static class UnitCatalog
     public const long FireShip = UnitDefs.FireShip;
     public const long DemolitionShip = UnitDefs.DemolitionShip;
     public const long Petard = UnitDefs.Petard;
+    public const long SiegeTower = UnitDefs.SiegeTower;
     public const long TradeShip = UnitDefs.TradeShip;
 
     public static bool 是否可训练(GameSim sim, long team, long buildingType, long unitType)
@@ -93,7 +94,8 @@ public static class UnitCatalog
                 unitType == UnitDefs.BatteringRam
                 || unitType == UnitDefs.Mangonel
                 || unitType == UnitDefs.Scorpion
-                || unitType == UnitDefs.BombardCannon,
+                || unitType == UnitDefs.BombardCannon
+                || unitType == UnitDefs.SiegeTower,
             BuildingTypes.Castle =>
                 unitType == UnitDefs.Trebuchet
                 || unitType == UnitDefs.Petard
@@ -135,6 +137,7 @@ public static class UnitCatalog
             {
             UnitDefs.BatteringRam, UnitDefs.Mangonel,
             UnitDefs.Scorpion, UnitDefs.BombardCannon,
+            UnitDefs.SiegeTower,
         },
             BuildingTypes.Monastery => new[] { UnitDefs.Monk },
             BuildingTypes.Market => new[] { UnitDefs.TradeCart },
@@ -199,6 +202,7 @@ public static class UnitCatalog
         UnitDefs.TeutonicKnight => 42,
         UnitDefs.Cataphract => 40,
         UnitDefs.Petard => 40,
+        UnitDefs.SiegeTower => 40,
         _ => 35,
     };
 

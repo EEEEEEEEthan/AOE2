@@ -218,6 +218,11 @@ public static partial class CombatSystem
             引爆破坏者(世界, 布局, 地形, 空间哈希, 攻击者, 死亡列表, 死亡集合, 击杀事件);
             return;
         }
+        // 攻城塔无主动攻击：只负责运载步兵翻越城墙，不参与常规伤害结算。
+        if (UnitDefs.IsSiegeTower(布局.战斗.组件.Get(攻击者, 布局.战斗.UnitType)))
+        {
+            return;
+        }
         long 伤害 = 结算伤害(世界, 布局, 地形, 攻击者, 目标);
         long 冷却 = 布局.战斗.组件.Get(攻击者, 布局.战斗.Cooldown);
         布局.战斗.组件.Set(攻击者, 布局.战斗.CooldownLeft, Math.Max(1, 冷却));
@@ -231,8 +236,11 @@ public static partial class CombatSystem
         {
             ProjectileSystem.Launch(世界, 攻击者, 目标, 伤害);
             // 可驻军建筑每次齐射按驻军人数逐支追加箭矢：多箭可分别索敌、各自结算护甲与附加伤害。
+            // 火炮塔按原作只提供驻军庇护，不追加箭矢。
             long 追加箭数 = 0;
-            if (布局.建筑.组件.Has(攻击者) && 布局.驻军.组件.Has(攻击者))
+            if (布局.建筑.组件.Has(攻击者) && 布局.驻军.组件.Has(攻击者)
+                && BuildingTypes.驻军追加箭矢(
+                    布局.建筑.组件.Get(攻击者, 布局.建筑.BuildingType)))
             {
                 追加箭数 = 布局.驻军.组件.Get(攻击者, 布局.驻军.Count);
             }

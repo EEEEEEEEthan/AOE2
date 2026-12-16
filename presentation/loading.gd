@@ -41,6 +41,7 @@ func _填充信息() -> void:
 		tr(MatchSetup.game_mode_name(游戏模式编号)),
 	]
 	_补充规则摘要(对局配置)
+	_填充战役简介(对局配置)
 	%TipLabel.text = tr(提示列表[randi() % 提示列表.size()]) if _提示已启用() else ""
 	%ErrorLabel.hide()
 	%BackButton.hide()
@@ -109,6 +110,31 @@ func _补充规则摘要(对局配置: Dictionary) -> void:
 		int(对局配置.get("victory_rules", MatchSetup.standard_victory_rules()))))
 
 
+## 战役关卡在加载页显示任务名、关卡简介与目标提示；普通对局隐藏该标签。
+func _填充战役简介(对局配置: Dictionary) -> void:
+	var 标签 := %战役简介标签 as Label
+	if 标签 == null:
+		return
+	var 任务编号 := String(对局配置.get("campaign_mission", ""))
+	if 任务编号.is_empty():
+		标签.hide()
+		return
+	var 数据 := 战役数据.new()
+	for 任务: Dictionary in 数据.任务定义():
+		if str(任务.get("id", "")) != 任务编号:
+			continue
+		var 行: Array[String] = [
+			tr("任务：%s") % tr(str(任务.get("名称", ""))),
+			tr(str(任务.get("简介", ""))),
+			"%s：%s" % [tr("目标"), "、".join(任务.get("目标", []))],
+			"%s：%s" % [tr("提示"), str(任务.get("提示", ""))],
+		]
+		标签.text = "\n".join(行)
+		标签.show()
+		return
+	标签.hide()
+
+
 func _添加规则行(规则列表: VBoxContainer, 标题: String, 内容: String) -> void:
 	var 标签 := Label.new()
 	标签.text = "%s：%s" % [标题, 内容]
@@ -146,6 +172,7 @@ func _执行加载() -> void:
 	var 可见性 := int(对局配置.get("visibility", MatchSetup.VISIBILITY_NORMAL))
 	var 人口上限 := int(对局配置.get("population_cap", MatchSetup.默认人口上限))
 	var 游戏模式 := int(对局配置.get("game_mode", MatchSetup.GAME_MODE_STANDARD))
+	var 战役任务 := String(对局配置.get("campaign_mission", ""))
 	var 全科技 := bool(对局配置.get("all_techs", false))
 	if not 教学编号.is_empty():
 		_桥接.StartTutorial(教学编号)
@@ -168,7 +195,8 @@ func _执行加载() -> void:
 			可见性,
 			人口上限,
 			游戏模式,
-			全科技)
+			全科技,
+			战役任务)
 	else:
 		_桥接.StartFromMapWithVision(
 			地图路径,

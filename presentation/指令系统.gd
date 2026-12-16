@@ -204,9 +204,9 @@ func _移动单位(编号列表: Array, 格坐标: Vector2i, 排队: bool) -> vo
 			if 控制器.编号种类(编号) != 控制器.单位种类 or 控制器.编号队伍(编号) != 控制器.本方队伍:
 				全军事 = false
 				break
-	# 编队移动复用 Queue 字段承载阵型序号，暂不接 Shift 排队；非编队逐单位下发的移动才透传排队标记。
+	# 编队移动把排队标记透传到模拟层，阵型序号由独立字段承载，整队仍共享锚点流场。
 	if 全军事:
-		阵型.下达移动(控制器.bridge, _阵型, 编号列表, 格坐标, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight)
+		阵型.下达移动(控制器.bridge, _阵型, 编号列表, 格坐标, 控制器.bridge.TerrainWidth, 控制器.bridge.TerrainHeight, 排队)
 	else:
 		for 编号 in 编号列表:
 			控制器.bridge.移动单位(PackedInt64Array([编号]), 格坐标.x, 格坐标.y, 排队)

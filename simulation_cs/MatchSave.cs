@@ -27,7 +27,7 @@ public sealed class MatchSaveInfo
 public sealed class MatchSaveData
 {
     public const string Magic = "AOE2MATCH";
-    public const int FormatVersion = 10;
+    public const int FormatVersion = 11;
     /// <summary>最低可读的旧存档格式：v2 尚未携带队伍映射，读入时按各玩家自成队伍补齐。</summary>
     public const int MinReadableFormatVersion = 2;
 
@@ -263,6 +263,7 @@ public sealed class MatchSaveData
         writer.Write((int)Config.Visibility);
         writer.Write(Config.PopulationCapMax);
         writer.Write((int)Config.Mode);
+        writer.Write(Config.战役任务编号 ?? "");
         writer.Write(Config.全科技);
         writer.Write(AiDifficulty);
         writer.Write(SavedTick);
@@ -542,6 +543,7 @@ public sealed class MatchSaveData
         var visibility = format >= 4 ? (VisionMode)reader.ReadInt32() : VisionMode.Normal;
         long populationCapMax = format >= 7 ? reader.ReadInt64() : PopulationSystem.DefaultCapMax;
         var mode = format >= 8 ? (GameMode)reader.ReadInt32() : GameMode.Standard;
+        string 战役任务编号 = format >= 11 ? reader.ReadString() : "";
         bool 全科技 = format >= 10 && reader.ReadBoolean();
         data.Config = new MatchConfig
         {
@@ -552,6 +554,7 @@ public sealed class MatchSaveData
             Visibility = System.Enum.IsDefined(typeof(VisionMode), visibility) ? visibility : VisionMode.Normal,
             PopulationCapMax = PopulationSystem.NormalizeCapMax(populationCapMax),
             Mode = System.Enum.IsDefined(typeof(GameMode), mode) ? mode : GameMode.Standard,
+            战役任务编号 = 战役任务编号,
             全科技 = 全科技,
         };
         data.AiDifficulty = reader.ReadInt32();
@@ -706,6 +709,10 @@ public sealed class MatchSaveData
             if (sim.Match != null && MatchRuntime != null)
             {
                 sim.Match.RestoreRuntime(MatchRuntime);
+            }
+            if (sim.Match != null && !string.IsNullOrEmpty(Config.战役任务编号))
+            {
+                sim.战役 = 战役剧本.恢复(sim, Config.战役任务编号);
             }
         }
         for (int player = 0; player < sim.Vision.Count && player < 视野状态列表.Count; player++)

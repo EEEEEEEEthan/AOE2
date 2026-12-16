@@ -149,8 +149,11 @@ public static class UnitDefs
     /// <summary>重装骆驼：骆驼兵线的帝王时代升级档，编号接在精锐独特单位之后。</summary>
     public const long HeavyCamel = 52;
 
+    /// <summary>攻城塔：城堡时代攻城武器工厂的运载单位，可搭载步兵翻越城墙，本身无攻击。</summary>
+    public const long SiegeTower = 53;
+
     /// <summary>兵种表总条目数，供家族索引与快照校验使用。</summary>
-    public const long Count = 53;
+    public const long Count = 54;
 
     /// <summary>攻城武器的溅射半径（格）：0 表示单体命中，仅投石车线具备基础范围伤害。</summary>
     public static long 基础溅射半径格数(long unitType) => unitType switch
@@ -284,6 +287,12 @@ public static class UnitDefs
     public static bool IsRam(long unitType) =>
         UnitFamilies.FamilyOf(unitType) == UnitFamilies.Ram;
 
+    /// <summary>是否为攻城塔：可搭载步兵并让乘员翻越城墙，无主动攻击。</summary>
+    public static bool IsSiegeTower(long unitType) => unitType == SiegeTower;
+
+    /// <summary>是否属于可搭载步兵的运载攻城单位（冲车线或攻城塔）。</summary>
+    public static bool IsGarrisonCarrier(long unitType) => IsRam(unitType) || IsSiegeTower(unitType);
+
     /// <summary>
     /// 是否为军事单位：村民、僧侣、贸易车/船、运输船、渔船属于非军事单位，
     /// 征兵只缩短军事单位的生产耗时。
@@ -318,6 +327,7 @@ public static class UnitDefs
         || unitType == Onager
         || unitType == SiegeOnager
         || unitType == Trebuchet
+        || unitType == SiegeTower
         || unitType == BombardCannon
         || unitType == Scorpion
         || unitType == HeavyScorpion
@@ -413,6 +423,7 @@ public static class UnitDefs
         SiegeRam => "攻城冲车",
         Onager => "中型投石车",
         SiegeOnager => "重型投石车",
+        SiegeTower => "攻城塔",
         _ => "单位",
     };
 
@@ -459,6 +470,7 @@ public static class UnitDefs
         TeutonicKnight or EliteTeutonicKnight => new ResourceCost(wood: 0, food: 85, gold: 40, stone: 0),
         Cataphract or EliteCataphract => new ResourceCost(wood: 0, food: 70, gold: 75, stone: 0),
         Petard => new ResourceCost(wood: 0, food: 60, gold: 20, stone: 0),
+        SiegeTower => new ResourceCost(wood: 200, food: 0, gold: 160, stone: 0),
         _ => default,
     };
 

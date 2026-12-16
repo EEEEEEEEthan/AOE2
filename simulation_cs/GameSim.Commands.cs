@@ -43,27 +43,28 @@ public sealed partial class GameSim
     /// 整队编队移动：按固定顺序为每个单位展开槽位，但全部共享同一个锚点格。
     /// 这是表现层多单位编队的唯一入口，避免逐单位不同落点把流场缓存击穿。
     /// </summary>
-    public void IssueFormationMove(long[] ids, long anchorX, long anchorY, long formation)
+    public void 下达编队移动(
+        long[] 编号列表, long 锚点X, long 锚点Y, long 阵型, bool 排队 = false)
     {
-        for (int index = 0; index < ids.Length; index++)
+        for (int 索引 = 0; 索引 < 编号列表.Length; 索引++)
         {
-            IssueFormationUnit(ids[index], anchorX, anchorY, formation, ids.Length, index);
+            下达编队单位移动(编号列表[索引], 锚点X, 锚点Y, 阵型, 编号列表.Length, 索引, 排队);
         }
     }
 
-    private void IssueFormationUnit(
-        long id, long anchorX, long anchorY, long formation, int count, int index)
+    private void 下达编队单位移动(
+        long 编号, long 锚点X, long 锚点Y, long 阵型, int 人数, int 序号, bool 排队 = false)
     {
-        FormationLayout.Offset(formation, count, index, out int offsetX, out int offsetY);
-        long slotX = anchorX + offsetX;
-        long slotY = anchorY + offsetY;
+        FormationLayout.Offset(阵型, 人数, 序号, out int 偏移X, out int 偏移Y);
+        long 槽位X = 锚点X + 偏移X;
+        long 槽位Y = 锚点Y + 偏移Y;
         if (Grid.Width > 0 && Grid.Height > 0
-            && (slotX < 0 || slotY < 0 || slotX >= Grid.Width || slotY >= Grid.Height))
+            && (槽位X < 0 || 槽位Y < 0 || 槽位X >= Grid.Width || 槽位Y >= Grid.Height))
         {
-            slotX = anchorX;
-            slotY = anchorY;
+            槽位X = 锚点X;
+            槽位Y = 锚点Y;
         }
-        OrderSystem.IssueFormationMove(World, id, slotX, slotY, anchorX, anchorY);
+        OrderSystem.下达编队移动(World, 编号, 槽位X, 槽位Y, 锚点X, 锚点Y, 排队);
     }
 
     public long IssuePlaceBuilding(long type, int cellX, int cellY, long player) =>
@@ -187,7 +188,7 @@ public sealed partial class GameSim
         {
             TransportSystem.SinkPassengers(World, id);
         }
-        if (RamGarrisonSystem.IsRamCarrier(World, id))
+        if (RamGarrisonSystem.是否运载载体(World, id))
         {
             RamGarrisonSystem.KillPassengers(World, id);
         }
@@ -212,7 +213,7 @@ public sealed partial class GameSim
 
     /// <summary>把己方单位收入可驻军建筑或己方冲车：建筑每多驻一人就多射一支箭，冲车按人数提速。</summary>
     public bool IssueGarrison(long unit, long carrier) =>
-        RamGarrisonSystem.IsRamCarrier(World, carrier)
+        RamGarrisonSystem.是否运载载体(World, carrier)
             ? RamGarrisonSystem.TryGarrison(World, unit, carrier)
             : GarrisonSystem.TryGarrison(World, unit, carrier, false);
 
@@ -221,7 +222,7 @@ public sealed partial class GameSim
     {
         if (World.IsAlive(unit)
             && World.HasComponent(unit, SimComponents.Garrisoned)
-            && RamGarrisonSystem.IsRamCarrier(
+            && RamGarrisonSystem.是否运载载体(
                 World, World.GetValue(unit, SimComponents.Garrisoned, SimComponents.TargetEntity)))
         {
             return RamGarrisonSystem.Release(World, Grid, Terrain, unit);
@@ -231,7 +232,7 @@ public sealed partial class GameSim
 
     /// <summary>放出某载体内的全部驻军，逐个落位到载体周边。</summary>
     public int IssueUngarrisonBuilding(long carrier) =>
-        RamGarrisonSystem.IsRamCarrier(World, carrier)
+        RamGarrisonSystem.是否运载载体(World, carrier)
             ? RamGarrisonSystem.ReleaseAll(World, Grid, Terrain, carrier)
             : GarrisonSystem.放出全部驻军(World, Grid, Terrain, carrier);
 
@@ -350,10 +351,16 @@ public sealed partial class GameSim
                 IssueMove(command.Entity, command.CellX, command.CellY, command.Queue != 0);
                 break;
             case LockstepCommand.KindFormationMove:
-                IssueFormationUnit(
+            {
+                // 新版编队指令把阵型序号放在 Stance、排队标记放在 Queue；
+                // 旧录像/存档中 Stance 为 -1，序号仍留在 Queue 且不支持排队，按旧语义归一化。
+                bool 新版 = command.Stance >= 0;
+                long 序号 = 新版 ? command.Stance : command.Queue;
+                下达编队单位移动(
                     command.Entity, command.CellX, command.CellY,
-                    command.Aux, (int)command.DropEntity, (int)command.Queue);
+                    command.Aux, (int)command.DropEntity, (int)序号, 新版 && command.Queue != 0);
                 break;
+            }
             case LockstepCommand.KindAttack:
                 IssueAttack(command.Entity, command.TargetEntity, command.Queue != 0);
                 break;

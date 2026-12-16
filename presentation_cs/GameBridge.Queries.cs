@@ -227,6 +227,7 @@ public partial class GameBridge
     public long BuildingTypeOutpost => AoeSim.BuildingTypes.Outpost;
     public long BuildingTypeCastle => AoeSim.BuildingTypes.Castle;
     public long BuildingTypeFarm => AoeSim.BuildingTypes.Farm;
+    public long 火炮塔建筑类型 => AoeSim.BuildingTypes.火炮塔;
 
     /// <summary>空田重播的木材花费，与模拟层同源，供命令卡显示消耗与置灰判断。</summary>
     public long FarmReseedCost => AoeSim.BuildingTypes.FarmReseedCost;

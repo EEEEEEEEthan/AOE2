@@ -15,6 +15,24 @@ func run() -> void:
 	check(str(任务[0]["id"]) == "campaign_novice_1", "首关 id 正确")
 	check(str(任务[2]["配置"].get("map_name", "")) == "黑森林", "末关使用黑森林地图")
 	check_eq(int(任务[2]["配置"].get("victory_rules", 0)), 4, "末关胜利条件为奇观")
+	for 索引 in 任务.size():
+		check_true(任务[索引].has("目标") and (任务[索引]["目标"] as Array).size() > 0,
+				"第 %d 关配置了任务目标文案" % (索引 + 1))
+		check_true(not str(任务[索引].get("提示", "")).is_empty(),
+				"第 %d 关配置了关卡提示" % (索引 + 1))
+
+	var 桥接 := GameBridge.new()
+	add_child(桥接)
+	桥接.StartGeneratedMatchWithVision(
+		20261216, 2, 0, 1, PackedInt32Array([1, 2]), 48, 48,
+		PackedInt32Array([0, 1, 2, 3]), 1, 200, 200, 100, 200, 0, 0, 200, 0,
+		false, "campaign_novice_1")
+	check_true(桥接.是否战役, "战役关卡以剧本模式开启")
+	check(str(桥接.战役任务编号) == "campaign_novice_1", "桥接回传战役任务编号")
+	check_eq(桥接.战役目标列表().size(), 4, "战役目标面板读取四条目标")
+	桥接.FastForward(70)
+	check_true(not 桥接.战役提示.is_empty(), "定时触发事件向目标面板下发关卡提示")
+	桥接.queue_free()
 
 	var 档案: Variant = load(档案脚本).new(测试存档)
 	档案.加载()
