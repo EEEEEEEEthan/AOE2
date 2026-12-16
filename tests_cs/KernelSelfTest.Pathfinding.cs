@@ -295,93 +295,98 @@ public static partial class KernelSelfTest
     /// 多观察者同 tick 交替查询：非城门格只计算一次观察者无关通行性；
     /// 开启城门格按观察者与外交关系返回正确结果，且与逐次调用 <see cref="Traversal.CellPassable"/> 完全一致。
     /// </summary>
-    private static void CheckPassabilityCacheMultiObserver(List<string> failures)
+    private static void 检查多观察者通行性缓存(List<string> failures)
     {
-        var sim = new GameSim(new NavGrid(32, 32), 9205, 4, 6);
-        sim.FieldFor(4, 4, MovementDomain.Land, 0);
-        long first = sim.通行性判定次数;
-        sim.FieldFor(28, 28, MovementDomain.Land, 1);
-        sim.FieldFor(16, 16, MovementDomain.Land, 2);
-        sim.FieldFor(8, 24, MovementDomain.Land, 3);
-        long extra = sim.通行性判定次数 - first;
-        Expect(failures, extra == 0,
-            $"同 tick 多观察者查询非城门格不重复判定，额外判定 {extra} 应等于 0");
+        var 模拟 = new GameSim(new NavGrid(32, 32), 9205, 4, 6);
+        模拟.FieldFor(4, 4, MovementDomain.Land, 0);
+        long 首次判定后 = 模拟.通行性判定次数;
+        模拟.FieldFor(28, 28, MovementDomain.Land, 1);
+        模拟.FieldFor(16, 16, MovementDomain.Land, 2);
+        模拟.FieldFor(8, 24, MovementDomain.Land, 3);
+        long 额外判定 = 模拟.通行性判定次数 - 首次判定后;
+        Expect(failures, 额外判定 == 0,
+            $"同 tick 多观察者查询非城门格不重复判定，额外判定 {额外判定} 应等于 0");
 
-        var grid = new NavGrid(16, 16);
-        grid.SetBlocked(1, 1, true);
-        grid.SetResourceBlocked(2, 2, true);
-        grid.SetBuildingBlockedRect(4, 4, 1, 1, true);
-        var gateSim = new GameSim(grid, 9206, 4, 6);
-        gateSim.AddResource(0, GameSim.ResourceStone, 200);
-        long gate = gateSim.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
-        Expect(failures, gate >= 0, "多观察者缓存夹具城门放置成功");
-        建筑系统.Complete(gateSim.World, gate);
-        Expect(failures, gateSim.IssueToggleGate(gate, 0, 建筑系统.GateOpen), "多观察者缓存夹具城门开启");
+        var 网格 = new NavGrid(16, 16);
+        网格.SetBlocked(1, 1, true);
+        网格.SetResourceBlocked(2, 2, true);
+        网格.SetBuildingBlockedRect(4, 4, 1, 1, true);
+        var 城门模拟 = new GameSim(网格, 9206, 4, 6);
+        城门模拟.AddResource(0, GameSim.ResourceStone, 200);
+        long 城门 = 城门模拟.IssuePlaceBuilding(BuildingTypes.Gate, 5, 5, 0);
+        Expect(failures, 城门 >= 0, "多观察者缓存夹具城门放置成功");
+        建筑系统.Complete(城门模拟.World, 城门);
+        Expect(failures, 城门模拟.IssueToggleGate(城门, 0, 建筑系统.GateOpen), "多观察者缓存夹具城门开启");
 
-        var cache = new 通行性缓存();
-        cache.开始Tick();
-        long before = cache.判定次数;
-        for (long observer = 0; observer < 8; observer++)
+        var 缓存 = new 通行性缓存();
+        缓存.开始Tick();
+        long 判定前 = 缓存.判定次数;
+        for (long 观察者 = 0; 观察者 < 8; 观察者++)
         {
-            cache.可通行(grid, gateSim.Terrain, 3, 3, MovementDomain.Land, observer, gateSim.Teams);
+            缓存.可通行(网格, 城门模拟.Terrain, 3, 3, MovementDomain.Land, 观察者, 城门模拟.Teams);
         }
-        Expect(failures, cache.判定次数 - before == 1,
-            $"8 名观察者查询同一非城门格只判定一次，实际 {cache.判定次数 - before}");
+        Expect(failures, 缓存.判定次数 - 判定前 == 1,
+            $"8 名观察者查询同一非城门格只判定一次，实际 {缓存.判定次数 - 判定前}");
 
-        long[] observers = { 0, 1, 2, 3, 7 };
-        bool matches = true;
-        for (int oi = 0; oi < observers.Length; oi++)
+        long[] 观察者列表 = { 0, 1, 2, 3, 7 };
+        bool 全部一致 = true;
+        for (int 观察者索引 = 0; 观察者索引 < 观察者列表.Length; 观察者索引++)
         {
-            long observer = observers[oi];
-            for (int y = 0; y < 16; y++)
+            long 观察者 = 观察者列表[观察者索引];
+            for (int 行 = 0; 行 < 16; 行++)
             {
-                for (int x = 0; x < 16; x++)
+                for (int 列 = 0; 列 < 16; 列++)
                 {
-                    foreach (long domain in new[] { MovementDomain.Land, MovementDomain.Water })
+                    foreach (long 通行域 in new[] { MovementDomain.Land, MovementDomain.Water })
                     {
-                        bool expected = Traversal.CellPassable(
-                            grid, gateSim.Terrain, x, y, domain, observer, gateSim.Teams);
-                        bool actual = cache.可通行(
-                            grid, gateSim.Terrain, x, y, domain, observer, gateSim.Teams);
-                        if (expected != actual)
+                        bool 期望值 = Traversal.CellPassable(
+                            网格, 城门模拟.Terrain, 列, 行, 通行域, 观察者, 城门模拟.Teams);
+                        bool 实际值 = 缓存.可通行(
+                            网格, 城门模拟.Terrain, 列, 行, 通行域, 观察者, 城门模拟.Teams);
+                        if (期望值 != 实际值)
                         {
-                            matches = false;
+                            全部一致 = false;
                         }
                     }
                 }
             }
         }
-        Expect(failures, matches, "多观察者缓存结果与 Traversal.CellPassable 逐格一致");
+        Expect(failures, 全部一致, "多观察者缓存结果与 Traversal.CellPassable 逐格一致");
         Expect(failures,
-            cache.可通行(grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 0, gateSim.Teams)
-            && !cache.可通行(grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 1, gateSim.Teams),
+            缓存.可通行(网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 0, 城门模拟.Teams)
+            && !缓存.可通行(网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 1, 城门模拟.Teams),
             "开启城门对门主放行、对敌人阻挡");
 
-        Expect(failures, gateSim.SetDiplomacyRelation(1, 0, (long)PlayerRelation.Ally), "设置 1 与 0 结盟");
-        bool allyCached = cache.可通行(grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 1, gateSim.Teams);
-        bool allyFresh = Traversal.CellPassable(
-            grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 1, gateSim.Teams);
-        Expect(failures, allyCached && allyFresh && allyCached == allyFresh,
+        Expect(failures, 城门模拟.SetDiplomacyRelation(1, 0, (long)PlayerRelation.Ally), "设置 1 与 0 结盟");
+        bool 结盟缓存值 = 缓存.可通行(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 1, 城门模拟.Teams);
+        bool 结盟现算值 = Traversal.CellPassable(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 1, 城门模拟.Teams);
+        Expect(failures, 结盟缓存值 && 结盟现算值 && 结盟缓存值 == 结盟现算值,
             "同盟变化后城门格按新关系返回且不命中旧结果");
-        Expect(failures, gateSim.SetDiplomacyRelation(1, 0, (long)PlayerRelation.Enemy), "恢复 1 与 0 敌对");
-        bool enemyCached = cache.可通行(grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 1, gateSim.Teams);
-        bool enemyFresh = Traversal.CellPassable(
-            grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 1, gateSim.Teams);
-        Expect(failures, !enemyCached && enemyCached == enemyFresh, "敌对关系恢复后城门格重新阻挡");
+        Expect(failures, 城门模拟.SetDiplomacyRelation(1, 0, (long)PlayerRelation.Enemy), "恢复 1 与 0 敌对");
+        bool 敌对缓存值 = 缓存.可通行(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 1, 城门模拟.Teams);
+        bool 敌对现算值 = Traversal.CellPassable(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 1, 城门模拟.Teams);
+        Expect(failures, !敌对缓存值 && 敌对缓存值 == 敌对现算值, "敌对关系恢复后城门格重新阻挡");
 
-        Expect(failures, gateSim.IssueToggleGate(gate, 0, 建筑系统.GateClosed), "多观察者夹具关闭城门");
-        cache.失效();
-        bool closedOwner = cache.可通行(grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 0, gateSim.Teams);
-        Expect(failures, !closedOwner && closedOwner == Traversal.CellPassable(
-            grid, gateSim.Terrain, 5, 5, MovementDomain.Land, 0, gateSim.Teams),
+        Expect(failures, 城门模拟.IssueToggleGate(城门, 0, 建筑系统.GateClosed), "多观察者夹具关闭城门");
+        缓存.失效();
+        bool 关闭后门主 = 缓存.可通行(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 0, 城门模拟.Teams);
+        Expect(failures, !关闭后门主 && 关闭后门主 == Traversal.CellPassable(
+            网格, 城门模拟.Terrain, 5, 5, MovementDomain.Land, 0, 城门模拟.Teams),
             "关闭城门后缓存失效并对门主阻挡");
 
-        cache.失效();
-        bool resourceBlocked = cache.可通行(grid, gateSim.Terrain, 2, 2, MovementDomain.Land, 0, gateSim.Teams);
-        grid.SetResourceBlocked(2, 2, false);
-        cache.失效();
-        bool resourceCleared = cache.可通行(grid, gateSim.Terrain, 2, 2, MovementDomain.Land, 0, gateSim.Teams);
-        Expect(failures, !resourceBlocked && resourceCleared, "资源耗尽后失效并按新状态放行");
+        缓存.失效();
+        bool 资源阻挡时 = 缓存.可通行(
+            网格, 城门模拟.Terrain, 2, 2, MovementDomain.Land, 0, 城门模拟.Teams);
+        网格.SetResourceBlocked(2, 2, false);
+        缓存.失效();
+        bool 资源采空后 = 缓存.可通行(
+            网格, 城门模拟.Terrain, 2, 2, MovementDomain.Land, 0, 城门模拟.Teams);
+        Expect(failures, !资源阻挡时 && 资源采空后, "资源耗尽后失效并按新状态放行");
     }
 
     private static void CheckFlowFieldMemoryBounds(List<string> failures)

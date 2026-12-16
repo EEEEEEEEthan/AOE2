@@ -78,10 +78,10 @@ public sealed class NavGrid
         {
             return false;
         }
-        int index = Index(x, y);
-        return BuildingBlocked[index] == CostBlocked
-            && StructurePassable[index] == CostBlocked
-            && 城门归属[index] >= 0;
+        int 索引 = Index(x, y);
+        return BuildingBlocked[索引] == CostBlocked
+            && StructurePassable[索引] == CostBlocked
+            && 城门归属[索引] >= 0;
     }
 
     /// <summary>

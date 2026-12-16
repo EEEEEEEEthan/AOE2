@@ -11,9 +11,9 @@ public sealed partial class GameSim
     public void SetStance(long id, long stance) => OrderSystem.SetStance(World, id, stance);
 
     /// <summary>修改玩家对玩家的外交关系；合法性由 <see cref="TeamAlliance.SetRelation"/> 判定，实际改动后失效流场与通行性缓存。</summary>
-    public bool SetDiplomacyRelation(long player, long target, long relation)
+    public bool SetDiplomacyRelation(long 玩家, long 目标, long 关系)
     {
-        if (!World.Teams.SetRelation(player, target, relation))
+        if (!World.Teams.SetRelation(玩家, 目标, 关系))
         {
             return false;
         }
