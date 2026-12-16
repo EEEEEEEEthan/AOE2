@@ -136,6 +136,11 @@ func _formation_move_reaches_simulation() -> void:
 	阵型.下达移动(bridge, 阵型.方阵, 单位编号, 目标格)
 	bridge.FastForward(6)
 	check_true(bridge.AcceptedCommands > 下达前, "formation move reaches the lockstep queue")
+	var 排队前: int = bridge.AcceptedCommands
+	阵型.下达移动(bridge, 阵型.方阵, 单位编号, Vector2i(目标格.x + 3, 目标格.y), 0, 0, true)
+	bridge.FastForward(6)
+	check_true(bridge.AcceptedCommands > 排队前, "queued formation move reaches the lockstep queue")
+	check_eq(bridge.RejectedCommands, 0, "queued formation move is not rejected")
 	bridge.queue_free()
 
 

@@ -66,6 +66,8 @@ public static class OrderSystem
     public const long TypeConstruct = 9;
     /// <summary>排队版修理：修理组件结束后推进队列。</summary>
     public const long TypeRepair = 10;
+    /// <summary>排队版编队移动：到达阵型槽位后推进队列，队列列里保存槽位与锚点。</summary>
+    public const long TypeFormationMove = 11;
 
     public const long StateIdle = 0;
     public const long StateMoving = 1;
@@ -261,17 +263,32 @@ public static class OrderSystem
     /// <summary>
     /// 编队移动：槽位已由模拟层按锚点展开，这里只登记「槽位 = 停靠点、锚点 = 共享流场目标」。
     /// 整队共享锚点流场，MovementSystem 在接近锚点时切换到局部槽位微调。
+    /// 带排队标记时复用普通移动的追加语义：固化进行中的任务为队首，再把本段编队移动入队，
+    /// 队列列里的 AuxX/AuxY 保存锚点、TargetX/TargetY 保存槽位，推进时按段重新展开。
     /// </summary>
     public static void IssueFormationMove(
-        SimWorld world, long id, long slotX, long slotY, long anchorX, long anchorY)
+        SimWorld world, long id, long slotX, long slotY, long anchorX, long anchorY, bool queue = false)
     {
         var l = new OrderLayout(world);
         if (!world.IsAlive(id) || !l.移动.组件.Has(id))
         {
             return;
         }
+        if (queue && TryQueueAction(world, l, id, TypeFormationMove, -1, slotX, slotY, anchorX, anchorY, 0))
+        {
+            return;
+        }
         ClearOrders(id, l);
         InterruptMonkConversion(id, l);
+        Begin(world, l, id, TypeFormationMove, -1, slotX, slotY, anchorX, anchorY, 0, false);
+        l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+        应用编队移动字段(l, id, slotX, slotY, anchorX, anchorY);
+    }
+
+    /// <summary>把当前段编队移动的槽位与锚点写入移动组件，供 MovementSystem 走向锚点流场。</summary>
+    private static void 应用编队移动字段(
+        in OrderLayout l, long id, long slotX, long slotY, long anchorX, long anchorY)
+    {
         l.移动.组件.Set(id, l.移动.TargetX, slotX);
         l.移动.组件.Set(id, l.移动.TargetY, slotY);
         l.移动.组件.Set(id, l.移动.Active, 1);
@@ -280,6 +297,7 @@ public static class OrderSystem
         l.移动.组件.Set(id, l.移动.FormationAnchorY, anchorY);
         l.移动.组件.Set(id, l.移动.FormationSlotX, slotX);
         l.移动.组件.Set(id, l.移动.FormationSlotY, slotY);
+        ClearChase(id, l);
     }
 
     private static void ClearOrders(long id, OrderLayout l)
@@ -612,6 +630,13 @@ public static class OrderSystem
         }
         if (l.移动.组件.Has(id) && l.移动.组件.Get(id, l.移动.Active) != 0)
         {
+            if (l.移动.组件.Get(id, l.移动.FormationActive) != 0)
+            {
+                Materialize(world, l, id, TypeFormationMove, -1,
+                    l.移动.组件.Get(id, l.移动.FormationSlotX), l.移动.组件.Get(id, l.移动.FormationSlotY),
+                    l.移动.组件.Get(id, l.移动.FormationAnchorX), l.移动.组件.Get(id, l.移动.FormationAnchorY), 0);
+                return true;
+            }
             Materialize(world, l, id, TypeMove, -1,
                 l.移动.组件.Get(id, l.移动.TargetX), l.移动.组件.Get(id, l.移动.TargetY), 0, 0, 0);
             return true;
@@ -702,6 +727,31 @@ public static class OrderSystem
             case TypeRepair:
                 StepRepair(world, l, id);
                 break;
+            case TypeFormationMove:
+                StepFormationMove(world, l, id);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// 编队移动的一步：新一段开始时把槽位与锚点写回移动组件，到达槽位后推进队列。
+    /// 队列中每一段都各自携带锚点与槽位，推进时重新展开，不共享上一段的锚点。
+    /// </summary>
+    private static void StepFormationMove(SimWorld world, in OrderLayout l, long id)
+    {
+        long targetX = l.指令.组件.Get(id, l.指令.TargetX);
+        long targetY = l.指令.组件.Get(id, l.指令.TargetY);
+        long anchorX = l.指令.组件.Get(id, l.指令.AuxX);
+        long anchorY = l.指令.组件.Get(id, l.指令.AuxY);
+        if (l.指令.组件.Get(id, l.指令.OrderState) == StateIdle)
+        {
+            l.指令.组件.Set(id, l.指令.OrderState, StateMoving);
+            应用编队移动字段(l, id, targetX, targetY, anchorX, anchorY);
+        }
+        CellOf(world, l, id, out int cellX, out int cellY);
+        if (cellX == targetX && cellY == targetY)
+        {
+            Complete(world, l, id);
         }
     }
 
@@ -930,6 +980,7 @@ public static class OrderSystem
         l.移动.组件.Set(id, l.移动.TargetY, cellY);
         l.移动.组件.Set(id, l.移动.Active, 1);
         ClearChase(id, l);
+        ClearFormation(id, l);
     }
 
     private static void StopMoving(SimWorld world, in OrderLayout l, long id)

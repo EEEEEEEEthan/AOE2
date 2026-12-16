@@ -20,7 +20,8 @@ static func 下达移动(
 		单位编号列表: Array,
 		目标格: Vector2i,
 		地图宽: int = 0,
-		地图高: int = 0) -> void:
+		地图高: int = 0,
+		排队: bool = false) -> void:
 	if 单位编号列表.is_empty():
 		return
-	游戏桥.FormationMoveUnits(PackedInt64Array(单位编号列表), 阵型编号, 目标格.x, 目标格.y)
+	游戏桥.FormationMoveUnits(PackedInt64Array(单位编号列表), 阵型编号, 目标格.x, 目标格.y, 排队)

@@ -36,16 +36,17 @@ public sealed partial class GameSim
     /// 整队编队移动：按固定顺序为每个单位展开槽位，但全部共享同一个锚点格。
     /// 这是表现层多单位编队的唯一入口，避免逐单位不同落点把流场缓存击穿。
     /// </summary>
-    public void IssueFormationMove(long[] ids, long anchorX, long anchorY, long formation)
+    public void IssueFormationMove(
+        long[] ids, long anchorX, long anchorY, long formation, bool queue = false)
     {
         for (int index = 0; index < ids.Length; index++)
         {
-            IssueFormationUnit(ids[index], anchorX, anchorY, formation, ids.Length, index);
+            IssueFormationUnit(ids[index], anchorX, anchorY, formation, ids.Length, index, queue);
         }
     }
 
     private void IssueFormationUnit(
-        long id, long anchorX, long anchorY, long formation, int count, int index)
+        long id, long anchorX, long anchorY, long formation, int count, int index, bool queue = false)
     {
         FormationLayout.Offset(formation, count, index, out int offsetX, out int offsetY);
         long slotX = anchorX + offsetX;
@@ -56,7 +57,7 @@ public sealed partial class GameSim
             slotX = anchorX;
             slotY = anchorY;
         }
-        OrderSystem.IssueFormationMove(World, id, slotX, slotY, anchorX, anchorY);
+        OrderSystem.IssueFormationMove(World, id, slotX, slotY, anchorX, anchorY, queue);
     }
 
     public long IssuePlaceBuilding(long type, int cellX, int cellY, long player) =>
@@ -343,10 +344,16 @@ public sealed partial class GameSim
                 IssueMove(command.Entity, command.CellX, command.CellY, command.Queue != 0);
                 break;
             case LockstepCommand.KindFormationMove:
+            {
+                // 新版编队指令把阵型序号放在 Stance、排队标记放在 Queue；
+                // 旧录像/存档中 Stance 为 -1，序号仍留在 Queue 且不支持排队，按旧语义归一化。
+                bool 新版 = command.Stance >= 0;
+                long 序号 = 新版 ? command.Stance : command.Queue;
                 IssueFormationUnit(
                     command.Entity, command.CellX, command.CellY,
-                    command.Aux, (int)command.DropEntity, (int)command.Queue);
+                    command.Aux, (int)command.DropEntity, (int)序号, 新版 && command.Queue != 0);
                 break;
+            }
             case LockstepCommand.KindAttack:
                 IssueAttack(command.Entity, command.TargetEntity, command.Queue != 0);
                 break;

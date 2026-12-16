@@ -22,6 +22,8 @@ public static class OrderSelfTest
         CheckDelete(failures);
         CheckQueue(failures);
         CheckMoveQueue(failures);
+        CheckFormationMoveQueue(failures);
+        CheckFormationMoveQueueDeterminism(failures);
         CheckMoveOverride(failures);
         CheckMoveQueueDeterminism(failures);
         CheckTargetDeath(failures);
@@ -221,6 +223,95 @@ public static class OrderSelfTest
         Expect(failures, sawIntermediate, "queued move reaches the first leg before the second");
         Expect(failures, CellX(sim, id) == 14 && CellY(sim, id) == 2,
             "queued move ends at the second leg");
+    }
+
+    private static void CheckFormationMoveQueue(List<string> failures)
+    {
+        var sim = new GameSim(new NavGrid(40, 40), 316);
+        var ids = new List<long>();
+        for (int index = 0; index < 4; index++)
+        {
+            ids.Add(sim.SpawnUnit(3 + index % 2, 3 + index / 2, 0, 80, 0, 0.0, 0.0, 0.6));
+        }
+        long[] squad = ids.ToArray();
+        sim.IssueFormationMove(squad, 8, 8, FormationLayout.Box);
+        for (int tick = 0; tick < 3; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.IssueFormationMove(squad, 24, 24, FormationLayout.Box, queue: true);
+        bool queued = true;
+        foreach (long id in squad)
+        {
+            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueTypeColumns[0])
+                == OrderSystem.TypeFormationMove;
+            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueAuxXColumns[0]) == 24;
+            queued &= sim.World.GetValue(id, SimComponents.Order, SimComponents.QueueAuxYColumns[0]) == 24;
+        }
+        Expect(failures, queued, "queued formation move stores slot and anchor in queue columns");
+
+        var passedFirstAnchor = new bool[squad.Length];
+        for (int tick = 0; tick < 1200; tick++)
+        {
+            sim.SimulateTick();
+            for (int index = 0; index < squad.Length; index++)
+            {
+                passedFirstAnchor[index] |= Math.Max(
+                    Math.Abs(CellX(sim, squad[index]) - 8),
+                    Math.Abs(CellY(sim, squad[index]) - 8)) <= 3;
+            }
+        }
+        bool allPassedFirst = true;
+        bool allAtSecond = true;
+        var occupied = new HashSet<long>();
+        foreach (long id in squad)
+        {
+            allPassedFirst &= passedFirstAnchor[System.Array.IndexOf(squad, id)];
+            allAtSecond &= Math.Max(
+                Math.Abs(CellX(sim, id) - 24), Math.Abs(CellY(sim, id) - 24)) <= 5;
+            occupied.Add(((long)CellX(sim, id) << 32) ^ (uint)CellY(sim, id));
+            Expect(failures,
+                sim.World.GetValue(id, SimComponents.Move, SimComponents.FormationAnchorX) == 24
+                && sim.World.GetValue(id, SimComponents.Move, SimComponents.FormationAnchorY) == 24,
+                "queued formation segment replaces anchor with its own anchor");
+        }
+        Expect(failures, allPassedFirst, "formation queue reaches the first anchor before the second leg");
+        Expect(failures, allAtSecond, "formation queue ends around the second anchor");
+        Expect(failures, occupied.Count >= squad.Length - 1, "queued formation keeps units on distinct slots");
+        Expect(failures,
+            sim.World.GetValue(squad[0], SimComponents.Order, SimComponents.QueueCount) == 0,
+            "queued formation drains its queue after arrival");
+    }
+
+    private static void CheckFormationMoveQueueDeterminism(List<string> failures)
+    {
+        Expect(failures,
+            FormationMoveQueueChecksum() == FormationMoveQueueChecksum(),
+            "queued formation move scenario deterministic");
+        Expect(failures, FormationMoveQueueChecksum() != 0, "queued formation checksum populated");
+    }
+
+    private static long FormationMoveQueueChecksum()
+    {
+        var sim = new GameSim(new NavGrid(40, 40), 317);
+        var ids = new List<long>();
+        for (int index = 0; index < 6; index++)
+        {
+            ids.Add(sim.SpawnUnit(3 + index % 3, 3 + index / 3, 0, 80, 0, 0.0, 0.0, 0.5));
+        }
+        long[] squad = ids.ToArray();
+        sim.IssueFormationMove(squad, 8, 8, FormationLayout.Line);
+        for (int tick = 0; tick < 4; tick++)
+        {
+            sim.SimulateTick();
+        }
+        sim.IssueFormationMove(squad, 22, 22, FormationLayout.Line, queue: true);
+        sim.IssueFormationMove(squad, 34, 10, FormationLayout.Line, queue: true);
+        for (int tick = 0; tick < 300; tick++)
+        {
+            sim.SimulateTick();
+        }
+        return sim.World.Checksum();
     }
 
     private static void CheckMoveOverride(List<string> failures)

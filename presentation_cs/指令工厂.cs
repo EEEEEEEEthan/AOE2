@@ -26,17 +26,18 @@ internal static class 指令工厂
 
     /// <summary>
     /// 编队移动：每条指令携带锚点、阵型编号、队伍人数与序号，模拟层据此展开各自槽位，
-    /// 但整队共享同一个锚点格，只会建一张流场。序号即单位在阵型中的位置，固定顺序保证确定性。
+    /// 但整队共享同一个锚点格，只会建一张流场。序号放在 Stance 字段、排队标记放在 Queue 字段，
+    /// 序号即单位在阵型中的位置，固定顺序保证确定性。
     /// </summary>
     public static AoeSim.LockstepCommand[] FormationMove(
-        long team, long[] ids, long cellX, long cellY, long formation)
+        long team, long[] ids, long cellX, long cellY, long formation, bool 排队 = false)
     {
         var commands = new AoeSim.LockstepCommand[ids.Length];
         for (int index = 0; index < ids.Length; index++)
         {
             commands[index] = new AoeSim.LockstepCommand(
                 team, AoeSim.LockstepCommand.KindFormationMove, ids[index],
-                cellX, cellY, -1, ids.Length, -1, 0, 0, formation, index);
+                cellX, cellY, -1, ids.Length, index, 0, 0, formation, 排队 ? 1 : 0);
         }
         return commands;
     }

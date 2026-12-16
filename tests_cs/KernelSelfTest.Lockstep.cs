@@ -107,22 +107,32 @@ public static partial class KernelSelfTest
     }
 
     /// <summary>
-    /// 编队指令（KindFormationMove）的锁步往返与边界：Aux=阵型、DropEntity=人数、Queue=序号保真；
-    /// 实体归属校验；异常 count/index 与越界槽位不崩溃、不越界。
+    /// 编队指令（KindFormationMove）的锁步往返与边界：Aux=阵型、DropEntity=人数、
+    /// Stance=阵型序号、Queue=排队标记，两者分开保真；实体归属校验；异常 count/index
+    /// 与越界槽位不崩溃、不越界；旧版指令（Stance=-1、序号在 Queue）仍按旧语义兼容。
     /// </summary>
     private static void CheckFormationCommands(List<string> failures)
     {
         var formation = new LockstepCommand(
             1, LockstepCommand.KindFormationMove, 20, 10, 11,
-            targetEntity: -1, dropEntity: 4, stance: -1, cell2X: 0, cell2Y: 0,
-            aux: FormationLayout.Box, queue: 3);
+            targetEntity: -1, dropEntity: 4, stance: 3, cell2X: 0, cell2Y: 0,
+            aux: FormationLayout.Box, queue: 1);
         LockstepCommand restored = LockstepCommand.FromArray(formation.ToArray());
         Expect(failures,
             restored.Kind == LockstepCommand.KindFormationMove && restored.Entity == 20
             && restored.CellX == 10 && restored.CellY == 11
             && restored.DropEntity == 4 && restored.Aux == FormationLayout.Box
-            && restored.Queue == 3,
-            "formation move command roundtrip keeps formation, count and index");
+            && restored.Stance == 3 && restored.Queue == 1,
+            "formation move command roundtrip keeps formation, count, index and queue flag");
+
+        var legacyFormation = new LockstepCommand(
+            1, LockstepCommand.KindFormationMove, 20, 10, 11,
+            targetEntity: -1, dropEntity: 4, stance: -1, cell2X: 0, cell2Y: 0,
+            aux: FormationLayout.Box, queue: 2);
+        LockstepCommand restoredLegacy = LockstepCommand.FromArray(legacyFormation.ToArray());
+        Expect(failures,
+            restoredLegacy.Stance == -1 && restoredLegacy.Queue == 2,
+            "legacy formation command keeps index in Queue field");
 
         var sim = new GameSim(new NavGrid(16, 16), 900, 2, 6);
         long own = sim.SpawnUnit(4, 4, 0, 40, 0, 0.0, 0.0, 0.5, CombatStance.NoAttack);
