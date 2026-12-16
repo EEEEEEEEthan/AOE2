@@ -15,6 +15,7 @@ func run() -> void:
 	_hud_periphery_frameworks()
 	_通知流可点击定位与分类筛选()
 	_hud_band_keeps_panels_inside()
+	_顶栏资源条贴左菜单栏贴右()
 	_diplomacy_panel_lists_relations_and_tributes()
 	_minimap_exposes_mode_and_locate_controls()
 	_minimap_idle_military_button_tracks_count()
@@ -610,6 +611,34 @@ func _hud_band_keeps_panels_inside() -> void:
 	scene.queue_free()
 
 
+## 顶栏资源条贴左、菜单入口贴右，同一水平行；内容自适应且在最小分辨率下不重叠。
+func _顶栏资源条贴左菜单栏贴右() -> void:
+	var 场景 := MAIN_SCENE.instantiate()
+	add_child(场景)
+	var 资源顶栏: Control = 场景.get_node("Hud/资源顶栏")
+	var 菜单栏: Control = 场景.get_node("Hud/菜单栏")
+	var 通知流: Control = 场景.get_node("Hud/NoticeFeed")
+	check_eq(资源顶栏.anchor_left, 0.0, "resource bar anchors to the left edge")
+	check_eq(资源顶栏.anchor_right, 0.0, "resource bar grows from the left edge")
+	check_eq(菜单栏.anchor_left, 1.0, "menu bar anchors to the right edge")
+	check_eq(菜单栏.anchor_right, 1.0, "menu bar stays on the right edge")
+	check_eq(菜单栏.grow_horizontal, Control.GROW_DIRECTION_BEGIN, "menu bar grows leftward from the right edge")
+	check_eq(菜单栏.offset_left, 菜单栏.offset_right, "menu bar width follows its content")
+	check_eq(资源顶栏.offset_top, 菜单栏.offset_top, "resource and menu bars share one horizontal row")
+	check_true(菜单栏.offset_top + 菜单栏.get_combined_minimum_size().y <= 通知流.offset_top,
+		"notice feed starts below the top bars")
+	var 设置 = get_node_or_null("/root/Settings")
+	if 设置 != null:
+		var 原语言: String = 设置.locale()
+		for 语言代码 in ["zh", "en"]:
+			设置.set_locale(语言代码)
+			var 所需宽度 := 资源顶栏.get_combined_minimum_size().x + 菜单栏.get_combined_minimum_size().x + 48.0
+			check_true(所需宽度 <= 1280.0,
+				"top bars fit at 1280 width without overlap (%s)" % 语言代码)
+		设置.set_locale(原语言)
+	场景.queue_free()
+
+
 ## 外交面板：点击顶栏「外交」打开，逐玩家列出队伍与关系，并能向其他玩家进贡。
 func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	var bridge := GameBridge.new()
@@ -622,7 +651,7 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	hud.setup(bridge)
 	var panel: Control = scene.get_node("%DiplomacyPanel")
 	check_true(not panel.visible, "diplomacy panel starts hidden")
-	scene.get_node("Hud/MenuBar/Margin/Row/DiplomacyButton").pressed.emit()
+	scene.get_node("Hud/菜单栏/Margin/Row/DiplomacyButton").pressed.emit()
 	check_true(panel.visible, "diplomacy button opens the panel")
 	check_true(str(hud.外交关系(0, 0)["text"]) == "己方",
 		"own player is marked self")

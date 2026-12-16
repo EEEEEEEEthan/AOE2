@@ -74,183 +74,186 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("8_overlay")
 
-[node name="MenuBar" type="PanelContainer" parent="Hud"]
-offset_left = 16.0
+[node name="菜单栏" type="PanelContainer" parent="Hud"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -16.0
 offset_top = 16.0
-offset_right = 960.0
-offset_bottom = 52.0
+offset_right = -16.0
+offset_bottom = 56.0
+grow_horizontal = 0
 
-[node name="Margin" type="MarginContainer" parent="Hud/MenuBar"]
+[node name="Margin" type="MarginContainer" parent="Hud/菜单栏"]
 layout_mode = 2
 theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 4
+theme_override_constants/margin_top = 0
 theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 4
+theme_override_constants/margin_bottom = 0
 
-[node name="Row" type="HBoxContainer" parent="Hud/MenuBar/Margin"]
+[node name="Row" type="HBoxContainer" parent="Hud/菜单栏/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="MenuButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="MenuButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 layout_mode = 2
 text = "游戏菜单"
 
-[node name="DiplomacyButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="DiplomacyButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 layout_mode = 2
 text = "外交"
 
-[node name="ChatButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="ChatButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 layout_mode = 2
 text = "聊天"
 
-[node name="ObjectivesButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="ObjectivesButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 layout_mode = 2
 text = "目标"
 
-[node name="PlayerListButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="PlayerListButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "玩家"
 
-[node name="TechTreeButton" type="Button" parent="Hud/MenuBar/Margin/Row"]
+[node name="TechTreeButton" type="Button" parent="Hud/菜单栏/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "科技树"
 
-[node name="TopBar" type="PanelContainer" parent="Hud"]
+[node name="资源顶栏" type="PanelContainer" parent="Hud"]
 offset_left = 16.0
-offset_top = 60.0
-offset_right = 840.0
-offset_bottom = 100.0
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 56.0
 
-[node name="Margin" type="MarginContainer" parent="Hud/TopBar"]
+[node name="Margin" type="MarginContainer" parent="Hud/资源顶栏"]
 layout_mode = 2
 theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 4
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 4
 
-[node name="Row" type="HBoxContainer" parent="Hud/TopBar/Margin"]
+[node name="Row" type="HBoxContainer" parent="Hud/资源顶栏/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="木材组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="木材组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="木材图标" type="Control" parent="Hud/TopBar/Margin/Row/木材组"]
+[node name="木材图标" type="Control" parent="Hud/资源顶栏/Margin/Row/木材组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 0
 
-[node name="木材数值" type="Label" parent="Hud/TopBar/Margin/Row/木材组"]
+[node name="木材数值" type="Label" parent="Hud/资源顶栏/Margin/Row/木材组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 mouse_filter = 1
 
-[node name="食物组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="食物组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="食物图标" type="Control" parent="Hud/TopBar/Margin/Row/食物组"]
+[node name="食物图标" type="Control" parent="Hud/资源顶栏/Margin/Row/食物组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 1
 
-[node name="食物数值" type="Label" parent="Hud/TopBar/Margin/Row/食物组"]
+[node name="食物数值" type="Label" parent="Hud/资源顶栏/Margin/Row/食物组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 mouse_filter = 1
 
-[node name="金币组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="金币组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="金币图标" type="Control" parent="Hud/TopBar/Margin/Row/金币组"]
+[node name="金币图标" type="Control" parent="Hud/资源顶栏/Margin/Row/金币组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 2
 
-[node name="金币数值" type="Label" parent="Hud/TopBar/Margin/Row/金币组"]
+[node name="金币数值" type="Label" parent="Hud/资源顶栏/Margin/Row/金币组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 mouse_filter = 1
 
-[node name="石料组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="石料组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="石料图标" type="Control" parent="Hud/TopBar/Margin/Row/石料组"]
+[node name="石料图标" type="Control" parent="Hud/资源顶栏/Margin/Row/石料组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 3
 
-[node name="石料数值" type="Label" parent="Hud/TopBar/Margin/Row/石料组"]
+[node name="石料数值" type="Label" parent="Hud/资源顶栏/Margin/Row/石料组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 mouse_filter = 1
 
-[node name="人口组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="人口组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="人口图标" type="Control" parent="Hud/TopBar/Margin/Row/人口组"]
+[node name="人口图标" type="Control" parent="Hud/资源顶栏/Margin/Row/人口组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 4
 
-[node name="人口数值" type="Label" parent="Hud/TopBar/Margin/Row/人口组"]
+[node name="人口数值" type="Label" parent="Hud/资源顶栏/Margin/Row/人口组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0 / 0"
 
-[node name="时钟组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="时钟组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="时钟图标" type="Control" parent="Hud/TopBar/Margin/Row/时钟组"]
+[node name="时钟图标" type="Control" parent="Hud/资源顶栏/Margin/Row/时钟组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 5
 
-[node name="时钟数值" type="Label" parent="Hud/TopBar/Margin/Row/时钟组"]
+[node name="时钟数值" type="Label" parent="Hud/资源顶栏/Margin/Row/时钟组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0:00"
 
-[node name="分数组" type="HBoxContainer" parent="Hud/TopBar/Margin/Row"]
+[node name="分数组" type="HBoxContainer" parent="Hud/资源顶栏/Margin/Row"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="分数图标" type="Control" parent="Hud/TopBar/Margin/Row/分数组"]
+[node name="分数图标" type="Control" parent="Hud/资源顶栏/Margin/Row/分数组"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(18, 18)
 layout_mode = 2
 script = ExtResource("11_resource_icon")
 icon_type = 6
 
-[node name="分数数值" type="Label" parent="Hud/TopBar/Margin/Row/分数组"]
+[node name="分数数值" type="Label" parent="Hud/资源顶栏/Margin/Row/分数组"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="时代标签" type="Label" parent="Hud/TopBar/Margin/Row"]
+[node name="时代标签" type="Label" parent="Hud/资源顶栏/Margin/Row"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "黑暗时代"
@@ -262,9 +265,9 @@ anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -360.0
-offset_top = 60.0
+offset_top = 120.0
 offset_right = -16.0
-offset_bottom = 280.0
+offset_bottom = 340.0
 grow_horizontal = 0
 theme_override_constants/separation = 2
 
@@ -278,9 +281,9 @@ unique_name_in_owner = true
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -220.0
-offset_top = 64.0
+offset_top = 84.0
 offset_right = 220.0
-offset_bottom = 92.0
+offset_bottom = 112.0
 text = "就绪"
 horizontal_alignment = 1
 
@@ -289,9 +292,9 @@ unique_name_in_owner = true
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -220.0
-offset_top = 100.0
+offset_top = 116.0
 offset_right = 220.0
-offset_bottom = 128.0
+offset_bottom = 144.0
 text = "放置模式：左键确认，右键或 Esc 取消"
 horizontal_alignment = 1
 
@@ -1508,12 +1511,12 @@ unique_name_in_owner = true
 process_mode = 3
 layer = 10
 
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/MenuButton" to="Hud" method="_on_menu_pressed"]
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/DiplomacyButton" to="Hud" method="_on_diplomacy_pressed"]
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/ChatButton" to="Hud" method="_on_chat_button_pressed"]
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/ObjectivesButton" to="Hud" method="_on_objectives_pressed"]
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/PlayerListButton" to="Hud" method="_on_player_list_pressed"]
-[connection signal="pressed" from="Hud/MenuBar/Margin/Row/TechTreeButton" to="." method="_on_tech_tree_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/MenuButton" to="Hud" method="_on_menu_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/DiplomacyButton" to="Hud" method="_on_diplomacy_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/ChatButton" to="Hud" method="_on_chat_button_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/ObjectivesButton" to="Hud" method="_on_objectives_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/PlayerListButton" to="Hud" method="_on_player_list_pressed"]
+[connection signal="pressed" from="Hud/菜单栏/Margin/Row/TechTreeButton" to="." method="_on_tech_tree_pressed"]
 [connection signal="pressed" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatSend" to="Hud" method="_on_chat_send_pressed"]
 [connection signal="text_submitted" from="Hud/ChatPanel/Margin/Content/ChatRow/ChatInput" to="Hud" method="_on_chat_submitted"]
 [connection signal="pressed" from="Hud/CommandPanel/Margin/Scroll/Content/UtilityRow/TownBellButton" to="Hud" method="_on_town_bell_pressed"]
