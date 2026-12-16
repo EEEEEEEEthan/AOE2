@@ -580,6 +580,12 @@ func _hud_band_keeps_panels_inside() -> void:
 	check_true(not chat.visible, "chat panel starts collapsed")
 	check_true(not market.visible, "market panel starts collapsed")
 	check_true(not diplomacy.visible, "diplomacy panel starts collapsed")
+	for 已弃用控件: String in ["MarketTargetOption", "MarketResourceOption",
+			"MarketTributeAmount", "MarketTributeButton", "MarketTributeHint"]:
+		check_true(scene.get_node_or_null("%" + 已弃用控件) == null,
+			"market panel has no tribute control: %s" % 已弃用控件)
+	check_true(market.find_child("TributeRow", true, false) == null,
+		"market panel has no tribute row")
 	chat.show()
 	market.show()
 	diplomacy.show()
@@ -647,11 +653,11 @@ func _diplomacy_panel_lists_relations_and_tributes() -> void:
 	check_true(not panel.visible, "diplomacy panel starts hidden")
 	scene.get_node("Hud/菜单栏/Margin/Row/DiplomacyButton").pressed.emit()
 	check_true(panel.visible, "diplomacy button opens the panel")
-	check_true(str(hud._diplomacy_relation(0, 0)["text"]) == "己方",
+	check_true(str(hud.外交关系(0, 0)["text"]) == "己方",
 		"own player is marked self")
 	var initial_relation := int(bridge.PlayerRelation(0, 1))
 	var expected_text: String = {0: "盟友", 1: "中立", 2: "敌人"}.get(initial_relation, "未知")
-	check_true(str(hud._diplomacy_relation(1, 0)["text"]) == expected_text,
+	check_true(str(hud.外交关系(1, 0)["text"]) == expected_text,
 		"other player is marked by the simulation relation")
 	var 玩家列表: Array = bridge.PlayerStates()
 	var 队伍表: Array = bridge.PlayerTeams()

@@ -367,8 +367,8 @@ func _翻到下一页() -> void:
 	_命令卡.翻到下一页()
 
 
-func _diplomacy_relation(player_id: int, my_team: int) -> Dictionary:
-	return _市场外交._diplomacy_relation(player_id, my_team)
+func 外交关系(玩家编号: int, 己方队伍: int) -> Dictionary:
+	return _市场外交.外交关系(玩家编号, 己方队伍)
 
 
 func _确保玩家列表对话框() -> void:
