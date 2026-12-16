@@ -53,7 +53,7 @@ public sealed partial class GameSim
         {
             MatchSystem.Step(World, Match);
             Tutorial?.Step(this);
-            Campaign?.推进(this);
+            战役?.推进(this);
         }
         _visionSystem.Step(World, Vision, Match?.Config.Visibility ?? VisionMode.Normal);
         World.Tick += 1;

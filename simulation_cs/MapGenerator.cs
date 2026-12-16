@@ -194,7 +194,7 @@ public sealed class ArabiaMapGenerator : IMapGenerator
             int beforeAnimals = animals.Count;
             AddStartResources(resources, animals, occupied, terrain, nav, rng, starts[index]);
             int mirror = MirrorOf(index);
-            if (mirror >= 0)
+            if (mirror >= 0 && mirror < starts.Count)
             {
                 MirrorRange(resources, beforeResources, occupied, terrain, nav, starts[mirror]);
                 MirrorAnimalRange(animals, beforeAnimals, occupied, terrain, nav, starts[mirror]);
@@ -208,8 +208,15 @@ public sealed class ArabiaMapGenerator : IMapGenerator
         {
             AddWolfPacks(animals, occupied, terrain, nav, seed, starts);
         }
+        bool[] 可达 = 圣物落点布置.计算陆地可达(terrain, nav, starts);
+        var 圣物 = 圣物落点布置.生成(
+            _width, _height, new SimRng(MixSeed(seed) ^ 圣物落点布置.圣物种子盐),
+            圣物落点布置.标准数量,
+            (格X, 格Y) => 可达[格Y * _width + 格X] && IsFreeSpot(occupied, terrain, nav, 格X, 格Y),
+            starts, playerCount > 1);
         return new MapData(
-            "arabia", seed, terrain, nav, resources: resources, starts: starts, animals: animals);
+            "arabia", seed, terrain, nav, resources: resources, starts: starts, animals: animals,
+            圣物落点列表: 圣物);
     }
 
     /// <summary>
@@ -662,6 +669,7 @@ public sealed class IslandsMapGenerator : IMapGenerator
             CarveIsland(terrain, nav, start);
             MarkTownCenter(occupied, start);
         }
+        挖中性岛(terrain, nav);
 
         var resources = new List<ResourcePoint>();
         for (int index = 0; index < starts.Count; index++)
@@ -673,7 +681,7 @@ public sealed class IslandsMapGenerator : IMapGenerator
             int before = resources.Count;
             AddIslandResources(resources, occupied, terrain, nav, rng, starts[index]);
             int mirror = MirrorOf(index);
-            if (mirror >= 0)
+            if (mirror >= 0 && mirror < starts.Count)
             {
                 MirrorRange(resources, before, occupied, terrain, nav, starts[mirror]);
             }
@@ -681,7 +689,16 @@ public sealed class IslandsMapGenerator : IMapGenerator
 
         SyncNavWithTerrain(terrain, nav);
         ResourceBlocking.Mark(nav, terrain, resources);
-        return new MapData("islands", seed, terrain, nav, resources: resources, starts: starts);
+        bool[] 可达 = 圣物落点布置.计算区域可达(terrain, nav, 属于中性岛);
+        var 圣物 = 圣物落点布置.生成(
+            _width, _height, new SimRng(MixSeed(seed) ^ 圣物落点布置.圣物种子盐),
+            圣物落点布置.标准数量,
+            (格X, 格Y) => 属于中性岛(格X, 格Y) && 可达[格Y * _width + 格X]
+                && IsFreeSpot(occupied, terrain, nav, 格X, 格Y, false),
+            Array.Empty<PlayerStart>(), playerCount > 1);
+        return new MapData(
+            "islands", seed, terrain, nav, resources: resources, starts: starts,
+            圣物落点列表: 圣物);
     }
 
     private static long MixSeed(long seed) => seed ^ 0x2545F4914F6CDD1DL;
@@ -710,6 +727,35 @@ public sealed class IslandsMapGenerator : IMapGenerator
                 int dx = x - centerX;
                 int dy = y - centerY;
                 if (dx * dx + dy * dy > radiusSq)
+                {
+                    continue;
+                }
+                terrain.Set(x, y, TerrainGrid.TypeGrass, 0);
+                nav.SetBlocked(x, y, false);
+            }
+        }
+    }
+
+    /// <summary>中性岛半径：随地图尺寸缩放，供圣物在公共中立岛上投放，玩家须渡海争夺。</summary>
+    private int 中性岛半径 => Math.Max(2, Math.Min(5, Math.Min(_width, _height) / 12));
+
+    /// <summary>判定某格是否落在中央中性岛内；用半格双倍坐标保证偶数边长地图也沿中轴严格对称。</summary>
+    private bool 属于中性岛(int x, int y)
+    {
+        int 半径 = 中性岛半径;
+        int dx = Math.Abs(2 * x + 1 - _width);
+        int dy = Math.Abs(2 * y + 1 - _height);
+        return dx * dx + dy * dy <= 4 * 半径 * 半径;
+    }
+
+    /// <summary>在地图中央挖出一座与出生岛分离的中性岛，作为圣物落点。</summary>
+    private void 挖中性岛(TerrainGrid terrain, NavGrid nav)
+    {
+        for (int y = 0; y < _height; y++)
+        {
+            for (int x = 0; x < _width; x++)
+            {
+                if (!属于中性岛(x, y))
                 {
                     continue;
                 }

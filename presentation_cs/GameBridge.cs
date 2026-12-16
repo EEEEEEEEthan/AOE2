@@ -40,7 +40,7 @@ public partial class GameBridge : Node, 对局服务上下文
     };
     private int _startingAge = (int)AoeSim.TechCatalog.AgeDark;
     private string _tutorialId = "";
-    private string _campaignMissionId = "";
+    private string _战役任务编号 = "";
     // 玩家名与文明仅供展示：不进入快照/校验和，避免影响确定性。
     private string[] _playerNames = System.Array.Empty<string>();
     private long[] _playerCivs = System.Array.Empty<long>();
@@ -101,6 +101,9 @@ public partial class GameBridge : Node, 对局服务上下文
 
     /// <summary>后端「标准」胜利条件位掩码，供表现层显示默认选项，避免两端默认值漂移。</summary>
     public int StandardVictoryRules => (int)AoeSim.MatchConfig.Standard.Rules;
+
+    /// <summary>后端可达胜利条件位掩码，供单人设置与大厅渲染可选项，含已补齐链路的弑君。</summary>
+    public int 可达胜利条件 => (int)AoeSim.MatchConfig.可达胜利条件;
 
     public bool IsReplay => _录像服务.是否回放;
 
@@ -184,7 +187,8 @@ public partial class GameBridge : Node, 对局服务上下文
     private static AoeSim.MatchConfig BuildMatchConfig(
         int victoryRules, int visibilityMode = 0,
         int populationCapMax = (int)AoeSim.PopulationSystem.DefaultCapMax,
-        int gameMode = (int)AoeSim.GameMode.Standard, string campaignMission = "") => new()
+        int gameMode = (int)AoeSim.GameMode.Standard,
+        bool 全科技 = false, string 战役任务 = "") => new()
         {
             Mode = System.Enum.IsDefined(typeof(AoeSim.GameMode), gameMode)
             ? (AoeSim.GameMode)gameMode
@@ -196,7 +200,8 @@ public partial class GameBridge : Node, 对局服务上下文
             ? (AoeSim.VisionMode)visibilityMode
             : AoeSim.VisionMode.Normal,
             PopulationCapMax = AoeSim.PopulationSystem.NormalizeCapMax(populationCapMax),
-            CampaignMissionId = campaignMission ?? "",
+            战役任务编号 = 战役任务 ?? "",
+            全科技 = 全科技,
         };
 
     private static string ResolveMapPath(string path)

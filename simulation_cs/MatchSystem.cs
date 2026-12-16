@@ -278,7 +278,7 @@ public static class MatchSystem
                     : 0;
         }
 
-        if (string.IsNullOrEmpty(match.Config.CampaignMissionId))
+        if (string.IsNullOrEmpty(match.Config.战役任务编号))
         {
             结算直接胜利(match);
             if (!match.Ended)

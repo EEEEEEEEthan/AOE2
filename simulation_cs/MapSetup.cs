@@ -18,6 +18,12 @@ public static class MapSetup
     public const double VillagerSpeed = 0.09;
     public const long VillagerCarryCapacity = 20;
     public const double VillagerGatherRate = 0.5;
+    /// <summary>弑君模式开局国王属性常量：独立战斗身份，不吃训练与科技加成。</summary>
+    public const long 国王生命上限 = 75;
+    public const long 国王攻击力 = 4;
+    public const double 国王最小射程格 = 1.0;
+    public const double 国王最大射程格 = 1.0;
+    public const double 国王移速 = 0.09;
 
     public static GameSim BuildGeneratedMatch(
         MapType type, long seed, int playerCount, long[]? civIds = null, long[]? playerTeams = null) =>
@@ -71,9 +77,9 @@ public static class MapSetup
             sim.Progress(team).Age = age;
         }
         Apply(sim, map, startingResources);
-        if (!string.IsNullOrEmpty(config.CampaignMissionId))
+        if (!string.IsNullOrEmpty(config.战役任务编号))
         {
-            sim.Campaign = 战役剧本.挂载(sim, config.CampaignMissionId);
+            sim.战役 = 战役剧本.挂载(sim, config.战役任务编号);
         }
         return sim;
     }
@@ -122,6 +128,11 @@ public static class MapSetup
             sim.SpawnHuntingAnimal(animal.X, animal.Y, animal.Species);
         }
 
+        foreach (圣物落点 落点 in map.圣物落点列表)
+        {
+            sim.SpawnRelic(落点.横坐标, 落点.纵坐标);
+        }
+
         foreach (MapPlacement placement in map.Placements)
         {
             if (placement.Kind != MapPlacement.KindUnit)
@@ -135,7 +146,25 @@ public static class MapSetup
         {
             SpawnScouts(sim, start);
             SpawnVillagers(sim, map, start);
+            if (((sim.Match?.Config.Rules ?? VictoryCondition.None) & VictoryCondition.Regicide) != 0)
+            {
+                生成国王(sim, start);
+            }
         }
+    }
+
+    /// <summary>在城镇中心旁为指定玩家生成一名开局国王。</summary>
+    private static void 生成国王(GameSim 模拟, PlayerStart 出生点)
+    {
+        int 中心X = 出生点.X + BuildingTypes.SizeWidth(BuildingTypes.TownCenter) / 2;
+        int 中心Y = 出生点.Y + BuildingTypes.SizeHeight(BuildingTypes.TownCenter) / 2;
+        if (!TryFindSpawnCell(模拟, 中心X, 中心Y, 3, out int 出生X, out int 出生Y))
+        {
+            return;
+        }
+        模拟.生成国王(
+            出生X, 出生Y, 出生点.Team,
+            国王生命上限, 国王攻击力, 国王最小射程格, 国王最大射程格, 国王移速);
     }
 
     /// <summary>

@@ -27,7 +27,7 @@ public static class Program
             ("ComputerPlayer", AoeSim.SelfTests.ComputerPlayerSelfTest.Run),
             ("Map", AoeSim.SelfTests.MapSelfTest.Run),
             ("Tutorial", AoeSim.SelfTests.TutorialSelfTest.Run),
-            ("Campaign", AoeSim.SelfTests.CampaignSelfTest.Run),
+            ("战役", AoeSim.SelfTests.战役自测.运行),
             ("Water", AoeSim.SelfTests.WaterSelfTest.Run),
             ("Hunting", AoeSim.SelfTests.HuntingSelfTest.Run),
             ("Civilization", AoeSim.SelfTests.CivilizationSelfTest.Run),
@@ -37,8 +37,10 @@ public static class Program
             ("Replay", AoeSim.SelfTests.ReplaySelfTest.Run),
             ("MatchSave", AoeSim.SelfTests.MatchSaveSelfTest.Run),
             ("GameMode", AoeSim.SelfTests.GameModeSelfTest.Run),
+            ("全科技", AoeSim.SelfTests.全科技自测.运行),
             ("Transport", AoeSim.SelfTests.TransportSelfTest.Run),
             ("系统", AoeSim.SelfTests.系统自测.Run),
+            ("房间发现", AoeSim.SelfTests.房间发现自测.运行),
         };
 
         int totalFailures = 0;

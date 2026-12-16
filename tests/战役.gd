@@ -25,12 +25,13 @@ func run() -> void:
 	add_child(桥接)
 	桥接.StartGeneratedMatchWithVision(
 		20261216, 2, 0, 1, PackedInt32Array([1, 2]), 48, 48,
-		PackedInt32Array([0, 1, 2, 3]), 1, 200, 200, 100, 200, 0, 0, 200, 0, "campaign_novice_1")
-	check_true(桥接.HasCampaign, "战役关卡以剧本模式开启")
-	check(str(桥接.CampaignMissionId) == "campaign_novice_1", "桥接回传战役任务编号")
-	check_eq(桥接.CampaignObjectives().size(), 4, "战役目标面板读取四条目标")
+		PackedInt32Array([0, 1, 2, 3]), 1, 200, 200, 100, 200, 0, 0, 200, 0,
+		false, "campaign_novice_1")
+	check_true(桥接.是否战役, "战役关卡以剧本模式开启")
+	check(str(桥接.战役任务编号) == "campaign_novice_1", "桥接回传战役任务编号")
+	check_eq(桥接.战役目标列表().size(), 4, "战役目标面板读取四条目标")
 	桥接.FastForward(70)
-	check_true(not 桥接.CampaignHint.is_empty(), "定时触发事件向目标面板下发关卡提示")
+	check_true(not 桥接.战役提示.is_empty(), "定时触发事件向目标面板下发关卡提示")
 	桥接.queue_free()
 
 	var 档案: Variant = load(档案脚本).new(测试存档)

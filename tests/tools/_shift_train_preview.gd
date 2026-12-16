@@ -37,14 +37,14 @@ func _capture() -> void:
 	var hud: GameHud = scene.get_node("Hud")
 	controller.selection.set_ids([城镇中心])
 	await get_tree().process_frame
-	controller.refresh()
+	controller.刷新()
 	var 单位类型 := -1
 	if not hud._训练按钮.is_empty():
 		单位类型 = int(hud._训练按钮[0].get_meta("unit_type", -1))
 
 	controller.经济.训练单位(单位类型, 5)
 	bridge.FastForward(3)
-	controller.refresh()
+	controller.刷新()
 	for _帧 in 8:
 		await get_tree().process_frame
 

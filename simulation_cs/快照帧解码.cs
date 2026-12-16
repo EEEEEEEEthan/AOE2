@@ -44,6 +44,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = reader.ReadInt64(),
             RelicHoldTicks = reader.ReadInt64(),
             ScoreTickLimit = reader.ReadInt64(),
+            全科技 = reader.ReadBoolean(),
             Delta = reader.ReadBoolean(),
         };
         Dictionary<long, EntitySnapshot>? baselines = null;
@@ -104,10 +105,11 @@ public sealed partial class SnapshotFrame
             removed[index] = reader.ReadInt64();
         }
         frame.RemovedEntities = removed;
-        frame.VisionWidth = reader.ReadInt64();
-        frame.VisionHeight = reader.ReadInt64();
-        frame.HasVision = reader.ReadBoolean();
-        frame.VisionStates = frame.HasVision ? ReadVisionStates(reader) : System.Array.Empty<byte>();
+        frame.视野宽度 = reader.ReadInt64();
+        frame.视野高度 = reader.ReadInt64();
+        frame.包含视野 = reader.ReadBoolean();
+        frame.当前视野版本 = reader.ReadInt64();
+        frame.视野状态 = frame.包含视野 ? 读取视野状态(reader) : System.Array.Empty<byte>();
         frame.HasHistory = reader.ReadBoolean();
         if (frame.HasHistory)
         {
@@ -132,28 +134,28 @@ public sealed partial class SnapshotFrame
                 frame.科技分数历史[index] = 读分类曲线(reader);
             }
         }
-        frame.CampaignMissionId = reader.ReadString();
-        frame.CampaignTitle = reader.ReadString();
-        frame.CampaignHint = reader.ReadString();
-        int campaignObjectiveCount = reader.ReadInt32();
-        frame.CampaignObjectives = new CampaignObjectiveSnapshot[campaignObjectiveCount];
-        for (int index = 0; index < campaignObjectiveCount; index++)
+        frame.战役任务编号 = reader.ReadString();
+        frame.战役名称 = reader.ReadString();
+        frame.战役提示 = reader.ReadString();
+        int 战役目标数量 = reader.ReadInt32();
+        frame.战役目标列表 = new 战役目标快照[战役目标数量];
+        for (int 下标 = 0; 下标 < 战役目标数量; 下标++)
         {
-            frame.CampaignObjectives[index] = new CampaignObjectiveSnapshot
+            frame.战役目标列表[下标] = new 战役目标快照
             {
-                Id = reader.ReadString(),
-                Text = reader.ReadString(),
-                Kind = reader.ReadInt64(),
-                Progress = reader.ReadInt64(),
-                Target = reader.ReadInt64(),
-                Done = reader.ReadInt64(),
+                编号 = reader.ReadString(),
+                文案 = reader.ReadString(),
+                种类 = reader.ReadInt64(),
+                进度 = reader.ReadInt64(),
+                目标值 = reader.ReadInt64(),
+                已完成 = reader.ReadInt64(),
             };
         }
-        int campaignTriggerCount = reader.ReadInt32();
-        frame.CampaignTriggerFired = new long[campaignTriggerCount];
-        for (int index = 0; index < campaignTriggerCount; index++)
+        int 战役触发数量 = reader.ReadInt32();
+        frame.战役触发已发生 = new long[战役触发数量];
+        for (int 下标 = 0; 下标 < 战役触发数量; 下标++)
         {
-            frame.CampaignTriggerFired[index] = reader.ReadInt64();
+            frame.战役触发已发生[下标] = reader.ReadInt64();
         }
         return frame;
     }
@@ -199,6 +201,7 @@ public sealed partial class SnapshotFrame
             merged[count++] = entity;
         }
         System.Array.Resize(ref merged, count);
+        bool 视野已下发 = 包含视野;
         return new SnapshotFrame
         {
             Tick = Tick,
@@ -211,11 +214,12 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = WonderHoldTicks,
             RelicHoldTicks = RelicHoldTicks,
             ScoreTickLimit = ScoreTickLimit,
-            CampaignMissionId = CampaignMissionId,
-            CampaignTitle = CampaignTitle,
-            CampaignHint = CampaignHint,
-            CampaignObjectives = CampaignObjectives,
-            CampaignTriggerFired = CampaignTriggerFired,
+            战役任务编号 = 战役任务编号,
+            战役名称 = 战役名称,
+            战役提示 = 战役提示,
+            战役目标列表 = 战役目标列表,
+            战役触发已发生 = 战役触发已发生,
+            全科技 = 全科技,
             Players = Players.Length > 0 ? Players : previous.Players,
             PlayerTeams = PlayerTeams.Length > 0 ? PlayerTeams : previous.PlayerTeams,
             PlayerRelations = PlayerRelations.Length > 0 ? PlayerRelations : previous.PlayerRelations,
@@ -226,10 +230,11 @@ public sealed partial class SnapshotFrame
             经济分数历史 = HasHistory ? 经济分数历史 : previous.经济分数历史,
             科技分数历史 = HasHistory ? 科技分数历史 : previous.科技分数历史,
             Entities = merged,
-            VisionWidth = HasVision ? VisionWidth : previous.VisionWidth,
-            VisionHeight = HasVision ? VisionHeight : previous.VisionHeight,
-            HasVision = HasVision || previous.HasVision,
-            VisionStates = HasVision ? VisionStates : previous.VisionStates,
+            视野宽度 = 视野已下发 ? 视野宽度 : previous.视野宽度,
+            视野高度 = 视野已下发 ? 视野高度 : previous.视野高度,
+            包含视野 = 视野已下发 || previous.包含视野,
+            视野状态 = 视野已下发 ? 视野状态 : previous.视野状态,
+            当前视野版本 = 视野已下发 ? 当前视野版本 : previous.当前视野版本,
         };
     }
 }

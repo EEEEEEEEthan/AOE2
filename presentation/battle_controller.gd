@@ -67,6 +67,7 @@ var _settings: SettingsStore
 var 实体 := 实体列.new()
 var _player: Dictionary = {}
 var _my_team := 0
+var _国王存活: Dictionary = {}
 
 # —— 对外公开只读查询：协作脚本只依赖以下接口，不直接访问私有成员 ——
 var 本方队伍: int:
@@ -176,6 +177,7 @@ func setup(value: GameBridge) -> void:
 	overlay = %UnitOverlay
 	overlay.configure(camera, world_view, bridge)
 	_my_team = bridge.MyTeam
+	_国王存活.clear()
 	实体.设置桥接(bridge)
 	hud.setup(bridge)
 	_创建协作脚本()
@@ -192,7 +194,7 @@ func setup(value: GameBridge) -> void:
 	minimap.order_requested.connect(指令.小地图下达指令)
 	minimap.受袭事件.connect(_记录受袭通知)
 	社交.绑定小地图按钮()
-	refresh()
+	刷新()
 	_focus_on_start()
 
 
@@ -247,18 +249,21 @@ func _连接界面信号() -> void:
 	hud.notice_jump_requested.connect(跳转镜头)
 
 
-func refresh() -> void:
-	var batch: Dictionary = bridge.SnapshotBatch()
-	if batch.is_empty():
+func 刷新() -> void:
+	var 批次: Dictionary = bridge.SnapshotBatch()
+	if 批次.is_empty():
 		return
-	实体.设置批次(batch)
+	实体.设置批次(批次)
 	光标.标记脏()
 	selection.剔除不存在的(实体.有编号)
 	指令.恢复待恢复选择()
 	world_view.set_selection(selection.ids)
 	_player = _find_player()
+	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
-	minimap.update_snapshot(batch, bridge.VisionStates(), _my_team)
+	var 视野版本: int = int(bridge.视野版本)
+	var 迷雾: PackedByteArray = world_view.同步视野(bridge)
+	minimap.更新快照(批次, 迷雾, _my_team, 视野版本)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
 	建造.结算待建造()
 
@@ -456,8 +461,29 @@ func 选中村民编号() -> Array:
 
 func 刷新界面() -> void:
 	_player = _find_player()
+	_同步国王阵亡通知()
 	hud.refresh(_player, 选中条目(), _my_team)
 	overlay.update(实体, selection.ids, selection.group_assignments(), _my_team)
+
+
+## 国王由存活转为阵亡时推送事件通知；首帧只记录基线，不补推历史阵亡。
+func _同步国王阵亡通知() -> void:
+	if bridge == null:
+		return
+	for 玩家状态: Dictionary in bridge.PlayerStates():
+		var 队伍 := int(玩家状态.get("team", -1))
+		if 队伍 < 0:
+			continue
+		var 存活 := int(玩家状态.get("king_alive", 0)) != 0
+		if not _国王存活.has(队伍):
+			_国王存活[队伍] = 存活
+			continue
+		var 之前存活: bool = _国王存活[队伍]
+		_国王存活[队伍] = 存活
+		if 之前存活 and not 存活 and int(玩家状态.get("had_king", 0)) != 0:
+			hud.推送事件通知(
+				tr("%s的国王阵亡") % PlayerColors.name_of(队伍),
+				事件日志.分类.军事, Vector2(-1.0, -1.0), "国王阵亡_%d" % 队伍)
 
 
 func 闪烁标记(cell: Vector2i, color: Color) -> void:

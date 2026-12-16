@@ -238,7 +238,7 @@ public sealed class 战役快照数据
     public string 任务编号 = "";
     public string 名称 = "";
     public string 提示 = "";
-    public CampaignObjectiveSnapshot[] 目标 = System.Array.Empty<CampaignObjectiveSnapshot>();
+    public 战役目标快照[] 目标 = System.Array.Empty<战役目标快照>();
     public long[] 触发已发生 = System.Array.Empty<long>();
 }
 
@@ -250,8 +250,8 @@ public sealed class 战役剧本
 {
     public const long 玩家阵营 = 0;
     public const long 敌方阵营 = 1;
-    public static readonly int 最大目标数 = SimComponents.CampaignObjectiveColumns.Length;
-    public static readonly int 最大触发数 = SimComponents.CampaignTriggerColumns.Length;
+    public static readonly int 最大目标数 = SimComponents.战役目标列名.Length;
+    public static readonly int 最大触发数 = SimComponents.战役触发列名.Length;
 
     private readonly long _对局实体;
 
@@ -274,16 +274,16 @@ public sealed class 战役剧本
         }
         long 实体 = sim.Match.Entity;
         SimWorld world = sim.World;
-        world.Attach(实体, SimComponents.Campaign);
-        world.SetValue(实体, SimComponents.Campaign, SimComponents.CampaignStartTick, world.Tick);
-        world.SetValue(实体, SimComponents.Campaign, SimComponents.CampaignHintTrigger, -1);
+        world.Attach(实体, SimComponents.战役);
+        world.SetValue(实体, SimComponents.战役, SimComponents.战役开始刻度, world.Tick);
+        world.SetValue(实体, SimComponents.战役, SimComponents.战役提示触发序号, -1);
         for (int 下标 = 0; 下标 < 任务.目标.Length; 下标++)
         {
-            world.SetValue(实体, SimComponents.Campaign, SimComponents.CampaignObjectiveColumns[下标], 0);
+            world.SetValue(实体, SimComponents.战役, SimComponents.战役目标列名[下标], 0);
         }
         for (int 下标 = 0; 下标 < 任务.触发.Length; 下标++)
         {
-            world.SetValue(实体, SimComponents.Campaign, SimComponents.CampaignTriggerColumns[下标], 0);
+            world.SetValue(实体, SimComponents.战役, SimComponents.战役触发列名[下标], 0);
         }
         return new 战役剧本(任务, 实体);
     }
@@ -301,7 +301,7 @@ public sealed class 战役剧本
 
     public static 战役快照数据 读取快照(SimWorld world, MatchState match)
     {
-        string 编号 = match.Config.CampaignMissionId;
+        string 编号 = match.Config.战役任务编号;
         战役任务定义? 任务 = 编号.Length > 0 ? 战役任务目录.查找(编号) : null;
         if (任务 == null)
         {
@@ -311,35 +311,35 @@ public sealed class 战役剧本
         {
             任务编号 = 任务.编号,
             名称 = 任务.名称,
-            目标 = new CampaignObjectiveSnapshot[任务.目标.Length],
+            目标 = new 战役目标快照[任务.目标.Length],
             触发已发生 = new long[任务.触发.Length],
         };
-        bool 有状态 = world.HasComponent(match.Entity, SimComponents.Campaign);
+        bool 有状态 = world.HasComponent(match.Entity, SimComponents.战役);
         long 提示序号 = 有状态
-            ? world.GetValue(match.Entity, SimComponents.Campaign, SimComponents.CampaignHintTrigger)
+            ? world.GetValue(match.Entity, SimComponents.战役, SimComponents.战役提示触发序号)
             : -1;
         for (int 下标 = 0; 下标 < 任务.目标.Length; 下标++)
         {
             战役目标定义 定义 = 任务.目标[下标];
             long 进度 = 有状态
-                ? world.GetValue(match.Entity, SimComponents.Campaign,
-                    SimComponents.CampaignObjectiveColumns[下标])
+                ? world.GetValue(match.Entity, SimComponents.战役,
+                    SimComponents.战役目标列名[下标])
                 : 0;
-            数据.目标[下标] = new CampaignObjectiveSnapshot
+            数据.目标[下标] = new 战役目标快照
             {
-                Id = 定义.编号,
-                Text = 定义.文案,
-                Kind = (long)定义.种类,
-                Progress = 进度,
-                Target = 定义.目标值,
-                Done = 进度 >= 定义.目标值 ? 1 : 0,
+                编号 = 定义.编号,
+                文案 = 定义.文案,
+                种类 = (long)定义.种类,
+                进度 = 进度,
+                目标值 = 定义.目标值,
+                已完成 = 进度 >= 定义.目标值 ? 1 : 0,
             };
         }
         for (int 下标 = 0; 下标 < 任务.触发.Length; 下标++)
         {
             数据.触发已发生[下标] = 有状态
-                ? world.GetValue(match.Entity, SimComponents.Campaign,
-                    SimComponents.CampaignTriggerColumns[下标])
+                ? world.GetValue(match.Entity, SimComponents.战役,
+                    SimComponents.战役触发列名[下标])
                 : 0;
         }
         if (提示序号 >= 0 && 提示序号 < 任务.触发.Length)
@@ -358,7 +358,7 @@ public sealed class 战役剧本
             return;
         }
         SimWorld world = sim.World;
-        long 起始刻度 = world.GetValue(_对局实体, SimComponents.Campaign, SimComponents.CampaignStartTick);
+        long 起始刻度 = world.GetValue(_对局实体, SimComponents.战役, SimComponents.战役开始刻度);
         刷新目标进度(sim, world, 对局, 起始刻度);
         触发事件(sim, world, 对局, 起始刻度);
         if (对局.Ended)
@@ -367,12 +367,12 @@ public sealed class 战役剧本
         }
         if (!存在完工城镇中心(sim, 玩家阵营))
         {
-            对局.End(敌方阵营, VictoryReason.Campaign);
+            对局.End(敌方阵营, VictoryReason.战役);
             return;
         }
         if (全部目标完成(world))
         {
-            对局.End(玩家阵营, VictoryReason.Campaign);
+            对局.End(玩家阵营, VictoryReason.战役);
         }
     }
 
@@ -381,8 +381,8 @@ public sealed class 战役剧本
         for (int 下标 = 0; 下标 < 任务.目标.Length; 下标++)
         {
             战役目标定义 定义 = 任务.目标[下标];
-            string 列 = SimComponents.CampaignObjectiveColumns[下标];
-            long 旧进度 = world.GetValue(_对局实体, SimComponents.Campaign, 列);
+            string 列 = SimComponents.战役目标列名[下标];
+            long 旧进度 = world.GetValue(_对局实体, SimComponents.战役, 列);
             long 新进度;
             switch (定义.种类)
             {
@@ -419,7 +419,7 @@ public sealed class 战役剧本
                     新进度 = 旧进度;
                     break;
             }
-            world.SetValue(_对局实体, SimComponents.Campaign, 列, 新进度);
+            world.SetValue(_对局实体, SimComponents.战役, 列, 新进度);
         }
     }
 
@@ -427,8 +427,8 @@ public sealed class 战役剧本
     {
         for (int 下标 = 0; 下标 < 任务.触发.Length; 下标++)
         {
-            string 列 = SimComponents.CampaignTriggerColumns[下标];
-            if (world.GetValue(_对局实体, SimComponents.Campaign, 列) != 0)
+            string 列 = SimComponents.战役触发列名[下标];
+            if (world.GetValue(_对局实体, SimComponents.战役, 列) != 0)
             {
                 continue;
             }
@@ -437,11 +437,11 @@ public sealed class 战役剧本
             {
                 continue;
             }
-            world.SetValue(_对局实体, SimComponents.Campaign, 列, 1);
+            world.SetValue(_对局实体, SimComponents.战役, 列, 1);
             if (触发.提示文案.Length > 0)
             {
-                world.SetValue(_对局实体, SimComponents.Campaign,
-                    SimComponents.CampaignHintTrigger, 下标);
+                world.SetValue(_对局实体, SimComponents.战役,
+                    SimComponents.战役提示触发序号, 下标);
             }
             foreach (战役援军定义 援军 in 触发.援军)
             {
@@ -449,7 +449,7 @@ public sealed class 战役剧本
             }
             if (触发.判负)
             {
-                对局.End(敌方阵营, VictoryReason.Campaign);
+                对局.End(敌方阵营, VictoryReason.战役);
                 return;
             }
         }
@@ -468,8 +468,8 @@ public sealed class 战役剧本
                     return false;
                 }
                 战役目标定义 定义 = 任务.目标[目标下标];
-                long 进度 = world.GetValue(_对局实体, SimComponents.Campaign,
-                    SimComponents.CampaignObjectiveColumns[目标下标]);
+                long 进度 = world.GetValue(_对局实体, SimComponents.战役,
+                    SimComponents.战役目标列名[目标下标]);
                 return 进度 >= 定义.目标值;
             case 战役触发条件种类.进入区域:
                 return 有玩家单位在区域(sim, 触发.区域半径);
@@ -494,8 +494,8 @@ public sealed class 战役剧本
     {
         for (int 下标 = 0; 下标 < 任务.目标.Length; 下标++)
         {
-            if (world.GetValue(_对局实体, SimComponents.Campaign,
-                    SimComponents.CampaignObjectiveColumns[下标]) < 任务.目标[下标].目标值)
+            if (world.GetValue(_对局实体, SimComponents.战役,
+                    SimComponents.战役目标列名[下标]) < 任务.目标[下标].目标值)
             {
                 return false;
             }
@@ -506,54 +506,54 @@ public sealed class 战役剧本
     private static void 投放援军(GameSim sim, 战役援军定义 援军)
     {
         long 城镇中心 = 查找城镇中心(sim, 援军.阵营);
-        int 基准X = sim.Grid.Width / 2;
-        int 基准Y = sim.Grid.Height / 2;
+        int 基准横坐标 = sim.Grid.Width / 2;
+        int 基准纵坐标 = sim.Grid.Height / 2;
         if (城镇中心 >= 0)
         {
-            基准X = (int)Fixed.ToInt(sim.World.GetValue(
+            基准横坐标 = (int)Fixed.ToInt(sim.World.GetValue(
                 城镇中心, SimComponents.Position, SimComponents.X));
-            基准Y = (int)Fixed.ToInt(sim.World.GetValue(
+            基准纵坐标 = (int)Fixed.ToInt(sim.World.GetValue(
                 城镇中心, SimComponents.Position, SimComponents.Y));
         }
-        var 已用格 = new List<(int X, int Y)>();
+        var 已用格 = new List<(int 横坐标, int 纵坐标)>();
         for (int 序号 = 0; 序号 < 援军.数量; 序号++)
         {
-            if (寻找可站格(sim, 基准X, 基准Y, 已用格, out int 格X, out int 格Y))
+            if (寻找可站格(sim, 基准横坐标, 基准纵坐标, 已用格, out int 格横坐标, out int 格纵坐标))
             {
-                已用格.Add((格X, 格Y));
-                sim.SpawnUnit(格X, 格Y, 援军.阵营, 援军.兵种);
+                已用格.Add((格横坐标, 格纵坐标));
+                sim.SpawnUnit(格横坐标, 格纵坐标, 援军.阵营, 援军.兵种);
             }
         }
     }
 
     private static bool 寻找可站格(
-        GameSim sim, int 基准X, int 基准Y, List<(int X, int Y)> 已用格, out int 格X, out int 格Y)
+        GameSim sim, int 基准横坐标, int 基准纵坐标, List<(int 横坐标, int 纵坐标)> 已用格, out int 格横坐标, out int 格纵坐标)
     {
         for (int 半径 = 2; 半径 <= 14; 半径++)
         {
-            for (int 偏移Y = -半径; 偏移Y <= 半径; 偏移Y++)
+            for (int 偏移纵坐标 = -半径; 偏移纵坐标 <= 半径; 偏移纵坐标++)
             {
-                for (int 偏移X = -半径; 偏移X <= 半径; 偏移X++)
+                for (int 偏移横坐标 = -半径; 偏移横坐标 <= 半径; 偏移横坐标++)
                 {
-                    if (System.Math.Max(System.Math.Abs(偏移X), System.Math.Abs(偏移Y)) != 半径)
+                    if (System.Math.Max(System.Math.Abs(偏移横坐标), System.Math.Abs(偏移纵坐标)) != 半径)
                     {
                         continue;
                     }
-                    int 候选X = 基准X + 偏移X;
-                    int 候选Y = 基准Y + 偏移Y;
-                    if (!sim.Terrain.InBounds(候选X, 候选Y) || sim.Grid.IsBlocked(候选X, 候选Y))
+                    int 候选横坐标 = 基准横坐标 + 偏移横坐标;
+                    int 候选纵坐标 = 基准纵坐标 + 偏移纵坐标;
+                    if (!sim.Terrain.InBounds(候选横坐标, 候选纵坐标) || sim.Grid.IsBlocked(候选横坐标, 候选纵坐标))
                     {
                         continue;
                     }
-                    byte 地形 = sim.Terrain.TypeAt(候选X, 候选Y);
+                    byte 地形 = sim.Terrain.TypeAt(候选横坐标, 候选纵坐标);
                     if (地形 == TerrainGrid.TypeWater || 地形 == TerrainGrid.TypeCliff)
                     {
                         continue;
                     }
                     bool 已占用 = false;
-                    foreach ((int X, int Y) in 已用格)
+                    foreach ((int 横坐标, int 纵坐标) in 已用格)
                     {
-                        if (X == 候选X && Y == 候选Y)
+                        if (横坐标 == 候选横坐标 && 纵坐标 == 候选纵坐标)
                         {
                             已占用 = true;
                             break;
@@ -563,14 +563,14 @@ public sealed class 战役剧本
                     {
                         continue;
                     }
-                    格X = 候选X;
-                    格Y = 候选Y;
+                    格横坐标 = 候选横坐标;
+                    格纵坐标 = 候选纵坐标;
                     return true;
                 }
             }
         }
-        格X = 基准X;
-        格Y = 基准Y;
+        格横坐标 = 基准横坐标;
+        格纵坐标 = 基准纵坐标;
         return false;
     }
 
@@ -656,11 +656,11 @@ public sealed class 战役剧本
             {
                 continue;
             }
-            int 格X = (int)Fixed.ToInt(sim.World.GetValue(
+            int 格横坐标 = (int)Fixed.ToInt(sim.World.GetValue(
                 实体, SimComponents.Position, SimComponents.X));
-            int 格Y = (int)Fixed.ToInt(sim.World.GetValue(
+            int 格纵坐标 = (int)Fixed.ToInt(sim.World.GetValue(
                 实体, SimComponents.Position, SimComponents.Y));
-            if (System.Math.Abs(格X - 中心X) <= 半径 && System.Math.Abs(格Y - 中心Y) <= 半径)
+            if (System.Math.Abs(格横坐标 - 中心X) <= 半径 && System.Math.Abs(格纵坐标 - 中心Y) <= 半径)
             {
                 return true;
             }

@@ -39,7 +39,7 @@ public static partial class KernelSelfTest
         SnapshotFrame redView = SnapshotFrame.Build(shared.World, shared.Lockstep.Turn, shared.Match, redGrid, 1);
         Expect(failures, ContainsEntity(redView, red), "red viewer keeps its own unit");
         Expect(failures, !ContainsEntity(redView, blue), "red viewer filters hidden blue unit");
-        Expect(failures, !SameStates(filtered.VisionStates, redView.VisionStates),
+        Expect(failures, !SameStates(filtered.视野状态, redView.视野状态),
             "different viewer teams carry different vision bitmaps");
         var server = new SimulationServer(shared);
         SnapshotFrame blueServer = server.Snapshot(0);
@@ -50,7 +50,7 @@ public static partial class KernelSelfTest
             "server snapshot overload clips for team 1");
         SnapshotFrame full = SnapshotFrame.Build(shared.World, shared.Lockstep.Turn, shared.Match);
         Expect(failures, ContainsEntity(full, blue) && ContainsEntity(full, red), "unfiltered snapshot keeps everyone");
-        Expect(failures, filtered.VisionStates.Length == 24 * 24, "snapshot carries vision bitmap");
+        Expect(failures, filtered.视野状态.Length == 24 * 24, "snapshot carries vision bitmap");
 
         Expect(failures, VisionDeterminismChecksum() == VisionDeterminismChecksum(), "vision deterministic");
 
@@ -92,6 +92,68 @@ public static partial class KernelSelfTest
             exploredSim.World, exploredSim.Lockstep.Turn, exploredSim.Match, exploredGrid, 0);
         Expect(failures, !ContainsEntity(exploredView, exploredEnemy),
             "explored map still hides unseen enemy units");
+    }
+
+    /// <summary>
+    /// 本地快照视野懒物化与版本复用：构建时不预填整张位图，静止 tick 版本不变时连续快照复用同一缓存缓冲，
+    /// 视野变化或切换观察者后版本与位图随之更新，且旧位图不被原地覆盖。
+    /// </summary>
+    private static void 检查快照视野懒物化复用(List<string> failures)
+    {
+        var 模拟 = new GameSim(new NavGrid(32, 32), 1515, 2, 6);
+        long 侦察兵 = 模拟.SpawnUnit(5, 5, 0, UnitDefs.Scout, CombatStance.NoAttack);
+        模拟.SpawnUnit(26, 26, 1, UnitDefs.Scout, CombatStance.NoAttack);
+        AdvanceTicks(模拟, 5);
+        VisionGrid 视野 = 模拟.VisionFor(0)!;
+        long 版本 = 视野.快照版本;
+        var 服务器 = new SimulationServer(模拟) { ViewTeam = 0 };
+        服务器.Step();
+
+        SnapshotFrame 首帧 = 服务器.Snapshot();
+        Expect(failures, 首帧.包含视野 && 首帧.视野来源 == 视野 && 首帧.视野版本 == 版本,
+            "local snapshot records vision source and version");
+        Expect(failures, !首帧.视野位图已物化,
+            "local snapshot build does not materialize the vision bitmap");
+        byte[] 首帧状态 = 首帧.视野状态;
+        Expect(failures, SameStates(首帧状态, 视野.导出状态位图()),
+            "lazy vision bitmap matches the grid states");
+        byte[] 旧副本 = (byte[])首帧状态.Clone();
+
+        SnapshotFrame 次帧 = 服务器.Snapshot();
+        Expect(failures, 次帧.视野版本 == 版本 && ReferenceEquals(首帧状态, 次帧.视野状态),
+            "unchanged vision reuses the cached bitmap without allocating a new one");
+
+        SnapshotFrame 再帧 = 服务器.Snapshot();
+        Expect(failures, ReferenceEquals(首帧状态, 再帧.视野状态),
+            "repeated snapshots on the same version keep sharing the cached bitmap");
+
+        模拟.World.SetValue(侦察兵, SimComponents.Position, SimComponents.X, Fixed.Add(Fixed.FromInt(14), Fixed.Half));
+        模拟.SimulateTick();
+        Expect(failures, 视野.快照版本 != 版本, "moving a unit changes the vision version");
+        SnapshotFrame 移动后帧 = 服务器.Snapshot();
+        Expect(failures, 移动后帧.视野版本 != 版本, "snapshot carries the new vision version");
+        byte[] 移动后状态 = 移动后帧.视野状态;
+        Expect(failures, !ReferenceEquals(移动后状态, 首帧状态),
+            "changed vision builds a fresh bitmap instead of overwriting the old one");
+        Expect(failures, SameStates(移动后状态, 视野.导出状态位图()),
+            "changed vision bitmap matches the grid states");
+        Expect(failures, SameStates(首帧状态, 旧副本),
+            "old snapshot bitmap stays intact after vision changes");
+
+        VisionGrid 另一视野 = 模拟.VisionFor(1)!;
+        Expect(failures, 另一视野.快照版本 != 视野.快照版本,
+            "different observer grids never share the same vision version token");
+
+        var 增量 = new SnapshotDelta();
+        SnapshotFrame 关键帧发送 = 增量.Build(服务器.Snapshot(0));
+        SnapshotFrame 关键帧解码 = SnapshotFrame.Decode(关键帧发送.Encode());
+        Expect(failures, 关键帧解码.包含视野 && 关键帧解码.视野版本 == 关键帧发送.视野版本,
+            "vision version survives keyframe encode/decode");
+        SnapshotFrame 下一帧发送 = 增量.Build(服务器.Snapshot(0));
+        SnapshotFrame 下一帧合并 = SnapshotFrame.Decode(下一帧发送.Encode()).Merge(关键帧解码);
+        Expect(failures, 下一帧合并.视野版本 == 关键帧解码.视野版本
+            && SameStates(下一帧合并.视野状态, 关键帧解码.视野状态),
+            "unchanged vision in a delta frame keeps the previous bitmap and version after merge");
     }
 
     /// <summary>

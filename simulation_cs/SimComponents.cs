@@ -29,10 +29,10 @@ public static class SimComponents
     public const string DropSite = "drop_site";
     public const string Match = "match";
     /// <summary>战役剧本状态组件：挂在 match 实体上，存目标进度、触发标记与提示序号。</summary>
-    public const string Campaign = "campaign";
-    public const string CampaignStartTick = "campaign_start_tick";
-    public const string CampaignHintTrigger = "campaign_hint_trigger";
-    public static readonly string[] CampaignObjectiveColumns =
+    public const string 战役 = "campaign";
+    public const string 战役开始刻度 = "campaign_start_tick";
+    public const string 战役提示触发序号 = "campaign_hint_trigger";
+    public static readonly string[] 战役目标列名 =
     {
         "campaign_objective_0",
         "campaign_objective_1",
@@ -43,7 +43,7 @@ public static class SimComponents
         "campaign_objective_6",
         "campaign_objective_7",
     };
-    public static readonly string[] CampaignTriggerColumns =
+    public static readonly string[] 战役触发列名 =
     {
         "campaign_trigger_0",
         "campaign_trigger_1",

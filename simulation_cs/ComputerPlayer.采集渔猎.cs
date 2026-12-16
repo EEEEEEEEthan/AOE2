@@ -64,37 +64,25 @@ public sealed partial class ComputerPlayer
 
     private long 寻找最近节点(long 单位, long 资源类型, bool 取水域)
     {
-        SimWorld 世界 = Sim.World;
         取格坐标(单位, out int 起点X, out int 起点Y);
         long 最佳节点 = -1;
         long 最近距离 = long.MaxValue;
-        foreach (long 编号 in 世界.Entities())
+        foreach (资源节点记录 记录 in _当前索引!.资源节点列表)
         {
-            if (!世界.IsAlive(编号) || !世界.HasComponent(编号, SimComponents.ResourceNode))
+            if (资源类型 >= 0 && 记录.节点类型 != 资源类型)
             {
                 continue;
             }
-            if (世界.GetValue(编号, SimComponents.ResourceNode, SimComponents.Remaining) <= 0)
+            if (记录.在水域 != 取水域)
             {
                 continue;
             }
-            if (资源类型 >= 0
-                && 世界.GetValue(编号, SimComponents.ResourceNode, SimComponents.NodeType)
-                    != 资源类型)
-            {
-                continue;
-            }
-            取格坐标(编号, out int 节点X, out int 节点Y);
-            if (Sim.Terrain.IsWater(节点X, 节点Y) != 取水域)
-            {
-                continue;
-            }
-            long 距离 = 距离平方(起点X, 起点Y, 节点X, 节点Y);
+            long 距离 = 距离平方(起点X, 起点Y, 记录.格X, 记录.格Y);
             if (距离 < 最近距离 || (距离 == 最近距离
-                && (最佳节点 < 0 || 编号 < 最佳节点)))
+                && (最佳节点 < 0 || 记录.编号 < 最佳节点)))
             {
                 最近距离 = 距离;
-                最佳节点 = 编号;
+                最佳节点 = 记录.编号;
             }
         }
         return 最佳节点;

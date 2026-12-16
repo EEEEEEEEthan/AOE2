@@ -4,14 +4,14 @@ using System.IO;
 namespace AoeSim;
 
 /// <summary>快照里的一条战役目标状态：编号、文案、种类、进度与目标值。</summary>
-public struct CampaignObjectiveSnapshot
+public struct 战役目标快照
 {
-    public string Id;
-    public string Text;
-    public long Kind;
-    public long Progress;
-    public long Target;
-    public long Done;
+    public string 编号;
+    public string 文案;
+    public long 种类;
+    public long 进度;
+    public long 目标值;
+    public long 已完成;
 }
 
 public sealed partial class SnapshotFrame
@@ -29,17 +29,19 @@ public sealed partial class SnapshotFrame
     public long RelicHoldTicks;
     public long ScoreTickLimit;
 
+    /// <summary>本局是否开启全科技，供客户端科技界面按同一规则显示可研究项。</summary>
+    public bool 全科技;
     /// <summary>战役任务编号与名称；非战役局为空字符串。</summary>
-    public string CampaignMissionId = "";
-    public string CampaignTitle = "";
+    public string 战役任务编号 = "";
+    public string 战役名称 = "";
     /// <summary>最近一次触发事件给出的关卡提示，未触发时为空。</summary>
-    public string CampaignHint = "";
-    public CampaignObjectiveSnapshot[] CampaignObjectives = System.Array.Empty<CampaignObjectiveSnapshot>();
-    public long[] CampaignTriggerFired = System.Array.Empty<long>();
+    public string 战役提示 = "";
+    public 战役目标快照[] 战役目标列表 = System.Array.Empty<战役目标快照>();
+    public long[] 战役触发已发生 = System.Array.Empty<long>();
 
-    public long VisionWidth;
-    public long VisionHeight;
-    public bool HasVision;
+    public long 视野宽度;
+    public long 视野高度;
+    public bool 包含视野;
 
     private byte[] _视野状态 = System.Array.Empty<byte>();
 
@@ -47,21 +49,27 @@ public sealed partial class SnapshotFrame
     /// 视野位图按需生成：构建时只记下来源与版本，真正需要编码或读取时才逐格物化，
     /// 避免每个观察者每帧无差别分配整张位图。
     /// </summary>
-    public byte[] VisionStates
+    public byte[] 视野状态
     {
         get
         {
-            if (_视野状态.Length == 0 && HasVision && 视野来源 != null)
+            if (_视野状态.Length == 0 && 包含视野 && 视野来源 != null)
             {
-                _视野状态 = 视野来源.States();
+                _视野状态 = 视野来源.缓存状态位图();
             }
             return _视野状态;
         }
         set => _视野状态 = value;
     }
 
+    /// <summary>视野版本标识：随观察者视野变化递增且跨观察者唯一，表现层据此跳过未变化位图的拷贝与扫描。</summary>
+    public long 视野版本 => 当前视野版本;
+
+    /// <summary>快照是否已经物化过视野位图，供自测断言构建阶段保持懒加载。</summary>
+    internal bool 视野位图已物化 => _视野状态.Length != 0;
+
     internal VisionGrid? 视野来源;
-    internal long 视野版本;
+    internal long 当前视野版本;
 
     public PlayerSnapshot[] Players = System.Array.Empty<PlayerSnapshot>();
 
@@ -119,11 +127,12 @@ public sealed partial class SnapshotFrame
         internal long WonderHoldTicks;
         internal long RelicHoldTicks;
         internal long ScoreTickLimit;
-        internal string CampaignMissionId = "";
-        internal string CampaignTitle = "";
-        internal string CampaignHint = "";
-        internal CampaignObjectiveSnapshot[] CampaignObjectives = System.Array.Empty<CampaignObjectiveSnapshot>();
-        internal long[] CampaignTriggerFired = System.Array.Empty<long>();
+        internal string 战役任务编号 = "";
+        internal string 战役名称 = "";
+        internal string 战役提示 = "";
+        internal 战役目标快照[] 战役目标列表 = System.Array.Empty<战役目标快照>();
+        internal long[] 战役触发已发生 = System.Array.Empty<long>();
+        internal bool 全科技;
         internal bool HasHistory;
         internal long[] HistoryTicks = System.Array.Empty<long>();
         internal long[][] HistoryScores = System.Array.Empty<long[]>();
@@ -278,10 +287,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = world.Teams.SnapshotRelations();
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.VisionStates = vision.States();
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (match != null)
         {
@@ -392,11 +398,7 @@ public sealed partial class SnapshotFrame
         frame.PlayerRelations = shared.PlayerRelations;
         if (vision != null)
         {
-            frame.VisionWidth = vision.Width;
-            frame.VisionHeight = vision.Height;
-            frame.视野来源 = vision;
-            frame.视野版本 = vision.版本;
-            frame.HasVision = true;
+            附加视野(frame, vision);
         }
         if (shared.HasMatch)
         {
@@ -408,11 +410,12 @@ public sealed partial class SnapshotFrame
             frame.WonderHoldTicks = shared.WonderHoldTicks;
             frame.RelicHoldTicks = shared.RelicHoldTicks;
             frame.ScoreTickLimit = shared.ScoreTickLimit;
-            frame.CampaignMissionId = shared.CampaignMissionId;
-            frame.CampaignTitle = shared.CampaignTitle;
-            frame.CampaignHint = shared.CampaignHint;
-            frame.CampaignObjectives = shared.CampaignObjectives;
-            frame.CampaignTriggerFired = shared.CampaignTriggerFired;
+            frame.战役任务编号 = shared.战役任务编号;
+            frame.战役名称 = shared.战役名称;
+            frame.战役提示 = shared.战役提示;
+            frame.战役目标列表 = shared.战役目标列表;
+            frame.战役触发已发生 = shared.战役触发已发生;
+            frame.全科技 = shared.全科技;
             frame.Players = shared.Players;
             frame.HasHistory = shared.HasHistory;
             frame.HistoryTicks = shared.HistoryTicks;
@@ -422,6 +425,16 @@ public sealed partial class SnapshotFrame
             frame.科技分数历史 = shared.科技分数历史;
         }
         return frame;
+    }
+
+    /// <summary>快照只记录视野来源与版本，位图留到真正读取/编码时按版本懒物化。</summary>
+    private static void 附加视野(SnapshotFrame frame, VisionGrid vision)
+    {
+        frame.视野宽度 = vision.Width;
+        frame.视野高度 = vision.Height;
+        frame.视野来源 = vision;
+        frame.当前视野版本 = vision.快照版本;
+        frame.包含视野 = true;
     }
 
     private static T[] 复制到复用数组<T>(List<T> 来源, ref T[]? 缓存)
@@ -647,6 +660,7 @@ public sealed partial class SnapshotFrame
         long stance = layout.战斗.组件.Has(id)
             ? layout.战斗.组件.Get(id, layout.战斗.Stance)
             : CombatStance.Aggressive;
+        long isKing = layout.国王.组件.Has(id) ? 1 : 0;
         return new 实体快照构建器
         {
             X = layout.位置.组件.Get(id, layout.位置.X),
@@ -703,6 +717,7 @@ public sealed partial class SnapshotFrame
             Idle = idle,
             Sight = sight,
             Stance = stance,
+            IsKing = isKing,
         }.构建(id);
     }
 
@@ -724,11 +739,12 @@ public sealed partial class SnapshotFrame
         frame.RelicHoldTicks = 数据.RelicHoldTicks;
         frame.ScoreTickLimit = 数据.ScoreTickLimit;
         战役快照数据 战役 = 战役剧本.读取快照(world, match);
-        frame.CampaignMissionId = 战役.任务编号;
-        frame.CampaignTitle = 战役.名称;
-        frame.CampaignHint = 战役.提示;
-        frame.CampaignObjectives = 战役.目标;
-        frame.CampaignTriggerFired = 战役.触发已发生;
+        frame.战役任务编号 = 战役.任务编号;
+        frame.战役名称 = 战役.名称;
+        frame.战役提示 = 战役.提示;
+        frame.战役目标列表 = 战役.目标;
+        frame.战役触发已发生 = 战役.触发已发生;
+        frame.全科技 = 数据.全科技;
         frame.Players = 数据.Players;
         frame.HasHistory = 数据.HasHistory;
         frame.HistoryTicks = 数据.HistoryTicks;
@@ -757,11 +773,12 @@ public sealed partial class SnapshotFrame
         shared.RelicHoldTicks = 数据.RelicHoldTicks;
         shared.ScoreTickLimit = 数据.ScoreTickLimit;
         战役快照数据 战役 = 战役剧本.读取快照(world, match);
-        shared.CampaignMissionId = 战役.任务编号;
-        shared.CampaignTitle = 战役.名称;
-        shared.CampaignHint = 战役.提示;
-        shared.CampaignObjectives = 战役.目标;
-        shared.CampaignTriggerFired = 战役.触发已发生;
+        shared.战役任务编号 = 战役.任务编号;
+        shared.战役名称 = 战役.名称;
+        shared.战役提示 = 战役.提示;
+        shared.战役目标列表 = 战役.目标;
+        shared.战役触发已发生 = 战役.触发已发生;
+        shared.全科技 = 数据.全科技;
         shared.Players = 数据.Players;
         shared.HasHistory = 数据.HasHistory;
         shared.HistoryTicks = 数据.HistoryTicks;
@@ -782,6 +799,7 @@ public sealed partial class SnapshotFrame
         public readonly long WonderHoldTicks;
         public readonly long RelicHoldTicks;
         public readonly long ScoreTickLimit;
+        public readonly bool 全科技;
         public readonly PlayerSnapshot[] Players;
         public readonly bool HasHistory;
         public readonly long[] HistoryTicks;
@@ -799,6 +817,7 @@ public sealed partial class SnapshotFrame
             long wonderHoldTicks,
             long relicHoldTicks,
             long scoreTickLimit,
+            bool 全科技,
             PlayerSnapshot[] players,
             bool hasHistory,
             long[] historyTicks,
@@ -815,6 +834,7 @@ public sealed partial class SnapshotFrame
             WonderHoldTicks = wonderHoldTicks;
             RelicHoldTicks = relicHoldTicks;
             ScoreTickLimit = scoreTickLimit;
+            this.全科技 = 全科技;
             Players = players;
             HasHistory = hasHistory;
             HistoryTicks = historyTicks;
@@ -840,6 +860,7 @@ public sealed partial class SnapshotFrame
             wonderHoldTicks: match.Config.WonderHoldTicks,
             relicHoldTicks: match.Config.RelicHoldTicks,
             scoreTickLimit: match.Config.ScoreTickLimit,
+            全科技: match.Config.全科技,
             players: BuildPlayers(world, match, layout, inventories, kingsAlive),
             hasHistory: match.HistoryTicks.Count > 0,
             historyTicks: match.HistoryTicks.ToArray(),
