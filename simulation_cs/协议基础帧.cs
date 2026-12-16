@@ -27,6 +27,38 @@ public static class NetProtocol
     public const int Version = 21;
 }
 
+/// <summary>
+/// 观战视角帧：观战者上行请求切换观察方（-1 全图或玩家下标），服务器下行回执实际生效视角与玩家数。
+/// 只影响该观战者收到的快照裁剪，不改变模拟，也不接受非观战连接使用。
+/// </summary>
+public sealed class 观战视角帧
+{
+    public long 观察方 = -1;
+    public long 玩家数;
+
+    public byte[] Encode()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write(观察方);
+            writer.Write(玩家数);
+        }
+        return stream.ToArray();
+    }
+
+    public static 观战视角帧 Decode(byte[] data)
+    {
+        using var stream = new MemoryStream(data);
+        using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        return new 观战视角帧
+        {
+            观察方 = reader.ReadInt64(),
+            玩家数 = reader.ReadInt64(),
+        };
+    }
+}
+
 /// <summary>聊天频道：全体广播所有连接，队伍只在同队玩家之间转发。</summary>
 public static class 社交频道
 {
@@ -171,6 +203,12 @@ public sealed class WelcomeFrame
     /// <summary>玩家到队伍的映射（下标=玩家 id，值=队伍 id），供表现层显示同盟与队伍颜色。</summary>
     public long[] PlayerTeams = System.Array.Empty<long>();
 
+    /// <summary>该连接是否为只读观战者；观战者不占玩家位，不能下发会影响模拟的指令。</summary>
+    public bool 观战者;
+
+    /// <summary>观战者当前观察方：-1 表示全图，>=0 表示按该玩家视野裁剪；非观战者忽略。</summary>
+    public long 观战视角 = -1;
+
     public byte[] Encode()
     {
         using var stream = new MemoryStream();
@@ -184,6 +222,8 @@ public sealed class WelcomeFrame
             {
                 writer.Write(team);
             }
+            writer.Write(观战者);
+            writer.Write(观战视角);
         }
         return stream.ToArray();
     }
@@ -209,6 +249,14 @@ public sealed class WelcomeFrame
             teams[index] = reader.ReadInt64();
         }
         frame.PlayerTeams = teams;
+        if (stream.Position < stream.Length)
+        {
+            frame.观战者 = reader.ReadBoolean();
+        }
+        if (stream.Position < stream.Length)
+        {
+            frame.观战视角 = reader.ReadInt64();
+        }
         return frame;
     }
 }

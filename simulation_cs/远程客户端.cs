@@ -38,6 +38,12 @@ public sealed class 远程客户端
     /// <summary>服务器在握手帧里下发的玩家到队伍映射。</summary>
     public long[] PlayerTeams { get; private set; } = System.Array.Empty<long>();
 
+    /// <summary>该连接是否以只读观战者身份接入；观战者不占玩家位且不能提交指令。</summary>
+    public bool 观战者 { get; private set; }
+
+    /// <summary>观战者当前观察方：-1 全图，>=0 按该玩家视角裁剪；非观战者不使用。</summary>
+    public long 观战视角 { get; private set; } = -1;
+
     /// <summary>已应用的下行快照帧数，用于验证快照降频后仍持续推进。</summary>
     public long SnapshotFrames { get; private set; }
 
@@ -91,6 +97,16 @@ public sealed class 远程客户端
         网络分帧.写入帧(_stream, 网络帧类型.聊天, 帧.Encode());
     }
 
+    /// <summary>观战者请求切换观察方（-1 全图或指定玩家下标）；服务器回执实际生效视角。</summary>
+    public void 设置观战视角(long 观察方)
+    {
+        if (_stream == null || !观战者)
+        {
+            return;
+        }
+        网络分帧.写入帧(_stream, 网络帧类型.观战视角, new 观战视角帧 { 观察方 = 观察方 }.Encode());
+    }
+
     /// <summary>上行一次地图信号：服务器只转发给同队队员。</summary>
     public void 发送地图信号(地图信号帧 帧)
     {
@@ -139,25 +155,25 @@ public sealed class 远程客户端
     /// 再发送指令。提前量默认取实测 RTT 换算值（无新鲜样本时回退
     /// <see cref="InputTiming.DefaultLookaheadTurns"/>），显式传入则覆盖实测。
     /// </summary>
-    public void SubmitCommands(
-        System.Collections.Generic.IEnumerable<LockstepCommand> commands,
-        int? lookaheadTurns = null)
+    public void 提交指令(
+        System.Collections.Generic.IEnumerable<LockstepCommand> 指令列表,
+        int? 提前回合数 = null)
     {
-        SnapshotFrame? latest = State.Latest;
-        if (_stream == null || latest == null)
+        SnapshotFrame? 最新快照 = State.Latest;
+        if (_stream == null || 最新快照 == null || 观战者)
         {
             return;
         }
-        var batch = new System.Collections.Generic.List<LockstepCommand>(commands);
-        if (batch.Count == 0)
+        var 批次 = new System.Collections.Generic.List<LockstepCommand>(指令列表);
+        if (批次.Count == 0)
         {
             return;
         }
         SendCommands(new CommandFrame
         {
             Player = ViewerTeam,
-            Turn = InputTiming.PlanTurn(latest.Turn, lookaheadTurns ?? LookaheadTurns),
-            Commands = batch.ToArray(),
+            Turn = InputTiming.PlanTurn(最新快照.Turn, 提前回合数 ?? LookaheadTurns),
+            Commands = 批次.ToArray(),
         });
     }
 
@@ -246,6 +262,14 @@ public sealed class 远程客户端
             TicksPerTurn = welcome.TicksPerTurn;
             TicksPerSecond = welcome.TicksPerSecond;
             PlayerTeams = welcome.PlayerTeams;
+            观战者 = welcome.观战者;
+            观战视角 = welcome.观战者 ? welcome.观战视角 : -1;
+            return true;
+        }
+        if (frameType == 网络帧类型.观战视角)
+        {
+            观战视角帧 视角帧 = 观战视角帧.Decode(payload);
+            观战视角 = 视角帧.观察方;
             return true;
         }
         if (frameType == 网络帧类型.回声)

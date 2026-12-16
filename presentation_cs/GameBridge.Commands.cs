@@ -5,15 +5,19 @@ namespace AOE2Framework;
 /// <summary>指令职责：把表现层操作封装成锁步指令提交，并给出可用性预判与本地权威读值。</summary>
 public partial class GameBridge
 {
-    private void SubmitCommands(AoeSim.LockstepCommand[] commands)
+    private void 提交指令(AoeSim.LockstepCommand[] 指令列表)
     {
-        if (commands.Length == 0)
+        if (指令列表.Length == 0)
         {
             return;
         }
         if (_联机会话.已连接)
         {
-            _联机会话.客户端?.SubmitCommands(commands);
+            if (_联机会话.观战者)
+            {
+                return;
+            }
+            _联机会话.客户端?.提交指令(指令列表);
             return;
         }
         if (_session == null)
@@ -24,87 +28,87 @@ public partial class GameBridge
         {
             Player = MyTeam,
             Turn = _session.Server.Turn,
-            Commands = commands,
+            Commands = 指令列表,
         };
         _session.Submit(frame);
     }
 
     public void 移动单位(long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
-        SubmitCommands(指令工厂.移动(MyTeam, 编号列表, 格X, 格Y, 排队));
+        提交指令(指令工厂.移动(MyTeam, 编号列表, 格X, 格Y, 排队));
 
     /// <summary>编队移动：只下发一个锚点格与阵型编号，槽位由模拟层展开，整队共享锚点流场；排队标记透传模拟层。</summary>
     public void 编队移动单位(long[] 编号列表, long 阵型编号, long 格X, long 格Y, bool 排队 = false) =>
-        SubmitCommands(指令工厂.编队移动(MyTeam, 编号列表, 格X, 格Y, 阵型编号, 排队));
+        提交指令(指令工厂.编队移动(MyTeam, 编号列表, 格X, 格Y, 阵型编号, 排队));
 
     public void 攻击单位(long[] 编号列表, long 目标, bool 排队 = false) =>
-        SubmitCommands(指令工厂.攻击(MyTeam, 编号列表, 目标, 排队));
+        提交指令(指令工厂.攻击(MyTeam, 编号列表, 目标, 排队));
 
     public void AttackGroundUnits(long[] ids, long cellX, long cellY) =>
-        SubmitCommands(指令工厂.AttackGround(MyTeam, ids, cellX, cellY));
+        提交指令(指令工厂.AttackGround(MyTeam, ids, cellX, cellY));
 
     public void 采集单位(long[] 编号列表, long 资源, bool 排队 = false) =>
-        SubmitCommands(指令工厂.采集(MyTeam, 编号列表, 资源, 排队));
+        提交指令(指令工厂.采集(MyTeam, 编号列表, 资源, 排队));
 
     /// <summary>村民驱赶动物：羊鹿被赶向目的地并自动采集，野猪被激怒后追击并被引向城镇中心。</summary>
     public void DriveUnits(long[] ids, long animal, long cellX, long cellY) =>
-        SubmitCommands(指令工厂.Drive(MyTeam, ids, animal, cellX, cellY));
+        提交指令(指令工厂.Drive(MyTeam, ids, animal, cellX, cellY));
 
     /// <summary>僧侣对友军/己方建筑下达治疗；每个僧侣一条指令，非法目标由模拟层丢弃。</summary>
     public void HealUnits(long[] ids, long target) =>
-        SubmitCommands(指令工厂.Heal(MyTeam, ids, target));
+        提交指令(指令工厂.Heal(MyTeam, ids, target));
 
     /// <summary>僧侣对敌军下达招降；招降进度与打断由模拟层判定。</summary>
     public void ConvertUnits(long[] ids, long target) =>
-        SubmitCommands(指令工厂.Convert(MyTeam, ids, target));
+        提交指令(指令工厂.Convert(MyTeam, ids, target));
 
     /// <summary>僧侣前往拾取地面圣物；每个僧侣一条指令。</summary>
     public void PickupRelicUnits(long[] ids, long relic) =>
-        SubmitCommands(指令工厂.PickupRelic(MyTeam, ids, relic));
+        提交指令(指令工厂.PickupRelic(MyTeam, ids, relic));
 
     /// <summary>携带圣物的僧侣前往存放点（修道院/圣物槽）；每个僧侣一条指令。</summary>
     public void DepositRelicUnits(long[] ids, long slot) =>
-        SubmitCommands(指令工厂.DepositRelic(MyTeam, ids, slot));
+        提交指令(指令工厂.DepositRelic(MyTeam, ids, slot));
 
-    public void StopUnits(long[] ids) => SubmitCommands(指令工厂.Stop(MyTeam, ids));
+    public void StopUnits(long[] ids) => 提交指令(指令工厂.Stop(MyTeam, ids));
 
     /// <summary>切换选中单位战斗姿态：进攻 / 防御 / 坚守 / 不还击，由模拟层校验并随快照回传。</summary>
     public void SetStance(long[] ids, long stance) =>
-        SubmitCommands(指令工厂.SetStance(MyTeam, ids, stance));
+        提交指令(指令工厂.SetStance(MyTeam, ids, stance));
 
     public void 攻击移动单位(long[] 编号列表, long 格X, long 格Y, bool 排队 = false) =>
-        SubmitCommands(指令工厂.攻击移动(MyTeam, 编号列表, 格X, 格Y, 排队));
+        提交指令(指令工厂.攻击移动(MyTeam, 编号列表, 格X, 格Y, 排队));
 
     public void 巡逻单位(
         long[] 编号列表, long 首格X, long 首格Y, long 次格X, long 次格Y, bool 排队 = false) =>
-        SubmitCommands(指令工厂.巡逻(MyTeam, 编号列表, 首格X, 首格Y, 次格X, 次格Y, 排队));
+        提交指令(指令工厂.巡逻(MyTeam, 编号列表, 首格X, 首格Y, 次格X, 次格Y, 排队));
 
     public void 守卫单位(long[] 编号列表, long 目标, bool 排队 = false) =>
-        SubmitCommands(指令工厂.守卫(MyTeam, 编号列表, 目标, 排队));
+        提交指令(指令工厂.守卫(MyTeam, 编号列表, 目标, 排队));
 
     public void 修理单位(long[] 编号列表, long 建筑, bool 排队 = false) =>
-        SubmitCommands(指令工厂.修理(MyTeam, 编号列表, 建筑, 排队));
+        提交指令(指令工厂.修理(MyTeam, 编号列表, 建筑, 排队));
 
     public void 建造单位(long[] 编号列表, long 地基, bool 排队 = false) =>
-        SubmitCommands(指令工厂.建造(MyTeam, 编号列表, 地基, 排队));
+        提交指令(指令工厂.建造(MyTeam, 编号列表, 地基, 排队));
 
     /// <summary>设置己方城门状态：0 关 / 1 开 / 2 锁；每条城门一条指令，归属与合法性由模拟层校验。</summary>
     public void SetGateState(long[] ids, long state) =>
-        SubmitCommands(指令工厂.ToggleGate(MyTeam, ids, state));
+        提交指令(指令工厂.ToggleGate(MyTeam, ids, state));
 
     public void DeleteUnits(long[] ids) => DeleteEntities(ids);
 
     /// <summary>删除本队任意实体（单位或建筑）：每实体一条删除指令，归属与合法性由模拟层校验。</summary>
-    public void DeleteEntities(long[] ids) => SubmitCommands(指令工厂.Delete(MyTeam, ids));
+    public void DeleteEntities(long[] ids) => 提交指令(指令工厂.Delete(MyTeam, ids));
 
     public void DeleteBuildings(long[] ids) => DeleteEntities(ids);
 
     /// <summary>把选中的单位驻入己方建筑，一单位一条命令；非法或已满的单位由模拟层丢弃。</summary>
     public void GarrisonUnits(long[] unitIds, long building) =>
-        SubmitCommands(指令工厂.Garrison(MyTeam, unitIds, building));
+        提交指令(指令工厂.Garrison(MyTeam, unitIds, building));
 
     /// <summary>放出某己方建筑内的全部驻军。</summary>
     public void UngarrisonBuilding(long building) =>
-        SubmitCommands(指令工厂.UngarrisonBuilding(MyTeam, building));
+        提交指令(指令工厂.UngarrisonBuilding(MyTeam, building));
 
     public bool CanGarrisonUnit(long unit, long building)
     {
@@ -123,7 +127,7 @@ public partial class GameBridge
     }
 
     /// <summary>城镇警钟：召集本队村民进城镇中心，dismiss 为真时解除并恢复原工作。</summary>
-    public void TownBell(bool dismiss) => SubmitCommands(指令工厂.TownBell(MyTeam, dismiss));
+    public void TownBell(bool dismiss) => 提交指令(指令工厂.TownBell(MyTeam, dismiss));
 
     /// <summary>本队闲置村民 id：未采集、未携带、未修理且未移动的村民。按实体 id 升序返回。</summary>
     public Godot.Collections.Array<long> IdleVillagerIds()
@@ -212,28 +216,28 @@ public partial class GameBridge
         SetRally(building, cellX, cellY, -1);
 
     public void SetRally(long building, long cellX, long cellY, long target) =>
-        SubmitCommands(指令工厂.SetRally(MyTeam, building, cellX, cellY, target));
+        提交指令(指令工厂.SetRally(MyTeam, building, cellX, cellY, target));
 
     public void PlaceBuilding(long type, long cellX, long cellY) =>
-        SubmitCommands(指令工厂.PlaceBuilding(MyTeam, type, cellX, cellY));
+        提交指令(指令工厂.PlaceBuilding(MyTeam, type, cellX, cellY));
 
-    public void ResearchTech(long techId) => SubmitCommands(指令工厂.ResearchTech(MyTeam, techId));
+    public void ResearchTech(long techId) => 提交指令(指令工厂.ResearchTech(MyTeam, techId));
 
-    public void AgeUp(long targetAge) => SubmitCommands(指令工厂.AgeUp(MyTeam, targetAge));
+    public void AgeUp(long targetAge) => 提交指令(指令工厂.AgeUp(MyTeam, targetAge));
 
     public void Train(long building, long unitType) =>
-        SubmitCommands(指令工厂.Train(MyTeam, building, unitType));
+        提交指令(指令工厂.Train(MyTeam, building, unitType));
 
     /// <summary>取消训练：slot 0 为进行中的当前项，1..n 为排队位置，退款语义与 ProductionSystem.Cancel 一致。</summary>
     public void CancelTraining(long building, long slot) =>
-        SubmitCommands(指令工厂.CancelTraining(MyTeam, building, slot));
+        提交指令(指令工厂.CancelTraining(MyTeam, building, slot));
 
     /// <summary>
     /// 给单个商队设贸易路线：右键目标市场/码头时只提交终点，
     /// 起点由模拟层按最近本队完工停靠建筑自动选定，商队随后来回产金。
     /// </summary>
     public void TradeRouteToTarget(long unit, long target) =>
-        SubmitCommands(指令工厂.TradeRouteToTarget(MyTeam, unit, target));
+        提交指令(指令工厂.TradeRouteToTarget(MyTeam, unit, target));
 
     /// <summary>
     /// 建筑生产队列：slot 0 为当前项，1..n 为排队项，附带单位类型、单件剩余/总 tick。
@@ -294,9 +298,9 @@ public partial class GameBridge
 
     /// <summary>把选中的陆地单位装上运输船，一单位一条命令。</summary>
     public void LoadTransport(long[] unitIds, long ship) =>
-        SubmitCommands(指令工厂.LoadTransport(MyTeam, unitIds, ship));
+        提交指令(指令工厂.LoadTransport(MyTeam, unitIds, ship));
 
-    public void UnloadTransport(long ship) => SubmitCommands(指令工厂.UnloadTransport(MyTeam, ship));
+    public void UnloadTransport(long ship) => 提交指令(指令工厂.UnloadTransport(MyTeam, ship));
 
     public bool CanTransportUnload(long ship)
     {
@@ -471,13 +475,13 @@ public partial class GameBridge
     };
 
     public void MarketBuy(long resource, long amount) =>
-        SubmitCommands(指令工厂.MarketBuy(MyTeam, resource, amount));
+        提交指令(指令工厂.MarketBuy(MyTeam, resource, amount));
 
     public void MarketSell(long resource, long amount) =>
-        SubmitCommands(指令工厂.MarketSell(MyTeam, resource, amount));
+        提交指令(指令工厂.MarketSell(MyTeam, resource, amount));
 
     public void Tribute(long target, long resource, long amount) =>
-        SubmitCommands(指令工厂.Tribute(MyTeam, target, resource, amount));
+        提交指令(指令工厂.Tribute(MyTeam, target, resource, amount));
 
     /// <summary>当前队伍进贡手续费百分比：联机读取自身快照位图，本地读取模拟进度。</summary>
     public long TributeFeePercent()
@@ -512,17 +516,17 @@ public partial class GameBridge
 
     /// <summary>玩家级自动重播开关：开启后己方空田在木材足够时自动续种。</summary>
     public void SetAutoReseed(bool enabled) =>
-        SubmitCommands(指令工厂.SetAutoReseed(MyTeam, enabled));
+        提交指令(指令工厂.SetAutoReseed(MyTeam, enabled));
 
     /// <summary>手动重播单个已完工且耗尽的己方农田：扣木材并重置食物节点，由模拟层校验。</summary>
     public void ReseedFarm(long building) =>
-        SubmitCommands(指令工厂.ReseedFarm(MyTeam, building));
+        提交指令(指令工厂.ReseedFarm(MyTeam, building));
 
     /// <summary>修改与某玩家的外交关系：关系值取结盟/中立/敌对，由模拟层校验并生效。</summary>
     public void SetDiplomacyRelation(long target, long relation) =>
-        SubmitCommands(指令工厂.SetDiplomacy(MyTeam, target, relation));
+        提交指令(指令工厂.SetDiplomacy(MyTeam, target, relation));
 
-    public void Surrender() => SubmitCommands(指令工厂.Surrender(MyTeam));
+    public void Surrender() => 提交指令(指令工厂.Surrender(MyTeam));
 
     public void FastForward(int maxTicks)
     {

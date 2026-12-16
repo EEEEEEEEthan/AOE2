@@ -24,6 +24,9 @@ var _result_built_tick := -1
 var _result_hidden := false
 var _profile_recorded := false
 var _分数分类按钮组 := ButtonGroup.new()
+var _观战面板: PanelContainer
+var _观战视角选项: OptionButton
+var _观战迷雾开关: CheckButton
 
 
 func _ready() -> void:
@@ -48,11 +51,11 @@ func _ready() -> void:
 	if MatchSetup.has_pending_save():
 		_加载待读存档()
 		%WorldView.build_terrain(bridge)
-		_finish_setup()
+		_完成设置()
 		return
 	_start_session()
 	%WorldView.build_terrain(bridge)
-	_finish_setup()
+	_完成设置()
 
 
 ## 主菜单「读取存档」：桥接恢复对局后直接进入，不推进模拟。
@@ -74,7 +77,7 @@ func _adopt_network_match() -> void:
 	bridge.AdoptMultiplayer(MatchSetup.take_network())
 	if bridge.TerrainWidth > 0:
 		%WorldView.build_terrain(bridge)
-	_finish_setup()
+	_完成设置()
 
 
 ## 加载场景已生成对局与地形，这里直接接管，避免再次同步建图黑屏。
@@ -84,16 +87,16 @@ func _adopt_prepared_match() -> void:
 	if prepared_bridge == null or prepared_world == null:
 		_start_session()
 		%WorldView.build_terrain(bridge)
-		_finish_setup()
+		_完成设置()
 		return
 	bridge.queue_free()
 	bridge = prepared_bridge
 	add_child(bridge)
 	%WorldView.adopt(prepared_world)
-	_finish_setup()
+	_完成设置()
 
 
-func _finish_setup() -> void:
+func _完成设置() -> void:
 	# 不论单人还是联机都先清上一局自定义配色，避免单人选色残留到多人对局。
 	PlayerColors.重置自定义()
 	if not bridge.IsMultiplayer:
@@ -104,8 +107,53 @@ func _finish_setup() -> void:
 	%BattleController.setup(bridge)
 	%PauseMenu.setup(bridge)
 	_last_tick = bridge.ClientTick()
+	if bridge.是否观战者:
+		_构建观战视角面板()
 	if bridge.HasTutorial or bridge.是否战役:
 		(get_node("Hud") as GameHud).open_objectives()
+
+
+## 联机观战者的视角切换面板：全图或指定玩家视角，配合迷雾开关向服务器请求裁剪快照。
+func _构建观战视角面板() -> void:
+	if _观战面板 != null:
+		return
+	_观战面板 = PanelContainer.new()
+	_观战面板.name = "观战视角面板"
+	_观战面板.position = Vector2(16, 92)
+	var 行 := HBoxContainer.new()
+	行.add_theme_constant_override("separation", 10)
+	_观战面板.add_child(行)
+	var 标题 := Label.new()
+	标题.text = tr("观战视角")
+	行.add_child(标题)
+	_观战视角选项 = OptionButton.new()
+	_观战视角选项.add_item(tr("观战全图"))
+	for 序号 in range(maxi(1, bridge.观战玩家数)):
+		_观战视角选项.add_item(tr("玩家 %d") % (序号 + 1))
+	_观战视角选项.select(0)
+	行.add_child(_观战视角选项)
+	_观战迷雾开关 = CheckButton.new()
+	_观战迷雾开关.text = tr("显示战争迷雾")
+	_观战迷雾开关.set_pressed_no_signal(false)
+	行.add_child(_观战迷雾开关)
+	get_node("Hud").add_child(_观战面板)
+	_观战视角选项.item_selected.connect(_当观战视角选择)
+	_观战迷雾开关.toggled.connect(_当观战迷雾切换)
+
+
+func _当观战视角选择(_视角序号: int) -> void:
+	_应用观战视角()
+
+
+func _当观战迷雾切换(_开启: bool) -> void:
+	_应用观战视角()
+
+
+func _应用观战视角() -> void:
+	if not bridge.是否观战者 or _观战视角选项 == null:
+		return
+	var 玩家 := int(_观战视角选项.selected) - 1
+	bridge.设置观战视角(玩家, _观战迷雾开关.button_pressed)
 
 
 ## 单人对局按设置里的「玩家颜色」写入每位玩家的配色；玩家编号即座位下标，
@@ -196,7 +244,7 @@ func _refresh_result() -> void:
 		%ReopenButton.hide()
 		_result_built_tick = -1
 		_result_hidden = false
-		_set_play_hud_visible(true)
+		_设置对局界面可见(true)
 		return
 	%SaveReplayButton.visible = bridge.CanSaveReplay
 	if not bridge.IsReplay and bridge.CanSaveReplay:
@@ -212,10 +260,10 @@ func _refresh_result() -> void:
 
 
 ## 结算期间隐藏会误操作的建造/生产 HUD；对局仍在进行时恢复。
-func _set_play_hud_visible(visible_state: bool) -> void:
-	get_node("Hud/CommandPanel").visible = visible_state and not %MarketPanel.visible and not %DiplomacyPanel.visible
-	get_node("Hud/菜单栏").visible = visible_state
-	if not visible_state:
+func _设置对局界面可见(可见状态: bool) -> void:
+	get_node("Hud/CommandPanel").visible = 可见状态 and not bridge.是否观战者 and not %MarketPanel.visible and not %DiplomacyPanel.visible
+	get_node("Hud/菜单栏").visible = 可见状态
+	if not 可见状态:
 		%MarketPanel.hide()
 		%DiplomacyPanel.hide()
 
