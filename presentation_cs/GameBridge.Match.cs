@@ -320,6 +320,7 @@ public partial class GameBridge
             AoeSim.BuildingTypes.MiningCamp,
             AoeSim.BuildingTypes.Wall,
             AoeSim.BuildingTypes.Tower,
+            AoeSim.BuildingTypes.火炮塔,
             AoeSim.BuildingTypes.FortifiedWall,
             AoeSim.BuildingTypes.Gate,
             AoeSim.BuildingTypes.PalisadeWall,
@@ -338,6 +339,9 @@ public partial class GameBridge
             int originY = team == 0 ? 2 : 10;
             sim.AddResource(team, AoeSim.GameSim.ResourceWood, 5000);
             sim.AddResource(team, AoeSim.GameSim.ResourceStone, 3000);
+            sim.Progress(team).Age = AoeSim.TechCatalog.AgeImperial;
+            sim.Progress(team).Research |=
+                AoeSim.TechCatalog.ResearchBit(AoeSim.TechCatalog.TechBombardTower);
             for (int index = 0; index < types.Length; index++)
             {
                 long id = sim.IssuePlaceBuilding(types[index], originsX[index], originY, team);

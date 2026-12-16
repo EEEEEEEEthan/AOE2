@@ -43,6 +43,7 @@ public static class BuildingSelfTest
         CheckMilitaryTechBuildings(failures);
         CheckOutpostAndPetard(failures);
         检查建筑视野(failures);
+        检查火炮塔(failures);
         CheckWonderBuild(failures);
         CheckGateTogglePathing(failures);
         CheckGateDestroyGap(failures);
@@ -1281,6 +1282,205 @@ public static class BuildingSelfTest
             TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Wall)
                 && TechCatalog.AgeDark < BuildingTypes.AgeOf(BuildingTypes.Tower),
             "dark age cannot build stone walls or towers");
+    }
+
+    /// <summary>火炮塔（编号 26）：帝王时代 + 已研究「炮塔」科技门槛、独立建筑数值、攻城攻击与驻军不追加箭矢。</summary>
+    private static void 检查火炮塔(List<string> failures)
+    {
+        Expect(failures, BuildingTypes.IsKnown(BuildingTypes.火炮塔), "bombard tower is a known building");
+        Expect(failures, BuildingTypes.DisplayName(BuildingTypes.火炮塔) == "火炮塔",
+            "bombard tower has its Chinese name");
+        Expect(failures, BuildingTypes.AgeOf(BuildingTypes.火炮塔) == TechCatalog.AgeImperial,
+            "bombard tower belongs to the imperial age");
+        Expect(failures,
+            BuildingTypes.SizeWidth(BuildingTypes.火炮塔) == 2
+                && BuildingTypes.SizeHeight(BuildingTypes.火炮塔) == 2,
+            "bombard tower uses a 2x2 footprint");
+        Expect(failures,
+            BuildingTypes.Cost(BuildingTypes.火炮塔).Wood == 800
+                && BuildingTypes.Cost(BuildingTypes.火炮塔).Stone == 400,
+            "bombard tower costs 800 wood and 400 stone");
+        Expect(failures,
+            BuildingTypes.所需科技(BuildingTypes.火炮塔) == TechCatalog.TechBombardTower
+                && BuildingTypes.所需科技(BuildingTypes.Tower) < 0,
+            "only bombard tower requires the bombard tower tech");
+        Expect(failures,
+            BuildingTypes.IsGarrisonable(BuildingTypes.火炮塔)
+                && BuildingTypes.GarrisonCapacity(BuildingTypes.火炮塔) == 5
+                && !BuildingTypes.驻军追加箭矢(BuildingTypes.火炮塔)
+                && BuildingTypes.驻军追加箭矢(BuildingTypes.Tower),
+            "bombard tower garrisons without extra volley arrows");
+        Expect(failures, BuildingTypes.IsMilitary(BuildingTypes.火炮塔),
+            "bombard tower counts as a military building");
+
+        var 模拟 = new GameSim(new NavGrid(24, 24), 781, 2, 6);
+        for (long 资源类型 = 0; 资源类型 < 4; 资源类型++)
+        {
+            模拟.AddResource(0, 资源类型, 5000);
+        }
+        模拟.Progress(0).Age = TechCatalog.AgeCastle;
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        Expect(failures,
+            模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0) == -1,
+            "bombard tower rejected before the imperial age");
+        模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        模拟.Progress(0).Research = 研究位图.空;
+        Expect(failures,
+            模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0) == -1,
+            "bombard tower rejected before researching the bombard tower tech");
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long 木材前 = 模拟.Resource(0, GameSim.ResourceWood);
+        long 石料前 = 模拟.Resource(0, GameSim.ResourceStone);
+        long 火炮塔 = 模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 6, 6, 0);
+        Expect(failures, 火炮塔 >= 0, "bombard tower placeable in the imperial age with the tech");
+        Expect(failures,
+            模拟.Resource(0, GameSim.ResourceWood) == 木材前 - 800
+                && 模拟.Resource(0, GameSim.ResourceStone) == 石料前 - 400,
+            "bombard tower placement deducts wood and stone");
+        Expect(failures,
+            模拟.World.GetValue(火炮塔, SimComponents.Building, SimComponents.SizeWidth) == 2
+                && 模拟.World.GetValue(火炮塔, SimComponents.Building, SimComponents.SizeHeight) == 2
+                && 模拟.Grid.IsBuildingBlocked(7, 7)
+                && !模拟.Grid.IsBuildingBlocked(8, 6),
+            "bombard tower records and blocks its 2x2 footprint");
+        建筑系统.Complete(模拟.World, 火炮塔);
+        Expect(failures,
+            模拟.World.GetValue(火炮塔, SimComponents.Combat, SimComponents.AttackClass)
+                    == UnitAttackClass.Siege
+                && 模拟.World.GetValue(火炮塔, SimComponents.Combat, SimComponents.UnitType)
+                    == UnitDefs.BombardCannon,
+            "bombard tower fights with siege attack class");
+        long 敌人 = 模拟.SpawnUnit(12, 6, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        Expect(failures, 模拟.IssueGarrison(
+                模拟.SpawnUnit(8, 8, 0, UnitDefs.Archer, CombatStance.NoAttack), 火炮塔),
+            "unit can garrison inside bombard tower");
+        SnapshotFrame 快照帧 = SnapshotFrame.Build(模拟.World, 模拟.Lockstep.Turn);
+        SnapshotFrame 解码后 = SnapshotFrame.Decode(快照帧.Encode());
+        EntitySnapshot 恢复实体 = FindEntity(解码后, 火炮塔);
+        Expect(failures, 恢复实体.Id == 火炮塔 && 恢复实体.BuildingType == BuildingTypes.火炮塔,
+            "bombard tower type survives snapshot roundtrip");
+        Expect(failures, 检查火炮塔循环() == 检查火炮塔循环(),
+            "bombard tower combat is deterministic");
+
+        long 对地单发 = 火炮塔首击伤害(false, false);
+        long 对船单发 = 火炮塔首击伤害(true, false);
+        long 对船加热 = 火炮塔首击伤害(true, true);
+        long 对地步兵护甲 = UnitDefs.Get(UnitDefs.Knight).ArmorSiege;
+        Expect(failures,
+            对地单发 == System.Math.Max(
+                BuildingTypes.AttackDamage(BuildingTypes.火炮塔) - 对地步兵护甲, 1),
+            $"bombard tower cannon shot uses siege class damage (actual={对地单发})");
+        Expect(failures, 对船单发 - 对地单发 == BuildingTypes.火炮塔对船加成,
+            $"bombard tower deals bonus damage against ships ({对地单发} vs {对船单发})");
+        Expect(failures, 对船加热 - 对船单发 == 2,
+            $"heated shot adds ship damage to bombard tower ({对船单发} vs {对船加热})");
+        long 对建筑单发 = 火炮塔首击对建筑伤害();
+        long 建筑护甲 = BuildingTypes.Armor(BuildingTypes.House, UnitAttackClass.Siege);
+        Expect(failures,
+            对建筑单发 == System.Math.Max(
+                BuildingTypes.AttackDamage(BuildingTypes.火炮塔) - 建筑护甲, 1)
+                + UnitDefs.BonusDamage(UnitDefs.BombardCannon, UnitArmorClass.Building),
+            $"bombard tower cannon shot gets the bombard cannon building bonus (actual={对建筑单发})");
+        // 远程炮弹对主目标之外的邻近单位造成溅射伤害。
+        Expect(failures, 检查火炮塔溅射(),
+            "bombard tower cannonball splashes nearby enemies");
+
+        // 研究流程：帝王时代 + 大学，缺化学不能研究，补齐化学后研究完成。
+        var 研究模拟 = new GameSim(new NavGrid(20, 20), 782, 2, 6);
+        研究模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        研究模拟.AddResource(0, GameSim.ResourceFood, 2000);
+        研究模拟.AddResource(0, GameSim.ResourceGold, 2000);
+        研究模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.University);
+        Expect(failures, !研究模拟.Research(0, TechCatalog.TechBombardTower),
+            "bombard tower tech requires chemistry prerequisite");
+        研究模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechChemistry);
+        Expect(failures, 研究模拟.Research(0, TechCatalog.TechBombardTower),
+            "bombard tower tech accepted with chemistry and university");
+        AdvanceTicks(研究模拟, (int)TechCatalog.TechResearchTicksFor(TechCatalog.TechBombardTower) + 2);
+        Expect(failures, 研究模拟.IsResearched(0, TechCatalog.TechBombardTower),
+            "bombard tower tech completes research");
+        研究模拟.AddResource(0, GameSim.ResourceWood, 2000);
+        研究模拟.AddResource(0, GameSim.ResourceStone, 2000);
+        Expect(failures, 研究模拟.IssuePlaceBuilding(BuildingTypes.火炮塔, 10, 10, 0) >= 0,
+            "researched bombard tower tech unlocks placement");
+    }
+
+    private static long 火炮塔首击伤害(bool 船只目标, bool 加热射击)
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 784, 2, 6);
+        模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        if (加热射击)
+        {
+            模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechHeatedShot);
+        }
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
+        long 目标 = 船只目标
+            ? 模拟.SpawnWarship(10, 5, 1, popCost: 0)
+            : 模拟.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long 满血 = 模拟.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+        模拟.IssueAttack(火炮塔, 目标);
+        long 结算后 = 满血;
+        for (int 刻 = 0; 刻 < 120 && 结算后 == 满血; 刻++)
+        {
+            模拟.SimulateTick();
+            if (模拟.World.IsAlive(目标))
+            {
+                结算后 = 模拟.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+            }
+        }
+        return 满血 - 结算后;
+    }
+
+    private static long 火炮塔首击对建筑伤害()
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 785, 2, 6);
+        模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
+        long 目标 = 模拟.SpawnCompletedBuilding(10, 4, 1, BuildingTypes.House);
+        long 满血 = 模拟.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+        模拟.IssueAttack(火炮塔, 目标);
+        long 结算后 = 满血;
+        for (int 刻 = 0; 刻 < 120 && 结算后 == 满血; 刻++)
+        {
+            模拟.SimulateTick();
+            结算后 = 模拟.World.GetValue(目标, SimComponents.Health, SimComponents.Hp);
+        }
+        return 满血 - 结算后;
+    }
+
+    private static bool 检查火炮塔溅射()
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 786, 2, 6);
+        模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
+        long 主目标 = 模拟.SpawnUnit(10, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long 邻近单位 = 模拟.SpawnUnit(11, 5, 1, UnitDefs.Knight, CombatStance.NoAttack);
+        long 邻近血量 = 模拟.World.GetValue(邻近单位, SimComponents.Health, SimComponents.Hp);
+        模拟.IssueAttack(火炮塔, 主目标);
+        for (int 刻 = 0; 刻 < 40; 刻++)
+        {
+            模拟.SimulateTick();
+        }
+        return !模拟.World.IsAlive(邻近单位)
+            || 模拟.World.GetValue(邻近单位, SimComponents.Health, SimComponents.Hp) < 邻近血量;
+    }
+
+    private static long 检查火炮塔循环()
+    {
+        var 模拟 = new GameSim(new NavGrid(24, 24), 783, 2, 6);
+        模拟.Progress(0).Age = TechCatalog.AgeImperial;
+        模拟.Progress(0).Research |= TechCatalog.ResearchBit(TechCatalog.TechBombardTower);
+        long 火炮塔 = 模拟.SpawnCompletedBuilding(4, 4, 0, BuildingTypes.火炮塔);
+        long 目标 = 模拟.SpawnUnit(10, 5, 1, UnitDefs.Swordsman, CombatStance.NoAttack);
+        模拟.IssueAttack(火炮塔, 目标);
+        for (int 刻 = 0; 刻 < 60; 刻++)
+        {
+            模拟.SimulateTick();
+        }
+        return 模拟.World.Checksum();
     }
 
     private static void CheckWonderBuild(List<string> failures)

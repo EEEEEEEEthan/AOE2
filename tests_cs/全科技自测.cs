@@ -40,10 +40,16 @@ public static class 全科技自测
             CivilizationCatalog.IsTechEnabled(CivilizationCatalog.Longbow, TechCatalog.TechScaleMail, true),
             "全科技开启时放开文明禁用科技");
         Expect(失败项,
-            !TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower, true)
+            !TechCatalog.IsAvailable(
+                CivilizationCatalog.Generic, TechCatalog.TechCivGenericMilitiaDrill, true)
                 && !TechCatalog.IsAvailable(
                     CivilizationCatalog.Longbow, TechCatalog.TechCivGenericMilitiaDrill, true),
             "全科技仍尊重全局禁用位图");
+        Expect(失败项,
+            TechCatalog.IsAvailable(CivilizationCatalog.Generic, TechCatalog.TechBombardTower, true)
+                && TechCatalog.IsAvailable(
+                    CivilizationCatalog.Longbow, TechCatalog.TechBombardTower, true),
+            "炮塔科技已解除全局禁用");
         Expect(失败项,
             !TechCatalog.IsAvailable(CivilizationCatalog.Franks, TechCatalog.TechCivBritonsYeomen, true)
                 && TechCatalog.IsAvailable(CivilizationCatalog.Longbow, TechCatalog.TechCivBritonsYeomen, true),

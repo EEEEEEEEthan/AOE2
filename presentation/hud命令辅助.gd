@@ -77,6 +77,9 @@ func 建造提示(building_type: int) -> String:
 	var required = int(_hud._building_ages.get(building_type, 0))
 	if required > 0 and required < AGE_NAMES.size():
 		parts.append("需要%s" % AGE_NAMES[required])
+	var 科技名 = str(_hud._building_costs.get(building_type, {}).get("requires_tech_name", ""))
+	if not 科技名.is_empty():
+		parts.append(tr("需要科技%s") % 科技名)
 	return "　".join(parts)
 
 

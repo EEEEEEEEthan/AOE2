@@ -77,7 +77,7 @@ public static partial class KernelSelfTest
         CheckDockTechs(failures);
         检查铁匠铺基础科技(failures);
         检查铁匠铺护甲线科技(failures);
-        CheckUniversityTechs(failures);
+        检查大学科技(failures);
         检查化学科技(failures);
         检查大学补充科技(failures);
         检查帝王门槛科技(failures);
