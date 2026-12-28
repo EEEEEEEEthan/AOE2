@@ -1057,7 +1057,7 @@ def write_vox(path: Path, voxels: dict) -> None:
     zs = [p[2] for p in voxels]
     size = (max(xs) + 1, max(ys) + 1, max(zs) + 1)
 
-    xyzi = struct.pack("<i", len(voxels))
+    xyzi = bytearray(struct.pack("<i", len(voxels)))
     for (x, y, z), color in sorted(voxels.items()):
         xyzi += struct.pack("<4B", x, y, z, color)
 
@@ -1080,6 +1080,27 @@ def write_vox(path: Path, voxels: dict) -> None:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    import sys
+    import 中国城镇中心
+
+    import 木构零件
+    PALETTE.update(中国城镇中心.配色)
+    PALETTE.update(木构零件.配色)
+    早期模型, 木构 = 木构零件.制作(box, 原木柱, 贴体素, 搭浆果桶, 搭野草)
+    目录 = 零件输出目录 / "中国城镇中心16"
+    目录.mkdir(parents=True, exist_ok=True)
+    for 名称, 部件 in 木构.items():
+        write_vox(目录 / f"{名称}.vox", 中国城镇中心.导出精度(部件))
+    中国模型 = {
+        f"中国城镇中心_{名称}时代.vox": 早期模型[时代] if 时代 < 2 else 中国城镇中心.组装(时代, box, 搭浆果桶, 搭野草, 贴体素)
+        for 时代, 名称 in enumerate(中国城镇中心.时代名)
+    }
+    for 文件名, 模型 in 中国模型.items():
+        write_vox(OUT / 文件名, 中国城镇中心.导出精度(模型))
+    if "--中国城镇中心" in sys.argv:
+        return
+    for 色号 in 中国城镇中心.配色 | 木构零件.配色:
+        del PALETTE[色号]
     # 文件名一律中文，与 .references 实体名对齐；升级变体另有专属外观。
     models = {
         "村民.vox": build_villager(),
@@ -1167,7 +1188,7 @@ def main() -> None:
     }
     # 清理旧英文文件名，避免双份并存
     for old in OUT.glob("*.vox"):
-        if old.name not in models:
+        if old.name not in models and old.name not in 中国模型:
             old.unlink(missing_ok=True)
     零件输出目录.mkdir(parents=True, exist_ok=True)
     for old in 零件输出目录.glob("*.vox"):
