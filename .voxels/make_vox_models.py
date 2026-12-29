@@ -1084,22 +1084,30 @@ def main() -> None:
     import 中国城镇中心
 
     import 木构零件
+    import 帝王城镇中心
     PALETTE.update(中国城镇中心.配色)
     PALETTE.update(木构零件.配色)
     早期模型, 木构 = 木构零件.制作(box, 原木柱, 贴体素, 搭浆果桶, 搭野草)
     目录 = 零件输出目录 / "中国城镇中心16"
     目录.mkdir(parents=True, exist_ok=True)
+    木构 = {名称: 中国城镇中心.导出精度(部件) for 名称, 部件 in 木构.items()}
+    帝王模型, 瓦构 = 帝王城镇中心.制作(box, 贴体素, 木构)
     for 名称, 部件 in 木构.items():
-        write_vox(目录 / f"{名称}.vox", 中国城镇中心.导出精度(部件))
-    中国模型 = {
-        f"中国城镇中心_{名称}时代.vox": 早期模型[时代] if 时代 < 2 else 中国城镇中心.组装(时代, box, 搭浆果桶, 搭野草, 贴体素)
-        for 时代, 名称 in enumerate(中国城镇中心.时代名)
-    }
+        write_vox(目录 / f"{名称}.vox", 部件)
+    城堡模型 = 中国城镇中心.组装(2, box, 搭浆果桶, 搭野草, 贴体素)
+    各代模型 = [中国城镇中心.导出精度(模型) for 模型 in (*早期模型, 城堡模型)]
+    各代模型.append(帝王模型)
+    中国模型 = {f"中国城镇中心_{名称}时代.vox": 模型
+                for 名称, 模型 in zip(中国城镇中心.时代名, 各代模型, strict=True)}
     for 文件名, 模型 in 中国模型.items():
-        write_vox(OUT / 文件名, 中国城镇中心.导出精度(模型))
+        if 模型 is 帝王模型:
+            PALETTE.update(帝王城镇中心.配色)
+            for 名称, 部件 in 瓦构.items():
+                write_vox(目录 / f"{名称}.vox", 部件)
+        write_vox(OUT / 文件名, 模型)
     if "--中国城镇中心" in sys.argv:
         return
-    for 色号 in 中国城镇中心.配色 | 木构零件.配色:
+    for 色号 in 中国城镇中心.配色 | 木构零件.配色 | 帝王城镇中心.配色:
         del PALETTE[色号]
     # 文件名一律中文，与 .references 实体名对齐；升级变体另有专属外观。
     models = {
